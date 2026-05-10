@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cyberawe-postgres
+    environment:
+      POSTGRES_DB: cyberawe
+      POSTGRES_USER: cyberawe
+      POSTGRES_PASSWORD: cyberawe
+    ports:
+      - "5432:5432"
+    volumes:
+      - cyberawe-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  cyberawe-postgres-data:
+

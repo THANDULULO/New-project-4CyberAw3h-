@@ -1,0 +1,184 @@
+const API_BASE = "/api";
+
+export type LoginResponse = {
+  accessToken: string;
+  user: {
+    id: string;
+    email: string;
+    displayName: string;
+    department: string | null;
+    institutionCategory: string;
+    roles: string[];
+    defaultRoute: string;
+  };
+  tenant: {
+    id: string;
+    name: string;
+    slug: string;
+    branding: {
+      productName: string;
+      primaryColor: string;
+      accentColor: string;
+    } | null;
+  };
+};
+
+export type DashboardMetrics = {
+  users: number;
+  departments: number;
+  completionRate: number;
+  highRiskUsers: number;
+  openComplianceItems: number;
+  phishingClickRate: number;
+  averageRisk: number;
+};
+
+export type Department = {
+  id: string;
+  name: string;
+  _count?: {
+    users: number;
+  };
+};
+
+export type TenantUser = {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  institutionCategory: string;
+  department: Department | null;
+  roles: string[];
+  averageRisk: number | null;
+};
+
+export type BaselineQuestion = {
+  id: string;
+  topic: string;
+  prompt: string;
+};
+
+export type RiskScore = {
+  id: string;
+  topic: string;
+  score: number;
+  reason: string | null;
+};
+
+export type PlatformContentModule = {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string | null;
+  contentType: string;
+  difficulty: string;
+  estimatedMinutes: number | null;
+  targetCategories: string[];
+  riskTags: string[];
+  status: string;
+  isPlatform: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    }
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message ?? "CyberAw3h request failed.");
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export function login(payload: { tenantSlug: string; email: string; password: string }) {
+  return request<LoginResponse>("/auth/login", undefined, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getDashboard(token: string) {
+  return request<{ metrics: DashboardMetrics }>("/analytics/dashboard", token);
+}
+
+export function getPeople(token: string) {
+  return request<{ departments: Department[]; users: TenantUser[] }>("/users", token);
+}
+
+export function createDepartment(token: string, name: string) {
+  return request<{ department: Department }>("/users/departments", token, {
+    method: "POST",
+    body: JSON.stringify({ name })
+  });
+}
+
+export function createUser(
+  token: string,
+  payload: {
+    email: string;
+    displayName: string;
+    departmentId?: string;
+    institutionCategory?: string;
+    role: string;
+    password: string;
+  }
+) {
+  return request<{ user: TenantUser }>("/users", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getBaseline(token: string) {
+  return request<{ questions: BaselineQuestion[] }>("/assessments/baseline", token);
+}
+
+export function submitBaseline(token: string, answers: Record<string, number>) {
+  return request<{ overallRisk: number; recommendedTopics: string[]; risks: RiskScore[] }>(
+    "/assessments/baseline/submissions",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers })
+    }
+  );
+}
+
+export function getRiskProfile(token: string) {
+  return request<{ overallRisk: number | null; risks: RiskScore[] }>("/assessments/me/risk", token);
+}
+
+export function getPlatformModules(token: string) {
+  return request<{ modules: PlatformContentModule[] }>("/content/platform/modules", token);
+}
+
+export function createPlatformModule(
+  token: string,
+  payload: {
+    title: string;
+    topic: string;
+    summary: string;
+    contentType: string;
+    difficulty: string;
+    estimatedMinutes?: number;
+    targetCategories: string[];
+    riskTags: string[];
+    sourceName: string;
+    sourceUrl?: string;
+    status: string;
+  }
+) {
+  return request<{ module: PlatformContentModule }>("/content/platform/modules", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}

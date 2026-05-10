@@ -1,0 +1,477 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  DEACTIVATED
+}
+
+enum Role {
+  PLATFORM_OWNER
+  TENANT_ADMIN
+  DEPARTMENT_MANAGER
+  CONTENT_AUTHOR
+  LEARNER
+  AUDITOR
+}
+
+enum InstitutionCategory {
+  STUDENT
+  LECTURER
+  ADMIN_STAFF
+  IT_STAFF
+  MANAGEMENT
+  EXECUTIVE
+  EXTERNAL_AUDITOR
+}
+
+enum ContentStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContentType {
+  MODULE
+  QUIZ
+  SIMULATION
+  GAME_BRIEF
+  POLICY
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum AiDraftType {
+  CONTENT_TAILORING
+  ADAPTIVE_QUIZ
+  REMEDIATION_PLAN
+}
+
+enum AiDraftStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum GameOutcome {
+  PASSED
+  FAILED
+  ABANDONED
+}
+
+enum CyberChipEventType {
+  SPENT
+  REGENERATED
+  AWARDED
+  ADJUSTED
+}
+
+enum FeedbackStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+
+model Tenant {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  domain      String?
+  isPilot     Boolean  @default(false)
+  maxCyberChips Int     @default(5)
+  cyberChipRegenMinutes Int @default(30)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branding    TenantBranding?
+  departments Department[]
+  users       User[]
+  modules     ContentModule[]
+  contentExtractions ContentExtraction[]
+  aiDrafts    AiDraft[]
+  campaigns   Campaign[]
+  gameStages  GameStage[]
+  gameSessions GameSession[]
+  cyberChipLedger CyberChipLedger[]
+  userImports UserImport[]
+  feedbackTickets FeedbackTicket[]
+  auditLogs   AuditLog[]
+}
+
+model TenantBranding {
+  id           String   @id @default(uuid())
+  tenantId     String   @unique
+  productName  String   @default("CyberAw3h")
+  logoUrl      String?
+  primaryColor String   @default("#105c6e")
+  accentColor  String   @default("#f0b429")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model Department {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  users  User[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model User {
+  id           String              @id @default(uuid())
+  tenantId     String
+  departmentId String?
+  email        String
+  displayName  String
+  passwordHash String?
+  status       UserStatus          @default(INVITED)
+  institutionCategory InstitutionCategory @default(STUDENT)
+  xp           Int                 @default(0)
+  cyberChips   Int                 @default(5)
+  lastCyberChipRegeneratedAt DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  tenant          Tenant             @relation(fields: [tenantId], references: [id])
+  department      Department?        @relation(fields: [departmentId], references: [id])
+  preferences     UserPreference?
+  roleAssignments RoleAssignment[]
+  results         AssessmentResult[]
+  riskScores      RiskScore[]
+  campaignAssignments CampaignAssignment[]
+  createdModules  ContentModule[]    @relation("ContentCreatedBy")
+  createdAiDrafts AiDraft[]          @relation("AiDraftCreatedBy")
+  reviewedAiDrafts AiDraft[]         @relation("AiDraftReviewedBy")
+  gameSessions    GameSession[]
+  cyberChipLedger CyberChipLedger[]
+  userImports     UserImport[]       @relation("UserImportCreatedBy")
+  feedbackTickets FeedbackTicket[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, departmentId])
+  @@index([tenantId, institutionCategory])
+}
+
+model UserPreference {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  theme              String   @default("system")
+  notificationsEmail Boolean  @default(true)
+  notificationsInApp Boolean  @default(true)
+  soundEnabled       Boolean  @default(true)
+  musicEnabled       Boolean  @default(true)
+  reducedMotion      Boolean  @default(false)
+  language           String   @default("en")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model RoleAssignment {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  userId    String
+  role      Role
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, role, tenantId])
+  @@index([tenantId, role])
+  @@index([userId])
+}
+
+model ContentModule {
+  id          String        @id @default(uuid())
+  tenantId    String?
+  sourceModuleId String?
+  title       String
+  topic       String
+  summary     String?
+  contentType ContentType   @default(MODULE)
+  difficulty  String        @default("FOUNDATIONAL")
+  estimatedMinutes Int?
+  targetCategories InstitutionCategory[] @default([])
+  riskTags    String[]      @default([])
+  status      ContentStatus @default(DRAFT)
+  isPlatform  Boolean       @default(false)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+  sourceModule ContentModule? @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
+  extractedCopies ContentModule[] @relation("ContentModuleSource")
+  createdBy User? @relation("ContentCreatedBy", fields: [createdById], references: [id])
+  sourceExtractions ContentExtraction[] @relation("ExtractionSource")
+  tenantExtractions ContentExtraction[] @relation("ExtractionCopy")
+  aiDrafts AiDraft[]
+
+  @@index([tenantId, status])
+  @@index([topic, status, isPlatform])
+  @@index([sourceModuleId])
+}
+
+model ContentExtraction {
+  id             String   @id @default(uuid())
+  tenantId       String
+  sourceModuleId String
+  tenantModuleId String
+  extractedById  String?
+  extractionNotes String?
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  sourceModule ContentModule @relation("ExtractionSource", fields: [sourceModuleId], references: [id])
+  tenantModule ContentModule @relation("ExtractionCopy", fields: [tenantModuleId], references: [id])
+
+  @@unique([tenantId, tenantModuleId])
+  @@index([tenantId, sourceModuleId])
+}
+
+model AiDraft {
+  id              String        @id @default(uuid())
+  tenantId        String
+  moduleId        String?
+  createdById     String?
+  reviewedById    String?
+  draftType       AiDraftType
+  status          AiDraftStatus @default(DRAFT)
+  prompt          String
+  output          Json
+  reviewNotes     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  module     ContentModule? @relation(fields: [moduleId], references: [id])
+  createdBy  User?          @relation("AiDraftCreatedBy", fields: [createdById], references: [id])
+  reviewedBy User?          @relation("AiDraftReviewedBy", fields: [reviewedById], references: [id])
+
+  @@index([tenantId, status, draftType])
+  @@index([moduleId])
+}
+
+model Assessment {
+  id        String   @id @default(uuid())
+  title     String
+  purpose   String
+  createdAt DateTime @default(now())
+
+  results AssessmentResult[]
+}
+
+model AssessmentResult {
+  id           String   @id @default(uuid())
+  tenantId     String
+  userId       String
+  assessmentId String
+  score        Int
+  topicBreakdown Json
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id])
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+}
+
+model RiskScore {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  topic     String
+  score     Int
+  reason    String?
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId, topic])
+  @@index([tenantId, score])
+}
+
+model Campaign {
+  id          String         @id @default(uuid())
+  tenantId    String
+  name        String
+  status      CampaignStatus @default(DRAFT)
+  startDate   DateTime?
+  dueDate     DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  assignments CampaignAssignment[]
+
+  @@index([tenantId, status, startDate])
+}
+
+model CampaignAssignment {
+  id          String    @id @default(uuid())
+  tenantId    String
+  campaignId  String
+  userId      String
+  assignedAt  DateTime  @default(now())
+  completedAt DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@unique([campaignId, userId])
+  @@index([tenantId, userId])
+}
+
+model GameStage {
+  id             String   @id @default(uuid())
+  tenantId       String?
+  title          String
+  world          String
+  topic          String
+  levelNumber    Int
+  difficulty     String   @default("FOUNDATIONAL")
+  objectives     Json
+  maxMoves       Int?
+  chipCostOnFail Int      @default(1)
+  xpReward       Int      @default(50)
+  isPlatform     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+  sessions GameSession[]
+
+  @@unique([tenantId, world, levelNumber])
+  @@index([tenantId, topic])
+}
+
+model GameSession {
+  id            String      @id @default(uuid())
+  tenantId      String
+  userId        String
+  stageId       String?
+  topic         String
+  outcome       GameOutcome
+  score         Int         @default(0)
+  stars         Int         @default(0)
+  xpEarned      Int         @default(0)
+  chipsConsumed Int         @default(0)
+  boostersUsed  Json?
+  mistakes      Json?
+  riskSignals   Json?
+  startedAt     DateTime    @default(now())
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  stage  GameStage? @relation(fields: [stageId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, topic, outcome])
+}
+
+model CyberChipLedger {
+  id        String             @id @default(uuid())
+  tenantId  String
+  userId    String
+  eventType CyberChipEventType
+  amount    Int
+  balanceAfter Int
+  reason    String?
+  metadata  Json?
+  createdAt DateTime           @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, eventType, createdAt])
+}
+
+model UserImport {
+  id             String   @id @default(uuid())
+  tenantId       String
+  createdById    String?
+  fileName       String
+  totalRows      Int      @default(0)
+  importedRows   Int      @default(0)
+  failedRows     Int      @default(0)
+  validationErrors Json?
+  createdAt      DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User?  @relation("UserImportCreatedBy", fields: [createdById], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model FaqEntry {
+  id        String   @id @default(uuid())
+  audience  String   @default("USER")
+  question  String
+  answer    String
+  topic     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([audience, isActive])
+}
+
+model FeedbackTicket {
+  id        String         @id @default(uuid())
+  tenantId  String
+  userId    String?
+  category  String
+  subject   String
+  message   String
+  status    FeedbackStatus @default(OPEN)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, status, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String?
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+}

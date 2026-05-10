@@ -1,0 +1,84 @@
+# CyberAw3h Implementation Log
+
+This log records major implementation decisions and build steps so the project can be defended clearly during review.
+
+## 2026-05-10 - Architecture Foundation
+
+- Confirmed CyberAw3h as a multi-tenant cybersecurity awareness SaaS, not a single-institution demo.
+- Confirmed users are provisioned by tenant institutions and authenticate through institutional credentials.
+- Separated system roles from institutional categories.
+- Added the route model for public, user, tenant admin, and platform-owner areas.
+- Added data model direction for CyberModStore, AI drafts, Cyber Chips, game sessions, FAQ, feedback, and settings.
+
+## 2026-05-11 - Database and Routing Foundation
+
+- Added Prisma models and enums for institutional categories, preferences, user imports, content extraction, AI drafts, game sessions, Cyber Chips ledger, FAQ, and feedback.
+- Created and applied the `20260510220536_cyberawe_foundation_models` migration.
+- Updated seed data so the UMP pilot admin is categorized as `MANAGEMENT`.
+- Updated login responses with `institutionCategory` and `defaultRoute`.
+- Added frontend route groups for `/`, `/login`, `/app`, `/admin`, and `/platform`.
+- Verified with Prisma generation, seed, typechecks, and full build.
+
+## 2026-05-11 - Phase 1 Page Build Scope
+
+Phase 1 focuses on the professional first user experience before deep admin workflows:
+
+- Public CyberAw3h entry point.
+- Institutional login.
+- Role-aware user shell.
+- User dashboard.
+- Assigned training.
+- CyberAw3h game launcher surface.
+- Simulations.
+- Profile.
+- FAQ and feedback.
+- Personal settings.
+
+Tenant admin and platform-owner areas remain protected and routed, but their full pages are planned for the next build phases.
+
+## 2026-05-11 - Phase 1 User Experience Build
+
+- Reworked the public entry point into a professional CyberAw3h overview focused on institutional authentication, adaptive awareness, CyberModStore, gamified learning, and analytics.
+- Kept `/login` as institutional sign-in rather than public self-registration.
+- Replaced `/app` placeholders with first-pass user pages:
+  - personal dashboard
+  - assigned training
+  - CyberAw3h game launcher
+  - simulations
+  - profile
+  - FAQ and feedback
+  - personal settings
+- Preserved role-aware separation so normal users stay in `/app`, tenant admins use `/admin`, and platform owners use `/platform`.
+- Verified backend and frontend typechecks.
+- Verified the full production build.
+- Started local backend and frontend dev servers for review.
+
+## 2026-05-11 - Frontend Structure Refactor
+
+- Split page content out of the original single `App.tsx` file.
+- Kept `App.tsx` focused on session state, route-area selection, protected route enforcement, and shared data loading.
+- Added separate route folders for public, user app, tenant admin, platform owner, and shared UI components.
+- Added `frontend-structure.md` to document ownership rules for future page work.
+- Verified frontend typecheck and full project build after the refactor.
+
+## 2026-05-11 - Brand and Workflow Alignment
+
+- Renamed the visible product brand from CyberAwe to CyberAw3h.
+- Kept internal package, workspace, database, and migration identifiers stable where changing them would create avoidable project churn.
+- Updated tenant branding defaults, seed data, demo login password, manifest, frontend copy, backend messages, and product documentation.
+- Added a Prisma migration for the CyberAw3h branding default.
+- Reseeded the UMP pilot tenant with CyberAw3h branding and credentials.
+- Documented the page-by-page development workflow.
+- Documented CyberModStore ownership: CyberAw3h platform admins manage the master store, while tenant admins extract and tailor tenant-owned copies.
+
+## 2026-05-11 - Platform CyberModStore Management
+
+- Added protected platform-owner API endpoints for master CyberModStore modules:
+  - `GET /api/content/platform/modules`
+  - `POST /api/content/platform/modules`
+- Added a content service with validation for title, topic, summary, type, difficulty, audience categories, risk tags, source name, source URL, and review status.
+- Built `/platform/content-store` as the first functional platform-owner page.
+- The page supports adding reviewed source modules and listing master store inventory.
+- Added source-aware UI for reviewed sources such as OWASP, CISA, NIST, Microsoft Security, Google Security, vendor threat reports, and institution policy.
+- Added a seeded platform-owner account for testing platform routes.
+- Verified backend/frontend typechecks and full build.

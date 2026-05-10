@@ -1,0 +1,11 @@
+{
+  "name": "CyberAw3h",
+  "short_name": "CyberAw3h",
+  "description": "Adaptive cybersecurity awareness platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7fbfc",
+  "theme_color": "#105c6e",
+  "icons": []
+}
+
