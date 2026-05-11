@@ -36,6 +36,42 @@ export async function getPlatformModules() {
   });
 }
 
+export async function getPublishedPlatformModulesForTenant(tenantId: string) {
+  const [modules, extractions] = await Promise.all([
+    prisma.contentModule.findMany({
+      where: {
+        isPlatform: true,
+        status: ContentStatus.PUBLISHED
+      },
+      orderBy: [{ topic: "asc" }, { title: "asc" }]
+    }),
+    prisma.contentExtraction.findMany({
+      where: { tenantId },
+      select: { sourceModuleId: true, tenantModuleId: true }
+    })
+  ]);
+
+  const extractedBySourceId = new Map(
+    extractions.map((extraction) => [extraction.sourceModuleId, extraction.tenantModuleId])
+  );
+
+  return modules.map((module) => ({
+    ...module,
+    isExtracted: extractedBySourceId.has(module.id),
+    tenantModuleId: extractedBySourceId.get(module.id) ?? null
+  }));
+}
+
+export async function getTenantModules(tenantId: string) {
+  return prisma.contentModule.findMany({
+    where: {
+      tenantId,
+      isPlatform: false
+    },
+    orderBy: { updatedAt: "desc" }
+  });
+}
+
 export async function createPlatformModule(input: CreatePlatformModuleInput, createdById?: string) {
   return prisma.contentModule.create({
     data: {
@@ -58,4 +94,72 @@ export async function createPlatformModule(input: CreatePlatformModuleInput, cre
       createdById
     }
   });
+}
+
+export async function extractPlatformModule({
+  tenantId,
+  sourceModuleId,
+  extractedById
+}: {
+  tenantId: string;
+  sourceModuleId: string;
+  extractedById?: string;
+}) {
+  const sourceModule = await prisma.contentModule.findFirst({
+    where: {
+      id: sourceModuleId,
+      isPlatform: true,
+      status: ContentStatus.PUBLISHED
+    }
+  });
+
+  if (!sourceModule) {
+    return { ok: false as const, reason: "Published CyberModStore module not found." };
+  }
+
+  const existingExtraction = await prisma.contentExtraction.findFirst({
+    where: {
+      tenantId,
+      sourceModuleId
+    },
+    include: { tenantModule: true }
+  });
+
+  if (existingExtraction) {
+    return { ok: true as const, module: existingExtraction.tenantModule, alreadyExtracted: true };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const tenantModule = await tx.contentModule.create({
+      data: {
+        tenantId,
+        sourceModuleId: sourceModule.id,
+        title: sourceModule.title,
+        topic: sourceModule.topic,
+        summary: sourceModule.summary,
+        contentType: sourceModule.contentType,
+        difficulty: sourceModule.difficulty,
+        estimatedMinutes: sourceModule.estimatedMinutes,
+        targetCategories: sourceModule.targetCategories,
+        riskTags: sourceModule.riskTags,
+        status: ContentStatus.DRAFT,
+        isPlatform: false,
+        createdById: extractedById
+      }
+    });
+
+    await tx.contentExtraction.create({
+      data: {
+        tenantId,
+        sourceModuleId: sourceModule.id,
+        tenantModuleId: tenantModule.id,
+        extractedById,
+        extractionNotes: "Extracted from master CyberModStore."
+      }
+    });
+
+    return tenantModule;
+  });
+
+  return { ok: true as const, module: result, alreadyExtracted: false };
 }

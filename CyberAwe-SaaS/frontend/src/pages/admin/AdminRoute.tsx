@@ -24,6 +24,7 @@ import {
 import { MetricCard } from "../shared/MetricCard";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
+import { CyberModStorePage } from "./CyberModStorePage";
 
 export function AdminRoute({
   path,
@@ -57,13 +58,7 @@ export function AdminRoute({
   }, [path, setView]);
 
   if (path === "/admin/cybermodstore") {
-    return (
-      <PlaceholderView
-        eyebrow="CyberModStore"
-        title="Browse, extract, tailor, and assign content"
-        description="This route is reserved for platform modules, tenant extraction, and AI-assisted tailoring drafts."
-      />
-    );
+    return <CyberModStorePage token={token} />;
   }
 
   if (path === "/admin/campaigns" || path === "/admin/settings") {

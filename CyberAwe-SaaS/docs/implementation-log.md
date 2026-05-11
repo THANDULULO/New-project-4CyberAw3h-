@@ -82,3 +82,12 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added source-aware UI for reviewed sources such as OWASP, CISA, NIST, Microsoft Security, Google Security, vendor threat reports, and institution policy.
 - Added a seeded platform-owner account for testing platform routes.
 - Verified backend/frontend typechecks and full build.
+
+## 2026-05-11 - Tenant CyberModStore Extraction
+
+- Added tenant-facing CyberModStore endpoints for browsing published master modules and extracting them into the tenant library.
+- Added tenant module listing through `GET /api/content/modules`.
+- Added extraction logic that creates tenant-owned draft copies while preserving the source module relationship.
+- Built `/admin/cybermodstore` for tenant admins to search, filter, and extract approved platform content.
+- Seeded published master modules from OWASP, CISA, and NIST reference areas for demo use.
+- Verified seed, backend/frontend typechecks, and full build.

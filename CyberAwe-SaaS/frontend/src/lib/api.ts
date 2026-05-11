@@ -81,6 +81,11 @@ export type PlatformContentModule = {
   updatedAt: string;
 };
 
+export type CyberModStoreModule = PlatformContentModule & {
+  isExtracted: boolean;
+  tenantModuleId: string | null;
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -181,4 +186,20 @@ export function createPlatformModule(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function getCyberModStoreModules(token: string) {
+  return request<{ modules: CyberModStoreModule[] }>("/content/cybermodstore/modules", token);
+}
+
+export function getTenantContentModules(token: string) {
+  return request<{ modules: PlatformContentModule[] }>("/content/modules", token);
+}
+
+export function extractCyberModStoreModule(token: string, moduleId: string) {
+  return request<{ module: PlatformContentModule; alreadyExtracted: boolean }>(
+    `/content/cybermodstore/modules/${moduleId}/extract`,
+    token,
+    { method: "POST" }
+  );
 }

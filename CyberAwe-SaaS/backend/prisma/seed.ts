@@ -1,5 +1,12 @@
 import bcrypt from "bcryptjs";
-import { InstitutionCategory, PrismaClient, Role, UserStatus } from "@prisma/client";
+import {
+  ContentStatus,
+  ContentType,
+  InstitutionCategory,
+  PrismaClient,
+  Role,
+  UserStatus
+} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -151,6 +158,81 @@ async function main() {
         purpose: "Measure initial cybersecurity awareness and generate adaptive risk signals."
       }
     });
+  }
+
+  const platformModules = [
+    {
+      title: "OWASP Top 10 Awareness Brief",
+      topic: "Web Application Security",
+      summary:
+        "Introduces common web application risks and safe reporting behavior for institutional users who interact with online systems.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 12,
+      targetCategories: [InstitutionCategory.IT_STAFF, InstitutionCategory.LECTURER],
+      riskTags: ["owasp", "web security", "source:OWASP", "sourceUrl:https://owasp.org/www-project-top-ten/"]
+    },
+    {
+      title: "CISA Phishing Resistance Essentials",
+      topic: "Phishing Awareness",
+      summary:
+        "Covers suspicious email patterns, link checking, attachment caution, and reporting behavior for high-volume institutional inboxes.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: ["phishing", "reporting", "source:CISA", "sourceUrl:https://www.cisa.gov/secure-our-world"]
+    },
+    {
+      title: "NIST Password and MFA Hygiene",
+      topic: "Password Security",
+      summary:
+        "Explains passphrases, password reuse risk, multi-factor authentication, and account recovery safety in plain institutional language.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF
+      ],
+      riskTags: ["passwords", "mfa", "identity", "source:NIST", "sourceUrl:https://www.nist.gov/cybersecurity"]
+    }
+  ];
+
+  for (const module of platformModules) {
+    const existing = await prisma.contentModule.findFirst({
+      where: {
+        isPlatform: true,
+        title: module.title
+      }
+    });
+
+    if (existing) {
+      await prisma.contentModule.update({
+        where: { id: existing.id },
+        data: {
+          ...module,
+          status: ContentStatus.PUBLISHED,
+          isPlatform: true
+        }
+      });
+    } else {
+      await prisma.contentModule.create({
+        data: {
+          ...module,
+          status: ContentStatus.PUBLISHED,
+          isPlatform: true,
+          createdById: platformOwner.id
+        }
+      });
+    }
   }
 
   console.log("Seeded CyberAw3h UMP pilot tenant.");
