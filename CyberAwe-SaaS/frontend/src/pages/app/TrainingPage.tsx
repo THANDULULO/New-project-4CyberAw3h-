@@ -1,14 +1,38 @@
-import { BookOpen } from "lucide-react";
-import { type LoginResponse } from "../../lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { BookOpen, CheckCircle2, Clock, GraduationCap } from "lucide-react";
+import {
+  type LoginResponse,
+  type TrainingAssignment,
+  completeTrainingAssignment,
+  getMyTrainingAssignments
+} from "../../lib/api";
 import { formatCategory } from "../routeUtils";
+import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
-export function TrainingPage({ session }: { session: LoginResponse }) {
-  const modules = [
-    ["Phishing Defence Essentials", "12 min", "Assigned", "Phishing Awareness"],
-    ["Password and MFA Hygiene", "9 min", "Recommended", "Password Security"],
-    ["Data Handling Basics", "15 min", "Queued", "Data Protection"]
-  ];
+export function TrainingPage({ session, token }: { session: LoginResponse; token: string }) {
+  const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
+  const [notice, setNotice] = useState("");
+
+  const completedCount = useMemo(
+    () => assignments.filter((assignment) => assignment.completedAt).length,
+    [assignments]
+  );
+
+  async function refresh() {
+    const response = await getMyTrainingAssignments(token);
+    setAssignments(response.assignments);
+  }
+
+  useEffect(() => {
+    refresh().catch((error: Error) => setNotice(error.message));
+  }, [token]);
+
+  async function complete(assignmentId: string) {
+    await completeTrainingAssignment(token, assignmentId);
+    await refresh();
+    setNotice("Training assignment marked complete.");
+  }
 
   return (
     <>
@@ -17,20 +41,66 @@ export function TrainingPage({ session }: { session: LoginResponse }) {
         title="Training matched to your role and risk"
         description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by the tenant admin.`}
       />
+
+      <section className="metric-grid">
+        <MetricCard label="Assigned" value={assignments.length.toString()} icon={GraduationCap} tone="cyan" />
+        <MetricCard label="Completed" value={completedCount.toString()} icon={CheckCircle2} tone="green" />
+        <MetricCard label="Pending" value={(assignments.length - completedCount).toString()} icon={Clock} tone="violet" />
+        <MetricCard label="Progress" value={`${assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0}%`} icon={BookOpen} tone="blue" />
+      </section>
+
+      {notice ? <div className="notice">{notice}</div> : null}
+
       <section className="module-grid">
-        {modules.map(([title, duration, status, topic]) => (
-          <article className="module-card" key={title}>
-            <BookOpen size={22} />
-            <span>{topic}</span>
-            <h2>{title}</h2>
-            <p>{duration} learning module with quiz checks and completion tracking.</p>
-            <div>
-              <strong>{status}</strong>
-              <button type="button">Open</button>
+        {assignments.length === 0 ? (
+          <article className="glass-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">No Assignments</span>
+                <h2>No training assigned yet</h2>
+              </div>
+              <BookOpen size={22} />
             </div>
+            <p className="panel-copy">
+              Assigned campaigns will appear here once a tenant admin assigns content to your role,
+              department, or institutional category.
+            </p>
           </article>
-        ))}
+        ) : (
+          assignments.map((assignment) => (
+            <TrainingCard assignment={assignment} key={assignment.id} onComplete={complete} />
+          ))
+        )}
       </section>
     </>
+  );
+}
+
+function TrainingCard({
+  assignment,
+  onComplete
+}: {
+  assignment: TrainingAssignment;
+  onComplete: (assignmentId: string) => void;
+}) {
+  const content = assignment.campaign.contentModule;
+  const isComplete = Boolean(assignment.completedAt);
+
+  return (
+    <article className="module-card">
+      {isComplete ? <CheckCircle2 size={22} /> : <BookOpen size={22} />}
+      <span>{content?.topic ?? "Campaign"}</span>
+      <h2>{content?.title ?? assignment.campaign.name}</h2>
+      <p>{content?.summary ?? assignment.campaign.description ?? "Assigned CyberAw3h training campaign."}</p>
+      <div>
+        <strong>{isComplete ? "Completed" : assignment.campaign.status}</strong>
+        <button disabled={isComplete} onClick={() => onComplete(assignment.id)} type="button">
+          {isComplete ? "Done" : "Mark Complete"}
+        </button>
+      </div>
+      <small>
+        Due: {assignment.campaign.dueDate ? new Date(assignment.campaign.dueDate).toLocaleDateString() : "No due date"}
+      </small>
+    </article>
   );
 }

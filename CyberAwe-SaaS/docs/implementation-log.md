@@ -108,3 +108,13 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Built `/admin/campaigns` with campaign creation, content selection, audience targeting, due date selection, and campaign history.
 - Added and applied the `20260512011258_campaign_assignment_workflow` migration.
 - Verified database seed, backend/frontend typechecks, and full build.
+
+## 2026-05-12 - Learner Training Completion Loop
+
+- Added learner training endpoints:
+  - `GET /api/training/me`
+  - `POST /api/training/assignments/:assignmentId/complete`
+- User training assignments now come from campaign assignments instead of static cards.
+- `/app/training` shows assigned campaigns, completion state, due date, content topic, and progress metrics.
+- Users can mark assigned training complete.
+- Verified backend/frontend typechecks and full build.

@@ -116,6 +116,20 @@ export type CampaignAssignment = {
   };
 };
 
+export type TrainingAssignment = {
+  id: string;
+  assignedAt: string;
+  completedAt: string | null;
+  campaign: {
+    id: string;
+    name: string;
+    description: string | null;
+    status: string;
+    dueDate: string | null;
+    contentModule: PlatformContentModule | null;
+  };
+};
+
 export type Campaign = {
   id: string;
   name: string;
@@ -312,4 +326,16 @@ export function createCampaign(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function getMyTrainingAssignments(token: string) {
+  return request<{ assignments: TrainingAssignment[] }>("/training/me", token);
+}
+
+export function completeTrainingAssignment(token: string, assignmentId: string) {
+  return request<{ assignment: TrainingAssignment }>(
+    `/training/assignments/${assignmentId}/complete`,
+    token,
+    { method: "POST" }
+  );
 }

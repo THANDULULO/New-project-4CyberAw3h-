@@ -55,10 +55,11 @@ The recommended page order is:
 4. Tenant admin CyberModStore browsing and extraction. Completed first functional pass on 2026-05-11.
 5. Tenant content tailoring and AI draft review. Completed first functional pass on 2026-05-12.
 6. Campaign assignment. Completed first functional pass on 2026-05-12.
-7. User training and quiz completion.
-8. Cyber Chips and game session logging.
-9. Phaser game integration.
-10. Risk scoring, adaptive recommendations, and AI quiz generation.
+7. User training completion. Completed first functional pass on 2026-05-12.
+8. Quiz flow.
+9. Cyber Chips and game session logging.
+10. Phaser game integration.
+11. Risk scoring, adaptive recommendations, and AI quiz generation.
 
 Engines, algorithms, and AI should be built after their page workflows exist, because the workflows reveal exactly what data the engines must produce and consume.
 
