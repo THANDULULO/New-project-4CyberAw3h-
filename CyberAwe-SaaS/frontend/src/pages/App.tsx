@@ -10,7 +10,8 @@ import {
   getBaseline,
   getDashboard,
   getPeople,
-  getRiskProfile
+  getRiskProfile,
+  refreshSession
 } from "../lib/api";
 import { AdminRoute, viewSubtitle, viewTitle } from "./admin/AdminRoute";
 import { UserRoute } from "./app/UserRoute";
@@ -92,8 +93,29 @@ export function App() {
   }
 
   useEffect(() => {
-    refreshWorkspace().catch((error: Error) => setNotice(error.message));
+    refreshWorkspace().catch(handleWorkspaceError);
   }, [token]);
+
+  async function handleWorkspaceError(error: Error) {
+    if (error.message.includes("expired") || error.message.includes("Invalid")) {
+      try {
+        const nextSession = await refreshSession();
+        setSession(nextSession);
+        localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+        setNotice("Session refreshed.");
+        await refreshWorkspace(nextSession.accessToken);
+        return;
+      } catch {
+        localStorage.removeItem("cyberaw3h-session");
+        setSession(null);
+        navigate("/login");
+        setNotice("Session expired. Please sign in again.");
+        return;
+      }
+    }
+
+    setNotice(error.message);
+  }
 
   function handleSession(nextSession: LoginResponse) {
     setSession(nextSession);
@@ -210,8 +232,8 @@ export function App() {
       <header className="workspace-header">
         <div>
           <span className="kicker">Tenant Admin Console</span>
-          <h1>{viewTitle(view)}</h1>
-          <p>{viewSubtitle(view)}</p>
+          <h1>{adminTitle(path, view)}</h1>
+          <p>{adminSubtitle(path, view)}</p>
         </div>
         <div className="user-chip">
           <ShieldCheck size={18} />
@@ -236,4 +258,20 @@ export function App() {
       />
     </RoleShell>
   );
+}
+
+function adminTitle(path: string, view: View) {
+  if (path === "/admin/campaigns") return "Campaigns";
+  if (path === "/admin/settings") return "Tenant Settings";
+  if (path === "/admin/reports") return "Reports";
+
+  return viewTitle(view);
+}
+
+function adminSubtitle(path: string, view: View) {
+  if (path === "/admin/campaigns") return "Create campaigns, assign training, and monitor completion.";
+  if (path === "/admin/settings") return "Manage tenant branding, Cyber Chip defaults, and workspace identity.";
+  if (path === "/admin/reports") return "Review audit-ready training, risk, and assessment evidence.";
+
+  return viewSubtitle(view);
 }

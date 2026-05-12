@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import {
+  CampaignStatus,
   ContentStatus,
   ContentType,
   InstitutionCategory,
@@ -125,9 +126,10 @@ async function main() {
   });
 
   const departmentNames = ["ICT", "Finance", "Human Resources", "Student Support"];
+  const departments = new Map<string, string>();
 
   for (const name of departmentNames) {
-    await prisma.department.upsert({
+    const department = await prisma.department.upsert({
       where: {
         tenantId_name: {
           tenantId: tenant.id,
@@ -140,6 +142,148 @@ async function main() {
         name
       }
     });
+
+    departments.set(name, department.id);
+  }
+
+  const demoUsers = [
+    {
+      email: "student1@ump.example.edu",
+      displayName: "Lerato Mokoena",
+      department: "Student Support",
+      institutionCategory: InstitutionCategory.STUDENT,
+      role: Role.LEARNER,
+      password: "CyberAw3hUser!2026",
+      risks: {
+        "Phishing Awareness": 68,
+        "Password Security": 44,
+        "Data Handling": 37,
+        "Incident Reporting": 52,
+        "Device Security": 28
+      }
+    },
+    {
+      email: "lecturer1@ump.example.edu",
+      displayName: "Dr. Naledi Khumalo",
+      department: "Human Resources",
+      institutionCategory: InstitutionCategory.LECTURER,
+      role: Role.LEARNER,
+      password: "CyberAw3hUser!2026",
+      risks: {
+        "Phishing Awareness": 31,
+        "Password Security": 26,
+        "Data Handling": 58,
+        "Incident Reporting": 35,
+        "Device Security": 22
+      }
+    },
+    {
+      email: "manager@ump.example.edu",
+      displayName: "Thabo Dlamini",
+      department: "Finance",
+      institutionCategory: InstitutionCategory.MANAGEMENT,
+      role: Role.DEPARTMENT_MANAGER,
+      password: "CyberAw3hManager!2026",
+      risks: {
+        "Phishing Awareness": 48,
+        "Password Security": 34,
+        "Data Handling": 64,
+        "Incident Reporting": 41,
+        "Device Security": 30
+      }
+    },
+    {
+      email: "it.support@ump.example.edu",
+      displayName: "Ayesha Patel",
+      department: "ICT",
+      institutionCategory: InstitutionCategory.IT_STAFF,
+      role: Role.CONTENT_AUTHOR,
+      password: "CyberAw3hAuthor!2026",
+      risks: {
+        "Phishing Awareness": 19,
+        "Password Security": 18,
+        "Data Handling": 24,
+        "Incident Reporting": 20,
+        "Device Security": 16
+      }
+    }
+  ];
+
+  const seededUsers = [admin, platformOwner];
+
+  for (const demoUser of demoUsers) {
+    const passwordHash = await bcrypt.hash(demoUser.password, 12);
+    const user = await prisma.user.upsert({
+      where: {
+        tenantId_email: {
+          tenantId: tenant.id,
+          email: demoUser.email
+        }
+      },
+      update: {
+        displayName: demoUser.displayName,
+        departmentId: departments.get(demoUser.department),
+        passwordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: demoUser.institutionCategory
+      },
+      create: {
+        tenantId: tenant.id,
+        email: demoUser.email,
+        displayName: demoUser.displayName,
+        departmentId: departments.get(demoUser.department),
+        passwordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: demoUser.institutionCategory
+      }
+    });
+
+    seededUsers.push(user);
+
+    await prisma.roleAssignment.upsert({
+      where: {
+        userId_role_tenantId: {
+          userId: user.id,
+          role: demoUser.role,
+          tenantId: tenant.id
+        }
+      },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        userId: user.id,
+        role: demoUser.role
+      }
+    });
+
+    for (const [topic, score] of Object.entries(demoUser.risks)) {
+      await prisma.riskScore.upsert({
+        where: {
+          tenantId_userId_topic: {
+            tenantId: tenant.id,
+            userId: user.id,
+            topic
+          }
+        },
+        update: {
+          score,
+          reason:
+            score >= 60
+              ? "Seeded demo risk indicates targeted intervention is required."
+              : "Seeded demo risk indicates routine awareness reinforcement."
+        },
+        create: {
+          tenantId: tenant.id,
+          userId: user.id,
+          topic,
+          score,
+          reason:
+            score >= 60
+              ? "Seeded demo risk indicates targeted intervention is required."
+              : "Seeded demo risk indicates routine awareness reinforcement."
+        }
+      });
+    }
   }
 
   await prisma.assessment.updateMany({
@@ -233,6 +377,52 @@ async function main() {
         }
       });
     }
+  }
+
+  const existingCampaign = await prisma.campaign.findFirst({
+    where: {
+      tenantId: tenant.id,
+      name: "May Awareness Sprint"
+    }
+  });
+
+  const campaign = existingCampaign
+    ? await prisma.campaign.update({
+        where: { id: existingCampaign.id },
+        data: {
+          status: CampaignStatus.ACTIVE,
+          startDate: new Date("2026-05-01T08:00:00.000Z"),
+          dueDate: new Date("2026-05-31T15:00:00.000Z")
+        }
+      })
+    : await prisma.campaign.create({
+        data: {
+          tenantId: tenant.id,
+          name: "May Awareness Sprint",
+          status: CampaignStatus.ACTIVE,
+          startDate: new Date("2026-05-01T08:00:00.000Z"),
+          dueDate: new Date("2026-05-31T15:00:00.000Z")
+        }
+      });
+
+  for (const [index, user] of seededUsers.entries()) {
+    await prisma.campaignAssignment.upsert({
+      where: {
+        campaignId_userId: {
+          campaignId: campaign.id,
+          userId: user.id
+        }
+      },
+      update: {
+        completedAt: index % 2 === 0 ? new Date("2026-05-10T10:30:00.000Z") : null
+      },
+      create: {
+        tenantId: tenant.id,
+        campaignId: campaign.id,
+        userId: user.id,
+        completedAt: index % 2 === 0 ? new Date("2026-05-10T10:30:00.000Z") : null
+      }
+    });
   }
 
   console.log("Seeded CyberAw3h UMP pilot tenant.");

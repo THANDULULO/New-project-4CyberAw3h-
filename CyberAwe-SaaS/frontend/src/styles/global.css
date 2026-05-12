@@ -488,6 +488,17 @@ textarea {
   margin-top: 8px;
 }
 
+.button-row {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.stacked-actions {
+  display: grid;
+}
+
 .module-card button {
   background: rgba(0, 207, 255, 0.1);
   border: 1px solid rgba(0, 207, 255, 0.24);
@@ -615,6 +626,49 @@ textarea {
   gap: 8px;
 }
 
+.assignment-picker {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.assignment-picker label {
+  align-items: center;
+  background: rgba(22, 27, 41, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  display: flex;
+  gap: 10px;
+  letter-spacing: 0;
+  padding: 10px;
+  text-transform: none;
+}
+
+.assignment-picker input {
+  accent-color: #00cfff;
+  min-height: auto;
+}
+
+.assignment-picker span {
+  color: #dee2f5;
+  display: grid;
+  font-size: 0.9rem;
+}
+
+.brand-preview {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+
+.brand-preview i {
+  border-radius: 8px;
+  display: block;
+  min-height: 120px;
+}
+
 .category-pills button {
   background: rgba(161, 228, 255, 0.08);
   border: 1px solid rgba(161, 228, 255, 0.18);
@@ -706,11 +760,27 @@ textarea {
 
 .user-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) 120px 140px 170px 80px;
+  grid-template-columns: minmax(160px, 1fr) 120px 140px 170px 80px 170px;
 }
 
 .user-row div {
   display: grid;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.row-actions button {
+  background: rgba(0, 207, 255, 0.1);
+  border: 1px solid rgba(0, 207, 255, 0.24);
+  border-radius: 8px;
+  color: #a1e4ff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  min-height: 32px;
+  padding: 0 10px;
 }
 
 .assessment-form label {
@@ -783,6 +853,20 @@ textarea {
 .content-module-meta strong {
   color: #a1e4ff;
   font-size: 0.85rem;
+}
+
+.campaign-progress {
+  background: #161b29;
+  border-radius: 999px;
+  height: 10px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.campaign-progress i {
+  background: linear-gradient(90deg, #00ff9c, #00cfff);
+  display: block;
+  height: 100%;
 }
 
 .toolbar-row {
@@ -1010,6 +1094,15 @@ body[data-theme="light"] .category-pills button.is-selected {
   color: #1e3a8a;
 }
 
+body[data-theme="light"] .assignment-picker label {
+  background: #f8fafc;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .assignment-picker span {
+  color: #111827;
+}
+
 body[data-theme="light"] .content-module-row {
   background: #f8fafc;
   border-color: #e5e7eb;
@@ -1022,6 +1115,10 @@ body[data-theme="light"] .content-module-row p {
 
 body[data-theme="light"] .content-module-meta strong {
   color: #1e3a8a;
+}
+
+body[data-theme="light"] .campaign-progress {
+  background: #e5e7eb;
 }
 
 body[data-theme="light"] .toolbar-row label {
