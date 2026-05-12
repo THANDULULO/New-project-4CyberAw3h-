@@ -103,6 +103,33 @@ export type AiDraft = {
   } | null;
 };
 
+export type CampaignAssignment = {
+  id: string;
+  assignedAt: string;
+  completedAt: string | null;
+  user: {
+    id: string;
+    displayName: string;
+    email: string;
+    institutionCategory: string;
+    department: Department | null;
+  };
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  startDate: string | null;
+  dueDate: string | null;
+  audienceDepartmentId: string | null;
+  audienceRole: string | null;
+  audienceCategory: string | null;
+  contentModule: PlatformContentModule | null;
+  assignments: CampaignAssignment[];
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -254,6 +281,34 @@ export function createAiTailoringDraft(
   }
 ) {
   return request<{ draft: AiDraft }>(`/content/modules/${moduleId}/ai-tailoring-drafts`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getCampaignWorkspace(token: string) {
+  return request<{
+    campaigns: Campaign[];
+    contentModules: PlatformContentModule[];
+    departments: Department[];
+  }>("/campaigns", token);
+}
+
+export function createCampaign(
+  token: string,
+  payload: {
+    name: string;
+    description: string;
+    contentModuleId: string;
+    status: string;
+    startDate?: string;
+    dueDate?: string;
+    audienceDepartmentId?: string;
+    audienceRole?: string;
+    audienceCategory?: string;
+  }
+) {
+  return request<{ campaign: Campaign; assignedUsers: number }>("/campaigns", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });

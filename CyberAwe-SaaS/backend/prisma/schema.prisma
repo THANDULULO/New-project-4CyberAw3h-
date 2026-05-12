@@ -231,6 +231,7 @@ model ContentModule {
   sourceExtractions ContentExtraction[] @relation("ExtractionSource")
   tenantExtractions ContentExtraction[] @relation("ExtractionCopy")
   aiDrafts AiDraft[]
+  campaigns Campaign[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
@@ -319,17 +320,24 @@ model RiskScore {
 model Campaign {
   id          String         @id @default(uuid())
   tenantId    String
+  contentModuleId String?
   name        String
+  description String?
   status      CampaignStatus @default(DRAFT)
   startDate   DateTime?
   dueDate     DateTime?
+  audienceDepartmentId String?
+  audienceRole Role?
+  audienceCategory InstitutionCategory?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  contentModule ContentModule? @relation(fields: [contentModuleId], references: [id])
   assignments CampaignAssignment[]
 
   @@index([tenantId, status, startDate])
+  @@index([tenantId, contentModuleId])
 }
 
 model CampaignAssignment {

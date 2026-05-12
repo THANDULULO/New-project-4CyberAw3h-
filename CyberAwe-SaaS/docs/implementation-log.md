@@ -99,3 +99,12 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Extended `/admin/cybermodstore` with a tenant tailoring panel for editing extracted drafts.
 - Added AI draft request UI and review list for tenant admins/content authors.
 - Verified backend/frontend typechecks and full build.
+
+## 2026-05-12 - Campaign Assignment Workflow
+
+- Extended the campaign data model so campaigns can reference tenant-owned content and store audience filters.
+- Added campaign creation and workspace endpoints for tenant admins, department managers, platform owners, and content authors.
+- Campaign creation materializes user assignments based on department, CyberAw3h role, and institutional category filters.
+- Built `/admin/campaigns` with campaign creation, content selection, audience targeting, due date selection, and campaign history.
+- Added and applied the `20260512011258_campaign_assignment_workflow` migration.
+- Verified database seed, backend/frontend typechecks, and full build.

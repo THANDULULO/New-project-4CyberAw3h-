@@ -24,6 +24,7 @@ import {
 import { MetricCard } from "../shared/MetricCard";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
+import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
 
 export function AdminRoute({
@@ -61,11 +62,15 @@ export function AdminRoute({
     return <CyberModStorePage token={token} />;
   }
 
-  if (path === "/admin/campaigns" || path === "/admin/settings") {
+  if (path === "/admin/campaigns") {
+    return <CampaignsPage token={token} />;
+  }
+
+  if (path === "/admin/settings") {
     return (
       <PlaceholderView
         eyebrow="Tenant Admin"
-        title={path === "/admin/campaigns" ? "Campaign workspace" : "Tenant settings"}
+        title="Tenant settings"
         description="This route is protected for tenant admins and will be built after the foundation is confirmed."
       />
     );
