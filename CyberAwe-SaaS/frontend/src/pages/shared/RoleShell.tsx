@@ -8,12 +8,10 @@ import {
   HelpCircle,
   Home,
   LogOut,
-  Moon,
   Settings,
   ShieldCheck,
   Siren,
   Store,
-  Sun,
   UsersRound
 } from "lucide-react";
 import { type LoginResponse } from "../../lib/api";
@@ -24,11 +22,9 @@ export function RoleShell({
   area,
   path,
   session,
-  theme,
   children,
   onNavigate,
-  onLogout,
-  onToggleTheme
+  onLogout
 }: {
   area: ProtectedRouteArea;
   path: string;
@@ -71,15 +67,6 @@ export function RoleShell({
         </nav>
 
         <div className="rail-footer">
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={onToggleTheme}
-            title="Switch light or dark theme"
-          >
-            {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
-            {theme === "light" ? "Dark mode" : "Light mode"}
-          </button>
           <small>Signed in as</small>
           <strong>{session.user.displayName}</strong>
           <small>{formatCategory(session.user.institutionCategory)}</small>
@@ -97,9 +84,9 @@ export function RoleShell({
 function getNavItems(area: ProtectedRouteArea): NavItem[] {
   if (area === "platform") {
     return [
-      { path: "/platform/tenants", label: "Tenants", icon: Building2 },
-      { path: "/platform/content-store", label: "Content Store", icon: Store },
-      { path: "/platform/audit", label: "Platform Audit", icon: FileText }
+      { path: "/platform/tenants", label: "Institutions", icon: Building2 },
+      { path: "/platform/content-store", label: "Master Store", icon: Store },
+      { path: "/platform/audit", label: "System Audit", icon: FileText }
     ];
   }
 
@@ -108,7 +95,7 @@ function getNavItems(area: ProtectedRouteArea): NavItem[] {
       { path: "/admin/analytics", label: "Analytics", icon: BarChart3 },
       { path: "/admin/users", label: "Users", icon: UsersRound },
       { path: "/admin/departments", label: "Departments", icon: Building2 },
-      { path: "/admin/cybermodstore", label: "CyberModStore", icon: Store },
+      { path: "/admin/cybermodstore", label: "Content Library", icon: Store },
       { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap },
       { path: "/admin/reports", label: "Reports", icon: FileText },
       { path: "/admin/settings", label: "Settings", icon: Settings }

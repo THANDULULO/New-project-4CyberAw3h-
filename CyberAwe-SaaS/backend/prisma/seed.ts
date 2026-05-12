@@ -124,6 +124,46 @@ async function main() {
     }
   });
 
+  const learnerPasswordHash = await bcrypt.hash("CyberAw3hStudent!2026", 12);
+
+  const learner = await prisma.user.upsert({
+    where: {
+      tenantId_email: {
+        tenantId: tenant.id,
+        email: "student@ump.example.edu"
+      }
+    },
+    update: {
+      passwordHash: learnerPasswordHash,
+      status: UserStatus.ACTIVE,
+      institutionCategory: InstitutionCategory.STUDENT
+    },
+    create: {
+      tenantId: tenant.id,
+      email: "student@ump.example.edu",
+      displayName: "UMP Student Demo",
+      passwordHash: learnerPasswordHash,
+      status: UserStatus.ACTIVE,
+      institutionCategory: InstitutionCategory.STUDENT
+    }
+  });
+
+  await prisma.roleAssignment.upsert({
+    where: {
+      userId_role_tenantId: {
+        userId: learner.id,
+        role: Role.LEARNER,
+        tenantId: tenant.id
+      }
+    },
+    update: {},
+    create: {
+      tenantId: tenant.id,
+      userId: learner.id,
+      role: Role.LEARNER
+    }
+  });
+
   const departmentNames = ["ICT", "Finance", "Human Resources", "Student Support"];
 
   for (const name of departmentNames) {
@@ -337,6 +377,7 @@ async function main() {
 
   console.log("Seeded CyberAw3h UMP pilot tenant.");
   console.log("Login: admin@ump.example.edu / CyberAw3hAdmin!2026 / tenant slug: ump");
+  console.log("Learner: student@ump.example.edu / CyberAw3hStudent!2026 / tenant slug: ump");
   console.log("Platform owner: owner@cyberaw3h.example / CyberAw3hOwner!2026 / tenant slug: ump");
 }
 

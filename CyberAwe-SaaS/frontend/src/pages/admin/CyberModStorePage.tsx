@@ -81,9 +81,9 @@ export function CyberModStorePage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Tenant CyberModStore"
+        eyebrow="Institution Content Library"
         title="Browse and extract approved content"
-        description="Tenant admins can copy reviewed platform modules into their own tenant library before tailoring and assigning them."
+        description="Institution admins can copy reviewed CyberAw3h modules into their own library before tailoring and assigning them."
       />
 
       <section className="metric-grid">
@@ -99,7 +99,7 @@ export function CyberModStorePage({ token }: { token: string }) {
         </article>
         <article className="metric-card violet">
           <Library size={24} />
-          <span>Tenant library</span>
+          <span>Institution library</span>
           <strong>{tenantModules.length}</strong>
         </article>
         <article className="metric-card blue">
@@ -151,14 +151,14 @@ export function CyberModStorePage({ token }: { token: string }) {
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Tenant Library</span>
+              <span className="kicker">Institution Library</span>
               <h2>Extracted drafts</h2>
             </div>
             <Library size={22} />
           </div>
           <div className="risk-list">
             {tenantModules.length === 0 ? (
-              <p className="panel-copy">Extracted modules will appear here as tenant-owned drafts.</p>
+              <p className="panel-copy">Extracted modules will appear here as institution-owned drafts.</p>
             ) : (
               tenantModules.slice(0, 6).map((module) => (
                 <div className="risk-item" key={module.id}>
@@ -267,14 +267,14 @@ function TenantTailoringPanel({
       estimatedMinutes: Number(form.estimatedMinutes)
     });
 
-    onSaved("Tenant module tailored and saved.");
+    onSaved("Institution module tailored and saved.");
   }
 
   return (
     <article className="glass-panel wide-panel">
       <div className="panel-heading">
         <div>
-          <span className="kicker">Tenant Tailoring</span>
+          <span className="kicker">Institution Tailoring</span>
           <h2>Edit extracted draft</h2>
         </div>
         <Pencil size={22} />
@@ -329,7 +329,7 @@ function TenantTailoringPanel({
             onChange={(event) => setForm({ ...form, riskTags: event.target.value })}
           />
           <button className="gradient-button" type="submit">
-            Save Tenant Module
+            Save Institution Module
           </button>
         </form>
       )}

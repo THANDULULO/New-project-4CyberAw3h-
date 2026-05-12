@@ -40,7 +40,7 @@ export function TrainingPage({
       <PageHeader
         eyebrow="Assigned Training"
         title="Training matched to your role and risk"
-        description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by the tenant admin.`}
+        description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by the institution admin.`}
       />
 
       <section className="metric-grid">
@@ -63,7 +63,7 @@ export function TrainingPage({
               <BookOpen size={22} />
             </div>
             <p className="panel-copy">
-              Assigned campaigns will appear here once a tenant admin assigns content to your role,
+              Assigned campaigns will appear here once an institution admin assigns content to your role,
               department, or institutional category.
             </p>
           </article>

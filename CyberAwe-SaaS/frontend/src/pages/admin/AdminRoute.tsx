@@ -69,9 +69,9 @@ export function AdminRoute({
   if (path === "/admin/settings") {
     return (
       <PlaceholderView
-        eyebrow="Tenant Admin"
-        title="Tenant settings"
-        description="This route is protected for tenant admins and will be built after the foundation is confirmed."
+        eyebrow="Institution Admin"
+        title="Institution settings"
+        description="This route is protected for institution administrators and will be built after the foundation is confirmed."
       />
     );
   }
@@ -111,7 +111,7 @@ export function viewTitle(view: View) {
 export function viewSubtitle(view: View) {
   if (view === "people") return "Provision users, assign departments, and control tenant roles.";
   if (view === "assessment") return "Capture awareness signals and generate adaptive topic weaknesses.";
-  return "Tenant-wide awareness posture, compliance metrics, and cyber risk indicators.";
+  return "Institution-wide awareness posture, compliance metrics, and cyber risk indicators.";
 }
 
 function DashboardView({
@@ -305,7 +305,7 @@ function PeopleView({
             <option value="DEPARTMENT_MANAGER">Department Manager</option>
             <option value="CONTENT_AUTHOR">Content Author</option>
             <option value="AUDITOR">Auditor</option>
-            <option value="TENANT_ADMIN">Tenant Admin</option>
+            <option value="TENANT_ADMIN">Institution Admin</option>
           </select>
           <input
             placeholder="Temporary password"

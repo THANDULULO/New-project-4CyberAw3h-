@@ -279,6 +279,385 @@ textarea {
   color: #00cfff;
 }
 
+.marketing-page {
+  background:
+    radial-gradient(circle at 8% 18%, rgba(191, 219, 254, 0.72), transparent 23rem),
+    radial-gradient(circle at 92% 8%, rgba(221, 214, 254, 0.7), transparent 28rem),
+    linear-gradient(135deg, #f8fafc, #eff6ff);
+  color: #111827;
+  min-height: 100vh;
+  padding: 98px clamp(18px, 5vw, 72px) 72px;
+}
+
+.marketing-header {
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  left: 0;
+  position: fixed;
+  right: 0;
+  top: 0;
+  z-index: 20;
+}
+
+.marketing-header-inner {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  margin: 0 auto;
+  max-width: 1220px;
+  min-height: 76px;
+  padding: 0 24px;
+}
+
+.marketing-brand {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #1e3a8a;
+  display: inline-flex;
+  font-size: 1.18rem;
+  font-weight: 950;
+  gap: 10px;
+  padding: 0;
+  text-transform: uppercase;
+}
+
+.marketing-nav {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.marketing-nav a {
+  border-radius: 8px;
+  color: #6b7280;
+  font-weight: 800;
+  padding: 10px 12px;
+  text-decoration: none;
+}
+
+.marketing-nav a:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.marketing-signin,
+.hero-secondary-button {
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  color: #2563eb;
+  font-weight: 900;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.marketing-signin:hover,
+.hero-secondary-button:hover {
+  background: #eff6ff;
+}
+
+.marketing-hero {
+  display: grid;
+  gap: 36px;
+  grid-template-columns: minmax(0, 0.92fr) minmax(360px, 1.08fr);
+  margin: 0 auto;
+  max-width: 1220px;
+  padding: 42px 0 64px;
+}
+
+.hero-copy {
+  align-self: center;
+}
+
+.hero-pill {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid #dbeafe;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 950;
+  gap: 10px;
+  letter-spacing: 0.16em;
+  padding: 10px 14px;
+  text-transform: uppercase;
+}
+
+.hero-pill span {
+  background: #2563eb;
+  border-radius: 999px;
+  height: 9px;
+  width: 9px;
+}
+
+.marketing-hero h1 {
+  color: #111827;
+  font-size: clamp(2.8rem, 6vw, 5.8rem);
+  line-height: 0.96;
+  margin: 22px 0;
+  max-width: 760px;
+}
+
+.marketing-hero h1 strong {
+  color: #2563eb;
+}
+
+.marketing-hero p,
+.section-heading p,
+.showcase-card p,
+.access-intro p,
+.access-card p,
+.portal-card small {
+  color: #6b7280;
+}
+
+.marketing-hero p {
+  font-size: 1.05rem;
+  line-height: 1.75;
+  max-width: 660px;
+}
+
+.hero-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.hero-visual {
+  background: #0f172a;
+  border: 8px solid #ffffff;
+  border-radius: 28px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.14);
+  min-height: 470px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hero-visual-bg {
+  background:
+    linear-gradient(120deg, rgba(15, 23, 42, 0.92), rgba(30, 58, 138, 0.7)),
+    radial-gradient(circle at 82% 18%, rgba(96, 165, 250, 0.55), transparent 16rem),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 42px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 42px);
+  inset: 0;
+  position: absolute;
+}
+
+.hero-visual-content {
+  color: #ffffff;
+  max-width: 570px;
+  padding: 48px;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-visual-badge {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  color: #bfdbfe;
+  display: inline-flex;
+  font-size: 0.76rem;
+  font-weight: 900;
+  gap: 8px;
+  padding: 8px 12px;
+  text-transform: uppercase;
+}
+
+.hero-visual h2 {
+  font-size: clamp(2.2rem, 4vw, 4.1rem);
+  line-height: 1;
+  margin: 24px 0 18px;
+}
+
+.hero-visual p {
+  color: rgba(219, 234, 254, 0.92);
+  line-height: 1.8;
+}
+
+.hero-orbit-card {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #dbeafe;
+  border-radius: 18px;
+  bottom: 28px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  color: #1e3a8a;
+  display: flex;
+  gap: 14px;
+  left: 28px;
+  max-width: 330px;
+  padding: 18px;
+  position: absolute;
+  z-index: 2;
+}
+
+.hero-orbit-card div {
+  display: grid;
+  gap: 2px;
+}
+
+.hero-orbit-card span {
+  color: #6b7280;
+  font-size: 0.82rem;
+}
+
+.marketing-modules {
+  margin: 0 auto;
+  max-width: 1220px;
+}
+
+.section-heading {
+  margin-bottom: 28px;
+  max-width: 760px;
+}
+
+.section-heading h2 {
+  color: #111827;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 1;
+  margin: 12px 0;
+}
+
+.module-showcase {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.showcase-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #2563eb;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  color: #111827;
+  display: grid;
+  gap: 12px;
+  grid-column: span 4;
+  min-height: 210px;
+  padding: 28px;
+}
+
+.showcase-card svg {
+  color: #2563eb;
+}
+
+.showcase-card h3 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.large-card {
+  grid-row: span 2;
+  min-height: 438px;
+}
+
+.wide-card {
+  background: linear-gradient(120deg, #ffffff, #eff6ff);
+  grid-column: span 8;
+}
+
+.access-page {
+  background:
+    radial-gradient(circle at top left, rgba(37, 99, 235, 0.14), transparent 30rem),
+    radial-gradient(circle at bottom right, rgba(124, 58, 237, 0.12), transparent 28rem),
+    #0e1320;
+  min-height: 100vh;
+  padding: 40px clamp(18px, 5vw, 72px);
+}
+
+.access-shell {
+  display: grid;
+  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+  margin: 0 auto;
+  max-width: 1120px;
+  min-height: calc(100vh - 80px);
+}
+
+.access-intro {
+  align-self: center;
+}
+
+.access-intro h1 {
+  color: #ffffff;
+  font-size: clamp(2.4rem, 5vw, 4.8rem);
+  line-height: 1;
+  margin: 22px 0;
+}
+
+.portal-card-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+  max-width: 660px;
+}
+
+.portal-card,
+.access-card {
+  background: rgba(48, 52, 67, 0.54);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  backdrop-filter: blur(20px);
+}
+
+.portal-card {
+  align-items: flex-start;
+  color: #dee2f5;
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  text-align: left;
+}
+
+.portal-card svg {
+  color: #a1e4ff;
+  margin-top: 2px;
+}
+
+.portal-card span {
+  display: grid;
+  gap: 4px;
+}
+
+.portal-card.is-active {
+  background: rgba(0, 207, 255, 0.12);
+  border-color: rgba(0, 207, 255, 0.42);
+}
+
+.access-card {
+  align-self: center;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
+  display: grid;
+  gap: 16px;
+  padding: 30px;
+}
+
+.access-card h2 {
+  color: #ffffff;
+  font-size: 2rem;
+  line-height: 1;
+  margin: 0;
+}
+
+.access-intro p,
+.access-card p,
+.portal-card small {
+  color: #b0b8d3;
+}
+
+.settings-featured {
+  margin-bottom: 18px;
+}
+
 .public-snapshot span,
 .module-card span,
 .setting-item span,
@@ -1400,8 +1779,25 @@ body[data-theme="light"] .metric-card.violet svg {
   .module-grid,
   .settings-grid,
   .game-shell,
-  .public-hero {
+  .public-hero,
+  .marketing-hero,
+  .access-shell {
     grid-template-columns: 1fr;
+  }
+
+  .marketing-nav {
+    display: none;
+  }
+
+  .module-showcase {
+    grid-template-columns: 1fr;
+  }
+
+  .showcase-card,
+  .wide-card,
+  .large-card {
+    grid-column: auto;
+    min-height: 0;
   }
 }
 
@@ -1422,9 +1818,34 @@ body[data-theme="light"] .metric-card.violet svg {
   }
 
   .public-nav,
-  .public-actions {
+  .public-actions,
+  .marketing-header-inner,
+  .hero-actions-row {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .marketing-page {
+    padding-top: 160px;
+  }
+
+  .marketing-header-inner {
+    padding: 14px 18px;
+  }
+
+  .marketing-signin,
+  .hero-actions-row button,
+  .access-card button {
+    width: 100%;
+  }
+
+  .hero-visual {
+    border-width: 4px;
+    min-height: 420px;
+  }
+
+  .hero-visual-content {
+    padding: 30px;
   }
 
   .content-module-row {

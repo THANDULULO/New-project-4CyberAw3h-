@@ -176,7 +176,13 @@ export function App() {
         onLogout={logout}
         onToggleTheme={() => setTheme(toggleTheme)}
       >
-        <UserRoute path={path} session={session} onNavigate={navigate} />
+        <UserRoute
+          path={path}
+          session={session}
+          onNavigate={navigate}
+          theme={theme}
+          onToggleTheme={() => setTheme(toggleTheme)}
+        />
       </RoleShell>
     );
   }
@@ -209,7 +215,7 @@ export function App() {
     >
       <header className="workspace-header">
         <div>
-          <span className="kicker">Tenant Admin Console</span>
+          <span className="kicker">Institution Admin Console</span>
           <h1>{viewTitle(view)}</h1>
           <p>{viewSubtitle(view)}</p>
         </div>

@@ -1,4 +1,5 @@
 import { type LoginResponse } from "../../lib/api";
+import { type Theme } from "../types";
 import { FaqFeedbackPage } from "./FaqFeedbackPage";
 import { GameLandingPage } from "./GameLandingPage";
 import { ProfilePage } from "./ProfilePage";
@@ -11,13 +12,19 @@ import { UserSettingsPage } from "./UserSettingsPage";
 export function UserRoute({
   path,
   session,
-  onNavigate
+  onNavigate,
+  theme,
+  onToggleTheme
 }: {
   path: string;
   session: LoginResponse;
   onNavigate: (path: string) => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }) {
-  if (path === "/app/settings") return <UserSettingsPage session={session} />;
+  if (path === "/app/settings") {
+    return <UserSettingsPage session={session} theme={theme} onToggleTheme={onToggleTheme} />;
+  }
   if (path === "/app/faq-feedback") return <FaqFeedbackPage />;
   if (path.startsWith("/app/training/") && path.endsWith("/quiz")) {
     const assignmentId = path.split("/")[3];

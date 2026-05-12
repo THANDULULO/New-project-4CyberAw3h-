@@ -155,3 +155,17 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Gameplay results are submitted to `POST /api/game/session/complete`, so chips, XP, score, stars, and risk metadata remain server-owned.
 - Phaser is lazy-loaded into a separate frontend chunk so the normal CyberAw3h dashboard/admin pages do not load the game engine upfront.
 - This is not the final full game yet. It is the first playable vertical slice for Password Fortress-style match-3 gameplay.
+
+## 2026-05-12 - Public Entry and Access Flow Cleanup
+
+- Reworked the public landing page toward the original demo direction: polished top navigation, brighter CyberAw3h product feel, hero visual, module showcase, and clearer call-to-action buttons.
+- Replaced vague "institutional sign in" behavior with a clear access selector:
+  - User Access
+  - Institution Admin
+  - CyberAw3h Admin
+- Added a seeded learner account for testing the normal user side:
+  - `student@ump.example.edu`
+  - `CyberAw3hStudent!2026`
+- Changed visible wording from raw "tenant admin" language to more professional institution-facing labels where users see it.
+- Moved the light/dark appearance control into user settings instead of exposing it on the public landing/login/sidebar.
+- Verified seed, backend/frontend typechecks, and full build.
