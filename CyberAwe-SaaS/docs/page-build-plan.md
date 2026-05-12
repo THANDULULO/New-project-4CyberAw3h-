@@ -57,7 +57,7 @@ The recommended page order is:
 6. Campaign assignment. Completed first functional pass on 2026-05-12.
 7. User training completion. Completed first functional pass on 2026-05-12.
 8. Quiz flow. Completed first functional pass on 2026-05-12.
-9. Cyber Chips and game session logging.
+9. Cyber Chips and game session logging. Completed first functional pass on 2026-05-12.
 10. Phaser game integration.
 11. Risk scoring, adaptive recommendations, and AI quiz generation.
 
@@ -87,8 +87,8 @@ For current/trending cyber topics, CyberAw3h should store source metadata and re
 ## Phase 3 - Game and Intelligence
 
 - Phaser 3 game integration.
-- Cyber Chips regeneration and ledger endpoints.
-- Game session logging.
+- Cyber Chips regeneration and ledger endpoints. Completed first functional pass on 2026-05-12.
+- Game session logging. Completed first functional pass on 2026-05-12.
 - Risk scoring from game behavior.
 - Adaptive quiz generation workflow.
 

@@ -26,7 +26,7 @@ export function UserRoute({
   if (path === "/app/training") {
     return <TrainingPage session={session} token={session.accessToken} onNavigate={onNavigate} />;
   }
-  if (path === "/app/game") return <GameLandingPage />;
+  if (path === "/app/game") return <GameLandingPage token={session.accessToken} />;
   if (path === "/app/simulations") return <SimulationsPage />;
   if (path === "/app/profile") return <ProfilePage session={session} />;
 

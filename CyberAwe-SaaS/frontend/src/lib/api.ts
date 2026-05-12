@@ -172,6 +172,55 @@ export type QuizResult = {
   }[];
 };
 
+export type GameChipState = {
+  chips: number;
+  maxChips: number;
+  regenIntervalMinutes: number;
+  nextRegenerationAt: string | null;
+};
+
+export type GameStage = {
+  id: string;
+  title: string;
+  world: string;
+  topic: string;
+  levelNumber: number;
+  difficulty: string;
+  objectives: unknown;
+  maxMoves: number | null;
+  chipCostOnFail: number;
+  xpReward: number;
+  isPlatform: boolean;
+  best: {
+    stars: number;
+    score: number;
+  };
+  unlocked: boolean;
+};
+
+export type GameProfile = {
+  xp: number;
+  chips: number;
+  maxChips: number;
+  regenIntervalMinutes: number;
+  nextRegenerationAt: string | null;
+  stars: Record<string, number>;
+  completedSessions: number;
+  recentSessions: unknown[];
+};
+
+export type GameSession = {
+  id: string;
+  stageId: string | null;
+  topic: string;
+  outcome: string;
+  score: number;
+  stars: number;
+  xpEarned: number;
+  chipsConsumed: number;
+  completedAt: string | null;
+};
+
 export type Campaign = {
   id: string;
   name: string;
@@ -402,6 +451,47 @@ export function submitAssignmentQuiz(
     {
       method: "POST",
       body: JSON.stringify({ answers })
+    }
+  );
+}
+
+export function getGameProfile(token: string) {
+  return request<{ profile: GameProfile }>("/game/profile", token);
+}
+
+export function getGameStages(token: string) {
+  return request<{ stages: GameStage[] }>("/game/stages", token);
+}
+
+export function startGameSession(token: string, stageId: string) {
+  return request<{ session: GameSession; stage: GameStage; chipState: GameChipState; seed: string }>(
+    "/game/session/start",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ stageId })
+    }
+  );
+}
+
+export function completeGameSession(
+  token: string,
+  payload: {
+    sessionId: string;
+    outcome: "PASSED" | "FAILED" | "ABANDONED";
+    clientScore: number;
+    movesUsed: number;
+    timeTaken: number;
+    boostersUsed?: string[];
+    mistakes?: Record<string, unknown>[];
+  }
+) {
+  return request<{ session: GameSession; chipState: GameChipState; alreadyCompleted: boolean }>(
+    "/game/session/complete",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
     }
   );
 }

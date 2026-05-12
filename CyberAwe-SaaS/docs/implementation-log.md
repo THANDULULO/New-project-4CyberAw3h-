@@ -130,3 +130,18 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Passing a quiz automatically completes the training assignment.
 - `/app/training/:assignmentId/quiz` now gives users a scenario-based quiz experience with feedback after submission.
 - This is adaptive-ready: attempts store the evidence the later risk scoring and adaptive recommendation engine will consume.
+
+## 2026-05-12 - Cyber Chips and Game Session Foundation
+
+- Added protected game endpoints:
+  - `GET /api/game/profile`
+  - `GET /api/game/chips`
+  - `GET /api/game/stages`
+  - `POST /api/game/session/start`
+  - `POST /api/game/session/complete`
+- Implemented lazy Cyber Chip regeneration using tenant `maxCyberChips` and `cyberChipRegenMinutes`.
+- Starting a game session reserves/spends a Cyber Chip and writes an append-only ledger event.
+- Completing a session stores outcome, score, stars, XP earned, mistakes, boosters, and risk signal metadata.
+- Seeded initial platform stages for Password Fortress, Phishing Bay, Malware Mines, and Data Breach Zone.
+- Replaced the static `/app/game` placeholder with a backend-connected stage catalog, chip HUD, session control, and simulated pass/fail completion buttons.
+- This is the game backend vertical slice. Phaser gameplay will plug into these APIs next instead of owning chips, XP, or scoring locally.

@@ -235,6 +235,106 @@ async function main() {
     }
   }
 
+  const gameStages = [
+    {
+      id: "password-fortress-001",
+      title: "First Line of Defense",
+      world: "Password Fortress",
+      topic: "Password Security",
+      levelNumber: 1,
+      difficulty: "FOUNDATIONAL",
+      maxMoves: 22,
+      chipCostOnFail: 1,
+      xpReward: 80,
+      objectives: [
+        { type: "COLLECT_TILE", tile: "LOCK", count: 10 },
+        { type: "COLLECT_TILE", tile: "MFA", count: 8 }
+      ]
+    },
+    {
+      id: "password-fortress-002",
+      title: "Multi-Factor Mastery",
+      world: "Password Fortress",
+      topic: "MFA",
+      levelNumber: 2,
+      difficulty: "EASY",
+      maxMoves: 20,
+      chipCostOnFail: 1,
+      xpReward: 110,
+      objectives: [
+        { type: "COLLECT_TILE", tile: "MFA", count: 14 },
+        { type: "COLLECT_TILE", tile: "KEY", count: 8 }
+      ]
+    },
+    {
+      id: "phishing-bay-001",
+      title: "Inbox Triage Drill",
+      world: "Phishing Bay",
+      topic: "Phishing Awareness",
+      levelNumber: 1,
+      difficulty: "FOUNDATIONAL",
+      maxMoves: 16,
+      chipCostOnFail: 1,
+      xpReward: 130,
+      objectives: [
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 },
+        { type: "PROTECT", tile: "INBOX", minRemaining: 3 }
+      ]
+    },
+    {
+      id: "malware-mines-001",
+      title: "Containment Protocol",
+      world: "Malware Mines",
+      topic: "Malware Awareness",
+      levelNumber: 1,
+      difficulty: "HARD",
+      maxMoves: 18,
+      chipCostOnFail: 1,
+      xpReward: 200,
+      objectives: [
+        { type: "CLEAR_THREAT", tile: "MALWARE", count: 14 },
+        { type: "COLLECT_TILE", tile: "SHIELD", count: 6 }
+      ]
+    },
+    {
+      id: "data-breach-zone-001",
+      title: "Encrypt or Lose It",
+      world: "Data Breach Zone",
+      topic: "Data Protection",
+      levelNumber: 1,
+      difficulty: "CRITICAL",
+      maxMoves: 16,
+      chipCostOnFail: 1,
+      xpReward: 280,
+      objectives: [
+        { type: "ENCRYPT", tile: "DATA_FILE", count: 10 },
+        { type: "CONTAIN", tile: "BREACH", withinSec: 90 }
+      ]
+    }
+  ];
+
+  for (const stage of gameStages) {
+    await prisma.gameStage.upsert({
+      where: { id: stage.id },
+      update: {
+        title: stage.title,
+        world: stage.world,
+        topic: stage.topic,
+        levelNumber: stage.levelNumber,
+        difficulty: stage.difficulty,
+        objectives: stage.objectives,
+        maxMoves: stage.maxMoves,
+        chipCostOnFail: stage.chipCostOnFail,
+        xpReward: stage.xpReward,
+        isPlatform: true
+      },
+      create: {
+        ...stage,
+        isPlatform: true
+      }
+    });
+  }
+
   console.log("Seeded CyberAw3h UMP pilot tenant.");
   console.log("Login: admin@ump.example.edu / CyberAw3hAdmin!2026 / tenant slug: ump");
   console.log("Platform owner: owner@cyberaw3h.example / CyberAw3hOwner!2026 / tenant slug: ump");

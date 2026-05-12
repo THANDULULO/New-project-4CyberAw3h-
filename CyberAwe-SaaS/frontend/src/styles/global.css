@@ -555,6 +555,70 @@ textarea {
   padding: 30px;
 }
 
+.game-stage-list {
+  display: grid;
+  gap: 12px;
+}
+
+.game-stage-row {
+  align-items: center;
+  background: rgba(22, 27, 41, 0.75);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 150px 120px;
+  padding: 16px;
+}
+
+.game-stage-row.is-locked {
+  opacity: 0.58;
+}
+
+.game-stage-row h3 {
+  margin: 4px 0;
+}
+
+.game-stage-row p,
+.game-stage-meta span {
+  color: #b0b8d3;
+  font-size: 0.86rem;
+  margin: 0;
+}
+
+.game-stage-meta {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  text-align: right;
+}
+
+.game-stage-meta strong {
+  color: #a1e4ff;
+  font-size: 0.82rem;
+}
+
+.game-stage-row button {
+  align-items: center;
+  background: rgba(0, 207, 255, 0.1);
+  border: 1px solid rgba(0, 207, 255, 0.24);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: inline-flex;
+  font-weight: 900;
+  gap: 8px;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+.game-stage-row button:disabled {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #869399;
+  cursor: not-allowed;
+}
+
 .stage-orbit {
   display: grid;
   gap: 10px;
@@ -1102,10 +1166,30 @@ body[data-theme="light"] .public-snapshot div,
 body[data-theme="light"] .module-card,
 body[data-theme="light"] .setting-item,
 body[data-theme="light"] .task-row,
+body[data-theme="light"] .game-stage-row,
 body[data-theme="light"] .game-stage-preview {
   background: rgba(255, 255, 255, 0.9);
   border-color: #e5e7eb;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+body[data-theme="light"] .game-stage-row h3 {
+  color: #111827;
+}
+
+body[data-theme="light"] .game-stage-row p,
+body[data-theme="light"] .game-stage-meta span {
+  color: #6b7280;
+}
+
+body[data-theme="light"] .game-stage-meta strong {
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .game-stage-row button {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
 }
 
 body[data-theme="light"] .stage-orbit span {
@@ -1256,6 +1340,15 @@ body[data-theme="light"] .metric-card.violet svg {
 
   .content-module-row {
     grid-template-columns: 1fr;
+  }
+
+  .game-stage-row {
+    grid-template-columns: 1fr;
+  }
+
+  .game-stage-meta {
+    justify-items: start;
+    text-align: left;
   }
 
   .toolbar-row {

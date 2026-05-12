@@ -10,6 +10,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { campaignsRouter } from "./modules/campaigns/campaigns.routes.js";
 import { complianceRouter } from "./modules/compliance/compliance.routes.js";
 import { contentRouter } from "./modules/content/content.routes.js";
+import { gameRouter } from "./modules/game/game.routes.js";
 import { phishingRouter } from "./modules/phishing/phishing.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
 import { trainingRouter } from "./modules/training/training.routes.js";
@@ -33,6 +34,7 @@ export function createApp() {
   app.use("/api/content", contentRouter);
   app.use("/api/campaigns", campaignsRouter);
   app.use("/api/training", trainingRouter);
+  app.use("/api/game", gameRouter);
   app.use("/api/phishing", phishingRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/assessments", assessmentsRouter);
