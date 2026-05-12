@@ -176,7 +176,7 @@ export function App() {
         onLogout={logout}
         onToggleTheme={() => setTheme(toggleTheme)}
       >
-        <UserRoute path={path} session={session} />
+        <UserRoute path={path} session={session} onNavigate={navigate} />
       </RoleShell>
     );
   }

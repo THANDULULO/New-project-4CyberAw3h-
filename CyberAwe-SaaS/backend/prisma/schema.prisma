@@ -163,6 +163,7 @@ model User {
   results         AssessmentResult[]
   riskScores      RiskScore[]
   campaignAssignments CampaignAssignment[]
+  quizAttempts    QuizAttempt[]
   createdModules  ContentModule[]    @relation("ContentCreatedBy")
   createdAiDrafts AiDraft[]          @relation("AiDraftCreatedBy")
   reviewedAiDrafts AiDraft[]         @relation("AiDraftReviewedBy")
@@ -350,9 +351,30 @@ model CampaignAssignment {
 
   campaign Campaign @relation(fields: [campaignId], references: [id])
   user     User     @relation(fields: [userId], references: [id])
+  quizAttempts QuizAttempt[]
 
   @@unique([campaignId, userId])
   @@index([tenantId, userId])
+}
+
+model QuizAttempt {
+  id           String   @id @default(uuid())
+  tenantId     String
+  userId       String
+  assignmentId String
+  score        Int
+  passed       Boolean  @default(false)
+  answers      Json
+  topicBreakdown Json
+  weakTopics   String[] @default([])
+  createdAt    DateTime @default(now())
+
+  user       User               @relation(fields: [userId], references: [id])
+  assignment CampaignAssignment @relation(fields: [assignmentId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, assignmentId])
+  @@index([tenantId, passed])
 }
 
 model GameStage {

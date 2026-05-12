@@ -120,6 +120,7 @@ export type TrainingAssignment = {
   id: string;
   assignedAt: string;
   completedAt: string | null;
+  quizAttempts?: QuizAttempt[];
   campaign: {
     id: string;
     name: string;
@@ -128,6 +129,47 @@ export type TrainingAssignment = {
     dueDate: string | null;
     contentModule: PlatformContentModule | null;
   };
+};
+
+export type QuizQuestion = {
+  id: string;
+  topic: string;
+  riskTag: string;
+  prompt: string;
+  options: {
+    id: string;
+    text: string;
+  }[];
+  explanation: string;
+};
+
+export type QuizAttempt = {
+  id: string;
+  score: number;
+  passed: boolean;
+  weakTopics: string[];
+  answers: unknown;
+  topicBreakdown: unknown;
+  createdAt: string;
+};
+
+export type QuizResult = {
+  score: number;
+  passed: boolean;
+  passScore: number;
+  correctAnswers: number;
+  totalQuestions: number;
+  weakTopics: string[];
+  questions: {
+    id: string;
+    topic: string;
+    riskTag: string;
+    prompt: string;
+    selectedOptionId: string;
+    correctOptionId: string;
+    isCorrect: boolean;
+    explanation: string;
+  }[];
 };
 
 export type Campaign = {
@@ -337,5 +379,29 @@ export function completeTrainingAssignment(token: string, assignmentId: string) 
     `/training/assignments/${assignmentId}/complete`,
     token,
     { method: "POST" }
+  );
+}
+
+export function getAssignmentQuiz(token: string, assignmentId: string) {
+  return request<{
+    assignment: TrainingAssignment;
+    attempts: QuizAttempt[];
+    questions: QuizQuestion[];
+    passScore: number;
+  }>(`/training/assignments/${assignmentId}/quiz`, token);
+}
+
+export function submitAssignmentQuiz(
+  token: string,
+  assignmentId: string,
+  answers: Record<string, string>
+) {
+  return request<{ assignment: TrainingAssignment; attempt: QuizAttempt; result: QuizResult }>(
+    `/training/assignments/${assignmentId}/quiz-attempts`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers })
+    }
   );
 }

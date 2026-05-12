@@ -118,3 +118,15 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - `/app/training` shows assigned campaigns, completion state, due date, content topic, and progress metrics.
 - Users can mark assigned training complete.
 - Verified backend/frontend typechecks and full build.
+
+## 2026-05-12 - Assignment Quiz Flow
+
+- Added a `QuizAttempt` data model tied to campaign assignments and users.
+- Added learner quiz endpoints:
+  - `GET /api/training/assignments/:assignmentId/quiz`
+  - `POST /api/training/assignments/:assignmentId/quiz-attempts`
+- Quizzes are generated from the assigned content module topic, summary, and risk tags.
+- Quiz submissions calculate score, pass/fail state, weak topic signals, and answer feedback.
+- Passing a quiz automatically completes the training assignment.
+- `/app/training/:assignmentId/quiz` now gives users a scenario-based quiz experience with feedback after submission.
+- This is adaptive-ready: attempts store the evidence the later risk scoring and adaptive recommendation engine will consume.

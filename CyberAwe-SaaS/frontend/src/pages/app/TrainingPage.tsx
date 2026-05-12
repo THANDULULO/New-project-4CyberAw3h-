@@ -3,14 +3,21 @@ import { BookOpen, CheckCircle2, Clock, GraduationCap } from "lucide-react";
 import {
   type LoginResponse,
   type TrainingAssignment,
-  completeTrainingAssignment,
   getMyTrainingAssignments
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
-export function TrainingPage({ session, token }: { session: LoginResponse; token: string }) {
+export function TrainingPage({
+  session,
+  token,
+  onNavigate
+}: {
+  session: LoginResponse;
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
   const [notice, setNotice] = useState("");
 
@@ -27,12 +34,6 @@ export function TrainingPage({ session, token }: { session: LoginResponse; token
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
   }, [token]);
-
-  async function complete(assignmentId: string) {
-    await completeTrainingAssignment(token, assignmentId);
-    await refresh();
-    setNotice("Training assignment marked complete.");
-  }
 
   return (
     <>
@@ -68,7 +69,11 @@ export function TrainingPage({ session, token }: { session: LoginResponse; token
           </article>
         ) : (
           assignments.map((assignment) => (
-            <TrainingCard assignment={assignment} key={assignment.id} onComplete={complete} />
+            <TrainingCard
+              assignment={assignment}
+              key={assignment.id}
+              onNavigate={onNavigate}
+            />
           ))
         )}
       </section>
@@ -78,13 +83,14 @@ export function TrainingPage({ session, token }: { session: LoginResponse; token
 
 function TrainingCard({
   assignment,
-  onComplete
+  onNavigate
 }: {
   assignment: TrainingAssignment;
-  onComplete: (assignmentId: string) => void;
+  onNavigate: (path: string) => void;
 }) {
   const content = assignment.campaign.contentModule;
   const isComplete = Boolean(assignment.completedAt);
+  const latestAttempt = assignment.quizAttempts?.[0];
 
   return (
     <article className="module-card">
@@ -93,9 +99,15 @@ function TrainingCard({
       <h2>{content?.title ?? assignment.campaign.name}</h2>
       <p>{content?.summary ?? assignment.campaign.description ?? "Assigned CyberAw3h training campaign."}</p>
       <div>
-        <strong>{isComplete ? "Completed" : assignment.campaign.status}</strong>
-        <button disabled={isComplete} onClick={() => onComplete(assignment.id)} type="button">
-          {isComplete ? "Done" : "Mark Complete"}
+        <strong>
+          {isComplete
+            ? "Completed"
+            : latestAttempt
+              ? `Last score ${latestAttempt.score}%`
+              : assignment.campaign.status}
+        </strong>
+        <button onClick={() => onNavigate(`/app/training/${assignment.id}/quiz`)} type="button">
+          {isComplete ? "Review Quiz" : "Start Quiz"}
         </button>
       </div>
       <small>
