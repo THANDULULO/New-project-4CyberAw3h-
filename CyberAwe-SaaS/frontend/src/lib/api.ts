@@ -86,6 +86,23 @@ export type CyberModStoreModule = PlatformContentModule & {
   tenantModuleId: string | null;
 };
 
+export type AiDraft = {
+  id: string;
+  moduleId: string | null;
+  draftType: string;
+  status: string;
+  prompt: string;
+  output: Record<string, unknown>;
+  reviewNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  module?: {
+    id: string;
+    title: string;
+    topic: string;
+  } | null;
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -202,4 +219,42 @@ export function extractCyberModStoreModule(token: string, moduleId: string) {
     token,
     { method: "POST" }
   );
+}
+
+export function updateTenantContentModule(
+  token: string,
+  moduleId: string,
+  payload: {
+    title: string;
+    topic: string;
+    summary: string;
+    difficulty: string;
+    estimatedMinutes?: number;
+    targetCategories: string[];
+    riskTags: string[];
+    status: string;
+  }
+) {
+  return request<{ module: PlatformContentModule }>(`/content/modules/${moduleId}`, token, {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getAiDrafts(token: string) {
+  return request<{ drafts: AiDraft[] }>("/content/ai-drafts", token);
+}
+
+export function createAiTailoringDraft(
+  token: string,
+  moduleId: string,
+  payload: {
+    prompt: string;
+    tenantRequirements: string;
+  }
+) {
+  return request<{ draft: AiDraft }>(`/content/modules/${moduleId}/ai-tailoring-drafts`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
 }

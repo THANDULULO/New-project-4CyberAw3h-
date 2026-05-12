@@ -1,20 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, Filter, Library, Search, Store } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { Bot, CheckCircle2, Download, Filter, Library, Pencil, Search, Store } from "lucide-react";
 import {
+  type AiDraft,
   type CyberModStoreModule,
   type PlatformContentModule,
+  createAiTailoringDraft,
   extractCyberModStoreModule,
+  getAiDrafts,
   getCyberModStoreModules,
-  getTenantContentModules
+  getTenantContentModules,
+  updateTenantContentModule
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
 export function CyberModStorePage({ token }: { token: string }) {
   const [storeModules, setStoreModules] = useState<CyberModStoreModule[]>([]);
   const [tenantModules, setTenantModules] = useState<PlatformContentModule[]>([]);
+  const [aiDrafts, setAiDrafts] = useState<AiDraft[]>([]);
+  const [selectedModuleId, setSelectedModuleId] = useState("");
   const [topicFilter, setTopicFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
+  const [tailoringPrompt, setTailoringPrompt] = useState(
+    "Tailor this module for UMP users using local examples, simple language, and a short scenario-based quiz."
+  );
 
   const topics = useMemo(
     () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.topic))).sort()],
@@ -37,13 +46,19 @@ export function CyberModStorePage({ token }: { token: string }) {
   }, [search, storeModules, topicFilter]);
 
   async function refresh() {
-    const [storeResponse, tenantResponse] = await Promise.all([
+    const [storeResponse, tenantResponse, draftsResponse] = await Promise.all([
       getCyberModStoreModules(token),
-      getTenantContentModules(token)
+      getTenantContentModules(token),
+      getAiDrafts(token)
     ]);
 
     setStoreModules(storeResponse.modules);
     setTenantModules(tenantResponse.modules);
+    setAiDrafts(draftsResponse.drafts);
+
+    if (!selectedModuleId && tenantResponse.modules.length > 0) {
+      setSelectedModuleId(tenantResponse.modules[0].id);
+    }
   }
 
   useEffect(() => {
@@ -60,6 +75,8 @@ export function CyberModStorePage({ token }: { token: string }) {
         : "Module extracted into the tenant library as a draft."
     );
   }
+
+  const selectedModule = tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
 
   return (
     <>
@@ -153,8 +170,184 @@ export function CyberModStorePage({ token }: { token: string }) {
           </div>
         </article>
       </section>
+
+      <section className="content-grid stack-section">
+        <TenantTailoringPanel
+          module={selectedModule}
+          modules={tenantModules}
+          onSelect={setSelectedModuleId}
+          onSaved={(message) => {
+            setNotice(message);
+            refresh();
+          }}
+          token={token}
+        />
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">AI Tailoring</span>
+              <h2>Draft requests</h2>
+            </div>
+            <Bot size={22} />
+          </div>
+          {selectedModule ? (
+            <form
+              className="form-stack"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const result = await createAiTailoringDraft(token, selectedModule.id, {
+                  prompt: tailoringPrompt,
+                  tenantRequirements: tailoringPrompt
+                });
+                await refresh();
+                setNotice(`AI tailoring draft created for ${result.draft.module?.title ?? "module"}.`);
+              }}
+            >
+              <textarea
+                value={tailoringPrompt}
+                onChange={(event) => setTailoringPrompt(event.target.value)}
+              />
+              <button className="gradient-button" type="submit">
+                Create Draft Request
+              </button>
+            </form>
+          ) : (
+            <p className="panel-copy">Extract a module first, then request an AI tailoring draft.</p>
+          )}
+
+          <div className="draft-list">
+            {aiDrafts.length === 0 ? (
+              <p className="panel-copy">AI draft requests will appear here for human review.</p>
+            ) : (
+              aiDrafts.slice(0, 5).map((draft) => (
+                <div className="draft-row" key={draft.id}>
+                  <strong>{draft.module?.title ?? "Unlinked module"}</strong>
+                  <span>{draft.status} / {draft.draftType.replace("_", " ")}</span>
+                  <p>{draft.prompt}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </article>
+      </section>
     </>
   );
+}
+
+function TenantTailoringPanel({
+  module,
+  modules,
+  token,
+  onSelect,
+  onSaved
+}: {
+  module?: PlatformContentModule;
+  modules: PlatformContentModule[];
+  token: string;
+  onSelect: (moduleId: string) => void;
+  onSaved: (message: string) => void;
+}) {
+  const [form, setForm] = useState(() => moduleToForm(module));
+
+  useEffect(() => {
+    setForm(moduleToForm(module));
+  }, [module?.id]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!module) return;
+
+    await updateTenantContentModule(token, module.id, {
+      ...form,
+      riskTags: form.riskTags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      estimatedMinutes: Number(form.estimatedMinutes)
+    });
+
+    onSaved("Tenant module tailored and saved.");
+  }
+
+  return (
+    <article className="glass-panel wide-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">Tenant Tailoring</span>
+          <h2>Edit extracted draft</h2>
+        </div>
+        <Pencil size={22} />
+      </div>
+
+      {modules.length === 0 || !module ? (
+        <p className="panel-copy">Extract a module from the master store before tailoring content.</p>
+      ) : (
+        <form className="form-stack" onSubmit={submit}>
+          <select value={module.id} onChange={(event) => onSelect(event.target.value)}>
+            {modules.map((tenantModule) => (
+              <option key={tenantModule.id} value={tenantModule.id}>
+                {tenantModule.title}
+              </option>
+            ))}
+          </select>
+          <input
+            value={form.title}
+            onChange={(event) => setForm({ ...form, title: event.target.value })}
+          />
+          <input
+            value={form.topic}
+            onChange={(event) => setForm({ ...form, topic: event.target.value })}
+          />
+          <textarea
+            value={form.summary}
+            onChange={(event) => setForm({ ...form, summary: event.target.value })}
+          />
+          <div className="form-grid compact-form-grid">
+            <select
+              value={form.difficulty}
+              onChange={(event) => setForm({ ...form, difficulty: event.target.value })}
+            >
+              <option value="FOUNDATIONAL">Foundational</option>
+              <option value="INTERMEDIATE">Intermediate</option>
+              <option value="ADVANCED">Advanced</option>
+            </select>
+            <input
+              min="1"
+              type="number"
+              value={form.estimatedMinutes}
+              onChange={(event) => setForm({ ...form, estimatedMinutes: Number(event.target.value) })}
+            />
+            <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
+              <option value="DRAFT">Draft</option>
+              <option value="REVIEW">Review</option>
+              <option value="PUBLISHED">Published</option>
+            </select>
+          </div>
+          <input
+            value={form.riskTags}
+            onChange={(event) => setForm({ ...form, riskTags: event.target.value })}
+          />
+          <button className="gradient-button" type="submit">
+            Save Tenant Module
+          </button>
+        </form>
+      )}
+    </article>
+  );
+}
+
+function moduleToForm(module?: PlatformContentModule) {
+  return {
+    title: module?.title ?? "",
+    topic: module?.topic ?? "",
+    summary: module?.summary ?? "",
+    difficulty: module?.difficulty ?? "FOUNDATIONAL",
+    estimatedMinutes: module?.estimatedMinutes ?? 10,
+    targetCategories: module?.targetCategories ?? [],
+    riskTags: module?.riskTags.join(", ") ?? "",
+    status: module?.status ?? "DRAFT"
+  };
 }
 
 function StoreModuleRow({

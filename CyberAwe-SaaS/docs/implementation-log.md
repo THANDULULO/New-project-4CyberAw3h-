@@ -91,3 +91,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Built `/admin/cybermodstore` for tenant admins to search, filter, and extract approved platform content.
 - Seeded published master modules from OWASP, CISA, and NIST reference areas for demo use.
 - Verified seed, backend/frontend typechecks, and full build.
+
+## 2026-05-12 - Tenant Content Tailoring and AI Draft Requests
+
+- Added tenant-owned module update endpoints so extracted CyberModStore modules can be tailored after extraction.
+- Added AI-tailoring draft request endpoints that store prompt, tenant requirements, draft type, review status, and placeholder generated output for later provider integration.
+- Extended `/admin/cybermodstore` with a tenant tailoring panel for editing extracted drafts.
+- Added AI draft request UI and review list for tenant admins/content authors.
+- Verified backend/frontend typechecks and full build.

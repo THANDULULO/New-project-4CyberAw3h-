@@ -458,6 +458,10 @@ textarea {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
 }
 
+.stack-section {
+  margin-top: 18px;
+}
+
 .module-grid,
 .settings-grid {
   display: grid;
@@ -834,6 +838,28 @@ textarea {
   cursor: default;
 }
 
+.draft-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.draft-row {
+  background: rgba(22, 27, 41, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.draft-row span,
+.draft-row p {
+  color: #869399;
+  font-size: 0.82rem;
+  margin: 0;
+}
+
 body[data-theme="light"] {
   background:
     linear-gradient(to bottom right, #f8fafc, #eff6ff),
@@ -1040,6 +1066,16 @@ body[data-theme="light"] .secondary-action:disabled {
   background: #ecfdf5;
   border-color: #a7f3d0;
   color: #047857;
+}
+
+body[data-theme="light"] .draft-row {
+  background: #f8fafc;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .draft-row span,
+body[data-theme="light"] .draft-row p {
+  color: #6b7280;
 }
 
 body[data-theme="light"] .metric-card.green svg {

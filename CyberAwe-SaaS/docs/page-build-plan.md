@@ -53,7 +53,7 @@ The recommended page order is:
 2. Tenant admin departments.
 3. Platform-owner CyberModStore management. Completed first functional pass on 2026-05-11.
 4. Tenant admin CyberModStore browsing and extraction. Completed first functional pass on 2026-05-11.
-5. Tenant content tailoring and AI draft review.
+5. Tenant content tailoring and AI draft review. Completed first functional pass on 2026-05-12.
 6. Campaign assignment.
 7. User training and quiz completion.
 8. Cyber Chips and game session logging.
