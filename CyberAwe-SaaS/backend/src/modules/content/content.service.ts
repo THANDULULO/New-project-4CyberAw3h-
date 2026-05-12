@@ -1,4 +1,4 @@
-import { ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
+import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 
@@ -28,6 +28,25 @@ export const createPlatformModuleSchema = z.object({
 });
 
 export type CreatePlatformModuleInput = z.infer<typeof createPlatformModuleSchema>;
+
+export const updateTenantModuleSchema = z.object({
+  title: z.string().min(3).max(160),
+  topic: z.string().min(2).max(80),
+  summary: z.string().min(10).max(900),
+  difficulty: z.string().min(3).max(40),
+  estimatedMinutes: z.coerce.number().int().min(1).max(240).optional(),
+  targetCategories: z.array(z.nativeEnum(InstitutionCategory)).default([]),
+  riskTags: riskTagSchema.default([]),
+  status: z.nativeEnum(ContentStatus).default(ContentStatus.DRAFT)
+});
+
+export const createAiTailoringDraftSchema = z.object({
+  prompt: z.string().min(10).max(1200),
+  tenantRequirements: z.string().min(5).max(1200).optional().default("")
+});
+
+export type UpdateTenantModuleInput = z.infer<typeof updateTenantModuleSchema>;
+export type CreateAiTailoringDraftInput = z.infer<typeof createAiTailoringDraftSchema>;
 
 export async function getPlatformModules() {
   return prisma.contentModule.findMany({
@@ -70,6 +89,114 @@ export async function getTenantModules(tenantId: string) {
     },
     orderBy: { updatedAt: "desc" }
   });
+}
+
+export async function updateTenantModule({
+  tenantId,
+  moduleId,
+  input
+}: {
+  tenantId: string;
+  moduleId: string;
+  input: UpdateTenantModuleInput;
+}) {
+  const existingModule = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!existingModule) {
+    return { ok: false as const, reason: "Tenant content module not found." };
+  }
+
+  const module = await prisma.contentModule.update({
+    where: { id: moduleId },
+    data: {
+      title: input.title,
+      topic: input.topic,
+      summary: input.summary,
+      difficulty: input.difficulty,
+      estimatedMinutes: input.estimatedMinutes,
+      targetCategories: input.targetCategories,
+      riskTags: input.riskTags,
+      status: input.status
+    }
+  });
+
+  return { ok: true as const, module };
+}
+
+export async function getTenantAiDrafts(tenantId: string) {
+  return prisma.aiDraft.findMany({
+    where: { tenantId },
+    orderBy: { updatedAt: "desc" },
+    include: {
+      module: {
+        select: {
+          id: true,
+          title: true,
+          topic: true
+        }
+      }
+    }
+  });
+}
+
+export async function createAiTailoringDraft({
+  tenantId,
+  moduleId,
+  createdById,
+  input
+}: {
+  tenantId: string;
+  moduleId: string;
+  createdById?: string;
+  input: CreateAiTailoringDraftInput;
+}) {
+  const module = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!module) {
+    return { ok: false as const, reason: "Tenant content module not found." };
+  }
+
+  const draft = await prisma.aiDraft.create({
+    data: {
+      tenantId,
+      moduleId,
+      createdById,
+      draftType: AiDraftType.CONTENT_TAILORING,
+      status: AiDraftStatus.DRAFT,
+      prompt: input.prompt,
+      output: {
+        moduleTitle: module.title,
+        topic: module.topic,
+        tenantRequirements: input.tenantRequirements,
+        suggestedSummary: `${module.summary ?? ""}\n\nTailoring request: ${input.tenantRequirements || input.prompt}`,
+        reviewNote:
+          "This is a stored AI-tailoring draft request placeholder. A future AI provider integration will generate richer reviewed content from this prompt."
+      }
+    },
+    include: {
+      module: {
+        select: {
+          id: true,
+          title: true,
+          topic: true
+        }
+      }
+    }
+  });
+
+  return { ok: true as const, draft };
 }
 
 export async function createPlatformModule(input: CreatePlatformModuleInput, createdById?: string) {

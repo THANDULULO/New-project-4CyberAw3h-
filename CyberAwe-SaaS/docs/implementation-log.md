@@ -91,3 +91,81 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Built `/admin/cybermodstore` for tenant admins to search, filter, and extract approved platform content.
 - Seeded published master modules from OWASP, CISA, and NIST reference areas for demo use.
 - Verified seed, backend/frontend typechecks, and full build.
+
+## 2026-05-12 - Tenant Content Tailoring and AI Draft Requests
+
+- Added tenant-owned module update endpoints so extracted CyberModStore modules can be tailored after extraction.
+- Added AI-tailoring draft request endpoints that store prompt, tenant requirements, draft type, review status, and placeholder generated output for later provider integration.
+- Extended `/admin/cybermodstore` with a tenant tailoring panel for editing extracted drafts.
+- Added AI draft request UI and review list for tenant admins/content authors.
+- Verified backend/frontend typechecks and full build.
+
+## 2026-05-12 - Campaign Assignment Workflow
+
+- Extended the campaign data model so campaigns can reference tenant-owned content and store audience filters.
+- Added campaign creation and workspace endpoints for tenant admins, department managers, platform owners, and content authors.
+- Campaign creation materializes user assignments based on department, CyberAw3h role, and institutional category filters.
+- Built `/admin/campaigns` with campaign creation, content selection, audience targeting, due date selection, and campaign history.
+- Added and applied the `20260512011258_campaign_assignment_workflow` migration.
+- Verified database seed, backend/frontend typechecks, and full build.
+
+## 2026-05-12 - Learner Training Completion Loop
+
+- Added learner training endpoints:
+  - `GET /api/training/me`
+  - `POST /api/training/assignments/:assignmentId/complete`
+- User training assignments now come from campaign assignments instead of static cards.
+- `/app/training` shows assigned campaigns, completion state, due date, content topic, and progress metrics.
+- Users can mark assigned training complete.
+- Verified backend/frontend typechecks and full build.
+
+## 2026-05-12 - Assignment Quiz Flow
+
+- Added a `QuizAttempt` data model tied to campaign assignments and users.
+- Added learner quiz endpoints:
+  - `GET /api/training/assignments/:assignmentId/quiz`
+  - `POST /api/training/assignments/:assignmentId/quiz-attempts`
+- Quizzes are generated from the assigned content module topic, summary, and risk tags.
+- Quiz submissions calculate score, pass/fail state, weak topic signals, and answer feedback.
+- Passing a quiz automatically completes the training assignment.
+- `/app/training/:assignmentId/quiz` now gives users a scenario-based quiz experience with feedback after submission.
+- This is adaptive-ready: attempts store the evidence the later risk scoring and adaptive recommendation engine will consume.
+
+## 2026-05-12 - Cyber Chips and Game Session Foundation
+
+- Added protected game endpoints:
+  - `GET /api/game/profile`
+  - `GET /api/game/chips`
+  - `GET /api/game/stages`
+  - `POST /api/game/session/start`
+  - `POST /api/game/session/complete`
+- Implemented lazy Cyber Chip regeneration using tenant `maxCyberChips` and `cyberChipRegenMinutes`.
+- Starting a game session reserves/spends a Cyber Chip and writes an append-only ledger event.
+- Completing a session stores outcome, score, stars, XP earned, mistakes, boosters, and risk signal metadata.
+- Seeded initial platform stages for Password Fortress, Phishing Bay, Malware Mines, and Data Breach Zone.
+- Replaced the static `/app/game` placeholder with a backend-connected stage catalog, chip HUD, session control, and simulated pass/fail completion buttons.
+- This is the game backend vertical slice. Phaser gameplay will plug into these APIs next instead of owning chips, XP, or scoring locally.
+
+## 2026-05-12 - Phaser 3 Playable Match-3 Slice
+
+- Added Phaser 3 to the frontend workspace.
+- Added a CyberAw3h match-3 Phaser scene for the first playable game slice.
+- The scene renders a responsive board, clickable adjacent swaps, match detection, cascades, objective progress, move limits, mistake tracking, and pass/fail completion.
+- `/app/game` now mounts the Phaser engine after a backend session is started.
+- Gameplay results are submitted to `POST /api/game/session/complete`, so chips, XP, score, stars, and risk metadata remain server-owned.
+- Phaser is lazy-loaded into a separate frontend chunk so the normal CyberAw3h dashboard/admin pages do not load the game engine upfront.
+- This is not the final full game yet. It is the first playable vertical slice for Password Fortress-style match-3 gameplay.
+
+## 2026-05-12 - Public Entry and Access Flow Cleanup
+
+- Reworked the public landing page toward the original demo direction: polished top navigation, brighter CyberAw3h product feel, hero visual, module showcase, and clearer call-to-action buttons.
+- Replaced vague "institutional sign in" behavior with a clear access selector:
+  - User Access
+  - Institution Admin
+  - CyberAw3h Admin
+- Added a seeded learner account for testing the normal user side:
+  - `student@ump.example.edu`
+  - `CyberAw3hStudent!2026`
+- Changed visible wording from raw "tenant admin" language to more professional institution-facing labels where users see it.
+- Moved the light/dark appearance control into user settings instead of exposing it on the public landing/login/sidebar.
+- Verified seed, backend/frontend typechecks, and full build.
