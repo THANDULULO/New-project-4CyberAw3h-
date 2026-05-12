@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { BatteryCharging, Gamepad2, Lock, Play, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { type Match3Result } from "../../game/gameTypes";
 import {
   type GameProfile,
   type GameSession,
@@ -11,6 +12,10 @@ import {
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
+
+const Match3PhaserGame = lazy(() =>
+  import("../../game/Match3PhaserGame").then((module) => ({ default: module.Match3PhaserGame }))
+);
 
 export function GameLandingPage({ token }: { token: string }) {
   const [profile, setProfile] = useState<GameProfile | null>(null);
@@ -55,7 +60,7 @@ export function GameLandingPage({ token }: { token: string }) {
     }
   }
 
-  async function complete(outcome: "PASSED" | "FAILED" | "ABANDONED") {
+  const completeFromGame = useCallback(async (result: Match3Result) => {
     if (!activeSession) return;
 
     setIsBusy(true);
@@ -64,33 +69,60 @@ export function GameLandingPage({ token }: { token: string }) {
     try {
       const response = await completeGameSession(token, {
         sessionId: activeSession.id,
-        outcome,
-        clientScore: outcome === "PASSED" ? 920 : 120,
-        movesUsed: outcome === "PASSED" ? 14 : 22,
-        timeTaken: outcome === "PASSED" ? 96 : 160,
+        outcome: result.outcome,
+        clientScore: result.clientScore,
+        movesUsed: result.movesUsed,
+        timeTaken: result.timeTaken,
         boostersUsed: [],
-        mistakes: outcome === "PASSED" ? [] : [{ type: "SIMULATED_STAGE_ERROR" }]
+        mistakes: result.mistakes
       });
 
       setActiveSession(null);
       setActiveStage(null);
       await refresh();
       setNotice(
-        `${outcome === "PASSED" ? "Stage passed" : "Stage recorded"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP.`
+        `${result.outcome === "PASSED" ? "Stage passed" : "Stage recorded"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP.`
       );
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to complete game session.");
     } finally {
       setIsBusy(false);
     }
-  }
+  }, [activeSession, token]);
+
+  const abandonSession = useCallback(async () => {
+    if (!activeSession) return;
+
+    setIsBusy(true);
+    setNotice("");
+
+    try {
+      await completeGameSession(token, {
+        sessionId: activeSession.id,
+        outcome: "ABANDONED",
+        clientScore: 0,
+        movesUsed: 0,
+        timeTaken: 0,
+        boostersUsed: [],
+        mistakes: [{ type: "PLAYER_EXITED_STAGE" }]
+      });
+      setActiveSession(null);
+      setActiveStage(null);
+      await refresh();
+      setNotice("Stage abandoned and session recorded.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to abandon game session.");
+    } finally {
+      setIsBusy(false);
+    }
+  }, [activeSession, token]);
 
   return (
     <>
       <PageHeader
         eyebrow="CyberAw3h Game"
         title="Cyber Chips now power real game sessions"
-        description="This vertical slice connects chips, stage unlocks, session logging, XP, stars, and risk signals before Phaser is mounted."
+        description="This vertical slice connects Phaser gameplay, chips, stage unlocks, session logging, XP, stars, and risk signals."
       />
 
       <section className="metric-grid">
@@ -112,6 +144,28 @@ export function GameLandingPage({ token }: { token: string }) {
 
       {notice ? <div className="notice">{notice}</div> : null}
 
+      {activeSession && activeStage ? (
+        <section className="glass-panel playable-stage-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">{activeStage.world}</span>
+              <h2>{activeStage.title}</h2>
+            </div>
+            <button
+              className="secondary-action"
+              disabled={isBusy}
+              onClick={abandonSession}
+              type="button"
+            >
+              Exit Stage
+            </button>
+          </div>
+          <Suspense fallback={<div className="playable-loading">Loading Phaser engine...</div>}>
+            <Match3PhaserGame stage={activeStage} onComplete={completeFromGame} />
+          </Suspense>
+        </section>
+      ) : null}
+
       <section className="game-shell">
         <div className="glass-panel">
           <div className="panel-heading">
@@ -125,7 +179,7 @@ export function GameLandingPage({ token }: { token: string }) {
           <div className="game-stage-list">
             {stages.map((stage) => (
               <StageRow
-                isBusy={isBusy}
+                isBusy={isBusy || Boolean(activeSession)}
                 key={stage.id}
                 onLaunch={launch}
                 profile={profile}
@@ -144,42 +198,23 @@ export function GameLandingPage({ token }: { token: string }) {
             <Play size={22} />
           </div>
 
-          {activeSession && activeStage ? (
-            <div className="risk-list">
-              <div className="risk-item">
-                <span>Stage</span>
-                <strong>{activeStage.world}</strong>
-              </div>
-              <div className="risk-item">
-                <span>Topic</span>
-                <strong>{activeStage.topic}</strong>
-              </div>
-              <div className="risk-item">
-                <span>Chip Reserved</span>
-                <strong>{activeSession.chipsConsumed}</strong>
-              </div>
-              <button className="gradient-button full-button" disabled={isBusy} onClick={() => complete("PASSED")} type="button">
-                Simulate Pass
-              </button>
-              <button className="secondary-action full-button" disabled={isBusy} onClick={() => complete("FAILED")} type="button">
-                Simulate Fail
-              </button>
+          <div className="risk-list">
+            <div className="risk-item">
+              <span>Next Regen</span>
+              <strong>{formatNextRegen(profile?.nextRegenerationAt)}</strong>
             </div>
-          ) : (
-            <div className="risk-list">
-              <div className="risk-item">
-                <span>Next Regen</span>
-                <strong>{formatNextRegen(profile?.nextRegenerationAt)}</strong>
-              </div>
-              <div className="risk-item">
-                <span>Backend Status</span>
-                <strong>Connected</strong>
-              </div>
-              <p className="panel-copy">
-                Select a stage to reserve a Cyber Chip and create a server-side game session.
-              </p>
+            <div className="risk-item">
+              <span>Backend Status</span>
+              <strong>Connected</strong>
             </div>
-          )}
+            <div className="risk-item">
+              <span>Engine</span>
+              <strong>{activeSession ? "Phaser 3 Active" : "Ready"}</strong>
+            </div>
+            <p className="panel-copy">
+              Select a stage to reserve a Cyber Chip, mount Phaser, and submit the result to the server.
+            </p>
+          </div>
         </aside>
       </section>
     </>

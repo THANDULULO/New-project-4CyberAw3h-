@@ -145,3 +145,13 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Seeded initial platform stages for Password Fortress, Phishing Bay, Malware Mines, and Data Breach Zone.
 - Replaced the static `/app/game` placeholder with a backend-connected stage catalog, chip HUD, session control, and simulated pass/fail completion buttons.
 - This is the game backend vertical slice. Phaser gameplay will plug into these APIs next instead of owning chips, XP, or scoring locally.
+
+## 2026-05-12 - Phaser 3 Playable Match-3 Slice
+
+- Added Phaser 3 to the frontend workspace.
+- Added a CyberAw3h match-3 Phaser scene for the first playable game slice.
+- The scene renders a responsive board, clickable adjacent swaps, match detection, cascades, objective progress, move limits, mistake tracking, and pass/fail completion.
+- `/app/game` now mounts the Phaser engine after a backend session is started.
+- Gameplay results are submitted to `POST /api/game/session/complete`, so chips, XP, score, stars, and risk metadata remain server-owned.
+- Phaser is lazy-loaded into a separate frontend chunk so the normal CyberAw3h dashboard/admin pages do not load the game engine upfront.
+- This is not the final full game yet. It is the first playable vertical slice for Password Fortress-style match-3 gameplay.

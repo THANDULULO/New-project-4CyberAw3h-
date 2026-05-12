@@ -619,6 +619,69 @@ textarea {
   cursor: not-allowed;
 }
 
+.playable-stage-panel {
+  margin-bottom: 20px;
+}
+
+.playable-game {
+  display: grid;
+  gap: 14px;
+}
+
+.playable-hud {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.playable-hud div {
+  background: rgba(22, 27, 41, 0.72);
+  border: 1px solid rgba(161, 228, 255, 0.12);
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px;
+}
+
+.playable-hud span {
+  color: #b0b8d3;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.playable-hud strong {
+  color: #a1e4ff;
+  font-size: 1.2rem;
+}
+
+.playable-canvas {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(0, 207, 255, 0.16), rgba(7, 19, 31, 0.96)),
+    #07131f;
+  border: 1px solid rgba(161, 228, 255, 0.16);
+  border-radius: 8px;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.28);
+  height: min(72vh, 680px);
+  min-height: 520px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.playable-loading {
+  align-items: center;
+  background: rgba(22, 27, 41, 0.72);
+  border: 1px solid rgba(161, 228, 255, 0.12);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: flex;
+  font-weight: 900;
+  justify-content: center;
+  min-height: 220px;
+}
+
 .stage-orbit {
   display: grid;
   gap: 10px;
@@ -1189,6 +1252,32 @@ body[data-theme="light"] .game-stage-meta strong {
 body[data-theme="light"] .game-stage-row button {
   background: #eff6ff;
   border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .playable-hud div {
+  background: #f8fafc;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .playable-hud span {
+  color: #6b7280;
+}
+
+body[data-theme="light"] .playable-hud strong {
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .playable-canvas {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.1), rgba(248, 250, 252, 0.98)),
+    #f8fafc;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .playable-loading {
+  background: #f8fafc;
+  border-color: #e5e7eb;
   color: #1e3a8a;
 }
 
