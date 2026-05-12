@@ -110,9 +110,13 @@ export type CampaignAssignment = {
 export type Campaign = {
   id: string;
   name: string;
+  description?: string | null;
   status: string;
   startDate: string | null;
   dueDate: string | null;
+  audienceRole?: string | null;
+  audienceCategory?: string | null;
+  contentModule?: PlatformContentModule | null;
   assignedUsers: number;
   completedUsers: number;
   completionRate: number;
@@ -259,8 +263,51 @@ export type GameStage = {
   topic: string;
   levelNumber: number;
   difficulty: string;
+  objectives?: unknown[];
+  maxMoves?: number | null;
   xpReward: number;
   chipCostOnFail: number;
+};
+
+export type TrainingAssignment = {
+  id: string;
+  assignedAt: string;
+  completedAt: string | null;
+  campaign: Campaign & {
+    contentModule: PlatformContentModule;
+  };
+};
+
+export type QuizQuestion = {
+  id: string;
+  prompt: string;
+  options: Array<{ id: string; text: string }>;
+  topic?: string;
+  riskTag?: string;
+  explanation?: string;
+};
+
+export type QuizAttempt = {
+  id: string;
+  score: number;
+  passed: boolean;
+  answers: Record<string, string>;
+  topicBreakdown?: Record<string, unknown>;
+  weakTopics?: string[];
+  createdAt: string;
+};
+
+export type QuizResult = {
+  score: number;
+  passed: boolean;
+  weakTopics: string[];
+  topicBreakdown: Record<string, unknown>;
+  questions: Array<{
+    id: string;
+    prompt: string;
+    explanation: string;
+    isCorrect: boolean;
+  }>;
 };
 
 export type PhishingTemplate = {
@@ -441,13 +488,37 @@ export function createCampaign(
     status: string;
     startDate?: string | null;
     dueDate?: string | null;
-    userIds: string[];
+    userIds?: string[];
+    description?: string;
+    contentModuleId?: string;
+    audienceDepartmentId?: string;
+    audienceRole?: string;
+    audienceCategory?: string;
   }
 ) {
-  return request<{ campaign: Campaign }>("/campaigns", token, {
+  const body = {
+    ...payload,
+    userIds: payload.userIds ?? []
+  };
+
+  return request<{ campaign: Campaign; assignedUsers?: number }>("/campaigns", token, {
     method: "POST",
-    body: JSON.stringify(payload)
+    body: JSON.stringify(body)
   });
+}
+
+export async function getCampaignWorkspace(token: string) {
+  const [campaigns, contentModules, people] = await Promise.all([
+    getCampaigns(token),
+    getTenantContentModules(token),
+    getPeople(token)
+  ]);
+
+  return {
+    campaigns: campaigns.campaigns,
+    contentModules: contentModules.modules,
+    departments: people.departments
+  };
 }
 
 export function getTenantSettings(token: string) {
@@ -621,4 +692,34 @@ export function createPhishingTemplate(
 
 export function refreshSession() {
   return request<LoginResponse>("/auth/refresh", undefined, { method: "POST" });
+}
+
+export function getMyTrainingAssignments(token: string) {
+  return request<{ assignments: TrainingAssignment[] }>("/training/me", token);
+}
+
+export function completeTrainingAssignment(token: string, assignmentId: string) {
+  return request<{ assignment: TrainingAssignment }>(`/training/assignments/${assignmentId}/complete`, token, {
+    method: "POST"
+  });
+}
+
+export function getAssignmentQuiz(token: string, assignmentId: string) {
+  return request<{
+    assignment: TrainingAssignment;
+    attempts: QuizAttempt[];
+    questions: QuizQuestion[];
+    passScore: number;
+  }>(`/training/assignments/${assignmentId}/quiz`, token);
+}
+
+export function submitAssignmentQuiz(token: string, assignmentId: string, answers: Record<string, string>) {
+  return request<{ assignment: TrainingAssignment; attempt: QuizAttempt; result: QuizResult }>(
+    `/training/assignments/${assignmentId}/quiz-attempts`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers })
+    }
+  );
 }

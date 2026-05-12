@@ -1,0 +1,226 @@
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { CalendarClock, CheckCircle2, GraduationCap, Send, UsersRound } from "lucide-react";
+import {
+  type Campaign,
+  type Department,
+  type PlatformContentModule,
+  createCampaign,
+  getCampaignWorkspace
+} from "../../lib/api";
+import { PageHeader } from "../shared/PageHeader";
+
+const roleOptions = ["", "LEARNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR", "AUDITOR", "TENANT_ADMIN"];
+const categoryOptions = [
+  "",
+  "STUDENT",
+  "LECTURER",
+  "ADMIN_STAFF",
+  "IT_STAFF",
+  "MANAGEMENT",
+  "EXECUTIVE",
+  "EXTERNAL_AUDITOR"
+];
+
+export function CampaignsPage({ token }: { token: string }) {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [contentModules, setContentModules] = useState<PlatformContentModule[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [notice, setNotice] = useState("");
+  const [form, setForm] = useState({
+    name: "Phishing Awareness Sprint",
+    description: "Assign the tailored phishing module to selected institutional users.",
+    contentModuleId: "",
+    status: "ACTIVE",
+    dueDate: "",
+    audienceDepartmentId: "",
+    audienceRole: "LEARNER",
+    audienceCategory: ""
+  });
+
+  const totalAssignments = useMemo(
+    () => campaigns.reduce((total, campaign) => total + campaign.assignments.length, 0),
+    [campaigns]
+  );
+
+  async function refresh() {
+    const workspace = await getCampaignWorkspace(token);
+    setCampaigns(workspace.campaigns);
+    setContentModules(workspace.contentModules);
+    setDepartments(workspace.departments);
+
+    if (!form.contentModuleId && workspace.contentModules.length > 0) {
+      setForm((current) => ({ ...current, contentModuleId: workspace.contentModules[0].id }));
+    }
+  }
+
+  useEffect(() => {
+    refresh().catch((error: Error) => setNotice(error.message));
+  }, [token]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setNotice("");
+
+    const result = await createCampaign(token, {
+      ...form,
+      dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : "",
+      startDate: new Date().toISOString()
+    });
+
+    await refresh();
+    setNotice(`Campaign created and assigned to ${result.assignedUsers} user(s).`);
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Campaign Assignment"
+        title="Assign tenant content to people"
+        description="Campaigns connect tailored CyberModStore content to departments, roles, and institutional categories."
+      />
+
+      <section className="metric-grid">
+        <article className="metric-card cyan">
+          <GraduationCap size={24} />
+          <span>Campaigns</span>
+          <strong>{campaigns.length}</strong>
+        </article>
+        <article className="metric-card green">
+          <UsersRound size={24} />
+          <span>Assignments</span>
+          <strong>{totalAssignments}</strong>
+        </article>
+        <article className="metric-card violet">
+          <CheckCircle2 size={24} />
+          <span>Content Ready</span>
+          <strong>{contentModules.length}</strong>
+        </article>
+        <article className="metric-card blue">
+          <CalendarClock size={24} />
+          <span>Active</span>
+          <strong>{campaigns.filter((campaign) => campaign.status === "ACTIVE").length}</strong>
+        </article>
+      </section>
+
+      {notice ? <div className="notice">{notice}</div> : null}
+
+      <section className="content-grid">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Create Campaign</span>
+              <h2>Assignment rules</h2>
+            </div>
+            <Send size={22} />
+          </div>
+
+          {contentModules.length === 0 ? (
+            <p className="panel-copy">
+              Extract and tailor CyberModStore content first. Campaigns need tenant-owned content.
+            </p>
+          ) : (
+            <form className="form-stack" onSubmit={submit}>
+              <input
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+              <textarea
+                value={form.description}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+              />
+              <select
+                value={form.contentModuleId}
+                onChange={(event) => setForm({ ...form, contentModuleId: event.target.value })}
+              >
+                {contentModules.map((module) => (
+                  <option key={module.id} value={module.id}>
+                    {module.title} ({module.status})
+                  </option>
+                ))}
+              </select>
+              <div className="form-grid compact-form-grid">
+                <select
+                  value={form.audienceDepartmentId}
+                  onChange={(event) => setForm({ ...form, audienceDepartmentId: event.target.value })}
+                >
+                  <option value="">All departments</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={form.audienceRole}
+                  onChange={(event) => setForm({ ...form, audienceRole: event.target.value })}
+                >
+                  {roleOptions.map((role) => (
+                    <option key={role || "ALL"} value={role}>
+                      {role || "All roles"}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={form.audienceCategory}
+                  onChange={(event) => setForm({ ...form, audienceCategory: event.target.value })}
+                >
+                  {categoryOptions.map((category) => (
+                    <option key={category || "ALL"} value={category}>
+                      {category ? category.replace("_", " ") : "All categories"}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={form.dueDate}
+                  onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
+                />
+              </div>
+              <button className="gradient-button" type="submit">
+                Create and Assign
+              </button>
+            </form>
+          )}
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Campaigns</span>
+              <h2>Assignment history</h2>
+            </div>
+            <GraduationCap size={22} />
+          </div>
+
+          <div className="module-list">
+            {campaigns.length === 0 ? (
+              <p className="panel-copy">Created campaigns will appear here with assignment counts.</p>
+            ) : (
+              campaigns.map((campaign) => <CampaignRow campaign={campaign} key={campaign.id} />)
+            )}
+          </div>
+        </article>
+      </section>
+    </>
+  );
+}
+
+function CampaignRow({ campaign }: { campaign: Campaign }) {
+  return (
+    <div className="content-module-row">
+      <div>
+        <strong>{campaign.name}</strong>
+        <span>
+          {campaign.contentModule?.title ?? "No content"} / {campaign.status}
+        </span>
+        <p>{campaign.description || "No campaign description provided."}</p>
+      </div>
+      <div className="content-module-meta">
+        <span>{campaign.assignments.length} assigned</span>
+        <span>{campaign.audienceRole || "All roles"}</span>
+        <span>{campaign.audienceCategory?.replace("_", " ") || "All categories"}</span>
+        <strong>{campaign.dueDate ? new Date(campaign.dueDate).toLocaleDateString() : "No due date"}</strong>
+      </div>
+    </div>
+  );
+}

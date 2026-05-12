@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, ClipboardCheck, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import {
+  type QuizAttempt,
+  type QuizQuestion,
+  type QuizResult,
+  type TrainingAssignment,
+  getAssignmentQuiz,
+  submitAssignmentQuiz
+} from "../../lib/api";
+import { MetricCard } from "../shared/MetricCard";
+import { PageHeader } from "../shared/PageHeader";
+
+export function QuizPage({
+  assignmentId,
+  token,
+  onNavigate
+}: {
+  assignmentId: string;
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
+  const [assignment, setAssignment] = useState<TrainingAssignment | null>(null);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [passScore, setPassScore] = useState(70);
+  const [result, setResult] = useState<QuizResult | null>(null);
+  const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const answeredCount = useMemo(
+    () => questions.filter((question) => answers[question.id]).length,
+    [answers, questions]
+  );
+  const latestAttempt = attempts[0];
+  const content = assignment?.campaign.contentModule;
+
+  async function refresh() {
+    const response = await getAssignmentQuiz(token, assignmentId);
+    setAssignment(response.assignment);
+    setQuestions(response.questions);
+    setAttempts(response.attempts);
+    setPassScore(response.passScore);
+  }
+
+  useEffect(() => {
+    refresh().catch((error: Error) => setNotice(error.message));
+  }, [assignmentId, token]);
+
+  async function submit() {
+    if (answeredCount < questions.length) {
+      setNotice("Answer every question before submitting the quiz.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setNotice("");
+
+    try {
+      const response = await submitAssignmentQuiz(token, assignmentId, answers);
+      setAssignment(response.assignment);
+      setResult(response.result);
+      await refresh();
+      setNotice(
+        response.result.passed
+          ? "Quiz passed. Training assignment completed."
+          : "Quiz recorded. Review the feedback and try again."
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Quiz submission failed.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Adaptive Quiz"
+        title={content?.title ?? assignment?.campaign.name ?? "Training Quiz"}
+        description="This first quiz flow records scores and weak topics now, then the adaptive engine will use those signals for future recommendations."
+      />
+
+      <section className="metric-grid">
+        <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
+        <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
+        <MetricCard label="Pass Mark" value={`${passScore}%`} icon={ShieldCheck} tone="blue" />
+        <MetricCard
+          label="Latest Score"
+          value={latestAttempt ? `${latestAttempt.score}%` : "None"}
+          icon={RotateCcw}
+          tone="violet"
+        />
+      </section>
+
+      {notice ? <div className="notice">{notice}</div> : null}
+
+      <section className="glass-panel quiz-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="kicker">{content?.topic ?? "CyberAw3h"}</span>
+            <h2>Scenario assessment</h2>
+          </div>
+          <button className="link-button" onClick={() => onNavigate("/app/training")} type="button">
+            Back to training
+          </button>
+        </div>
+
+        <div className="quiz-question-list">
+          {questions.map((question, index) => (
+            <article className="quiz-question" key={question.id}>
+              <div className="quiz-question-header">
+                <span>Question {index + 1}</span>
+                <strong>{question.riskTag}</strong>
+              </div>
+              <h3>{question.prompt}</h3>
+              <div className="quiz-options">
+                {question.options.map((option) => (
+                  <label
+                    className={answers[question.id] === option.id ? "quiz-option is-selected" : "quiz-option"}
+                    key={option.id}
+                  >
+                    <input
+                      checked={answers[question.id] === option.id}
+                      name={question.id}
+                      onChange={() =>
+                        setAnswers((current) => ({
+                          ...current,
+                          [question.id]: option.id
+                        }))
+                      }
+                      type="radio"
+                    />
+                    <span>{option.text}</span>
+                  </label>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <button className="gradient-button full-button" disabled={isSubmitting || questions.length === 0} onClick={submit} type="button">
+          {isSubmitting ? "Submitting..." : "Submit quiz"}
+        </button>
+      </section>
+
+      {result ? <QuizResultPanel result={result} /> : null}
+    </>
+  );
+}
+
+function QuizResultPanel({ result }: { result: QuizResult }) {
+  return (
+    <section className={result.passed ? "glass-panel result-panel passed" : "glass-panel result-panel failed"}>
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">{result.passed ? "Passed" : "More Practice Needed"}</span>
+          <h2>{result.score}% score</h2>
+        </div>
+        {result.passed ? <CheckCircle2 size={24} /> : <AlertTriangle size={24} />}
+      </div>
+
+      {result.weakTopics.length ? (
+        <p className="panel-copy">Adaptive signals captured: {result.weakTopics.join(", ")}.</p>
+      ) : (
+        <p className="panel-copy">No weak topic signals were captured in this attempt.</p>
+      )}
+
+      <div className="quiz-feedback-list">
+        {result.questions.map((question) => (
+          <article className="quiz-feedback" key={question.id}>
+            {question.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+            <div>
+              <strong>{question.prompt}</strong>
+              <p>{question.explanation}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

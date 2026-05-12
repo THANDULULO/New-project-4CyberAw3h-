@@ -163,6 +163,7 @@ model User {
   results         AssessmentResult[]
   riskScores      RiskScore[]
   campaignAssignments CampaignAssignment[]
+  quizAttempts    QuizAttempt[]
   createdModules  ContentModule[]    @relation("ContentCreatedBy")
   createdAiDrafts AiDraft[]          @relation("AiDraftCreatedBy")
   reviewedAiDrafts AiDraft[]         @relation("AiDraftReviewedBy")
@@ -231,6 +232,7 @@ model ContentModule {
   sourceExtractions ContentExtraction[] @relation("ExtractionSource")
   tenantExtractions ContentExtraction[] @relation("ExtractionCopy")
   aiDrafts AiDraft[]
+  campaigns Campaign[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
@@ -319,17 +321,24 @@ model RiskScore {
 model Campaign {
   id          String         @id @default(uuid())
   tenantId    String
+  contentModuleId String?
   name        String
+  description String?
   status      CampaignStatus @default(DRAFT)
   startDate   DateTime?
   dueDate     DateTime?
+  audienceDepartmentId String?
+  audienceRole Role?
+  audienceCategory InstitutionCategory?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  contentModule ContentModule? @relation(fields: [contentModuleId], references: [id])
   assignments CampaignAssignment[]
 
   @@index([tenantId, status, startDate])
+  @@index([tenantId, contentModuleId])
 }
 
 model CampaignAssignment {
@@ -342,9 +351,30 @@ model CampaignAssignment {
 
   campaign Campaign @relation(fields: [campaignId], references: [id])
   user     User     @relation(fields: [userId], references: [id])
+  quizAttempts QuizAttempt[]
 
   @@unique([campaignId, userId])
   @@index([tenantId, userId])
+}
+
+model QuizAttempt {
+  id           String   @id @default(uuid())
+  tenantId     String
+  userId       String
+  assignmentId String
+  score        Int
+  passed       Boolean  @default(false)
+  answers      Json
+  topicBreakdown Json
+  weakTopics   String[] @default([])
+  createdAt    DateTime @default(now())
+
+  user       User               @relation(fields: [userId], references: [id])
+  assignment CampaignAssignment @relation(fields: [assignmentId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, assignmentId])
+  @@index([tenantId, passed])
 }
 
 model GameStage {
