@@ -4,7 +4,7 @@ import { z } from "zod";
 dotenv.config();
 
 const envSchema = z.object({
-  API_PORT: z.coerce.number().default(4000),
+  API_PORT: z.coerce.number().default(4001),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   DATABASE_URL: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(16).default("development-secret-change-before-production")

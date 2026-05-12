@@ -170,7 +170,7 @@ Cyber Chips are the life/energy system. A failed stage consumes a chip, chips re
 Local development:
 
 - Vite frontend on port `5173`
-- Express API on port `4000`
+- Express API on port `4001`
 - PostgreSQL on port `5432`
 
 Production:

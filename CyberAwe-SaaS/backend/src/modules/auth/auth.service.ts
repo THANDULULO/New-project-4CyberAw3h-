@@ -60,10 +60,21 @@ export async function login(input: LoginInput) {
     env.jwtSecret,
     { expiresIn: "1h" }
   );
+  const refreshToken = jwt.sign(
+    {
+      sub: user.id,
+      tenantId: tenant.id,
+      tenantSlug: tenant.slug,
+      tokenType: "refresh"
+    },
+    env.jwtSecret,
+    { expiresIn: "7d" }
+  );
 
   return {
     ok: true as const,
     accessToken,
+    refreshToken,
     user: {
       id: user.id,
       email: user.email,
@@ -82,7 +93,7 @@ export async function login(input: LoginInput) {
   };
 }
 
-function getDefaultRoute(roles: Role[]) {
+export function getDefaultRoute(roles: Role[]) {
   if (roles.includes(Role.PLATFORM_OWNER)) return "/platform";
 
   const adminRoles: Role[] = [

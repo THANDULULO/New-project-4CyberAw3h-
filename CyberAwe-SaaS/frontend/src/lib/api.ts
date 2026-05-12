@@ -86,9 +86,196 @@ export type CyberModStoreModule = PlatformContentModule & {
   tenantModuleId: string | null;
 };
 
+export type UserImportRow = {
+  email: string;
+  displayName: string;
+  departmentName?: string;
+  institutionCategory?: string;
+  role?: string;
+  password?: string;
+};
+
+export type CampaignAssignment = {
+  id: string;
+  assignedAt: string;
+  completedAt: string | null;
+  user: {
+    id: string;
+    displayName: string;
+    email: string;
+    department: { name: string } | null;
+  };
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  status: string;
+  startDate: string | null;
+  dueDate: string | null;
+  assignedUsers: number;
+  completedUsers: number;
+  completionRate: number;
+  assignments: CampaignAssignment[];
+};
+
+export type TenantSettings = {
+  id: string;
+  name: string;
+  slug: string;
+  isPilot: boolean;
+  maxCyberChips: number;
+  cyberChipRegenMinutes: number;
+  branding: {
+    productName: string;
+    primaryColor: string;
+    accentColor: string;
+  } | null;
+};
+
+export type PlatformTenant = TenantSettings & {
+  _count: {
+    users: number;
+    departments: number;
+    campaigns: number;
+    modules: number;
+  };
+};
+
+export type ComplianceReport = {
+  id: string;
+  title: string;
+  format: string;
+  status: string;
+  description: string;
+};
+
+export type ComplianceReportsResponse = {
+  reports: ComplianceReport[];
+  summary: {
+    users: number;
+    departments: number;
+    campaigns: number;
+    assignedTraining: number;
+    completedTraining: number;
+    completionRate: number;
+    averageRisk: number | null;
+  };
+  highRiskTopics: RiskScore[];
+  recentAssessmentResults: Array<{
+    id: string;
+    score: number;
+    createdAt: string;
+    user: {
+      displayName: string;
+      email: string;
+    };
+  }>;
+};
+
+export type AdaptiveRecommendation = {
+  id: string;
+  title: string;
+  reason: string;
+  source: string;
+  priority: string;
+  topic: string;
+};
+
+export type ThreatFeedItem = {
+  id: string;
+  title: string;
+  topic: string;
+  severity: string;
+  trainingNudge: string;
+};
+
+export type AdaptiveFeed = {
+  profile: {
+    overallRisk: number | null;
+    cyberChips: number;
+    maxCyberChips: number;
+    xp: number;
+    department: string | null;
+    highestRisk: RiskScore | null;
+  };
+  recommendations: AdaptiveRecommendation[];
+  recommendedModules: PlatformContentModule[];
+  threatFeed: ThreatFeedItem[];
+  gamePlan: {
+    topic: string;
+    stageTitle: string;
+    chipCostOnFail: number;
+    xpReward: number;
+  };
+  simulationPlan: {
+    topic: string;
+    difficulty: string;
+    reason: string;
+  };
+};
+
+export type PhishingSimulation = {
+  id: string;
+  title: string;
+  topic: string;
+  difficulty: string;
+  status: string;
+  reason: string;
+};
+
+export type GameStageResponse = {
+  stage: {
+    title: string;
+    topic: string;
+    difficulty: string;
+    xpReward: number;
+    chipCostOnFail: number;
+    objectives: string[];
+  };
+  user: {
+    cyberChips: number;
+    maxCyberChips: number;
+    xp: number;
+  };
+};
+
+export type AiDraft = {
+  id: string;
+  status: string;
+  prompt: string;
+  output: {
+    title?: string;
+    audience?: string;
+    riskContext?: string;
+  };
+  module: PlatformContentModule | null;
+};
+
+export type GameStage = {
+  id: string;
+  title: string;
+  world: string;
+  topic: string;
+  levelNumber: number;
+  difficulty: string;
+  xpReward: number;
+  chipCostOnFail: number;
+};
+
+export type PhishingTemplate = {
+  id: string;
+  title: string;
+  topic: string;
+  difficulty: string;
+  lureType: string;
+  redFlags: string[];
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -202,4 +389,236 @@ export function extractCyberModStoreModule(token: string, moduleId: string) {
     token,
     { method: "POST" }
   );
+}
+
+export function updateUser(
+  token: string,
+  userId: string,
+  payload: {
+    displayName?: string;
+    departmentId?: string | null;
+    institutionCategory?: string;
+    role?: string;
+    status?: string;
+  }
+) {
+  return request<{ user: TenantUser }>(`/users/${userId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetUserPassword(token: string, userId: string, password: string) {
+  return request<{ user: { id: string; email: string; status: string } }>(
+    `/users/${userId}/reset-password`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ password })
+    }
+  );
+}
+
+export function importUsers(token: string, rows: UserImportRow[]) {
+  return request<{ import: { importedRows: number; failedRows: number }; errors: Array<{ email: string; reason: string }> }>(
+    "/users/imports",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ fileName: "manual-ui-import.csv", rows })
+    }
+  );
+}
+
+export function getCampaigns(token: string) {
+  return request<{ campaigns: Campaign[] }>("/campaigns", token);
+}
+
+export function createCampaign(
+  token: string,
+  payload: {
+    name: string;
+    status: string;
+    startDate?: string | null;
+    dueDate?: string | null;
+    userIds: string[];
+  }
+) {
+  return request<{ campaign: Campaign }>("/campaigns", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getTenantSettings(token: string) {
+  return request<{ tenant: TenantSettings }>("/tenants/current/settings", token);
+}
+
+export function updateTenantSettings(
+  token: string,
+  payload: {
+    name?: string;
+    productName?: string;
+    primaryColor?: string;
+    accentColor?: string;
+    maxCyberChips?: number;
+    cyberChipRegenMinutes?: number;
+  }
+) {
+  return request<{ tenant: TenantSettings }>("/tenants/current/settings", token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getComplianceReports(token: string) {
+  return request<ComplianceReportsResponse>("/compliance/reports", token);
+}
+
+export async function downloadCampaignCompletionCsv(token: string) {
+  const response = await fetch(`${API_BASE}/compliance/reports/campaign-completion.csv`, {
+    credentials: "include",
+    headers: { Authorization: `Bearer ${token}` }
+  });
+
+  if (!response.ok) {
+    throw new Error("Could not download campaign completion evidence.");
+  }
+
+  return response.blob();
+}
+
+export async function downloadReportFile(token: string, path: string) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
+    headers: { Authorization: `Bearer ${token}` }
+  });
+
+  if (!response.ok) {
+    throw new Error("Could not download report evidence.");
+  }
+
+  return response.blob();
+}
+
+export function getPlatformTenants(token: string) {
+  return request<{ tenants: PlatformTenant[] }>("/tenants", token);
+}
+
+export function getAdaptiveFeed(token: string) {
+  return request<AdaptiveFeed>("/analytics/me/adaptive-feed", token);
+}
+
+export function getPhishingSimulations(token: string) {
+  return request<{ simulations: PhishingSimulation[] }>("/phishing/simulations", token);
+}
+
+export function submitPhishingSimulationEvent(
+  token: string,
+  payload: {
+    simulationId: string;
+    action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
+  }
+) {
+  return request<{ recommendation: string; risk: RiskScore }>("/phishing/simulations/events", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getNextGameStage(token: string) {
+  return request<GameStageResponse>("/game/next-stage", token);
+}
+
+export function submitGameOutcome(
+  token: string,
+  payload: {
+    topic: string;
+    stageTitle: string;
+    outcome: "PASSED" | "FAILED" | "ABANDONED";
+    score: number;
+    stars: number;
+    mistakes: string[];
+  }
+) {
+  return request<{ cyberChips: number; xp: number; risk: RiskScore }>("/game/outcomes", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createAiTailoringDraft(
+  token: string,
+  moduleId: string,
+  payload: {
+    audience: string;
+    riskContext: string;
+    tone: string;
+  }
+) {
+  return request<{ draft: { id: string; status: string } }>(`/content/modules/${moduleId}/ai-drafts`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getAiDrafts(token: string) {
+  return request<{ drafts: AiDraft[] }>("/content/ai-drafts", token);
+}
+
+export function reviewAiDraft(token: string, draftId: string, status: "APPROVED" | "REJECTED") {
+  return request<{ draft: AiDraft; approvedModule: PlatformContentModule | null }>(
+    `/content/ai-drafts/${draftId}/review`,
+    token,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    }
+  );
+}
+
+export function getGameStages(token: string) {
+  return request<{ stages: GameStage[] }>("/game/stages", token);
+}
+
+export function createGameStage(
+  token: string,
+  payload: {
+    title: string;
+    world: string;
+    topic: string;
+    levelNumber: number;
+    difficulty: string;
+    objectives: string[];
+    xpReward: number;
+  }
+) {
+  return request<{ stage: GameStage }>("/game/stages", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getPhishingTemplates(token: string) {
+  return request<{ templates: PhishingTemplate[] }>("/phishing/templates", token);
+}
+
+export function createPhishingTemplate(
+  token: string,
+  payload: {
+    title: string;
+    topic: string;
+    difficulty: string;
+    lureType: string;
+    redFlags: string[];
+  }
+) {
+  return request<{ template: PhishingTemplate }>("/phishing/templates", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function refreshSession() {
+  return request<LoginResponse>("/auth/refresh", undefined, { method: "POST" });
 }

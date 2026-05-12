@@ -40,7 +40,7 @@ code "C:\Users\Thandululo\Documents\New project 4\CyberAwe-SaaS"
 Install dependencies after Node.js is available:
 
 ```powershell
-npm install
+npm.cmd install
 ```
 
 Start PostgreSQL locally with Docker:
@@ -56,17 +56,33 @@ Copy-Item .env.example .env
 Copy-Item backend\.env.example backend\.env
 ```
 
+Apply the database schema and demo tenant data:
+
+```powershell
+npm.cmd run setup:local
+```
+
+Prisma migrations in `backend/prisma/migrations` are the active database migration
+path. Files under `database/migrations` are legacy/reference SQL snapshots unless
+they are explicitly promoted into Prisma migrations.
+
 Run frontend and backend together:
 
 ```powershell
-npm run dev
+npm.cmd run dev
+```
+
+Run backend tests:
+
+```powershell
+npm.cmd run test
 ```
 
 ## Development URLs
 
 - Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:4000`
-- Health check: `http://localhost:4000/health`
+- Backend API: `http://localhost:4001`
+- Health check: `http://localhost:4001/health`
 
 ## Local Pilot Login
 
@@ -75,6 +91,14 @@ After running migrations and seeds, use:
 - Tenant slug: `ump`
 - Email: `admin@ump.example.edu`
 - Password: `CyberAw3hAdmin!2026`
+
+Additional seeded demo accounts:
+
+- Tenant slug: `ump`
+- Learner: `student1@ump.example.edu` / `CyberAw3hUser!2026`
+- Department manager: `manager@ump.example.edu` / `CyberAw3hManager!2026`
+- Content author: `it.support@ump.example.edu` / `CyberAw3hAuthor!2026`
+- Platform owner: `owner@cyberaw3h.example` / `CyberAw3hOwner!2026`
 
 ## First Implementation Milestones
 
@@ -93,6 +117,27 @@ After running migrations and seeds, use:
 - Tenant admin dashboard metrics.
 - Tenant-scoped users and departments APIs.
 - Baseline assessment submission with topic risk scoring.
+- Seeded demo learners, risk scores, and active training campaign.
+- Tenant admin campaign dashboard backed by the API.
+- Adaptive learner feed that turns risk scores, game outcomes, campaigns, and simulations into next actions.
+- Threat Pulse page that maps contextual threat topics to training priorities.
+- Game and phishing events that update behavioral risk signals.
+- AI-assisted content tailoring drafts that stay in human review.
+- CSV campaign-completion evidence export for compliance reports.
+- Login rate limiting and refresh-token cookie foundation.
+
+## Product Differentiators
+
+- Game-first awareness: Cyber Chips, XP, stage outcomes, and mistakes are treated as real risk signals.
+- Adaptive remediation: risk scores drive learner recommendations, modules, simulations, and game focus.
+- Tenant-aware content tailoring: admins can create AI-assisted drafts from CyberModStore modules for review.
+- Audit-ready evidence: reports summarize completion, risk exceptions, campaigns, and assessment activity.
+
+## Integration Notes
+
+- Threat intelligence currently uses a local provider-shaped service in `backend/src/modules/threats`.
+- AI tailoring currently uses a local provider-shaped service in `backend/src/modules/content/aiTailoring.service.ts`.
+- These seams are ready for real external providers once API keys, data-source policy, and review workflow rules are defined.
 
 ## Architecture Choices Made
 

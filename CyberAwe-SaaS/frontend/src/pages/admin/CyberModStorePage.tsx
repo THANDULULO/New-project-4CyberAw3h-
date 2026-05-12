@@ -2,16 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Download, Filter, Library, Search, Store } from "lucide-react";
 import {
   type CyberModStoreModule,
+  type AiDraft,
   type PlatformContentModule,
+  createAiTailoringDraft,
   extractCyberModStoreModule,
+  getAiDrafts,
   getCyberModStoreModules,
-  getTenantContentModules
+  getTenantContentModules,
+  reviewAiDraft
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
 export function CyberModStorePage({ token }: { token: string }) {
   const [storeModules, setStoreModules] = useState<CyberModStoreModule[]>([]);
   const [tenantModules, setTenantModules] = useState<PlatformContentModule[]>([]);
+  const [drafts, setDrafts] = useState<AiDraft[]>([]);
   const [topicFilter, setTopicFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -37,13 +42,15 @@ export function CyberModStorePage({ token }: { token: string }) {
   }, [search, storeModules, topicFilter]);
 
   async function refresh() {
-    const [storeResponse, tenantResponse] = await Promise.all([
+    const [storeResponse, tenantResponse, draftsResponse] = await Promise.all([
       getCyberModStoreModules(token),
-      getTenantContentModules(token)
+      getTenantContentModules(token),
+      getAiDrafts(token)
     ]);
 
     setStoreModules(storeResponse.modules);
     setTenantModules(tenantResponse.modules);
+    setDrafts(draftsResponse.drafts);
   }
 
   useEffect(() => {
@@ -59,6 +66,28 @@ export function CyberModStorePage({ token }: { token: string }) {
         ? "This module already exists in your tenant library."
         : "Module extracted into the tenant library as a draft."
     );
+  }
+
+  async function createDraft(module: PlatformContentModule) {
+    setNotice("");
+    const result = await createAiTailoringDraft(token, module.id, {
+      audience: "UMP learners",
+      riskContext: module.topic,
+      tone: "clear, practical, and institution-specific"
+    });
+
+    setNotice(`AI tailoring draft created for review (${result.draft.status}).`);
+    await refresh();
+  }
+
+  async function reviewDraft(draftId: string, status: "APPROVED" | "REJECTED") {
+    const result = await reviewAiDraft(token, draftId, status);
+    setNotice(
+      result.approvedModule
+        ? "Draft approved and converted into a tenant review module."
+        : `Draft ${status.toLowerCase()}.`
+    );
+    await refresh();
   }
 
   return (
@@ -146,7 +175,43 @@ export function CyberModStorePage({ token }: { token: string }) {
               tenantModules.slice(0, 6).map((module) => (
                 <div className="risk-item" key={module.id}>
                   <span>{module.title}</span>
-                  <strong>{module.status}</strong>
+                  <button className="secondary-action" type="button" onClick={() => createDraft(module)}>
+                    Draft
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">AI Review</span>
+              <h2>Tailoring drafts</h2>
+            </div>
+            <Library size={22} />
+          </div>
+          <div className="risk-list">
+            {drafts.length === 0 ? (
+              <p className="panel-copy">Generated tailoring drafts will wait here for approval.</p>
+            ) : (
+              drafts.slice(0, 6).map((draft) => (
+                <div className="risk-item" key={draft.id}>
+                  <span>{draft.output.title ?? draft.module?.title ?? "Tailoring draft"}</span>
+                  <div className="button-row">
+                    <strong>{draft.status}</strong>
+                    {draft.status === "DRAFT" ? (
+                      <>
+                        <button className="secondary-action" type="button" onClick={() => reviewDraft(draft.id, "APPROVED")}>
+                          Approve
+                        </button>
+                        <button className="secondary-action" type="button" onClick={() => reviewDraft(draft.id, "REJECTED")}>
+                          Reject
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
               ))
             )}

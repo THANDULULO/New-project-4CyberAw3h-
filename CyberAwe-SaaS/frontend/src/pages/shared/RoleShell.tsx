@@ -9,6 +9,7 @@ import {
   Home,
   LogOut,
   Moon,
+  Radar,
   Settings,
   ShieldCheck,
   Siren,
@@ -118,6 +119,7 @@ function getNavItems(area: ProtectedRouteArea): NavItem[] {
   return [
     { path: "/app/dashboard", label: "Dashboard", icon: Home },
     { path: "/app/training", label: "Training", icon: GraduationCap },
+    { path: "/app/threat-pulse", label: "Threat Pulse", icon: Radar },
     { path: "/app/game", label: "Cyber Game", icon: Gamepad2 },
     { path: "/app/simulations", label: "Simulations", icon: Siren },
     { path: "/app/profile", label: "Profile", icon: UsersRound },
