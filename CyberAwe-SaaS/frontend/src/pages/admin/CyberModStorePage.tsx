@@ -4,6 +4,7 @@ import {
   type AiDraft,
   type CyberModStoreModule,
   type PlatformContentModule,
+  createAiQuizDraft,
   createAiTailoringDraft,
   extractCyberModStoreModule,
   getAiDrafts,
@@ -24,6 +25,11 @@ export function CyberModStorePage({ token }: { token: string }) {
   const [tailoringPrompt, setTailoringPrompt] = useState(
     "Tailor this module for this institution using local examples, simple language, and a short scenario-based quiz."
   );
+  const [quizPrompt, setQuizPrompt] = useState(
+    "Create a scenario-based adaptive quiz draft that tests the highest-risk behaviors in this module."
+  );
+  const [quizWeakTopics, setQuizWeakTopics] = useState("phishing, reporting, credentials");
+  const [quizQuestionCount, setQuizQuestionCount] = useState(5);
 
   const topics = useMemo(
     () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.topic))).sort()],
@@ -192,26 +198,69 @@ export function CyberModStorePage({ token }: { token: string }) {
             <Bot size={22} />
           </div>
           {selectedModule ? (
-            <form
-              className="form-stack"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const result = await createAiTailoringDraft(token, selectedModule.id, {
-                  prompt: tailoringPrompt,
-                  tenantRequirements: tailoringPrompt
-                });
-                await refresh();
-                setNotice(`AI tailoring draft created for ${result.draft.module?.title ?? "module"}.`);
-              }}
-            >
-              <textarea
-                value={tailoringPrompt}
-                onChange={(event) => setTailoringPrompt(event.target.value)}
-              />
-              <button className="gradient-button" type="submit">
-                Create Draft Request
-              </button>
-            </form>
+            <div className="form-stack">
+              <form
+                className="form-stack"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const result = await createAiTailoringDraft(token, selectedModule.id, {
+                    prompt: tailoringPrompt,
+                    tenantRequirements: tailoringPrompt
+                  });
+                  await refresh();
+                  setNotice(`AI tailoring draft created for ${result.draft.module?.title ?? "module"}.`);
+                }}
+              >
+                <textarea
+                  aria-label="Tailoring draft prompt"
+                  value={tailoringPrompt}
+                  onChange={(event) => setTailoringPrompt(event.target.value)}
+                />
+                <button className="gradient-button" type="submit">
+                  Create Tailoring Draft
+                </button>
+              </form>
+              <form
+                className="form-stack"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const result = await createAiQuizDraft(token, selectedModule.id, {
+                    prompt: quizPrompt,
+                    weakTopics: quizWeakTopics
+                      .split(",")
+                      .map((topic) => topic.trim())
+                      .filter(Boolean),
+                    questionCount: quizQuestionCount
+                  });
+                  await refresh();
+                  setNotice(`Adaptive quiz draft created for ${result.draft.module?.title ?? "module"}.`);
+                }}
+              >
+                <textarea
+                  aria-label="Quiz draft prompt"
+                  value={quizPrompt}
+                  onChange={(event) => setQuizPrompt(event.target.value)}
+                />
+                <div className="form-grid two-column">
+                  <input
+                    aria-label="Quiz weak topics"
+                    value={quizWeakTopics}
+                    onChange={(event) => setQuizWeakTopics(event.target.value)}
+                  />
+                  <input
+                    aria-label="Quiz question count"
+                    min={3}
+                    max={8}
+                    type="number"
+                    value={quizQuestionCount}
+                    onChange={(event) => setQuizQuestionCount(Number(event.target.value))}
+                  />
+                </div>
+                <button className="secondary-button" type="submit">
+                  Create Quiz Draft
+                </button>
+              </form>
+            </div>
           ) : (
             <p className="panel-copy">Extract a module first, then request an AI tailoring draft.</p>
           )}

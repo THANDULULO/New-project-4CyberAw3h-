@@ -846,6 +846,21 @@ export function createAiTailoringDraft(
   });
 }
 
+export function createAiQuizDraft(
+  token: string,
+  moduleId: string,
+  payload: {
+    prompt?: string;
+    weakTopics: string[];
+    questionCount: number;
+  }
+) {
+  return request<{ draft: AiDraft }>(`/content/modules/${moduleId}/ai-quiz-drafts`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function getCampaignWorkspace(token: string) {
   return request<{
     campaigns: Campaign[];

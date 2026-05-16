@@ -191,3 +191,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - The engine produces ranked topic risk, overall risk, model version, evidence counts, and confidence so adaptive behavior can be defended through tests instead of UI wording alone.
 - Wired learner risk profile, learner adaptive feed, admin analytics dashboard, compliance report summary, and risk-register CSV export to the shared engine.
 - Added focused backend tests for multi-source scoring, risk reduction from strong behavior, and weak-topic ranking.
+
+## 2026-05-16 - Delivery Hardening and AI Quiz Drafts
+
+- Added `docs/golden-demo-path.md` as the canonical platform-owner, institution-admin, learner, evidence, and phone-demo runbook.
+- Added `npm run smoke:golden` to verify the seeded golden-path API surfaces and learner RBAC denial against a running local/staging API.
+- Added Redis-backed throttle storage support for auth rate limits and login lockouts through `AUTH_THROTTLE_STORE=redis` and `REDIS_URL`, while keeping memory mode as the local default.
+- Added Redis to local Docker Compose for production-style auth throttling tests.
+- Added draft-only adaptive quiz generation for extracted tenant modules. Quiz drafts are stored as `AiDraftType.ADAPTIVE_QUIZ`, remain in `DRAFT`, and include review-required metadata.

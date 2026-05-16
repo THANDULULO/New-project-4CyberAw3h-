@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto";
+import {
+  deleteThrottleValue,
+  getThrottleValue,
+  resetThrottleStoreForTests,
+  setThrottleValue
+} from "../security/throttleStore.js";
 
 const loginFailureWindowMs = 15 * 60 * 1000;
 const loginLockoutMs = 15 * 60 * 1000;
@@ -21,34 +27,31 @@ type LoginLockout = {
   retryAfterSeconds: number;
 };
 
-const failureBuckets = new Map<string, FailureBucket>();
-
-export function getLoginLockout(input: LoginGuardInput): LoginLockout | null {
+export async function getLoginLockout(input: LoginGuardInput): Promise<LoginLockout | null> {
   const now = Date.now();
-  pruneExpiredBuckets(now);
+  const lockouts: LoginLockout[] = [];
 
-  const lockouts = loginFailureKeys(input)
-    .map(({ scope, key }) => {
-      const bucket = failureBuckets.get(key);
-      if (!bucket?.lockedUntil || bucket.lockedUntil <= now) return null;
+  for (const { scope, key } of loginFailureKeys(input)) {
+    const bucket = await getThrottleValue<FailureBucket>(key, now);
 
-      return {
+    if (bucket?.lockedUntil && bucket.lockedUntil > now) {
+      lockouts.push({
         scope,
         lockedUntil: new Date(bucket.lockedUntil),
         retryAfterSeconds: Math.ceil((bucket.lockedUntil - now) / 1000)
-      };
-    })
-    .filter((lockout): lockout is LoginLockout => Boolean(lockout));
+      });
+    }
+  }
 
   return lockouts.sort((left, right) => right.lockedUntil.getTime() - left.lockedUntil.getTime())[0] ?? null;
 }
 
-export function recordLoginFailure(input: LoginGuardInput): LoginLockout | null {
+export async function recordLoginFailure(input: LoginGuardInput): Promise<LoginLockout | null> {
   const now = Date.now();
   let activeLockout: LoginLockout | null = null;
 
   for (const { scope, key, maxAttempts } of loginFailureKeys(input)) {
-    const existing = failureBuckets.get(key);
+    const existing = await getThrottleValue<FailureBucket>(key, now);
     const bucket =
       existing && now - existing.windowStartedAt <= loginFailureWindowMs
         ? existing
@@ -65,21 +68,22 @@ export function recordLoginFailure(input: LoginGuardInput): LoginLockout | null 
       };
     }
 
-    failureBuckets.set(key, bucket);
+    const expiresAt = Math.max(bucket.windowStartedAt + loginFailureWindowMs, bucket.lockedUntil ?? 0);
+    await setThrottleValue(key, bucket, expiresAt - now);
   }
 
   return activeLockout;
 }
 
-export function clearLoginFailures(input: LoginGuardInput) {
+export async function clearLoginFailures(input: LoginGuardInput) {
   for (const { key, scope } of loginFailureKeys(input)) {
     if (scope !== "account") continue;
-    failureBuckets.delete(key);
+    await deleteThrottleValue(key);
   }
 }
 
 export function resetAuthGuardsForTests() {
-  failureBuckets.clear();
+  resetThrottleStoreForTests();
 }
 
 function loginFailureKeys(input: LoginGuardInput) {
@@ -99,17 +103,6 @@ function loginFailureKeys(input: LoginGuardInput) {
       maxAttempts: 25
     }
   ];
-}
-
-function pruneExpiredBuckets(now: number) {
-  for (const [key, bucket] of failureBuckets) {
-    const lockoutActive = bucket.lockedUntil && bucket.lockedUntil > now;
-    const windowActive = now - bucket.windowStartedAt <= loginFailureWindowMs;
-
-    if (!lockoutActive && !windowActive) {
-      failureBuckets.delete(key);
-    }
-  }
 }
 
 function hashKey(parts: string[]) {

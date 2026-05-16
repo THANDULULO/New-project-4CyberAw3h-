@@ -1,0 +1,109 @@
+# CyberAw3h Golden Demo Path
+
+This is the delivery path that must stay working before new feature work is considered impressive.
+
+## Local Start
+
+1. Start PostgreSQL.
+
+```powershell
+docker compose up -d
+```
+
+2. Apply migrations and seed the pilot workspace.
+
+```powershell
+npm run db:migrate
+npm run db:seed --workspace backend
+```
+
+3. Start the app.
+
+```powershell
+npm run dev
+```
+
+Desktop URL: `http://localhost:5173`
+
+Phone URL on the same Wi-Fi: `http://<laptop-ip>:5173`
+
+## Demo Accounts
+
+| Persona | Institution ID | Email | Password | Expected Route |
+| --- | --- | --- | --- | --- |
+| CyberAw3h platform owner | `ump` | `owner@cyberaw3h.example` | `CyberAw3hOwner!2026` | `/platform` |
+| Institution admin | `ump` | `admin@ump.example.edu` | `CyberAw3hAdmin!2026` | `/admin` |
+| Learner | `ump` | `student@ump.example.edu` | `CyberAw3hStudent!2026` | `/app` |
+
+## Golden Path
+
+### 1. Platform Owner
+
+Goal: prove CyberAw3h is a SaaS operator platform, not a single-school demo.
+
+1. Sign in as `owner@cyberaw3h.example`.
+2. Open `/platform/institutions`.
+3. Confirm the UMP pilot institution appears with users, departments, campaigns, modules, and audit counts.
+4. Open `/platform/content-store`.
+5. Confirm published CyberModStore content exists.
+6. Open `/platform/audit`.
+7. Confirm platform and tenant activity is visible with event hashes.
+
+Pass signal: platform owner can see multi-tenant operations without learner/admin surfaces leaking into the platform route.
+
+### 2. Institution Admin
+
+Goal: prove an institution can operate its own awareness program.
+
+1. Sign in as `admin@ump.example.edu`.
+2. Open `/admin/cybermodstore`.
+3. Extract a published module into the institution library if one is not already extracted.
+4. Open `/admin/campaigns`.
+5. Create or review an awareness campaign assigned to learners.
+6. Open `/admin/reports`.
+7. Confirm completion, risk, and audit report packs are available.
+8. Open `/admin/audit`.
+9. Confirm admin activity creates audit events.
+
+Pass signal: the institution admin can move from content to campaign to compliance evidence.
+
+### 3. Learner
+
+Goal: prove the product has a real learner experience that generates adaptive evidence.
+
+1. Sign in as `student@ump.example.edu`.
+2. Open `/app/dashboard`.
+3. Confirm adaptive recommendations, Cyber Chips, XP, and personal risk appear.
+4. Open `/app/training`.
+5. Complete assigned training and take the quiz.
+6. Open `/app/simulations`.
+7. Record at least one simulation action.
+8. Open `/app/game`.
+9. Start and complete a playable mission.
+10. Open `/app/threat-pulse`.
+11. Confirm the threat pulse reflects the highest-risk topic.
+
+Pass signal: learner behavior changes the adaptive risk profile and feeds admin analytics.
+
+### 4. Evidence Check
+
+After the learner flow, return to the institution admin:
+
+1. Open `/admin`.
+2. Confirm average risk, high-risk users, readiness score, and recommended actions are populated.
+3. Open `/admin/reports`.
+4. Export the human risk register.
+5. Open `/admin/audit`.
+6. Confirm assessment, quiz, game, simulation, and report-export events are visible.
+
+Pass signal: CyberAw3h can defend its recommendations with visible assessment, quiz, game, simulation, report, and audit evidence.
+
+## Stop-Ship Checks
+
+- Login fails for any demo account.
+- Normal learner can access `/admin` or `/platform`.
+- Institution admin can assign `PLATFORM_OWNER`.
+- Adaptive feed shows no risk model after assessment, quiz, game, or simulation evidence.
+- Compliance report export fails.
+- Audit log does not record important security or workflow events.
+- Phone layout blocks the learner training, quiz, game, or dashboard path.

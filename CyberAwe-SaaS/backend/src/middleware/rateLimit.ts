@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { writeAuditLog } from "../modules/audit/audit.service.js";
+import { incrementThrottleBucket, resetThrottleStoreForTests } from "../modules/security/throttleStore.js";
 
 type RateLimitOptions = {
   name: string;
@@ -8,30 +9,11 @@ type RateLimitOptions = {
   keyGenerator?: (request: Request) => string;
 };
 
-type Bucket = {
-  count: number;
-  resetAt: number;
-};
-
-const buckets = new Map<string, Bucket>();
-
 export function createRateLimiter(options: RateLimitOptions) {
   return async (request: Request, response: Response, next: NextFunction) => {
     const now = Date.now();
-    pruneExpiredBuckets(now);
-
     const key = `${options.name}:${options.keyGenerator?.(request) ?? getClientIp(request)}`;
-    const bucket = buckets.get(key);
-    const activeBucket =
-      bucket && bucket.resetAt > now
-        ? bucket
-        : {
-            count: 0,
-            resetAt: now + options.windowMs
-          };
-
-    activeBucket.count += 1;
-    buckets.set(key, activeBucket);
+    const activeBucket = await incrementThrottleBucket(key, options.windowMs, now);
 
     if (activeBucket.count > options.maxRequests) {
       const retryAfterSeconds = Math.max(1, Math.ceil((activeBucket.resetAt - now) / 1000));
@@ -64,15 +46,7 @@ export function createRateLimiter(options: RateLimitOptions) {
 }
 
 export function resetRateLimitersForTests() {
-  buckets.clear();
-}
-
-function pruneExpiredBuckets(now: number) {
-  for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now) {
-      buckets.delete(key);
-    }
-  }
+  resetThrottleStoreForTests();
 }
 
 function getClientIp(request: Request) {

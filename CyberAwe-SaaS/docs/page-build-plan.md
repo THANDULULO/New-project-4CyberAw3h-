@@ -60,7 +60,7 @@ The recommended page order is:
 9. Cyber Chips and game session logging. Completed first functional pass on 2026-05-12.
 10. Phaser game integration. Completed first playable match-3 slice on 2026-05-12.
 11. Risk scoring and adaptive recommendations. Completed first backend engine pass on 2026-05-16.
-12. AI quiz generation.
+12. AI quiz generation. Completed first draft-only workflow pass on 2026-05-16.
 
 Engines, algorithms, and AI should be built after their page workflows exist, because the workflows reveal exactly what data the engines must produce and consume. The quiz flow already stores weak topic signals so the later adaptive engine can use real assessment evidence instead of mock data.
 
@@ -91,7 +91,7 @@ For current/trending cyber topics, CyberAw3h should store source metadata and re
 - Cyber Chips regeneration and ledger endpoints. Completed first functional pass on 2026-05-12.
 - Game session logging. Completed first functional pass on 2026-05-12.
 - Risk scoring from assessment, quiz, game, and simulation behavior. Completed first backend engine pass on 2026-05-16.
-- Adaptive quiz generation workflow.
+- Adaptive quiz generation workflow. Completed first draft-only workflow pass on 2026-05-16.
 
 ## Presentation Defense Notes
 

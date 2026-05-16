@@ -44,11 +44,13 @@ Install dependencies after Node.js is available:
 npm install
 ```
 
-Start PostgreSQL locally with Docker:
+Start PostgreSQL and Redis locally with Docker:
 
 ```powershell
 docker compose up -d
 ```
+
+Redis is optional for local development unless `AUTH_THROTTLE_STORE=redis` is set, but it is included so staging and production-style auth throttling can be tested before deployment.
 
 Create a local environment file:
 

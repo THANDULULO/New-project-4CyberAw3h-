@@ -55,7 +55,7 @@ authRouter.post("/login", loginRateLimiter, async (request, response, next) => {
       email: input.email,
       sourceIp: getClientIp(request)
     };
-    const activeLockout = getLoginLockout(loginGuardInput);
+    const activeLockout = await getLoginLockout(loginGuardInput);
 
     if (activeLockout) {
       response.setHeader("Retry-After", activeLockout.retryAfterSeconds.toString());
@@ -83,7 +83,7 @@ authRouter.post("/login", loginRateLimiter, async (request, response, next) => {
     const result = await login(input, getRequestIssueContext(request));
 
     if (!result.ok) {
-      const nextLockout = recordLoginFailure(loginGuardInput);
+      const nextLockout = await recordLoginFailure(loginGuardInput);
       await writeAuditLog({
         request,
         action: nextLockout ? "AUTH_LOCKED_OUT" : "AUTH_LOGIN_FAILURE",
@@ -111,7 +111,7 @@ authRouter.post("/login", loginRateLimiter, async (request, response, next) => {
       return;
     }
 
-    clearLoginFailures(loginGuardInput);
+    await clearLoginFailures(loginGuardInput);
 
     await writeAuditLog({
       request,

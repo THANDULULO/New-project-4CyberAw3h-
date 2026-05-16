@@ -18,24 +18,24 @@ describe("authGuards", () => {
     resetAuthGuardsForTests();
   });
 
-  it("locks an account after repeated failed login attempts", () => {
+  it("locks an account after repeated failed login attempts", async () => {
     for (let index = 0; index < 4; index += 1) {
-      assert.equal(recordLoginFailure(loginAttempt), null);
+      assert.equal(await recordLoginFailure(loginAttempt), null);
     }
 
-    const lockout = recordLoginFailure(loginAttempt);
+    const lockout = await recordLoginFailure(loginAttempt);
 
     assert.equal(lockout?.scope, "account");
     assert.ok(lockout.retryAfterSeconds > 0);
-    assert.equal(getLoginLockout(loginAttempt)?.scope, "account");
+    assert.equal((await getLoginLockout(loginAttempt))?.scope, "account");
   });
 
-  it("clears failed login tracking after a successful login", () => {
-    recordLoginFailure(loginAttempt);
-    recordLoginFailure(loginAttempt);
+  it("clears failed login tracking after a successful login", async () => {
+    await recordLoginFailure(loginAttempt);
+    await recordLoginFailure(loginAttempt);
 
-    clearLoginFailures(loginAttempt);
+    await clearLoginFailures(loginAttempt);
 
-    assert.equal(getLoginLockout(loginAttempt), null);
+    assert.equal(await getLoginLockout(loginAttempt), null);
   });
 });

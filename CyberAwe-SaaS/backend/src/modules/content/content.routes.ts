@@ -4,6 +4,8 @@ import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { requirePermission } from "../security/authorization.js";
 import {
+  createAiQuizDraft,
+  createAiQuizDraftSchema,
   createAiTailoringDraft,
   createAiTailoringDraftSchema,
   createPlatformModule,
@@ -187,6 +189,59 @@ contentRouter.post(
     } catch (error) {
       if (error instanceof ZodError) {
         response.status(400).json({ message: "Invalid AI tailoring draft payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+contentRouter.post(
+  "/modules/:moduleId/ai-quiz-drafts",
+  requireAuth,
+  requirePermission("content.ai_drafts.create"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await createAiQuizDraft({
+        tenantId,
+        moduleId: request.params.moduleId,
+        createdById: request.auth?.userId,
+        input: createAiQuizDraftSchema.parse(request.body)
+      });
+
+      if (!result.ok) {
+        response.status(404).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "AI_ADAPTIVE_QUIZ_DRAFT_CREATED",
+        targetType: "AiDraft",
+        targetId: result.draft.id,
+        metadata: {
+          moduleId: request.params.moduleId,
+          questionCount: request.body?.questionCount ?? 5,
+          weakTopics: request.body?.weakTopics ?? []
+        }
+      });
+
+      response.status(201).json({ draft: result.draft });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid AI quiz draft payload.", issues: error.issues });
         return;
       }
 

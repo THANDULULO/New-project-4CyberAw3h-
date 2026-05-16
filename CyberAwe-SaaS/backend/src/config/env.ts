@@ -8,6 +8,8 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().default(4000),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   DATABASE_URL: z.string().min(1).optional(),
+  REDIS_URL: z.string().url().default("redis://localhost:6379"),
+  AUTH_THROTTLE_STORE: z.enum(["memory", "redis"]).default("memory"),
   JWT_SECRET: z.string().min(16).default("development-secret-change-before-production"),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(3600).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30)
@@ -25,6 +27,8 @@ export const env = {
   apiPort: parsed.API_PORT,
   frontendUrl: parsed.FRONTEND_URL,
   databaseUrl: parsed.DATABASE_URL,
+  redisUrl: parsed.REDIS_URL,
+  authThrottleStore: parsed.AUTH_THROTTLE_STORE,
   jwtSecret: parsed.JWT_SECRET,
   accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
   refreshTokenTtlDays: parsed.REFRESH_TOKEN_TTL_DAYS,

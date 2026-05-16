@@ -1,7 +1,7 @@
 import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
-import { createTailoredDraftOutput } from "./aiTailoring.service.js";
+import { createAdaptiveQuizDraftOutput, createTailoredDraftOutput } from "./aiTailoring.service.js";
 
 const riskTagSchema = z
   .string()
@@ -46,8 +46,15 @@ export const createAiTailoringDraftSchema = z.object({
   tenantRequirements: z.string().min(5).max(1200).optional().default("")
 });
 
+export const createAiQuizDraftSchema = z.object({
+  prompt: z.string().min(10).max(1200).optional().default("Generate an adaptive quiz draft from this module."),
+  weakTopics: riskTagSchema.default([]),
+  questionCount: z.coerce.number().int().min(3).max(8).default(5)
+});
+
 export type UpdateTenantModuleInput = z.infer<typeof updateTenantModuleSchema>;
 export type CreateAiTailoringDraftInput = z.infer<typeof createAiTailoringDraftSchema>;
+export type CreateAiQuizDraftInput = z.infer<typeof createAiQuizDraftSchema>;
 
 export async function getPlatformModules() {
   return prisma.contentModule.findMany({
@@ -184,6 +191,58 @@ export async function createAiTailoringDraft({
         tone: "clear, supportive, action-oriented",
         prompt: input.prompt,
         tenantRequirements: input.tenantRequirements
+      })
+    },
+    include: {
+      module: {
+        select: {
+          id: true,
+          title: true,
+          topic: true
+        }
+      }
+    }
+  });
+
+  return { ok: true as const, draft };
+}
+
+export async function createAiQuizDraft({
+  tenantId,
+  moduleId,
+  createdById,
+  input
+}: {
+  tenantId: string;
+  moduleId: string;
+  createdById?: string;
+  input: CreateAiQuizDraftInput;
+}) {
+  const module = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!module) {
+    return { ok: false as const, reason: "Institution content module not found." };
+  }
+
+  const draft = await prisma.aiDraft.create({
+    data: {
+      tenantId,
+      moduleId,
+      createdById,
+      draftType: AiDraftType.ADAPTIVE_QUIZ,
+      status: AiDraftStatus.DRAFT,
+      prompt: input.prompt,
+      output: createAdaptiveQuizDraftOutput({
+        module,
+        prompt: input.prompt,
+        weakTopics: input.weakTopics,
+        questionCount: input.questionCount
       })
     },
     include: {

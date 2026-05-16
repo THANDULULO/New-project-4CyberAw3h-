@@ -187,7 +187,7 @@ Query filters supported by the API:
 
 These are not hidden. They are the next hardening steps before a serious enterprise production launch:
 
-- Move auth rate limiting and lockout buckets from process memory to Redis or another shared store before horizontal scaling.
+- Configure `AUTH_THROTTLE_STORE=redis` and `REDIS_URL` in staging/production so auth rate limiting and lockout buckets use the Redis-backed shared store instead of local memory.
 - Add admin-facing device/session management UI for viewing and revoking active sessions.
 - Add SSO/OIDC/SAML and SCIM for enterprise identity lifecycle.
 - Add Postgres row-level security or complete schema/database-per-tenant provisioning.
