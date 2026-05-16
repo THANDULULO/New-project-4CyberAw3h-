@@ -53,6 +53,8 @@ export type DashboardMetrics = {
 
 export type AdminAnalyticsInsights = {
   modelVersion: string;
+  riskConfidence?: string;
+  riskEvidence?: RiskEvidenceCounts;
   readinessScore: number;
   projectedRiskIn30Days: number | null;
   reportResponseRate: number;
@@ -142,6 +144,16 @@ export type RiskScore = {
   topic: string;
   score: number;
   reason: string | null;
+  sources?: string[];
+  signalCount?: number;
+};
+
+export type RiskEvidenceCounts = {
+  assessment: number;
+  quiz: number;
+  game: number;
+  simulation: number;
+  stored_score: number;
 };
 
 export type AdaptiveRecommendation = {
@@ -190,6 +202,13 @@ export type AdaptiveFeed = {
     xp: number;
     department: string | null;
     highestRisk: RiskScore | null;
+    riskTopics?: RiskScore[];
+    riskModel?: {
+      version: string;
+      confidence: string;
+      evidenceCounts: RiskEvidenceCounts;
+      signalCount: number;
+    };
   };
   recommendations: AdaptiveRecommendation[];
   recommendedModules: PlatformContentModule[];
@@ -427,6 +446,12 @@ export type ComplianceReportsResponse = {
     averageRisk: number | null;
   };
   highRiskTopics: RiskScore[];
+  riskModel?: {
+    version: string;
+    confidence: string;
+    evidenceCounts: RiskEvidenceCounts;
+    signalCount: number;
+  };
   recentAssessmentResults: Array<{
     id: string;
     score: number;

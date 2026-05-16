@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 
 const topicMap = {
   phishing: "Phishing Awareness",
@@ -127,7 +128,7 @@ export async function submitBaselineAssessment(
 }
 
 export async function getMyRiskProfile(tenantId: string, userId: string) {
-  const [latestResult, risks] = await Promise.all([
+  const [latestResult, risks, assessmentResults, quizAttempts, gameSessions] = await Promise.all([
     prisma.assessmentResult.findFirst({
       where: { tenantId, userId },
       orderBy: { createdAt: "desc" }
@@ -135,15 +136,39 @@ export async function getMyRiskProfile(tenantId: string, userId: string) {
     prisma.riskScore.findMany({
       where: { tenantId, userId },
       orderBy: { score: "desc" }
+    }),
+    prisma.assessmentResult.findMany({
+      where: { tenantId, userId },
+      orderBy: { createdAt: "desc" },
+      take: 10
+    }),
+    prisma.quizAttempt.findMany({
+      where: { tenantId, userId },
+      orderBy: { createdAt: "desc" },
+      take: 20
+    }),
+    prisma.gameSession.findMany({
+      where: { tenantId, userId, completedAt: { not: null } },
+      orderBy: { completedAt: "desc" },
+      take: 20
     })
   ]);
+  const profile = buildAdaptiveRiskProfile({
+    riskScores: risks,
+    assessmentResults,
+    quizAttempts,
+    gameSessions
+  });
 
   return {
     latestResult,
-    risks,
-    overallRisk:
-      risks.length === 0
-        ? null
-        : Math.round(risks.reduce((total, risk) => total + risk.score, 0) / risks.length)
+    risks: profile.topics,
+    overallRisk: profile.overallRisk,
+    riskModel: {
+      version: profile.modelVersion,
+      confidence: profile.confidence,
+      evidenceCounts: profile.evidenceCounts,
+      signalCount: profile.signalCount
+    }
   };
 }

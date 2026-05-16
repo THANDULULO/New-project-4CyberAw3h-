@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
+import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 import { getDepartmentScope, requirePermission } from "../security/authorization.js";
 import { getThreatFeed } from "../threats/threats.service.js";
 
@@ -132,6 +133,25 @@ analyticsRouter.get(
         })
       ]);
 
+      const tenantRiskProfile = buildAdaptiveRiskProfile({
+        riskScores,
+        assessmentResults,
+        quizAttempts,
+        gameSessions
+      });
+      const userRiskProfiles = users.map((user) => {
+        const profile = buildAdaptiveRiskProfile({
+          riskScores: user.riskScores,
+          assessmentResults: assessmentResults.filter((result) => result.userId === user.id),
+          quizAttempts: quizAttempts.filter((attempt) => attempt.userId === user.id),
+          gameSessions: gameSessions.filter((session) => session.userId === user.id)
+        });
+
+        return {
+          user,
+          averageRisk: profile.overallRisk
+        };
+      });
       const completionRate =
         campaignAssignments.length === 0
           ? 0
@@ -140,14 +160,10 @@ analyticsRouter.get(
                 campaignAssignments.length) *
                 100
             );
-      const userRiskProfiles = users.map((user) => ({
-        user,
-        averageRisk: average(user.riskScores.map((risk) => risk.score))
-      }));
       const highRiskUsers = userRiskProfiles.filter(
         (profile) => profile.averageRisk !== null && profile.averageRisk >= 60
       );
-      const averageRisk = average(riskScores.map((risk) => risk.score)) ?? 0;
+      const averageRisk = tenantRiskProfile.overallRisk ?? 0;
       const latestSimulationSignals = riskScores.filter((risk) =>
         risk.reason?.startsWith("Simulation action:")
       );
@@ -184,10 +200,12 @@ analyticsRouter.get(
           averageRisk
         },
         insights: {
-          modelVersion: "human-risk-readiness-v1",
+          modelVersion: tenantRiskProfile.modelVersion,
+          riskConfidence: tenantRiskProfile.confidence,
+          riskEvidence: tenantRiskProfile.evidenceCounts,
           readinessScore,
           projectedRiskIn30Days:
-            riskScores.length === 0
+            tenantRiskProfile.signalCount === 0
               ? null
               : Math.max(
                   0,
@@ -251,7 +269,7 @@ analyticsRouter.get(
             completionRate,
             highRiskUsers: highRiskUsers.length,
             departments: departments.length,
-            riskScores: riskScores.length,
+            riskScores: tenantRiskProfile.signalCount,
             reportResponseRate
           })
         }
@@ -271,7 +289,7 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       return;
     }
 
-    const [user, risks, tenantModules, platformModules, gameSessions, campaignAssignments] =
+    const [user, risks, assessmentResults, quizAttempts, tenantModules, platformModules, gameSessions, campaignAssignments] =
       await Promise.all([
         prisma.user.findFirst({
           where: { id: auth.userId, tenantId: auth.tenantId },
@@ -280,6 +298,16 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
         prisma.riskScore.findMany({
           where: { tenantId: auth.tenantId, userId: auth.userId },
           orderBy: { score: "desc" }
+        }),
+        prisma.assessmentResult.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          orderBy: { createdAt: "desc" },
+          take: 10
+        }),
+        prisma.quizAttempt.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          orderBy: { createdAt: "desc" },
+          take: 20
         }),
         prisma.contentModule.findMany({
           where: { tenantId: auth.tenantId, isPlatform: false },
@@ -306,7 +334,13 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       return;
     }
 
-    const highestRisk = risks[0] ?? null;
+    const riskProfile = buildAdaptiveRiskProfile({
+      riskScores: risks,
+      assessmentResults,
+      quizAttempts,
+      gameSessions
+    });
+    const highestRisk = riskProfile.highestRisk;
     const sourceModules = tenantModules.length ? tenantModules : platformModules;
     const recommendedModules = sourceModules
       .filter((module) => {
@@ -326,10 +360,7 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
 
     const latestFailedGame = gameSessions.find((session) => session.outcome === "FAILED");
     const openAssignments = campaignAssignments.filter((assignment) => !assignment.completedAt);
-    const overallRisk =
-      risks.length === 0
-        ? null
-        : Math.round(risks.reduce((total, risk) => total + risk.score, 0) / risks.length);
+    const overallRisk = riskProfile.overallRisk;
     const practiceTopic = highestRisk?.topic ?? "Password Security";
     const phishingIsHighestRisk = highestRisk?.topic === "Phishing Awareness" && highestRisk.score >= 60;
 
@@ -394,7 +425,14 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
         maxCyberChips: user.tenant.maxCyberChips,
         xp: user.xp,
         department: user.department?.name ?? null,
-        highestRisk
+        highestRisk,
+        riskTopics: riskProfile.topics,
+        riskModel: {
+          version: riskProfile.modelVersion,
+          confidence: riskProfile.confidence,
+          evidenceCounts: riskProfile.evidenceCounts,
+          signalCount: riskProfile.signalCount
+        }
       },
       recommendations,
       recommendedModules,

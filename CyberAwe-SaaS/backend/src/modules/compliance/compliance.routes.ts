@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { countAuditEvents, writeAuditLog } from "../audit/audit.service.js";
+import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 import { requirePermission } from "../security/authorization.js";
 
 export const complianceRouter = Router();
@@ -20,7 +21,18 @@ complianceRouter.get(
         return;
       }
 
-      const [users, departments, campaigns, assignments, completedAssignments, risks, recentResults] =
+      const [
+        users,
+        departments,
+        campaigns,
+        assignments,
+        completedAssignments,
+        riskScores,
+        assessmentResults,
+        quizAttempts,
+        gameSessions,
+        recentResults
+      ] =
         await Promise.all([
           prisma.user.count({ where: { tenantId } }),
           prisma.department.count({ where: { tenantId } }),
@@ -29,8 +41,22 @@ complianceRouter.get(
           prisma.campaignAssignment.count({ where: { tenantId, completedAt: { not: null } } }),
           prisma.riskScore.findMany({
             where: { tenantId },
-            orderBy: { score: "desc" },
-            take: 6
+            orderBy: { score: "desc" }
+          }),
+          prisma.assessmentResult.findMany({
+            where: { tenantId },
+            orderBy: { createdAt: "desc" },
+            take: 250
+          }),
+          prisma.quizAttempt.findMany({
+            where: { tenantId },
+            orderBy: { createdAt: "desc" },
+            take: 250
+          }),
+          prisma.gameSession.findMany({
+            where: { tenantId, completedAt: { not: null } },
+            orderBy: { completedAt: "desc" },
+            take: 250
           }),
           prisma.assessmentResult.findMany({
             where: { tenantId },
@@ -49,10 +75,13 @@ complianceRouter.get(
 
       const completionRate =
         assignments === 0 ? 0 : Math.round((completedAssignments / assignments) * 100);
-      const averageRisk =
-        risks.length === 0
-          ? null
-          : Math.round(risks.reduce((total, risk) => total + risk.score, 0) / risks.length);
+      const riskProfile = buildAdaptiveRiskProfile({
+        riskScores,
+        assessmentResults,
+        quizAttempts,
+        gameSessions
+      });
+      const averageRisk = riskProfile.overallRisk;
 
       response.json({
         reports: [
@@ -67,7 +96,7 @@ complianceRouter.get(
             id: "risk-register",
             title: "Human Risk Register",
             format: "CSV / PDF-ready",
-            status: risks.length > 0 ? "READY" : "WAITING_FOR_BASELINE",
+            status: riskProfile.signalCount > 0 ? "READY" : "WAITING_FOR_BASELINE",
             description: "Highest risk topics, average risk, and assessment history."
           },
           {
@@ -87,7 +116,13 @@ complianceRouter.get(
           completionRate,
           averageRisk
         },
-        highRiskTopics: risks,
+        highRiskTopics: riskProfile.topics.slice(0, 6),
+        riskModel: {
+          version: riskProfile.modelVersion,
+          confidence: riskProfile.confidence,
+          evidenceCounts: riskProfile.evidenceCounts,
+          signalCount: riskProfile.signalCount
+        },
         recentAssessmentResults: recentResults
       });
     } catch (error) {
@@ -174,17 +209,41 @@ complianceRouter.get(
         ];
       } else if (reportId === "risk-register") {
         fileName = `${tenant.slug}-human-risk-register.csv`;
-        const risks = await prisma.riskScore.findMany({
+        const users = await prisma.user.findMany({
           where: { tenantId },
-          orderBy: [{ score: "desc" }, { updatedAt: "desc" }],
+          orderBy: { displayName: "asc" },
           include: {
-            user: {
-              include: {
-                department: true,
-                roleAssignments: true
-              }
+            department: true,
+            roleAssignments: true,
+            riskScores: true,
+            results: {
+              orderBy: { createdAt: "desc" },
+              take: 10
+            },
+            quizAttempts: {
+              orderBy: { createdAt: "desc" },
+              take: 20
+            },
+            gameSessions: {
+              where: { completedAt: { not: null } },
+              orderBy: { completedAt: "desc" },
+              take: 20
             }
           }
+        });
+        const riskRows = users.flatMap((user) => {
+          const profile = buildAdaptiveRiskProfile({
+            riskScores: user.riskScores,
+            assessmentResults: user.results,
+            quizAttempts: user.quizAttempts,
+            gameSessions: user.gameSessions
+          });
+
+          return profile.topics.map((risk) => ({
+            user,
+            risk,
+            profile
+          }));
         });
 
         rows = [
@@ -198,19 +257,25 @@ complianceRouter.get(
             "Topic",
             "Risk Score",
             "Reason",
-            "Updated At"
+            "Sources",
+            "Model Version",
+            "Model Confidence",
+            "Evidence Signals"
           ],
-          ...risks.map((risk) => [
+          ...riskRows.map(({ user, risk, profile }) => [
             tenant.name,
-            risk.user.displayName,
-            risk.user.email,
-            risk.user.department?.name ?? "",
-            risk.user.institutionCategory,
-            risk.user.roleAssignments.map((role) => role.role).join("; "),
+            user.displayName,
+            user.email,
+            user.department?.name ?? "",
+            user.institutionCategory,
+            user.roleAssignments.map((role) => role.role).join("; "),
             risk.topic,
             risk.score.toString(),
             risk.reason ?? "",
-            risk.updatedAt.toISOString()
+            risk.sources.join("; "),
+            profile.modelVersion,
+            profile.confidence,
+            profile.signalCount.toString()
           ])
         ];
       } else if (reportId === "audit-pack") {

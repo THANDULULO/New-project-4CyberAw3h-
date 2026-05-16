@@ -184,3 +184,10 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Changed visible wording from raw "tenant admin" language to more professional institution-facing labels where users see it.
 - Moved the light/dark appearance control into user settings instead of exposing it on the public landing/login/sidebar.
 - Verified seed, backend/frontend typechecks, and full build.
+
+## 2026-05-16 - Adaptive Risk Engine
+
+- Added a backend adaptive risk engine that combines baseline assessment results, quiz attempts, game sessions, and simulation/persisted risk-score evidence.
+- The engine produces ranked topic risk, overall risk, model version, evidence counts, and confidence so adaptive behavior can be defended through tests instead of UI wording alone.
+- Wired learner risk profile, learner adaptive feed, admin analytics dashboard, compliance report summary, and risk-register CSV export to the shared engine.
+- Added focused backend tests for multi-source scoring, risk reduction from strong behavior, and weak-topic ranking.
