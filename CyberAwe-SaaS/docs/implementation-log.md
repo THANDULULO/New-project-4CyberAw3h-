@@ -206,3 +206,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added institution-level top risk topics from the shared adaptive risk engine to the admin analytics payload.
 - Improved campaign assignment UX so admins can preview recipients before pushing content by department, role, and institutional category.
 - Added campaign audience users to the campaign workspace API, scoped to the actor's department when department manager permissions apply.
+
+## 2026-05-16 - Sessions and Notifications
+
+- Added tenant admin session visibility and revocation through `/api/sessions` plus the `/admin/sessions` workspace.
+- Added a notification model, migration, and `/api/notifications/me` endpoints for read/dismissable in-app reminders.
+- Campaign pushes now queue content-assigned and quiz-due reminders for matching users while respecting each user's in-app notification preference.
+- Published platform CyberModStore content now notifies tenant admins and content authors that new platform content is available.
+- Added a shared notification bell and personal notification toggles in learner and admin settings.

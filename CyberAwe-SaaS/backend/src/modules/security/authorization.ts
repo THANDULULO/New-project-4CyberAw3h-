@@ -15,6 +15,8 @@ export const permissions = [
   "users.create",
   "users.import",
   "departments.create",
+  "sessions.read",
+  "sessions.revoke",
   "analytics.read",
   "campaigns.read",
   "campaigns.create",
@@ -50,6 +52,8 @@ const tenantAdminPermissions: Permission[] = [
   "users.create",
   "users.import",
   "departments.create",
+  "sessions.read",
+  "sessions.revoke",
   "analytics.read",
   "campaigns.read",
   "campaigns.create",
@@ -114,7 +118,9 @@ const tenantWideRolesByPermission: Partial<Record<Permission, Role[]>> = {
   "users.read": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN],
   "analytics.read": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN, Role.AUDITOR],
   "campaigns.read": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN, Role.CONTENT_AUTHOR],
-  "campaigns.create": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN, Role.CONTENT_AUTHOR]
+  "campaigns.create": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN, Role.CONTENT_AUTHOR],
+  "sessions.read": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN],
+  "sessions.revoke": [Role.PLATFORM_OWNER, Role.TENANT_ADMIN]
 };
 
 export function hasPermission(auth: AuthContext | undefined, permission: Permission) {

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
+import { notifyTenantAdminsOfPlatformContent } from "../notifications/notifications.service.js";
 import { requirePermission } from "../security/authorization.js";
 import {
   createAiQuizDraft,
@@ -52,7 +53,9 @@ contentRouter.post("/platform/modules", requireAuth, requirePermission("platform
       }
     });
 
-    response.status(201).json({ module });
+    const notificationCount = await notifyTenantAdminsOfPlatformContent(module.id);
+
+    response.status(201).json({ module, notificationCount });
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid platform content payload.", issues: error.issues });

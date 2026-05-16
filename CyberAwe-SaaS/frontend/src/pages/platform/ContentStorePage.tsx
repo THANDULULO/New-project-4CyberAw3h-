@@ -72,7 +72,11 @@ export function ContentStorePage({ token }: { token: string }) {
     });
 
     setModules((current) => [response.module, ...current]);
-    setNotice("Master CyberModStore module added for review.");
+    setNotice(
+      response.notificationCount
+        ? `Master CyberModStore module published and ${response.notificationCount} tenant admin reminder(s) queued.`
+        : "Master CyberModStore module added for review."
+    );
   }
 
   function toggleCategory(category: string) {

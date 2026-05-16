@@ -88,6 +88,16 @@ enum FeedbackStatus {
   CLOSED
 }
 
+enum NotificationType {
+  CONTENT_ASSIGNED
+  TRAINING_DUE
+  QUIZ_DUE
+  SIMULATION_DUE
+  PLATFORM_CONTENT_AVAILABLE
+  AI_DRAFT_READY
+  SYSTEM
+}
+
 model Tenant {
   id          String   @id @default(uuid())
   name        String
@@ -113,6 +123,7 @@ model Tenant {
   feedbackTickets FeedbackTicket[]
   auditLogs   AuditLog[]
   authSessions UserSession[]
+  notifications Notification[]
 }
 
 model TenantBranding {
@@ -173,6 +184,7 @@ model User {
   userImports     UserImport[]       @relation("UserImportCreatedBy")
   feedbackTickets FeedbackTicket[]
   authSessions    UserSession[]
+  notifications    Notification[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -229,6 +241,28 @@ model UserPreference {
   updatedAt          DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  tenantId    String
+  userId      String?
+  type        NotificationType
+  title       String
+  message     String
+  targetUrl   String?
+  dedupeKey   String?
+  metadata    Json?
+  readAt      DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime         @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, dedupeKey])
+  @@index([tenantId, userId, readAt, createdAt])
+  @@index([tenantId, type, createdAt])
 }
 
 model RoleAssignment {

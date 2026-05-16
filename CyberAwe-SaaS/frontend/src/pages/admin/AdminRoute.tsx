@@ -39,6 +39,7 @@ import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { type View } from "../types";
 import { AdminSettingsPage } from "./AdminSettingsPage";
+import { AdminSessionsPage } from "./AdminSessionsPage";
 import { AdminAuditPage } from "./AdminAuditPage";
 import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
@@ -94,6 +95,10 @@ export function AdminRoute({
 
   if (path === "/admin/audit") {
     return <AdminAuditPage token={token} />;
+  }
+
+  if (path === "/admin/sessions") {
+    return <AdminSessionsPage token={token} />;
   }
 
   if (view === "people") {

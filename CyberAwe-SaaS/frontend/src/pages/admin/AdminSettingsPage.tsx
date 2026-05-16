@@ -1,14 +1,28 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Palette, Save, Settings, Zap } from "lucide-react";
+import { Bell, Palette, Save, Settings, Zap } from "lucide-react";
 import {
   type InstitutionSettings,
+  type UserPreferences,
   getInstitutionSettings,
-  updateInstitutionSettings
+  getUserPreferences,
+  updateInstitutionSettings,
+  updateUserPreferences
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
+const defaultPreferences: UserPreferences = {
+  theme: "system",
+  notificationsEmail: true,
+  notificationsInApp: true,
+  soundEnabled: true,
+  musicEnabled: true,
+  reducedMotion: false,
+  language: "en"
+};
+
 export function AdminSettingsPage({ token }: { token: string }) {
   const [settings, setSettings] = useState<InstitutionSettings | null>(null);
+  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
   const [form, setForm] = useState({
     name: "",
     productName: "CyberAw3h",
@@ -34,6 +48,10 @@ export function AdminSettingsPage({ token }: { token: string }) {
         });
       })
       .catch((error: Error) => setNotice(error.message));
+
+    getUserPreferences(token)
+      .then((response) => setPreferences(response.preferences))
+      .catch((error: Error) => setNotice(error.message));
   }, [token]);
 
   async function submit(event: FormEvent) {
@@ -41,6 +59,20 @@ export function AdminSettingsPage({ token }: { token: string }) {
     const response = await updateInstitutionSettings(token, form);
     setSettings(response.institution);
     setNotice("Institution settings saved.");
+  }
+
+  async function savePreference(update: Partial<UserPreferences>) {
+    const optimisticPreferences = { ...preferences, ...update };
+    setPreferences(optimisticPreferences);
+
+    try {
+      const response = await updateUserPreferences(token, update);
+      setPreferences(response.preferences);
+      setNotice("Personal notification preference saved.");
+    } catch (error) {
+      setPreferences(preferences);
+      setNotice(error instanceof Error ? error.message : "Preference could not be saved.");
+    }
   }
 
   return (
@@ -141,6 +173,32 @@ export function AdminSettingsPage({ token }: { token: string }) {
                 Updates are saved to the database and audit logged for governance review.
               </span>
             </div>
+          </div>
+          <div className="settings-grid notification-settings-grid">
+            <article className="setting-item">
+              <Bell size={22} />
+              <div>
+                <strong>In-app notifications</strong>
+                <span>Show content, quiz, simulation, and platform content reminders in your admin workspace.</span>
+              </div>
+              <input
+                checked={preferences.notificationsInApp}
+                type="checkbox"
+                onChange={(event) => void savePreference({ notificationsInApp: event.target.checked })}
+              />
+            </article>
+            <article className="setting-item">
+              <Bell size={22} />
+              <div>
+                <strong>Email notifications</strong>
+                <span>Keep this preference ready for the email delivery worker.</span>
+              </div>
+              <input
+                checked={preferences.notificationsEmail}
+                type="checkbox"
+                onChange={(event) => void savePreference({ notificationsEmail: event.target.checked })}
+              />
+            </article>
           </div>
         </article>
       </section>

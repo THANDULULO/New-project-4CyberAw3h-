@@ -2382,6 +2382,41 @@ textarea {
   font-size: 0.85rem;
 }
 
+.session-row {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 310px);
+}
+
+.session-meta {
+  gap: 8px;
+}
+
+.session-status {
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 999px;
+  color: #a1e4ff;
+  font-weight: 950;
+  padding: 5px 9px;
+}
+
+.session-status.is-active {
+  background: rgba(0, 255, 156, 0.1);
+  color: #00ff9c;
+}
+
+.session-status.is-expired {
+  background: rgba(240, 180, 41, 0.1);
+  color: #f0b429;
+}
+
+.session-status.is-revoked {
+  background: rgba(193, 182, 255, 0.12);
+  color: #c1b6ff;
+}
+
+.notification-settings-grid {
+  margin-top: 18px;
+}
+
 .quiz-panel,
 .result-panel {
   margin-top: 20px;
@@ -3535,6 +3570,138 @@ body[data-theme="light"] .metric-card.violet svg {
   border-radius: 8px;
 }
 
+.notification-center {
+  display: inline-flex;
+  position: relative;
+}
+
+.notification-trigger {
+  align-items: center;
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: inline-flex;
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  width: 40px;
+}
+
+.notification-badge {
+  align-items: center;
+  background: #f0b429;
+  border: 2px solid #0e1320;
+  border-radius: 999px;
+  color: #0e1320;
+  display: inline-flex;
+  font-size: 0.68rem;
+  font-weight: 950;
+  justify-content: center;
+  min-height: 18px;
+  min-width: 18px;
+  padding: 0 4px;
+  position: absolute;
+  right: -7px;
+  top: -7px;
+}
+
+.notification-popover {
+  background: rgba(14, 19, 32, 0.98);
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  position: absolute;
+  right: 0;
+  top: 48px;
+  width: min(380px, calc(100vw - 28px));
+  z-index: 80;
+}
+
+.notification-popover-header {
+  align-items: center;
+  color: #a1e4ff;
+  display: flex;
+  justify-content: space-between;
+}
+
+.notification-popover-header div {
+  display: grid;
+  gap: 3px;
+}
+
+.notification-popover-header span,
+.notification-card span,
+.notification-card small,
+.notification-card p,
+.notification-empty {
+  color: #869399;
+  font-size: 0.78rem;
+}
+
+.notification-list {
+  display: grid;
+  gap: 10px;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.notification-item {
+  position: relative;
+}
+
+.notification-card,
+.notification-empty {
+  background: rgba(22, 27, 41, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 12px 36px 12px 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.notification-card.is-unread {
+  background: rgba(0, 207, 255, 0.08);
+  border-color: rgba(0, 207, 255, 0.22);
+}
+
+.notification-card strong {
+  color: #dee2f5;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.notification-card p {
+  margin: 0;
+}
+
+.notification-empty {
+  padding: 12px;
+}
+
+.notification-dismiss {
+  align-items: center;
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.16);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: inline-flex;
+  height: 26px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 26px;
+}
+
 .workspace {
   margin: 0 auto;
   max-width: 1280px;
@@ -3604,10 +3771,43 @@ body[data-theme="light"] .app-nav-link.is-active {
 }
 
 body[data-theme="light"] .compact-theme-toggle,
-body[data-theme="light"] .signout-button {
+body[data-theme="light"] .signout-button,
+body[data-theme="light"] .notification-trigger {
   background: #ffffff;
   border-color: #bfdbfe;
   color: #2563eb;
+}
+
+body[data-theme="light"] .notification-badge {
+  border-color: #ffffff;
+}
+
+body[data-theme="light"] .notification-popover {
+  background: #ffffff;
+  border-color: #dbeafe;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+}
+
+body[data-theme="light"] .notification-popover-header,
+body[data-theme="light"] .notification-card strong,
+body[data-theme="light"] .notification-dismiss {
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .notification-card,
+body[data-theme="light"] .notification-empty {
+  background: #f8fafc;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .notification-card.is-unread {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+body[data-theme="light"] .notification-dismiss {
+  background: #ffffff;
+  border-color: #bfdbfe;
 }
 
 @media (max-width: 1320px) {

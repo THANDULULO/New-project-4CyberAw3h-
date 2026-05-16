@@ -34,7 +34,15 @@ describe("authorization", () => {
     const departmentManager = actor([Role.DEPARTMENT_MANAGER]);
 
     assert.equal(hasPermission(departmentManager, "users.create"), false);
+    assert.equal(hasPermission(departmentManager, "sessions.revoke"), false);
     assert.equal(canAssignTenantRole(departmentManager, Role.LEARNER), false);
+  });
+
+  it("allows tenant admins to manage institution sessions", () => {
+    const tenantAdmin = actor([Role.TENANT_ADMIN]);
+
+    assert.equal(hasPermission(tenantAdmin, "sessions.read"), true);
+    assert.equal(hasPermission(tenantAdmin, "sessions.revoke"), true);
   });
 
   it("scopes department managers to their department for tenant-wide resources", () => {

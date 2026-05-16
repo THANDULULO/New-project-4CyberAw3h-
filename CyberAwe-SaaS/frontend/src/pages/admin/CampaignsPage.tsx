@@ -86,7 +86,9 @@ export function CampaignsPage({ token }: { token: string }) {
     });
 
     await refresh();
-    setNotice(`Campaign created and assigned to ${result.assignedUsers} user(s).`);
+    setNotice(
+      `Campaign created and assigned to ${result.assignedUsers} user(s). ${result.notificationCount} reminder(s) queued.`
+    );
   }
 
   return (

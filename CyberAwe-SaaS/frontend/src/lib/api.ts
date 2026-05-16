@@ -495,6 +495,40 @@ export type PhishingSimulation = {
   reason: string;
 };
 
+export type NotificationRecord = {
+  id: string;
+  tenantId: string;
+  userId: string | null;
+  type: string;
+  title: string;
+  message: string;
+  targetUrl: string | null;
+  dedupeKey: string | null;
+  metadata: unknown;
+  readAt: string | null;
+  dismissedAt: string | null;
+  createdAt: string;
+};
+
+export type TenantSessionRecord = {
+  id: string;
+  sourceIp: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  revokedReason: string | null;
+  status: "ACTIVE" | "EXPIRED" | "REVOKED";
+  isCurrentSession: boolean;
+  user: {
+    id: string;
+    displayName: string;
+    email: string;
+    roles: string[];
+  };
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -672,6 +706,41 @@ export function updateUserPreferences(token: string, payload: Partial<UserPrefer
   });
 }
 
+export function getMyNotifications(token: string) {
+  return request<{ muted: boolean; unreadCount: number; notifications: NotificationRecord[] }>(
+    "/notifications/me",
+    token
+  );
+}
+
+export function markNotificationRead(token: string, notificationId: string) {
+  return request<{ notification: NotificationRecord }>(
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
+    token,
+    { method: "POST" }
+  );
+}
+
+export function dismissNotification(token: string, notificationId: string) {
+  return request<{ notification: NotificationRecord }>(
+    `/notifications/${encodeURIComponent(notificationId)}/dismiss`,
+    token,
+    { method: "POST" }
+  );
+}
+
+export function getTenantSessions(token: string) {
+  return request<{ sessions: TenantSessionRecord[] }>("/sessions", token);
+}
+
+export function revokeTenantSession(token: string, sessionId: string) {
+  return request<{ session: { id: string; userId: string; userEmail: string } }>(
+    `/sessions/${encodeURIComponent(sessionId)}/revoke`,
+    token,
+    { method: "POST" }
+  );
+}
+
 export function createDepartment(token: string, name: string) {
   return request<{ department: Department }>("/users/departments", token, {
     method: "POST",
@@ -797,7 +866,7 @@ export function createPlatformModule(
     status: string;
   }
 ) {
-  return request<{ module: PlatformContentModule }>("/content/platform/modules", token, {
+  return request<{ module: PlatformContentModule; notificationCount?: number }>("/content/platform/modules", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });
@@ -895,7 +964,7 @@ export function createCampaign(
     audienceCategory?: string;
   }
 ) {
-  return request<{ campaign: Campaign; assignedUsers: number }>("/campaigns", token, {
+  return request<{ campaign: Campaign; assignedUsers: number; notificationCount: number }>("/campaigns", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });

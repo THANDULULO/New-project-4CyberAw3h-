@@ -1,6 +1,7 @@
 import { CampaignStatus, InstitutionCategory, Role } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { notifyCampaignAssigned } from "../notifications/notifications.service.js";
 
 export const createCampaignSchema = z.object({
   name: z.string().min(3).max(140),
@@ -206,5 +207,7 @@ export async function createCampaign(
     }
   });
 
-  return { ok: true as const, campaign, assignedUsers: users.length };
+  const notificationCount = await notifyCampaignAssigned(tenantId, campaign.id);
+
+  return { ok: true as const, campaign, assignedUsers: users.length, notificationCount };
 }

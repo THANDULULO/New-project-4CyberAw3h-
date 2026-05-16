@@ -1,7 +1,9 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   BarChart3,
+  Bell,
   Building2,
+  CheckCheck,
   FileText,
   Gamepad2,
   GraduationCap,
@@ -15,9 +17,16 @@ import {
   Siren,
   Store,
   Sun,
-  UsersRound
+  UsersRound,
+  X
 } from "lucide-react";
-import { type LoginResponse } from "../../lib/api";
+import {
+  dismissNotification,
+  getMyNotifications,
+  markNotificationRead,
+  type LoginResponse,
+  type NotificationRecord
+} from "../../lib/api";
 import { formatRole } from "../routeUtils";
 import { type NavItem, type ProtectedRouteArea, type Theme } from "../types";
 
@@ -49,6 +58,58 @@ export function RoleShell({
       : `${tenantCode} ${area === "admin" ? "Administration" : "Member"} Access`;
   const railLabel = area === "platform" ? "System Console" : "Institution Console";
   const roleLabel = session.user.roles.map(formatRole).join(", ");
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [notificationsMuted, setNotificationsMuted] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const unreadCount = notifications.filter((notification) => !notification.readAt).length;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function refreshNotifications() {
+      try {
+        const response = await getMyNotifications(session.accessToken);
+        if (cancelled) return;
+        setNotifications(response.notifications);
+        setNotificationsMuted(response.muted);
+      } catch {
+        if (cancelled) return;
+        setNotifications([]);
+      }
+    }
+
+    refreshNotifications();
+    const intervalId = window.setInterval(refreshNotifications, 60 * 1000);
+    window.addEventListener("focus", refreshNotifications);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshNotifications);
+    };
+  }, [session.accessToken]);
+
+  function openNotification(notification: NotificationRecord) {
+    setNotificationOpen(false);
+
+    if (!notification.readAt) {
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item
+        )
+      );
+      markNotificationRead(session.accessToken, notification.id).catch(() => undefined);
+    }
+
+    if (notification.targetUrl) {
+      onNavigate(notification.targetUrl);
+    }
+  }
+
+  function dismissNotificationItem(notificationId: string) {
+    setNotifications((current) => current.filter((notification) => notification.id !== notificationId));
+    dismissNotification(session.accessToken, notificationId).catch(() => undefined);
+  }
 
   return (
     <main className={isConsoleArea ? "role-shell console-shell" : "role-shell app-shell"}>
@@ -128,6 +189,72 @@ export function RoleShell({
               <ShieldCheck size={16} />
               <span>{accessLabel}</span>
             </div>
+            <div className="notification-center">
+              <button
+                className="notification-trigger"
+                type="button"
+                onClick={() => setNotificationOpen((current) => !current)}
+                title="Notifications"
+              >
+                <Bell size={18} />
+                {unreadCount > 0 ? (
+                  <span className="notification-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
+                ) : null}
+              </button>
+              {notificationOpen ? (
+                <div className="notification-popover">
+                  <div className="notification-popover-header">
+                    <div>
+                      <strong>Notifications</strong>
+                      <span>{notificationsMuted ? "Off in settings" : `${unreadCount} unread`}</span>
+                    </div>
+                    <CheckCheck size={18} />
+                  </div>
+                  {notificationsMuted ? (
+                    <button
+                      className="notification-empty"
+                      type="button"
+                      onClick={() => {
+                        setNotificationOpen(false);
+                        onNavigate(settingsPathForArea(area));
+                      }}
+                    >
+                      Notifications are off. Update your preference in settings.
+                    </button>
+                  ) : notifications.length === 0 ? (
+                    <p className="notification-empty">No active reminders.</p>
+                  ) : (
+                    <div className="notification-list">
+                      {notifications.slice(0, 8).map((notification) => (
+                        <div className="notification-item" key={notification.id}>
+                          <button
+                            className={notification.readAt ? "notification-card" : "notification-card is-unread"}
+                            type="button"
+                            onClick={() => openNotification(notification)}
+                          >
+                            <span>{formatNotificationType(notification.type)}</span>
+                            <strong>{notification.title}</strong>
+                            <p>{notification.message}</p>
+                            <small>{new Date(notification.createdAt).toLocaleString()}</small>
+                          </button>
+                          <button
+                            className="notification-dismiss"
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              dismissNotificationItem(notification.id);
+                            }}
+                            title="Dismiss notification"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
             <button
               className="theme-toggle compact-theme-toggle"
               type="button"
@@ -179,6 +306,20 @@ function defaultPathForArea(area: ProtectedRouteArea) {
   return "/app/dashboard";
 }
 
+function settingsPathForArea(area: ProtectedRouteArea) {
+  if (area === "admin") return "/admin/settings";
+  if (area === "app") return "/app/settings";
+  return defaultPathForArea(area);
+}
+
+function formatNotificationType(type: string) {
+  return type
+    .toLowerCase()
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 function getNavItems(area: ProtectedRouteArea, permissions: string[]): NavItem[] {
   const canSee = (item: NavItem) => !item.requiredPermission || permissions.includes(item.requiredPermission);
 
@@ -199,6 +340,7 @@ function getNavItems(area: ProtectedRouteArea, permissions: string[]): NavItem[]
       { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap, requiredPermission: "campaigns.read" },
       { path: "/admin/reports", label: "Reports", icon: FileText, requiredPermission: "compliance.reports.read" },
       { path: "/admin/audit", label: "Audit", icon: ShieldCheck, requiredPermission: "audit.read" },
+      { path: "/admin/sessions", label: "Sessions", icon: ShieldCheck, requiredPermission: "sessions.read" },
       { path: "/admin/settings", label: "Settings", icon: Settings, requiredPermission: "tenant.settings.read" }
     ].filter(canSee);
   }

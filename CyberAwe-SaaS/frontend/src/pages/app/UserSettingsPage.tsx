@@ -64,14 +64,14 @@ export function UserSettingsPage({
     {
       icon: Bell,
       title: "Email notifications",
-      detail: "Receive training reminders, simulation alerts, and campaign nudges by email.",
+      detail: "Keep email reminders enabled for quiz due dates, simulation nudges, and assigned content.",
       checked: preferences.notificationsEmail,
       onChange: (checked) => void savePreference({ notificationsEmail: checked })
     },
     {
       icon: Bell,
       title: "In-app notifications",
-      detail: "Show important CyberAw3h reminders inside the application.",
+      detail: "Show quiz, training, simulation, and newly pushed content reminders inside CyberAw3h.",
       checked: preferences.notificationsInApp,
       onChange: (checked) => void savePreference({ notificationsInApp: checked })
     },
