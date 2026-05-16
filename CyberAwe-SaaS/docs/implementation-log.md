@@ -199,3 +199,10 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added Redis-backed throttle storage support for auth rate limits and login lockouts through `AUTH_THROTTLE_STORE=redis` and `REDIS_URL`, while keeping memory mode as the local default.
 - Added Redis to local Docker Compose for production-style auth throttling tests.
 - Added draft-only adaptive quiz generation for extracted tenant modules. Quiz drafts are stored as `AiDraftType.ADAPTIVE_QUIZ`, remain in `DRAFT`, and include review-required metadata.
+
+## 2026-05-16 - Tenant Admin Explainability and Audience Targeting
+
+- Added a tenant admin Adaptive Engine panel that exposes model version, confidence, total evidence signals, and assessment/quiz/game/simulation evidence counts.
+- Added institution-level top risk topics from the shared adaptive risk engine to the admin analytics payload.
+- Improved campaign assignment UX so admins can preview recipients before pushing content by department, role, and institutional category.
+- Added campaign audience users to the campaign workspace API, scoped to the actor's department when department manager permissions apply.

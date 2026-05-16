@@ -55,6 +55,8 @@ export type AdminAnalyticsInsights = {
   modelVersion: string;
   riskConfidence?: string;
   riskEvidence?: RiskEvidenceCounts;
+  riskSignalCount?: number;
+  topRiskTopics?: RiskScore[];
   readinessScore: number;
   projectedRiskIn30Days: number | null;
   reportResponseRate: number;
@@ -373,6 +375,15 @@ export type Campaign = {
   audienceCategory: string | null;
   contentModule: PlatformContentModule | null;
   assignments: CampaignAssignment[];
+};
+
+export type CampaignAudienceUser = {
+  id: string;
+  displayName: string;
+  email: string;
+  departmentId: string | null;
+  institutionCategory: string;
+  roles: string[];
 };
 
 export type InstitutionSettings = {
@@ -866,6 +877,7 @@ export function getCampaignWorkspace(token: string) {
     campaigns: Campaign[];
     contentModules: PlatformContentModule[];
     departments: Department[];
+    audienceUsers: CampaignAudienceUser[];
   }>("/campaigns", token);
 }
 

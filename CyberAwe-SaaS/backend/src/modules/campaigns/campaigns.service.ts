@@ -30,7 +30,7 @@ export async function getCampaignWorkspace(tenantId: string, departmentScopeId?:
       }
     : { tenantId };
 
-  const [campaigns, contentModules, departments] = await Promise.all([
+  const [campaigns, contentModules, departments, audienceUsers] = await Promise.all([
     prisma.campaign.findMany({
       where: campaignWhere,
       orderBy: { updatedAt: "desc" },
@@ -72,10 +72,41 @@ export async function getCampaignWorkspace(tenantId: string, departmentScopeId?:
         ...(departmentScopeId ? { id: departmentScopeId } : {})
       },
       orderBy: { name: "asc" }
+    }),
+    prisma.user.findMany({
+      where: {
+        tenantId,
+        status: "ACTIVE",
+        ...(departmentScopeId ? { departmentId: departmentScopeId } : {})
+      },
+      orderBy: { displayName: "asc" },
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        departmentId: true,
+        institutionCategory: true,
+        roleAssignments: {
+          where: { tenantId },
+          select: { role: true }
+        }
+      }
     })
   ]);
 
-  return { campaigns, contentModules, departments };
+  return {
+    campaigns,
+    contentModules,
+    departments,
+    audienceUsers: audienceUsers.map((user) => ({
+      id: user.id,
+      displayName: user.displayName,
+      email: user.email,
+      departmentId: user.departmentId,
+      institutionCategory: user.institutionCategory,
+      roles: user.roleAssignments.map((assignment) => assignment.role)
+    }))
+  };
 }
 
 export async function createCampaign(

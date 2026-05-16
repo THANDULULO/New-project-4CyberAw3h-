@@ -12,6 +12,8 @@ import {
   AlertTriangle,
   Brain,
   Building2,
+  Cpu,
+  Database,
   FileText,
   Gauge,
   GraduationCap,
@@ -151,6 +153,9 @@ function DashboardView({
   analyticsInsights: AdminAnalyticsInsights;
 }) {
   const topRisks = risks.slice(0, 4);
+  const topInstitutionRisks = analyticsInsights.topRiskTopics?.length
+    ? analyticsInsights.topRiskTopics
+    : topRisks;
   const maxDistribution = Math.max(1, ...analyticsInsights.riskDistribution.map((bucket) => bucket.count));
   const maxTrend = Math.max(
     1,
@@ -211,6 +216,10 @@ function DashboardView({
           </div>
         </article>
 
+        <AdaptiveEnginePanel analyticsInsights={analyticsInsights} />
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -383,9 +392,12 @@ function DashboardView({
             <Siren size={22} />
           </div>
           <div className="risk-list">
-            {(topRisks.length ? topRisks : seedRiskList()).map((risk) => (
+            {(topInstitutionRisks.length ? topInstitutionRisks : seedRiskList()).map((risk) => (
               <div className="risk-item" key={risk.topic}>
-                <span>{risk.topic}</span>
+                <span>
+                  {risk.topic}
+                  {risk.sources?.length ? <small>{risk.sources.join(" / ")}</small> : null}
+                </span>
                 <strong>{risk.score}</strong>
               </div>
             ))}
@@ -397,6 +409,63 @@ function DashboardView({
       </section>
     </>
   );
+}
+
+function AdaptiveEnginePanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {
+  const riskEvidence = analyticsInsights.riskEvidence ?? {
+    assessment: 0,
+    quiz: 0,
+    game: 0,
+    simulation: 0,
+    stored_score: 0
+  };
+  const evidenceEntries = Object.entries(riskEvidence);
+  const totalSignals =
+    analyticsInsights.riskSignalCount ??
+    evidenceEntries.reduce((total, [, count]) => total + count, 0);
+
+  return (
+    <article className="glass-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">Adaptive Engine</span>
+          <h2>{formatEvidenceSource(analyticsInsights.riskConfidence ?? "none")} confidence</h2>
+        </div>
+        <Cpu size={22} />
+      </div>
+      <div className="engine-summary">
+        <div>
+          <span>Model</span>
+          <strong>{analyticsInsights.modelVersion}</strong>
+        </div>
+        <div>
+          <span>Evidence signals</span>
+          <strong>{totalSignals}</strong>
+        </div>
+      </div>
+      <div className="evidence-list">
+        {evidenceEntries.map(([source, count]) => (
+          <div className="evidence-row" key={source}>
+            <span>
+              <Database size={14} />
+              {formatEvidenceSource(source)}
+            </span>
+            <strong>{count}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="panel-copy">
+        Recommendations use assessment, quiz, game, and simulation evidence before content is assigned.
+      </p>
+    </article>
+  );
+}
+
+function formatEvidenceSource(source: string) {
+  return source
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function PeopleView({

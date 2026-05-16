@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CheckCircle2, GraduationCap, Send, UsersRound } from "lucide-react";
 import {
   type Campaign,
+  type CampaignAudienceUser,
   type Department,
   type PlatformContentModule,
   createCampaign,
@@ -26,6 +27,7 @@ export function CampaignsPage({ token }: { token: string }) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [contentModules, setContentModules] = useState<PlatformContentModule[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [audienceUsers, setAudienceUsers] = useState<CampaignAudienceUser[]>([]);
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     name: "Phishing Awareness Sprint",
@@ -42,12 +44,27 @@ export function CampaignsPage({ token }: { token: string }) {
     () => campaigns.reduce((total, campaign) => total + campaign.assignments.length, 0),
     [campaigns]
   );
+  const matchingAudience = useMemo(
+    () =>
+      audienceUsers.filter((user) => {
+        const departmentMatch =
+          !form.audienceDepartmentId || user.departmentId === form.audienceDepartmentId;
+        const roleMatch = !form.audienceRole || user.roles.includes(form.audienceRole);
+        const categoryMatch =
+          !form.audienceCategory || user.institutionCategory === form.audienceCategory;
+
+        return departmentMatch && roleMatch && categoryMatch;
+      }),
+    [audienceUsers, form.audienceCategory, form.audienceDepartmentId, form.audienceRole]
+  );
+  const selectedDepartment = departments.find((department) => department.id === form.audienceDepartmentId);
 
   async function refresh() {
     const workspace = await getCampaignWorkspace(token);
     setCampaigns(workspace.campaigns);
     setContentModules(workspace.contentModules);
     setDepartments(workspace.departments);
+    setAudienceUsers(workspace.audienceUsers);
 
     if (!form.contentModuleId && workspace.contentModules.length > 0) {
       setForm((current) => ({ ...current, contentModuleId: workspace.contentModules[0].id }));
@@ -177,8 +194,26 @@ export function CampaignsPage({ token }: { token: string }) {
                   onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
                 />
               </div>
-              <button className="gradient-button" type="submit">
-                Create and Assign
+              <div className="audience-preview">
+                <div>
+                  <span>Recipient preview</span>
+                  <strong>{matchingAudience.length} active user(s)</strong>
+                </div>
+                <p>
+                  {selectedDepartment?.name ?? "All departments"} /{" "}
+                  {form.audienceRole ? formatRole(form.audienceRole) : "All roles"} /{" "}
+                  {form.audienceCategory ? formatCategory(form.audienceCategory) : "All categories"}
+                </p>
+                <div className="audience-chip-list">
+                  {matchingAudience.slice(0, 6).map((user) => (
+                    <span key={user.id}>{user.displayName}</span>
+                  ))}
+                  {matchingAudience.length > 6 ? <span>+{matchingAudience.length - 6} more</span> : null}
+                  {matchingAudience.length === 0 ? <span>No users match these rules</span> : null}
+                </div>
+              </div>
+              <button className="gradient-button" disabled={matchingAudience.length === 0} type="submit">
+                Push Content to Selected Users
               </button>
             </form>
           )}
@@ -197,7 +232,9 @@ export function CampaignsPage({ token }: { token: string }) {
             {campaigns.length === 0 ? (
               <p className="panel-copy">Created campaigns will appear here with assignment counts.</p>
             ) : (
-              campaigns.map((campaign) => <CampaignRow campaign={campaign} key={campaign.id} />)
+              campaigns.map((campaign) => (
+                <CampaignRow campaign={campaign} departments={departments} key={campaign.id} />
+              ))
             )}
           </div>
         </article>
@@ -206,7 +243,9 @@ export function CampaignsPage({ token }: { token: string }) {
   );
 }
 
-function CampaignRow({ campaign }: { campaign: Campaign }) {
+function CampaignRow({ campaign, departments }: { campaign: Campaign; departments: Department[] }) {
+  const department = departments.find((item) => item.id === campaign.audienceDepartmentId);
+
   return (
     <div className="content-module-row">
       <div>
@@ -218,6 +257,7 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
       </div>
       <div className="content-module-meta">
         <span>{campaign.assignments.length} assigned</span>
+        <span>{department?.name ?? "All departments"}</span>
         <span>{campaign.audienceRole ? formatRole(campaign.audienceRole) : "All roles"}</span>
         <span>{campaign.audienceCategory ? formatCategory(campaign.audienceCategory) : "All categories"}</span>
         <strong>{campaign.dueDate ? new Date(campaign.dueDate).toLocaleDateString() : "No due date"}</strong>

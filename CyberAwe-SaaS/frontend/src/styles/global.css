@@ -3953,6 +3953,81 @@ body[data-theme="light"] .signout-button {
   font-size: 1.45rem;
 }
 
+.engine-summary,
+.evidence-list,
+.audience-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.engine-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.engine-summary div,
+.evidence-row,
+.audience-preview {
+  background: rgba(22, 27, 41, 0.72);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.engine-summary span,
+.audience-preview span,
+.evidence-row span {
+  color: #869399;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.engine-summary strong,
+.audience-preview strong,
+.evidence-row strong {
+  color: #dee2f5;
+}
+
+.evidence-row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.evidence-row span {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.audience-preview p {
+  color: #b0b8d3;
+  font-size: 0.84rem;
+  margin: 0;
+}
+
+.audience-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.audience-chip-list span {
+  background: rgba(0, 207, 255, 0.1);
+  border: 1px solid rgba(0, 207, 255, 0.18);
+  border-radius: 999px;
+  color: #a1e4ff;
+  padding: 6px 10px;
+}
+
+.risk-item span small {
+  display: block;
+  letter-spacing: 0;
+  margin-top: 3px;
+  text-transform: none;
+}
+
 .distribution-list,
 .admin-action-list,
 .trend-chart {
@@ -4109,6 +4184,9 @@ body[data-theme="light"] .admin-action-row p {
 body[data-theme="light"] .forecast-grid div,
 body[data-theme="light"] .report-summary-list div,
 body[data-theme="light"] .admin-action-row,
+body[data-theme="light"] .engine-summary div,
+body[data-theme="light"] .evidence-row,
+body[data-theme="light"] .audience-preview,
 body[data-theme="light"] .trend-column div {
   background: #f8fafc;
   border-color: #cbd5e1;
@@ -4121,6 +4199,24 @@ body[data-theme="light"] .distribution-row div {
 }
 
 body[data-theme="light"] .admin-action-row > strong {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .engine-summary strong,
+body[data-theme="light"] .audience-preview strong,
+body[data-theme="light"] .evidence-row strong {
+  color: #111827;
+}
+
+body[data-theme="light"] .audience-preview p,
+body[data-theme="light"] .engine-summary span,
+body[data-theme="light"] .evidence-row span {
+  color: #6b7280;
+}
+
+body[data-theme="light"] .audience-chip-list span {
   background: #eff6ff;
   border-color: #bfdbfe;
   color: #1e3a8a;
@@ -4139,6 +4235,7 @@ body[data-theme="light"] .trend-column b {
   .trust-section,
   .executive-summary,
   .forecast-grid,
+  .engine-summary,
   .report-summary-list {
     grid-template-columns: 1fr;
   }

@@ -203,6 +203,8 @@ analyticsRouter.get(
           modelVersion: tenantRiskProfile.modelVersion,
           riskConfidence: tenantRiskProfile.confidence,
           riskEvidence: tenantRiskProfile.evidenceCounts,
+          riskSignalCount: tenantRiskProfile.signalCount,
+          topRiskTopics: tenantRiskProfile.topics.slice(0, 6),
           readinessScore,
           projectedRiskIn30Days:
             tenantRiskProfile.signalCount === 0
