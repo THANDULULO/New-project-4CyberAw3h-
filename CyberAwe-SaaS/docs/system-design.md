@@ -28,6 +28,16 @@ Each tenant-owned entity includes `tenant_id`. Middleware resolves tenant contex
 
 Future enterprise option: dedicated schema or dedicated database for selected high-compliance tenants.
 
+Current implementation hardening:
+
+- Authenticated requests derive tenant context from the verified user and database-backed role assignments, not from client-provided tenant headers.
+- Tenant-owned service queries filter by `tenantId`.
+- Department-manager access is scoped to the manager's assigned department.
+- Database triggers reject cross-tenant relationships at write time.
+- Security/audit events are stored in a separate `audit.security_events` schema.
+
+See `docs/security-architecture.md` for the current permission matrix, audit model, and enterprise isolation tiers.
+
 ## Authentication
 
 Initial approach:
@@ -46,7 +56,7 @@ Extension points:
 
 ## Authorization
 
-RBAC is enforced using roles scoped to a tenant.
+Authorization is enforced using explicit permissions derived from tenant-scoped roles.
 
 Suggested roles:
 
@@ -57,7 +67,7 @@ Suggested roles:
 - `LEARNER`
 - `AUDITOR`
 
-Permission checks should include both role and tenant ownership.
+Permission checks include role, tenant ownership, action, data type, and department scope where applicable.
 
 Institutional categories are stored separately from RBAC roles. Categories such as student, lecturer, administrative staff, IT staff, management, executive, and external auditor personalize dashboards, cyber scenarios, adaptive content, and reports. They do not grant permissions by themselves.
 
@@ -109,7 +119,8 @@ Navigation must be generated from authenticated permissions so normal users do n
 - `phishing`: simulation templates, sends, clicks, reports.
 - `game`: Cyber Chips, stage attempts, XP, stars, boosters, badges, and game-derived risk events.
 - `analytics`: dashboard metrics, risk scoring, recommendations.
-- `compliance`: audit logs, evidence, PDF/Excel report exports.
+- `audit`: immutable security event stream, query API, and CSV export.
+- `compliance`: evidence packs, PDF/Excel/CSV report exports.
 - `feedback`: FAQ entries, support requests, content feedback, and topic suggestions.
 - `settings`: personal preferences, notification preferences, theme, accessibility, and tenant settings.
 
@@ -160,7 +171,7 @@ Cyber Chips are the life/energy system. A failed stage consumes a chip, chips re
 - Enforce tenant isolation in services and database queries.
 - Add security headers and CORS restrictions.
 - Store secrets outside source control.
-- Log sensitive admin actions.
+- Log sensitive admin, learner-evidence, export, and denied-access events to the append-only audit event stream.
 - Avoid storing generated AI content as published content until reviewed.
 - Protect admin and platform routes on both frontend routing and backend authorization checks.
 - Treat user import files as sensitive data and validate them before processing.

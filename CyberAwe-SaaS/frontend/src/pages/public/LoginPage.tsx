@@ -1,6 +1,6 @@
 import { type FormEvent, useMemo, useState } from "react";
-import { Building2, type LucideIcon, ShieldCheck, UserRound, Wrench } from "lucide-react";
-import { type LoginResponse, login } from "../../lib/api";
+import { Building2, type LucideIcon, UserRound, Wrench } from "lucide-react";
+import { type LoginResponse, login, resolveInstitution } from "../../lib/api";
 import { type Theme } from "../types";
 
 type PortalKey = "user" | "institution" | "cyberaw3h";
@@ -8,33 +8,21 @@ type PortalKey = "user" | "institution" | "cyberaw3h";
 const portalPresets: Record<
   PortalKey,
   {
-    label: string;
-    title: string;
-    description: string;
     email: string;
     password: string;
   }
 > = {
   user: {
-    label: "User Access",
-    title: "Student, lecturer, and staff workspace",
-    description: "For institutional members completing training, quizzes, simulations, and Cyber Chips stages.",
-    email: "student@ump.example.edu",
-    password: "CyberAw3hStudent!2026"
+    email: "",
+    password: ""
   },
   institution: {
-    label: "Institution Admin",
-    title: "Institution management console",
-    description: "For UMP security, ICT, and management users who provision people, assign campaigns, and review analytics.",
-    email: "admin@ump.example.edu",
-    password: "CyberAw3hAdmin!2026"
+    email: "",
+    password: ""
   },
   cyberaw3h: {
-    label: "CyberAw3h Admin",
-    title: "Platform owner console",
-    description: "For CyberAw3h platform owners managing tenants, master content, and platform-level governance.",
-    email: "owner@cyberaw3h.example",
-    password: "CyberAw3hOwner!2026"
+    email: "",
+    password: ""
   }
 };
 
@@ -52,7 +40,8 @@ export function LoginPage({
     return requested === "institution" || requested === "cyberaw3h" ? requested : "user";
   }, []);
   const [activePortal, setActivePortal] = useState<PortalKey>(initialPortal);
-  const [tenantSlug, setTenantSlug] = useState("ump");
+  const [institutionId, setInstitutionId] = useState("");
+  const [institutionName, setInstitutionName] = useState("");
   const [email, setEmail] = useState(portalPresets[initialPortal].email);
   const [password, setPassword] = useState(portalPresets[initialPortal].password);
   const [error, setError] = useState("");
@@ -65,13 +54,31 @@ export function LoginPage({
     setError("");
   }
 
+  async function verifyInstitution() {
+    const cleanId = institutionId.trim();
+
+    if (!cleanId) {
+      setInstitutionName("");
+      return;
+    }
+
+    try {
+      const result = await resolveInstitution(cleanId);
+      setInstitutionName(result.institution.name);
+      setError("");
+    } catch {
+      setInstitutionName("");
+      setError("Institution ID not found yet. Check the ID issued by your organization.");
+    }
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setIsLoading(true);
     setError("");
 
     try {
-      onLogin(await login({ tenantSlug, email, password }));
+      onLogin(await login({ institutionId, email, password }));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Login failed.");
     } finally {
@@ -79,7 +86,9 @@ export function LoginPage({
     }
   }
 
-  const selected = portalPresets[activePortal];
+  const tenantCode = institutionId.trim() ? institutionId.trim().toUpperCase() : "Institution";
+  const institutionLabel = institutionName || tenantCode;
+  const selectedCopy = getPortalCopy(activePortal, tenantCode);
 
   return (
     <main className="access-page">
@@ -87,64 +96,84 @@ export function LoginPage({
         <div className="access-intro">
           <button className="marketing-brand" type="button" onClick={() => onNavigate("/")}>
             <span className="logo-box">
-              <ShieldCheck size={22} />
+              <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
             </span>
             <strong>CyberAw3h</strong>
           </button>
           <span className="kicker">Secure Access</span>
-          <h1>Choose the workspace you want to test.</h1>
+          <h1>Choose the workspace for {institutionLabel}.</h1>
           <p>
             CyberAw3h uses one secure sign-in screen. Your role decides where you land:
-            user workspace, institution admin console, or CyberAw3h platform administration.
+            {` ${tenantCode} member workspace, ${tenantCode} admin console, or CyberAw3h platform administration.`}
           </p>
 
           <div className="portal-card-list">
             <PortalCard
               active={activePortal === "user"}
               icon={UserRound}
-              label={portalPresets.user.label}
+              label={`${institutionLabel} User Access`}
               onClick={() => selectPortal("user")}
-              text="Learners, lecturers, staff, and management user experience."
+              text="Students, lecturers, staff, and management member experience."
             />
             <PortalCard
               active={activePortal === "institution"}
               icon={Building2}
-              label={portalPresets.institution.label}
+              label={`${institutionLabel} Admin Access`}
               onClick={() => selectPortal("institution")}
-              text="Institution-side user management, campaigns, CyberModStore, and reports."
+              text={`${institutionLabel} user management, campaigns, CyberModStore, and reports.`}
             />
             <PortalCard
               active={activePortal === "cyberaw3h"}
               icon={Wrench}
-              label={portalPresets.cyberaw3h.label}
+              label="CyberAw3h Platform Access"
               onClick={() => selectPortal("cyberaw3h")}
-              text="CyberAw3h system ownership, master content, tenants, and audit."
+              text="CyberAw3h system ownership, master content, institutions, and audit."
             />
           </div>
         </div>
 
         <form className="access-card" onSubmit={handleSubmit}>
-          <span className="kicker">{selected.label}</span>
-          <h2>{selected.title}</h2>
-          <p>{selected.description}</p>
+          <span className="kicker">{selectedCopy.label}</span>
+          <h2>{selectedCopy.title}</h2>
+          <p>{selectedCopy.description}</p>
 
           <label>
-            Institution Code
-            <input value={tenantSlug} onChange={(event) => setTenantSlug(event.target.value)} />
+            Institution ID
+            <input
+              autoComplete="organization"
+              placeholder="Enter your institution ID"
+              value={institutionId}
+              onBlur={verifyInstitution}
+              onChange={(event) => {
+                setInstitutionId(event.target.value);
+                setInstitutionName("");
+              }}
+            />
           </label>
           <label>
             Email
-            <input value={email} onChange={(event) => setEmail(event.target.value)} />
+            <input
+              autoComplete="email"
+              placeholder="name@your-organization.edu"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
           </label>
           <label>
             Password
-            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <input
+              autoComplete="current-password"
+              placeholder="Your password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
           </label>
 
           {error ? <div className="notice error">{error}</div> : null}
 
           <button className="gradient-button" disabled={isLoading} type="submit">
-            {isLoading ? "Signing in..." : `Continue as ${selected.label}`}
+            {isLoading ? "Signing in..." : `Continue to ${selectedCopy.label}`}
           </button>
           <button className="link-button" type="button" onClick={() => onNavigate("/")}>
             Back to CyberAw3h overview
@@ -153,6 +182,30 @@ export function LoginPage({
       </section>
     </main>
   );
+}
+
+function getPortalCopy(portal: PortalKey, tenantCode: string) {
+  if (portal === "institution") {
+    return {
+      label: `${tenantCode} Admin Access`,
+      title: `${tenantCode} management console`,
+      description: `For ${tenantCode} security, ICT, and management users who provision people, assign campaigns, and review analytics.`
+    };
+  }
+
+  if (portal === "cyberaw3h") {
+    return {
+      label: "CyberAw3h Platform Access",
+      title: "Platform owner console",
+      description: "For CyberAw3h platform owners managing institutions, master content, and platform-level governance."
+    };
+  }
+
+  return {
+    label: `${tenantCode} User Access`,
+    title: `${tenantCode} member workspace`,
+    description: `For ${tenantCode} students, lecturers, staff, and management completing training, quizzes, simulations, and Cyber Chips stages.`
+  };
 }
 
 function PortalCard({

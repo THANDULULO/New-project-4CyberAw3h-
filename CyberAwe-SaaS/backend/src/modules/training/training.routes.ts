@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
 import {
   completeTrainingAssignment,
   getAssignmentQuiz,
@@ -48,6 +49,20 @@ trainingRouter.post("/assignments/:assignmentId/complete", async (request, respo
       response.status(404).json({ message: result.reason });
       return;
     }
+
+    await writeAuditLog({
+      request,
+      tenantId,
+      actorUserId: userId,
+      actorEmail: request.auth?.email,
+      actorRoles: request.auth?.roles,
+      action: "TRAINING_ASSIGNMENT_COMPLETED",
+      targetType: "CampaignAssignment",
+      targetId: result.assignment.id,
+      metadata: {
+        campaignId: result.assignment.campaignId
+      }
+    });
 
     response.json({ assignment: result.assignment });
   } catch (error) {
@@ -104,6 +119,24 @@ trainingRouter.post("/assignments/:assignmentId/quiz-attempts", async (request, 
       response.status(404).json({ message: result.reason });
       return;
     }
+
+    await writeAuditLog({
+      request,
+      tenantId,
+      actorUserId: userId,
+      actorEmail: request.auth?.email,
+      actorRoles: request.auth?.roles,
+      action: "TRAINING_QUIZ_ATTEMPT_SUBMITTED",
+      targetType: "QuizAttempt",
+      targetId: result.attempt.id,
+      outcome: result.result.passed ? "SUCCESS" : "FAILURE",
+      metadata: {
+        assignmentId: request.params.assignmentId,
+        score: result.result.score,
+        passed: result.result.passed,
+        weakTopics: result.result.weakTopics
+      }
+    });
 
     response.status(201).json({
       assignment: result.assignment,

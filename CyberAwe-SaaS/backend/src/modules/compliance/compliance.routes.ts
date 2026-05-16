@@ -1,12 +1,290 @@
 import { Router } from "express";
+import { prisma } from "../../config/prisma.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { countAuditEvents, writeAuditLog } from "../audit/audit.service.js";
+import { requirePermission } from "../security/authorization.js";
 
 export const complianceRouter = Router();
 
-complianceRouter.get("/reports", (request, response) => {
-  response.json({
-    tenant: request.tenant,
-    data: [],
-    message: "Audit-ready PDF and Excel report endpoint scaffold."
-  });
-});
+complianceRouter.use(requireAuth);
 
+complianceRouter.get(
+  "/reports",
+  requirePermission("compliance.reports.read"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const [users, departments, campaigns, assignments, completedAssignments, risks, recentResults] =
+        await Promise.all([
+          prisma.user.count({ where: { tenantId } }),
+          prisma.department.count({ where: { tenantId } }),
+          prisma.campaign.count({ where: { tenantId } }),
+          prisma.campaignAssignment.count({ where: { tenantId } }),
+          prisma.campaignAssignment.count({ where: { tenantId, completedAt: { not: null } } }),
+          prisma.riskScore.findMany({
+            where: { tenantId },
+            orderBy: { score: "desc" },
+            take: 6
+          }),
+          prisma.assessmentResult.findMany({
+            where: { tenantId },
+            orderBy: { createdAt: "desc" },
+            take: 8,
+            include: {
+              user: {
+                select: {
+                  displayName: true,
+                  email: true
+                }
+              }
+            }
+          })
+        ]);
+
+      const completionRate =
+        assignments === 0 ? 0 : Math.round((completedAssignments / assignments) * 100);
+      const averageRisk =
+        risks.length === 0
+          ? null
+          : Math.round(risks.reduce((total, risk) => total + risk.score, 0) / risks.length);
+
+      response.json({
+        reports: [
+          {
+            id: "campaign-completion",
+            title: "Campaign Completion Evidence",
+            format: "CSV",
+            status: assignments > 0 ? "READY" : "WAITING_FOR_ASSIGNMENTS",
+            description: "Assigned training, completion rate, due dates, and learner evidence."
+          },
+          {
+            id: "risk-register",
+            title: "Human Risk Register",
+            format: "CSV / PDF-ready",
+            status: risks.length > 0 ? "READY" : "WAITING_FOR_BASELINE",
+            description: "Highest risk topics, average risk, and assessment history."
+          },
+          {
+            id: "audit-pack",
+            title: "Institution Audit Pack",
+            format: "CSV / Audit-ready",
+            status: "READY",
+            description: "Institution settings, user counts, campaigns, and compliance snapshots."
+          }
+        ],
+        summary: {
+          users,
+          departments,
+          campaigns,
+          assignedTraining: assignments,
+          completedTraining: completedAssignments,
+          completionRate,
+          averageRisk
+        },
+        highRiskTopics: risks,
+        recentAssessmentResults: recentResults
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+complianceRouter.get(
+  "/reports/:reportId/export",
+  requirePermission("compliance.reports.export"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const reportId = request.params.reportId;
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        include: { branding: true }
+      });
+
+      if (!tenant) {
+        response.status(404).json({ message: "Institution not found." });
+        return;
+      }
+
+      let fileName = `${tenant.slug}-${reportId}.csv`;
+      let rows: string[][] = [];
+
+      if (reportId === "campaign-completion") {
+        fileName = `${tenant.slug}-campaign-completion.csv`;
+        const assignments = await prisma.campaignAssignment.findMany({
+          where: { tenantId },
+          orderBy: { assignedAt: "desc" },
+          include: {
+            campaign: {
+              include: {
+                contentModule: true
+              }
+            },
+            user: {
+              include: {
+                department: true,
+                roleAssignments: true
+              }
+            }
+          }
+        });
+
+        rows = [
+          [
+            "Institution",
+            "Campaign",
+            "Module",
+            "Topic",
+            "User",
+            "Email",
+            "Department",
+            "Category",
+            "Roles",
+            "Assigned At",
+            "Completed At",
+            "Status"
+          ],
+          ...assignments.map((assignment) => [
+            tenant.name,
+            assignment.campaign.name,
+            assignment.campaign.contentModule?.title ?? "",
+            assignment.campaign.contentModule?.topic ?? "",
+            assignment.user.displayName,
+            assignment.user.email,
+            assignment.user.department?.name ?? "",
+            assignment.user.institutionCategory,
+            assignment.user.roleAssignments.map((role) => role.role).join("; "),
+            assignment.assignedAt.toISOString(),
+            assignment.completedAt?.toISOString() ?? "",
+            assignment.completedAt ? "COMPLETED" : "OPEN"
+          ])
+        ];
+      } else if (reportId === "risk-register") {
+        fileName = `${tenant.slug}-human-risk-register.csv`;
+        const risks = await prisma.riskScore.findMany({
+          where: { tenantId },
+          orderBy: [{ score: "desc" }, { updatedAt: "desc" }],
+          include: {
+            user: {
+              include: {
+                department: true,
+                roleAssignments: true
+              }
+            }
+          }
+        });
+
+        rows = [
+          [
+            "Institution",
+            "User",
+            "Email",
+            "Department",
+            "Category",
+            "Roles",
+            "Topic",
+            "Risk Score",
+            "Reason",
+            "Updated At"
+          ],
+          ...risks.map((risk) => [
+            tenant.name,
+            risk.user.displayName,
+            risk.user.email,
+            risk.user.department?.name ?? "",
+            risk.user.institutionCategory,
+            risk.user.roleAssignments.map((role) => role.role).join("; "),
+            risk.topic,
+            risk.score.toString(),
+            risk.reason ?? "",
+            risk.updatedAt.toISOString()
+          ])
+        ];
+      } else if (reportId === "audit-pack") {
+        fileName = `${tenant.slug}-institution-audit-pack.csv`;
+        const [users, departments, campaigns, assignments, completedAssignments, modules, auditLogs] =
+          await Promise.all([
+            prisma.user.count({ where: { tenantId } }),
+            prisma.department.count({ where: { tenantId } }),
+            prisma.campaign.count({ where: { tenantId } }),
+            prisma.campaignAssignment.count({ where: { tenantId } }),
+            prisma.campaignAssignment.count({ where: { tenantId, completedAt: { not: null } } }),
+            prisma.contentModule.count({ where: { tenantId } }),
+            countAuditEvents(tenantId)
+          ]);
+
+        rows = [
+          ["Institution Audit Pack"],
+          ["Institution", tenant.name],
+          ["Institution ID", tenant.slug],
+          ["Workspace Name", tenant.branding?.productName ?? "CyberAw3h"],
+          ["Generated At", new Date().toISOString()],
+          [],
+          ["Metric", "Value"],
+          ["Users", users.toString()],
+          ["Departments", departments.toString()],
+          ["Campaigns", campaigns.toString()],
+          ["Assignments", assignments.toString()],
+          ["Completed Assignments", completedAssignments.toString()],
+          [
+            "Completion Rate",
+            assignments === 0 ? "0%" : `${Math.round((completedAssignments / assignments) * 100)}%`
+          ],
+          ["Institution Modules", modules.toString()],
+          ["Audit Events", auditLogs.toString()],
+          ["Cyber Chip Max", tenant.maxCyberChips.toString()],
+          ["Cyber Chip Regen Minutes", tenant.cyberChipRegenMinutes.toString()]
+        ];
+      } else {
+        response.status(404).json({ message: "Report pack not found." });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "COMPLIANCE_REPORT_EXPORTED",
+        targetType: "ComplianceReport",
+        targetId: reportId,
+        metadata: {
+          fileName
+        }
+      });
+
+      response.setHeader("Content-Type", "text/csv; charset=utf-8");
+      response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+      response.send(toCsv(rows));
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+function toCsv(rows: string[][]) {
+  return rows
+    .map((row) =>
+      row
+        .map((value) => {
+          const escaped = value.replace(/"/g, '""');
+          return /[",\n\r]/.test(escaped) ? `"${escaped}"` : escaped;
+        })
+        .join(",")
+    )
+    .join("\n");
+}

@@ -183,7 +183,7 @@ async function main() {
   }
 
   await prisma.assessment.updateMany({
-    where: { title: "CyberAwe Baseline Cybersecurity Assessment" },
+    where: { title: "CyberAw3h Baseline Cybersecurity Assessment" },
     data: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
   });
 
@@ -279,14 +279,15 @@ async function main() {
     {
       id: "password-fortress-001",
       title: "First Line of Defense",
-      world: "Password Fortress",
+      world: "Cyber Nexus",
       topic: "Password Security",
       levelNumber: 1,
       difficulty: "FOUNDATIONAL",
-      maxMoves: 22,
+      maxMoves: 24,
       chipCostOnFail: 1,
       xpReward: 80,
       objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
         { type: "COLLECT_TILE", tile: "LOCK", count: 10 },
         { type: "COLLECT_TILE", tile: "MFA", count: 8 }
       ]
@@ -294,7 +295,7 @@ async function main() {
     {
       id: "password-fortress-002",
       title: "Multi-Factor Mastery",
-      world: "Password Fortress",
+      world: "Cyber Nexus",
       topic: "MFA",
       levelNumber: 2,
       difficulty: "EASY",
@@ -302,6 +303,7 @@ async function main() {
       chipCostOnFail: 1,
       xpReward: 110,
       objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
         { type: "COLLECT_TILE", tile: "MFA", count: 14 },
         { type: "COLLECT_TILE", tile: "KEY", count: 8 }
       ]
@@ -309,29 +311,46 @@ async function main() {
     {
       id: "phishing-bay-001",
       title: "Inbox Triage Drill",
-      world: "Phishing Bay",
+      world: "Cyber Nexus",
       topic: "Phishing Awareness",
-      levelNumber: 1,
-      difficulty: "FOUNDATIONAL",
-      maxMoves: 16,
+      levelNumber: 3,
+      difficulty: "EASY",
+      maxMoves: 8,
       chipCostOnFail: 1,
       xpReward: 130,
       objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 90 },
         { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 },
         { type: "PROTECT", tile: "INBOX", minRemaining: 3 }
       ]
     },
     {
+      id: "phishing-bay-002",
+      title: "Lookalike Domain Chase",
+      world: "Cyber Nexus",
+      topic: "Phishing Awareness",
+      levelNumber: 4,
+      difficulty: "MEDIUM",
+      maxMoves: 9,
+      chipCostOnFail: 1,
+      xpReward: 155,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 78 },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
+      ]
+    },
+    {
       id: "malware-mines-001",
       title: "Containment Protocol",
-      world: "Malware Mines",
+      world: "Cyber Nexus",
       topic: "Malware Awareness",
-      levelNumber: 1,
-      difficulty: "HARD",
-      maxMoves: 18,
+      levelNumber: 5,
+      difficulty: "MEDIUM",
+      maxMoves: 19,
       chipCostOnFail: 1,
       xpReward: 200,
       objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
         { type: "CLEAR_THREAT", tile: "MALWARE", count: 14 },
         { type: "COLLECT_TILE", tile: "SHIELD", count: 6 }
       ]
@@ -339,16 +358,111 @@ async function main() {
     {
       id: "data-breach-zone-001",
       title: "Encrypt or Lose It",
-      world: "Data Breach Zone",
+      world: "Cyber Nexus",
       topic: "Data Protection",
-      levelNumber: 1,
-      difficulty: "CRITICAL",
+      levelNumber: 6,
+      difficulty: "HARD",
       maxMoves: 16,
       chipCostOnFail: 1,
       xpReward: 280,
       objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
         { type: "ENCRYPT", tile: "DATA_FILE", count: 10 },
         { type: "CONTAIN", tile: "BREACH", withinSec: 90 }
+      ]
+    },
+    {
+      id: "firewall-forge-001",
+      title: "Firewall Rule Stack",
+      world: "Cyber Nexus",
+      topic: "Network Security",
+      levelNumber: 7,
+      difficulty: "HARD",
+      maxMoves: 4,
+      chipCostOnFail: 1,
+      xpReward: 310,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 75 },
+        { type: "ORDER_PROTOCOL", tile: "SHIELD", count: 4 }
+      ]
+    },
+    {
+      id: "social-engineering-001",
+      title: "Authority Pressure Test",
+      world: "Cyber Nexus",
+      topic: "Social Engineering",
+      levelNumber: 8,
+      difficulty: "HARD",
+      maxMoves: 10,
+      chipCostOnFail: 1,
+      xpReward: 340,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 8, timeLimitSec: 70 },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 10 }
+      ]
+    },
+    {
+      id: "cloud-vault-001",
+      title: "Cloud Vault Lockdown",
+      world: "Cyber Nexus",
+      topic: "Data Protection",
+      levelNumber: 9,
+      difficulty: "ADVANCED",
+      maxMoves: 15,
+      chipCostOnFail: 1,
+      xpReward: 380,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
+        { type: "COLLECT_TILE", tile: "DATA_FILE", count: 18 },
+        { type: "COLLECT_TILE", tile: "KEY", count: 12 }
+      ]
+    },
+    {
+      id: "zero-trust-gate-001",
+      title: "Zero Trust Gate",
+      world: "Cyber Nexus",
+      topic: "Zero Trust",
+      levelNumber: 10,
+      difficulty: "ADVANCED",
+      maxMoves: 4,
+      chipCostOnFail: 1,
+      xpReward: 440,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 65 },
+        { type: "ORDER_PROTOCOL", tile: "MFA", count: 4 },
+        { type: "MILESTONE_REWARD", reward: "POWER_MOVES_UNLOCKED" }
+      ]
+    },
+    {
+      id: "incident-command-001",
+      title: "Incident Command Chain",
+      world: "Cyber Nexus",
+      topic: "Incident Response",
+      levelNumber: 11,
+      difficulty: "CRITICAL",
+      maxMoves: 4,
+      chipCostOnFail: 1,
+      xpReward: 500,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 55 },
+        { type: "ORDER_PROTOCOL", tile: "WARN", count: 4 }
+      ]
+    },
+    {
+      id: "breach-storm-001",
+      title: "Breach Storm",
+      world: "Cyber Nexus",
+      topic: "Incident Response",
+      levelNumber: 12,
+      difficulty: "CRITICAL",
+      maxMoves: 13,
+      chipCostOnFail: 1,
+      xpReward: 620,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
+        { type: "CLEAR_THREAT", tile: "MALWARE", count: 18 },
+        { type: "COLLECT_TILE", tile: "SHIELD", count: 14 },
+        { type: "COLLECT_TILE", tile: "KEY", count: 10 }
       ]
     }
   ];

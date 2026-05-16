@@ -2,13 +2,21 @@ const API_BASE = "/api";
 
 export type LoginResponse = {
   accessToken: string;
+  refreshTokenExpiresAt: string;
+  session: {
+    id: string;
+    expiresAt: string;
+  };
   user: {
     id: string;
     email: string;
     displayName: string;
+    departmentId: string | null;
     department: string | null;
     institutionCategory: string;
     roles: string[];
+    permissions: string[];
+    preferences?: UserPreferences;
     defaultRoute: string;
   };
   tenant: {
@@ -23,6 +31,16 @@ export type LoginResponse = {
   };
 };
 
+export type UserPreferences = {
+  theme: "system" | "light" | "dark";
+  notificationsEmail: boolean;
+  notificationsInApp: boolean;
+  soundEnabled: boolean;
+  musicEnabled: boolean;
+  reducedMotion: boolean;
+  language: string;
+};
+
 export type DashboardMetrics = {
   users: number;
   departments: number;
@@ -31,6 +49,58 @@ export type DashboardMetrics = {
   openComplianceItems: number;
   phishingClickRate: number;
   averageRisk: number;
+};
+
+export type AdminAnalyticsInsights = {
+  modelVersion: string;
+  readinessScore: number;
+  projectedRiskIn30Days: number | null;
+  reportResponseRate: number;
+  engagementScore: number;
+  riskDistribution: Array<{
+    label: string;
+    min: number;
+    max: number;
+    count: number;
+  }>;
+  departmentRisk: Array<{
+    departmentId: string;
+    department: string;
+    users: number;
+    averageRisk: number | null;
+    highRiskUsers: number;
+    completionRate: number;
+  }>;
+  categoryRisk: Array<{
+    category: string;
+    users: number;
+    averageRisk: number | null;
+  }>;
+  trainingTrend: Array<{
+    key: string;
+    label: string;
+    assigned: number;
+    completed: number;
+  }>;
+  phishingSignals: Array<{
+    action: string;
+    count: number;
+  }>;
+  contentEffectiveness: Array<{
+    campaignId: string;
+    campaign: string;
+    module: string;
+    topic: string;
+    assigned: number;
+    completed: number;
+    completionRate: number;
+    status: string;
+  }>;
+  recommendedActions: Array<{
+    title: string;
+    priority: "HIGH" | "MEDIUM" | "LOW";
+    rationale: string;
+  }>;
 };
 
 export type Department = {
@@ -52,6 +122,15 @@ export type TenantUser = {
   averageRisk: number | null;
 };
 
+export type UserImportRow = {
+  email: string;
+  displayName: string;
+  departmentName?: string;
+  institutionCategory?: string;
+  role?: string;
+  password?: string;
+};
+
 export type BaselineQuestion = {
   id: string;
   topic: string;
@@ -63,6 +142,23 @@ export type RiskScore = {
   topic: string;
   score: number;
   reason: string | null;
+};
+
+export type AdaptiveRecommendation = {
+  id: string;
+  title: string;
+  reason: string;
+  source: string;
+  priority: string;
+  topic: string;
+};
+
+export type ThreatFeedItem = {
+  id: string;
+  title: string;
+  topic: string;
+  severity: string;
+  trainingNudge: string;
 };
 
 export type PlatformContentModule = {
@@ -84,6 +180,31 @@ export type PlatformContentModule = {
 export type CyberModStoreModule = PlatformContentModule & {
   isExtracted: boolean;
   tenantModuleId: string | null;
+};
+
+export type AdaptiveFeed = {
+  profile: {
+    overallRisk: number | null;
+    cyberChips: number;
+    maxCyberChips: number;
+    xp: number;
+    department: string | null;
+    highestRisk: RiskScore | null;
+  };
+  recommendations: AdaptiveRecommendation[];
+  recommendedModules: PlatformContentModule[];
+  threatFeed: ThreatFeedItem[];
+  gamePlan: {
+    topic: string;
+    stageTitle: string;
+    chipCostOnFail: number;
+    xpReward: number;
+  };
+  simulationPlan: {
+    topic: string;
+    difficulty: string;
+    reason: string;
+  };
 };
 
 export type AiDraft = {
@@ -235,9 +356,113 @@ export type Campaign = {
   assignments: CampaignAssignment[];
 };
 
+export type InstitutionSettings = {
+  id: string;
+  name: string;
+  slug: string;
+  isPilot: boolean;
+  maxCyberChips: number;
+  cyberChipRegenMinutes: number;
+  branding: {
+    productName: string;
+    primaryColor: string;
+    accentColor: string;
+  } | null;
+};
+
+export type PlatformInstitution = {
+  id: string;
+  name: string;
+  institutionId: string;
+  isPilot: boolean;
+  maxCyberChips: number;
+  cyberChipRegenMinutes: number;
+  branding: InstitutionSettings["branding"];
+  counts: {
+    users: number;
+    departments: number;
+    campaigns: number;
+    modules: number;
+    auditLogs: number;
+  };
+};
+
+export type PlatformAuditEvent = {
+  id: string;
+  tenantId: string | null;
+  actorUserId: string | null;
+  actorEmail: string | null;
+  actorRoles: string[];
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  outcome: "SUCCESS" | "FAILURE" | "DENIED";
+  sourceIp: string | null;
+  userAgent: string | null;
+  requestId: string | null;
+  reason: string | null;
+  eventHash: string;
+  previousHash: string | null;
+  metadata: unknown;
+  createdAt: string;
+};
+
+export type ComplianceReport = {
+  id: string;
+  title: string;
+  format: string;
+  status: string;
+  description: string;
+};
+
+export type ComplianceReportsResponse = {
+  reports: ComplianceReport[];
+  summary: {
+    users: number;
+    departments: number;
+    campaigns: number;
+    assignedTraining: number;
+    completedTraining: number;
+    completionRate: number;
+    averageRisk: number | null;
+  };
+  highRiskTopics: RiskScore[];
+  recentAssessmentResults: Array<{
+    id: string;
+    score: number;
+    createdAt: string;
+    user: {
+      displayName: string;
+      email: string;
+    };
+  }>;
+};
+
+export type ComplianceReportExport = {
+  fileName: string;
+  content: string;
+};
+
+export type FaqEntry = {
+  id: string;
+  question: string;
+  answer: string;
+  topic?: string | null;
+};
+
+export type PhishingSimulation = {
+  id: string;
+  title: string;
+  topic: string;
+  difficulty: string;
+  status: string;
+  reason: string;
+};
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -253,19 +478,162 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   return response.json() as Promise<T>;
 }
 
-export function login(payload: { tenantSlug: string; email: string; password: string }) {
+async function requestText(path: string, token?: string, options: RequestInit = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    }
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message ?? "CyberAw3h request failed.");
+  }
+
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const fileName = disposition.match(/filename="(?<fileName>[^"]+)"/)?.groups?.fileName ?? "cyberaw3h-report.csv";
+
+  return {
+    fileName,
+    content: await response.text()
+  };
+}
+
+export function login(payload: { institutionId: string; email: string; password: string }) {
   return request<LoginResponse>("/auth/login", undefined, {
     method: "POST",
     body: JSON.stringify(payload)
   });
 }
 
+export function refreshSession() {
+  return request<LoginResponse>("/auth/refresh", undefined, {
+    method: "POST"
+  });
+}
+
+export function logoutSession(token: string) {
+  return request<{ message: string }>("/auth/logout", token, {
+    method: "POST"
+  });
+}
+
+export function resolveInstitution(institutionId: string) {
+  return request<{
+    institution: {
+      id: string;
+      name: string;
+      institutionId: string;
+      branding: InstitutionSettings["branding"];
+    };
+  }>(`/tenants/resolve/${encodeURIComponent(institutionId)}`);
+}
+
 export function getDashboard(token: string) {
-  return request<{ metrics: DashboardMetrics }>("/analytics/dashboard", token);
+  return request<{ metrics: DashboardMetrics; insights: AdminAnalyticsInsights }>(
+    "/analytics/dashboard",
+    token
+  );
 }
 
 export function getPeople(token: string) {
   return request<{ departments: Department[]; users: TenantUser[] }>("/users", token);
+}
+
+export function getPlatformInstitutions(token: string) {
+  return request<{ institutions: PlatformInstitution[] }>("/tenants", token);
+}
+
+export function createPlatformInstitution(
+  token: string,
+  payload: {
+    name: string;
+    institutionId: string;
+    productName: string;
+    primaryColor: string;
+    accentColor: string;
+    maxCyberChips: number;
+    cyberChipRegenMinutes: number;
+  }
+) {
+  return request<{ institution: PlatformInstitution }>("/tenants", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createInstitutionAdmin(
+  token: string,
+  tenantId: string,
+  payload: {
+    email: string;
+    displayName: string;
+    password: string;
+    departmentName?: string;
+  }
+) {
+  return request<{
+    admin: {
+      id: string;
+      email: string;
+      displayName: string;
+      department: Department | null;
+      roles: string[];
+    };
+  }>(`/tenants/${encodeURIComponent(tenantId)}/admins`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getPlatformAuditLog(token: string) {
+  return request<{
+    summary: { institutions: number; users: number; auditEvents: number };
+    events: PlatformAuditEvent[];
+  }>("/tenants/platform/audit-log", token);
+}
+
+export function getAuditLog(token: string) {
+  return request<{ events: PlatformAuditEvent[] }>("/audit?limit=100", token);
+}
+
+export function exportAuditLog(token: string) {
+  return requestText("/audit/export?limit=500", token);
+}
+
+export function getInstitutionSettings(token: string) {
+  return request<{ institution: InstitutionSettings }>("/tenants/current/settings", token);
+}
+
+export function updateInstitutionSettings(
+  token: string,
+  payload: {
+    name?: string;
+    productName?: string;
+    primaryColor?: string;
+    accentColor?: string;
+    maxCyberChips?: number;
+    cyberChipRegenMinutes?: number;
+  }
+) {
+  return request<{ institution: InstitutionSettings }>("/tenants/current/settings", token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getUserPreferences(token: string) {
+  return request<{ preferences: UserPreferences }>("/settings/me/preferences", token);
+}
+
+export function updateUserPreferences(token: string, payload: Partial<UserPreferences>) {
+  return request<{ preferences: UserPreferences }>("/settings/me/preferences", token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
 }
 
 export function createDepartment(token: string, name: string) {
@@ -292,6 +660,21 @@ export function createUser(
   });
 }
 
+export function importUsers(token: string, fileName: string, rows: UserImportRow[]) {
+  return request<{
+    import: {
+      id: string;
+      totalRows: number;
+      importedRows: number;
+      failedRows: number;
+    };
+    errors: Array<{ row: number; email?: string; reason: string }>;
+  }>("/users/imports", token, {
+    method: "POST",
+    body: JSON.stringify({ fileName, rows })
+  });
+}
+
 export function getBaseline(token: string) {
   return request<{ questions: BaselineQuestion[] }>("/assessments/baseline", token);
 }
@@ -309,6 +692,53 @@ export function submitBaseline(token: string, answers: Record<string, number>) {
 
 export function getRiskProfile(token: string) {
   return request<{ overallRisk: number | null; risks: RiskScore[] }>("/assessments/me/risk", token);
+}
+
+export function getComplianceReports(token: string) {
+  return request<ComplianceReportsResponse>("/compliance/reports", token);
+}
+
+export function exportComplianceReport(token: string, reportId: string) {
+  return requestText(`/compliance/reports/${encodeURIComponent(reportId)}/export`, token);
+}
+
+export function getAdaptiveFeed(token: string) {
+  return request<AdaptiveFeed>("/analytics/me/adaptive-feed", token);
+}
+
+export function getFaqs(token: string) {
+  return request<{ faqs: FaqEntry[] }>("/support/faqs", token);
+}
+
+export function submitFeedback(
+  token: string,
+  payload: {
+    category: string;
+    subject: string;
+    message: string;
+  }
+) {
+  return request<{ ticket: { id: string; status: string } }>("/support/feedback", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getPhishingSimulations(token: string) {
+  return request<{ simulations: PhishingSimulation[] }>("/phishing/simulations", token);
+}
+
+export function submitPhishingSimulationEvent(
+  token: string,
+  payload: {
+    simulationId: string;
+    action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
+  }
+) {
+  return request<{ recommendation: string; risk: RiskScore }>("/phishing/simulations/events", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
 }
 
 export function getPlatformModules(token: string) {

@@ -92,6 +92,21 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Seeded published master modules from OWASP, CISA, and NIST reference areas for demo use.
 - Verified seed, backend/frontend typechecks, and full build.
 
+## 2026-05-14 - Enterprise Security Hardening Pass
+
+- Added database-backed request authentication so protected routes reload active user status, tenant, department, and role assignments instead of trusting stale JWT role claims.
+- Added explicit permission checks for platform, tenant, user, campaign, content, compliance, audit, and analytics actions.
+- Blocked `PLATFORM_OWNER` assignment through tenant-scoped user provisioning and bulk import.
+- Scoped department managers to their assigned department for people, analytics, and campaigns.
+- Added tenant ownership validation before user department assignment and campaign audience assignment.
+- Added `audit.security_events` as a separate append-only audit schema with source IP, user agent, request ID, outcome, reason, redacted metadata, previous hash, and event hash.
+- Added database triggers that reject audit event update/delete attempts.
+- Added database triggers that reject cross-tenant relationships across users, roles, campaigns, assignments, learner signals, content extraction, AI drafts, feedback, and quiz attempts.
+- Added `/api/audit` and `/api/audit/export` for tenant-scoped audit review and export.
+- Added `/admin/audit` and enhanced `/platform/audit` to show outcome, actor, source IP, and event hash evidence.
+- Added permission-aware navigation so users only see admin/platform tools backed by their effective permissions.
+- Documented access control, audit logging, and tenant isolation tiers in `docs/security-architecture.md`.
+
 ## 2026-05-12 - Tenant Content Tailoring and AI Draft Requests
 
 - Added tenant-owned module update endpoints so extracted CyberModStore modules can be tailored after extraction.

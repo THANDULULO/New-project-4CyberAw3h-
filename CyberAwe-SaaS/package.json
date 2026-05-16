@@ -9,8 +9,10 @@
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
+    "preview": "concurrently \"npm run start --workspace backend\" \"npm run preview --workspace frontend\"",
     "build": "npm run build --workspace frontend && npm run build --workspace backend",
     "lint": "npm run lint --workspace frontend && npm run lint --workspace backend",
+    "test": "npm run test --workspace backend",
     "typecheck": "npm run typecheck --workspace frontend && npm run typecheck --workspace backend",
     "db:migrate": "npm run db:migrate --workspace backend",
     "db:studio": "npm run db:studio --workspace backend"
@@ -19,4 +21,3 @@
     "concurrently": "^9.0.0"
   }
 }
-

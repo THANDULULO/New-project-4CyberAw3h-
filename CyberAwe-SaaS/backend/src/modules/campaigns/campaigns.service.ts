@@ -16,14 +16,34 @@ export const createCampaignSchema = z.object({
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 
-export async function getCampaignWorkspace(tenantId: string) {
+export async function getCampaignWorkspace(tenantId: string, departmentScopeId?: string | null) {
+  const campaignWhere = departmentScopeId
+    ? {
+        tenantId,
+        assignments: {
+          some: {
+            user: {
+              departmentId: departmentScopeId
+            }
+          }
+        }
+      }
+    : { tenantId };
+
   const [campaigns, contentModules, departments] = await Promise.all([
     prisma.campaign.findMany({
-      where: { tenantId },
+      where: campaignWhere,
       orderBy: { updatedAt: "desc" },
       include: {
         contentModule: true,
         assignments: {
+          where: departmentScopeId
+            ? {
+                user: {
+                  departmentId: departmentScopeId
+                }
+              }
+            : undefined,
           include: {
             user: {
               select: {
@@ -47,7 +67,10 @@ export async function getCampaignWorkspace(tenantId: string) {
       orderBy: [{ status: "asc" }, { title: "asc" }]
     }),
     prisma.department.findMany({
-      where: { tenantId },
+      where: {
+        tenantId,
+        ...(departmentScopeId ? { id: departmentScopeId } : {})
+      },
       orderBy: { name: "asc" }
     })
   ]);
@@ -55,7 +78,11 @@ export async function getCampaignWorkspace(tenantId: string) {
   return { campaigns, contentModules, departments };
 }
 
-export async function createCampaign(tenantId: string, input: CreateCampaignInput) {
+export async function createCampaign(
+  tenantId: string,
+  input: CreateCampaignInput,
+  departmentScopeId?: string | null
+) {
   const contentModule = await prisma.contentModule.findFirst({
     where: {
       id: input.contentModuleId,
@@ -65,14 +92,37 @@ export async function createCampaign(tenantId: string, input: CreateCampaignInpu
   });
 
   if (!contentModule) {
-    return { ok: false as const, reason: "Tenant content module not found." };
+    return { ok: false as const, status: 404, reason: "Institution content module not found." };
+  }
+
+  if (departmentScopeId && input.audienceDepartmentId && input.audienceDepartmentId !== departmentScopeId) {
+    return {
+      ok: false as const,
+      status: 403,
+      reason: "Department managers can only create campaigns for their own department."
+    };
+  }
+
+  const effectiveAudienceDepartmentId = (departmentScopeId ?? input.audienceDepartmentId) || null;
+
+  if (effectiveAudienceDepartmentId) {
+    const department = await prisma.department.findFirst({
+      where: {
+        id: effectiveAudienceDepartmentId,
+        tenantId
+      }
+    });
+
+    if (!department) {
+      return { ok: false as const, status: 400, reason: "Audience department does not belong to this tenant." };
+    }
   }
 
   const users = await prisma.user.findMany({
     where: {
       tenantId,
       status: "ACTIVE",
-      ...(input.audienceDepartmentId ? { departmentId: input.audienceDepartmentId } : {}),
+      ...(effectiveAudienceDepartmentId ? { departmentId: effectiveAudienceDepartmentId } : {}),
       ...(input.audienceCategory ? { institutionCategory: input.audienceCategory } : {}),
       ...(input.audienceRole
         ? {
@@ -97,7 +147,7 @@ export async function createCampaign(tenantId: string, input: CreateCampaignInpu
       status: input.status,
       startDate: input.startDate ? new Date(input.startDate) : null,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
-      audienceDepartmentId: input.audienceDepartmentId || null,
+      audienceDepartmentId: effectiveAudienceDepartmentId,
       audienceRole: input.audienceRole || null,
       audienceCategory: input.audienceCategory || null,
       assignments: {

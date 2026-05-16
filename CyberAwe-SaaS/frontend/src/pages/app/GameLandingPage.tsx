@@ -1,6 +1,24 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { BatteryCharging, Gamepad2, Lock, Play, ShieldCheck, Sparkles, Star } from "lucide-react";
-import { type Match3Result } from "../../game/gameTypes";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  BadgeCheck,
+  BatteryCharging,
+  ChevronRight,
+  Crosshair,
+  Gamepad2,
+  Layers3,
+  Lock,
+  MailWarning,
+  Map as MapIcon,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  X,
+  Zap
+} from "lucide-react";
+import { type GameMode, type Match3Result, getMissionConfig } from "../../game/gameTypes";
 import {
   type GameProfile,
   type GameSession,
@@ -10,16 +28,26 @@ import {
   getGameStages,
   startGameSession
 } from "../../lib/api";
-import { MetricCard } from "../shared/MetricCard";
-import { PageHeader } from "../shared/PageHeader";
 
-const Match3PhaserGame = lazy(() =>
-  import("../../game/Match3PhaserGame").then((module) => ({ default: module.Match3PhaserGame }))
+const CyberGameEngine = lazy(() =>
+  import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
 );
 
-export function GameLandingPage({ token }: { token: string }) {
+const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
+
+export function GameLandingPage({
+  token,
+  onNavigate
+}: {
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [profile, setProfile] = useState<GameProfile | null>(null);
   const [stages, setStages] = useState<GameStage[]>([]);
+  const [selectedStageId, setSelectedStageId] = useState(() =>
+    localStorage.getItem(SELECTED_STAGE_STORAGE_KEY)
+  );
+  const [briefingStage, setBriefingStage] = useState<GameStage | null>(null);
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
   const [notice, setNotice] = useState("");
@@ -29,30 +57,65 @@ export function GameLandingPage({ token }: { token: string }) {
     () => Object.values(profile?.stars ?? {}).reduce((total, stars) => total + stars, 0),
     [profile]
   );
+  const clearedStageCount = useMemo(
+    () => Object.values(profile?.stars ?? {}).filter((stars) => stars >= 1).length,
+    [profile]
+  );
+  const unlockedStageCount = useMemo(() => stages.filter((stage) => stage.unlocked).length, [stages]);
+  const continueStage = useMemo(() => getContinueStage(stages), [stages]);
+  const selectedStage = useMemo(
+    () =>
+      stages.find((stage) => stage.id === selectedStageId) ??
+      continueStage ??
+      stages[0] ??
+      null,
+    [continueStage, selectedStageId, stages]
+  );
+  const progressPercent = stages.length ? Math.round((clearedStageCount / stages.length) * 100) : 0;
+  const averageStars = clearedStageCount ? (totalStars / clearedStageCount).toFixed(1) : "0.0";
+  const powerMovesUnlocked = clearedStageCount >= 10;
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const [profileResponse, stagesResponse] = await Promise.all([
       getGameProfile(token),
       getGameStages(token)
     ]);
     setProfile(profileResponse.profile);
     setStages(stagesResponse.stages);
-  }
+    return { profile: profileResponse.profile, stages: stagesResponse.stages };
+  }, [token]);
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
-  }, [token]);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!stages.length) return;
+
+    const selectedStillExists = selectedStageId
+      ? stages.some((stage) => stage.id === selectedStageId)
+      : false;
+
+    if (!selectedStillExists) {
+      setSelectedStageId((continueStage ?? stages[0]).id);
+    }
+  }, [continueStage, selectedStageId, stages]);
+
+  useEffect(() => {
+    if (selectedStageId) localStorage.setItem(SELECTED_STAGE_STORAGE_KEY, selectedStageId);
+  }, [selectedStageId]);
 
   async function launch(stage: GameStage) {
     setIsBusy(true);
     setNotice("");
+    setSelectedStageId(stage.id);
 
     try {
       const response = await startGameSession(token, stage.id);
       setActiveSession(response.session);
       setActiveStage(stage);
+      setBriefingStage(null);
       await refresh();
-      setNotice("Game session started. Phaser will plug into this session next.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to start game session.");
     } finally {
@@ -73,22 +136,24 @@ export function GameLandingPage({ token }: { token: string }) {
         clientScore: result.clientScore,
         movesUsed: result.movesUsed,
         timeTaken: result.timeTaken,
-        boostersUsed: [],
+        boostersUsed: result.boostersUsed ?? [],
         mistakes: result.mistakes
       });
+      const nextState = await refresh();
+      const nextStage = getContinueStage(nextState.stages);
 
       setActiveSession(null);
       setActiveStage(null);
-      await refresh();
+      if (nextStage) setSelectedStageId(nextStage.id);
       setNotice(
-        `${result.outcome === "PASSED" ? "Stage passed" : "Stage recorded"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP.`
+        `${result.outcome === "PASSED" ? "Stage passed" : "Stage failed"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP, ${response.session.chipsConsumed} chip(s) lost.`
       );
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to complete game session.");
     } finally {
       setIsBusy(false);
     }
-  }, [activeSession, token]);
+  }, [activeSession, refresh, token]);
 
   const abandonSession = useCallback(async () => {
     if (!activeSession) return;
@@ -109,159 +174,540 @@ export function GameLandingPage({ token }: { token: string }) {
       setActiveSession(null);
       setActiveStage(null);
       await refresh();
-      setNotice("Stage abandoned and session recorded.");
+      setNotice("Stage abandoned. Your campaign map is still saved.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to abandon game session.");
     } finally {
       setIsBusy(false);
     }
-  }, [activeSession, token]);
+  }, [activeSession, refresh, token]);
 
   return (
-    <>
-      <PageHeader
-        eyebrow="CyberAw3h Game"
-        title="Cyber Chips now power real game sessions"
-        description="This vertical slice connects Phaser gameplay, chips, stage unlocks, session logging, XP, stars, and risk signals."
-      />
+    <section className="game-world-page">
+      <div className="game-world-gridlines" aria-hidden="true" />
 
-      <section className="metric-grid">
-        <MetricCard
-          label="Cyber Chips"
-          value={profile ? `${profile.chips}/${profile.maxChips}` : "0/0"}
-          icon={BatteryCharging}
-          tone="cyan"
-        />
-        <MetricCard label="XP" value={(profile?.xp ?? 0).toString()} icon={Sparkles} tone="green" />
-        <MetricCard label="Stars" value={totalStars.toString()} icon={Star} tone="violet" />
-        <MetricCard
-          label="Sessions"
-          value={(profile?.completedSessions ?? 0).toString()}
-          icon={ShieldCheck}
-          tone="blue"
-        />
-      </section>
+      <header className="game-world-topbar">
+        <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+          <ArrowLeft size={18} />
+          Dashboard
+        </button>
 
-      {notice ? <div className="notice">{notice}</div> : null}
+        <div className="game-world-title">
+          <span className="kicker">CyberAw3h Game Mode</span>
+          <h1>Nexus Defense Map</h1>
+        </div>
 
-      {activeSession && activeStage ? (
-        <section className="glass-panel playable-stage-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">{activeStage.world}</span>
-              <h2>{activeStage.title}</h2>
-            </div>
-            <button
-              className="secondary-action"
-              disabled={isBusy}
-              onClick={abandonSession}
-              type="button"
-            >
-              Exit Stage
-            </button>
-          </div>
-          <Suspense fallback={<div className="playable-loading">Loading Phaser engine...</div>}>
-            <Match3PhaserGame stage={activeStage} onComplete={completeFromGame} />
-          </Suspense>
-        </section>
+        <div className="game-world-status" aria-label="Game profile status">
+          <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+          <StatusPill icon={<Sparkles size={17} />} label="XP" value={(profile?.xp ?? 0).toString()} />
+          <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
+        </div>
+      </header>
+
+      {notice ? <div className="game-world-notice">{notice}</div> : null}
+
+      {briefingStage ? (
+        <GameFullscreenShell
+          isBusy={isBusy}
+          onExit={() => setBriefingStage(null)}
+          stage={briefingStage}
+          title="Mission Briefing"
+        >
+          <MissionBriefing
+            onExit={() => setBriefingStage(null)}
+            onSkip={() => void launch(briefingStage)}
+            onStart={() => void launch(briefingStage)}
+            powerMovesUnlocked={powerMovesUnlocked}
+            stage={briefingStage}
+          />
+        </GameFullscreenShell>
       ) : null}
 
-      <section className="game-shell">
-        <div className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">World Map</span>
-              <h2>Stage catalog</h2>
-            </div>
-            <Gamepad2 size={22} />
+      {activeSession && activeStage ? (
+        <GameFullscreenShell
+          isBusy={isBusy}
+          onExit={abandonSession}
+          stage={activeStage}
+          title="Mission Active"
+        >
+          <Suspense fallback={<div className="playable-loading">Loading game engine...</div>}>
+            <CyberGameEngine
+              onComplete={completeFromGame}
+              powerMovesUnlocked={powerMovesUnlocked}
+              stage={activeStage}
+            />
+          </Suspense>
+        </GameFullscreenShell>
+      ) : null}
+
+      <main className="game-world-layout">
+        <aside className="game-command-panel">
+          <div className="game-operator-card">
+            <span className="kicker">Current Run</span>
+            <h2>{continueStage ? `Level ${continueStage.levelNumber}` : "Syncing"}</h2>
+            <p>{continueStage?.title ?? "Loading the campaign map and saved progress."}</p>
           </div>
 
-          <div className="game-stage-list">
+          <div className="game-progress-ring" style={{ "--progress": progressPercent } as CSSProperties}>
+            <div>
+              <strong>{progressPercent}%</strong>
+              <span>Campaign</span>
+            </div>
+          </div>
+
+          <div className="game-action-stack">
+            <button
+              className="game-primary-action"
+              disabled={!selectedStage || !canPlayStage(selectedStage, profile) || isBusy}
+              onClick={() => selectedStage && setBriefingStage(selectedStage)}
+              type="button"
+            >
+              <Play size={18} />
+              Mission Briefing
+            </button>
+            <button
+              className="game-secondary-action"
+              disabled={!selectedStage || !canPlayStage(selectedStage, profile) || isBusy}
+              onClick={() => selectedStage && void launch(selectedStage)}
+              type="button"
+            >
+              <Zap size={18} />
+              Quick Deploy
+            </button>
+            <button
+              className="game-secondary-action"
+              disabled={!continueStage}
+              onClick={() => continueStage && setSelectedStageId(continueStage.id)}
+              type="button"
+            >
+              <ChevronRight size={18} />
+              Continue Path
+            </button>
+          </div>
+
+          <div className="game-systems-list">
+            <SystemRow label="Unlocked stages" value={`${unlockedStageCount}/${stages.length || "--"}`} />
+            <SystemRow label="Power moves" value={powerMovesUnlocked ? "Online" : `${clearedStageCount}/10`} />
+            <SystemRow label="Next chip" value={formatNextRegen(profile?.nextRegenerationAt)} />
+          </div>
+        </aside>
+
+        <section className="cyber-map-panel" aria-label="Cyber Nexus campaign map">
+          <div className="cyber-map-heading">
+            <div>
+              <span className="kicker">Campaign Map</span>
+              <h2>Cyber Nexus</h2>
+            </div>
+            <div className="map-heading-meta">
+              <MapIcon size={20} />
+              <span>{clearedStageCount} cleared</span>
+            </div>
+          </div>
+
+          <div className="cyber-map-route">
             {stages.map((stage) => (
-              <StageRow
-                isBusy={isBusy || Boolean(activeSession)}
+              <StageNode
+                isSelected={selectedStage?.id === stage.id}
                 key={stage.id}
-                onLaunch={launch}
+                onSelect={() => setSelectedStageId(stage.id)}
                 profile={profile}
                 stage={stage}
+                status={getStageStatus(stage, continueStage)}
               />
             ))}
           </div>
-        </div>
+        </section>
 
-        <aside className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Session Control</span>
-              <h2>{activeStage?.title ?? "Ready to launch"}</h2>
-            </div>
-            <Play size={22} />
-          </div>
-
-          <div className="risk-list">
-            <div className="risk-item">
-              <span>Next Regen</span>
-              <strong>{formatNextRegen(profile?.nextRegenerationAt)}</strong>
-            </div>
-            <div className="risk-item">
-              <span>Backend Status</span>
-              <strong>Connected</strong>
-            </div>
-            <div className="risk-item">
-              <span>Engine</span>
-              <strong>{activeSession ? "Phaser 3 Active" : "Ready"}</strong>
-            </div>
-            <p className="panel-copy">
-              Select a stage to reserve a Cyber Chip, mount Phaser, and submit the result to the server.
-            </p>
-          </div>
+        <aside className="game-intel-panel">
+          {selectedStage ? (
+            <>
+              <SelectedStagePanel
+                profile={profile}
+                powerMovesUnlocked={powerMovesUnlocked}
+                selectedStage={selectedStage}
+                stages={stages}
+              />
+              <div className="game-analytics-panel">
+                <span className="kicker">Player Analytics</span>
+                <div className="analytics-grid">
+                  <AnalyticsTile icon={<BadgeCheck size={18} />} label="Average stars" value={averageStars} />
+                  <AnalyticsTile icon={<Activity size={18} />} label="Sessions" value={(profile?.completedSessions ?? 0).toString()} />
+                  <AnalyticsTile icon={<Layers3 size={18} />} label="Unlocked" value={unlockedStageCount.toString()} />
+                  <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="game-intel-empty">Loading mission data...</div>
+          )}
         </aside>
-      </section>
-    </>
+      </main>
+    </section>
   );
 }
 
-function StageRow({
+function StatusPill({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="game-status-pill">
+      {icon}
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function SystemRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="game-system-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="analytics-tile">
+      {icon}
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function StageNode({
   stage,
   profile,
-  isBusy,
-  onLaunch
+  status,
+  isSelected,
+  onSelect
 }: {
   stage: GameStage;
   profile: GameProfile | null;
-  isBusy: boolean;
-  onLaunch: (stage: GameStage) => void;
+  status: "cleared" | "current" | "available" | "locked";
+  isSelected: boolean;
+  onSelect: () => void;
 }) {
-  const canPlay = stage.unlocked && (profile?.chips ?? 0) > 0;
-  const objectives = Array.isArray(stage.objectives)
-    ? stage.objectives
-        .map((objective) => {
-          if (typeof objective !== "object" || objective === null) return "";
-          const item = objective as { tile?: string; count?: number };
-          return `${item.count ?? ""} ${item.tile ?? "objective"}`.trim();
-        })
-        .filter(Boolean)
-        .join(", ")
-    : "Cyber mission objectives";
+  const mode = getMissionConfig(stage).mode;
+  const modeCopy = getModeCopy(mode);
+  const Icon = getModeIcon(mode);
+  const canPlay = canPlayStage(stage, profile);
+  const className = [
+    "map-stage-node",
+    `is-${status}`,
+    `difficulty-${normalizeClassName(stage.difficulty)}`,
+    isSelected ? "is-selected" : "",
+    canPlay ? "can-play" : ""
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <article className={stage.unlocked ? "game-stage-row" : "game-stage-row is-locked"}>
-      <div>
-        <span className="kicker">{stage.world}</span>
-        <h3>{stage.title}</h3>
-        <p>{objectives}</p>
-      </div>
-      <div className="game-stage-meta">
-        <strong>{stage.difficulty}</strong>
-        <span>{stage.topic}</span>
-        <span>{stage.best.stars} star(s)</span>
-      </div>
-      <button disabled={!canPlay || isBusy} onClick={() => onLaunch(stage)} type="button">
-        {stage.unlocked ? <Play size={16} /> : <Lock size={16} />}
-        {canPlay ? "Launch" : stage.unlocked ? "No Chips" : "Locked"}
-      </button>
-    </article>
+    <button className={className} onClick={onSelect} type="button">
+      <span className="stage-node-level">Level {stage.levelNumber}</span>
+      <span className="stage-node-emblem">
+        {status === "locked" ? <Lock size={24} /> : <Icon size={24} />}
+      </span>
+      <span className="stage-node-copy">
+        <strong>{stage.title}</strong>
+        <small>{modeCopy.mapLabel}</small>
+      </span>
+      <span className="stage-node-stars" aria-label={`${stage.best.stars} stars`}>
+        {renderStars(stage.best.stars)}
+      </span>
+    </button>
   );
+}
+
+function SelectedStagePanel({
+  selectedStage,
+  profile,
+  powerMovesUnlocked,
+  stages
+}: {
+  selectedStage: GameStage;
+  profile: GameProfile | null;
+  powerMovesUnlocked: boolean;
+  stages: GameStage[];
+}) {
+  const mode = getMissionConfig(selectedStage).mode;
+  const modeCopy = getModeCopy(mode);
+  const canPlay = canPlayStage(selectedStage, profile);
+  const previousStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber - 1);
+
+  return (
+    <div className="selected-stage-panel">
+      <div className="selected-stage-header">
+        <span className="kicker">{selectedStage.world}</span>
+        <h2>{selectedStage.title}</h2>
+        <p>{modeCopy.description}</p>
+      </div>
+
+      <div className="selected-stage-meta">
+        <SystemRow label="Mode" value={modeCopy.label} />
+        <SystemRow label="Difficulty" value={selectedStage.difficulty} />
+        <SystemRow label="XP reward" value={selectedStage.xpReward.toString()} />
+        <SystemRow label="Best score" value={selectedStage.best.score.toString()} />
+      </div>
+
+      <div className="stage-objective-list">
+        <strong>Mission objectives</strong>
+        {formatObjectives(selectedStage).map((objective) => (
+          <span key={objective}>{objective}</span>
+        ))}
+      </div>
+
+      <div className="stage-instruction-list">
+        <strong>{isBriefingRecommended(selectedStage) ? "Recommended briefing" : "Quick rules"}</strong>
+        {getModeInstructions(mode, powerMovesUnlocked).map((instruction) => (
+          <span key={instruction}>{instruction}</span>
+        ))}
+      </div>
+
+      {!selectedStage.unlocked ? (
+        <div className="stage-lockout">
+          <Lock size={18} />
+          <span>Clear {previousStage?.title ?? "the previous stage"} to unlock this route.</span>
+        </div>
+      ) : null}
+
+      {selectedStage.unlocked && !canPlay ? (
+        <div className="stage-lockout">
+          <BatteryCharging size={18} />
+          <span>Wait for a Cyber Chip before deploying.</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function GameFullscreenShell({
+  children,
+  isBusy,
+  onExit,
+  stage,
+  title
+}: {
+  children: ReactNode;
+  isBusy: boolean;
+  onExit: () => void;
+  stage: GameStage;
+  title: string;
+}) {
+  const mode = getMissionConfig(stage).mode;
+  const modeCopy = getModeCopy(mode);
+
+  return (
+    <section className="game-fullscreen-shell">
+      <header className="game-fullscreen-topbar">
+        <div>
+          <span className="kicker">{title}</span>
+          <h1>{stage.title}</h1>
+          <p>
+            {stage.world} / Level {stage.levelNumber} / {modeCopy.label} / {stage.difficulty}
+          </p>
+        </div>
+        <button disabled={isBusy} onClick={onExit} type="button">
+          <X size={18} />
+          {title === "Mission Active" ? "Abort Stage" : "Back to Map"}
+        </button>
+      </header>
+      <div className="game-fullscreen-body">{children}</div>
+    </section>
+  );
+}
+
+function MissionBriefing({
+  stage,
+  powerMovesUnlocked,
+  onStart,
+  onSkip,
+  onExit
+}: {
+  stage: GameStage;
+  powerMovesUnlocked: boolean;
+  onStart: () => void;
+  onSkip: () => void;
+  onExit: () => void;
+}) {
+  const config = getMissionConfig(stage);
+  const modeCopy = getModeCopy(config.mode);
+
+  return (
+    <div className="mission-briefing">
+      <div className="mission-briefing-card">
+        <span className="kicker">{modeCopy.label}</span>
+        <h2>{modeCopy.title}</h2>
+        <p>{modeCopy.description}</p>
+        <div className="briefing-grid">
+          <div>
+            <span>Cyber Chip Rule</span>
+            <strong>Lost only if failed</strong>
+          </div>
+          <div>
+            <span>Moves / Timer</span>
+            <strong>{stage.maxMoves ?? `${config.timeLimitSec}s`}</strong>
+          </div>
+          <div>
+            <span>XP Reward</span>
+            <strong>{stage.xpReward}</strong>
+          </div>
+          <div>
+            <span>Power Move</span>
+            <strong>{powerMovesUnlocked ? "Available" : "Locked"}</strong>
+          </div>
+        </div>
+        <div className="briefing-instructions">
+          {getModeInstructions(config.mode, powerMovesUnlocked).map((instruction) => (
+            <span key={instruction}>{instruction}</span>
+          ))}
+        </div>
+        <div className="briefing-actions">
+          <button className="gradient-button" onClick={onStart} type="button">
+            <Play size={18} />
+            Start Mission
+          </button>
+          <button className="secondary-action" onClick={onSkip} type="button">
+            <Zap size={18} />
+            Skip Briefing
+          </button>
+          <button className="secondary-action" onClick={onExit} type="button">
+            Back to Map
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getModeCopy(mode: GameMode) {
+  if (mode === "TRIAGE") {
+    return {
+      label: "Inbox Triage",
+      mapLabel: "Report or allow",
+      title: "Decide what to report and what to allow",
+      description:
+        "Analyze senders, subjects, and clues under pressure. Report the threats and allow safe messages before the inbox floods."
+    };
+  }
+
+  if (mode === "SEQUENCE") {
+    return {
+      label: "Protocol Puzzle",
+      mapLabel: "Order the response",
+      title: "Build the secure response sequence",
+      description:
+        "Assemble the right security actions in the right order. One strong chain can stop a breach from spreading."
+    };
+  }
+
+  return {
+    label: "Symbol Breach",
+    mapLabel: "Match security symbols",
+    title: "Match security symbols to clear objectives",
+    description:
+      "Swap adjacent security tiles, form chains of three or more, and clear the mission objectives before your moves run out."
+  };
+}
+
+function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
+  if (mode === "TRIAGE") {
+    return [
+      "Report suspicious messages and allow legitimate ones.",
+      "Use the sender, urgency, domain, and action request as your evidence.",
+      powerMovesUnlocked ? "Analyst Hint can reveal the strongest clue once." : "Analyst Hint unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Choose each security step in the safest order.",
+      "Three wrong choices fail the mission.",
+      powerMovesUnlocked ? "Reveal Next Step is available once per mission." : "Sequence hints unlock after 10 cleared stages."
+    ];
+  }
+
+  return [
+    "Swap adjacent tiles to form chains of three or more.",
+    "Only objective tiles count toward the stage target.",
+    powerMovesUnlocked ? "Firewall Pulse adds extra moves once per mission." : "Firewall Pulse unlocks after 10 cleared stages."
+  ];
+}
+
+function getModeIcon(mode: GameMode) {
+  if (mode === "TRIAGE") return MailWarning;
+  if (mode === "SEQUENCE") return Crosshair;
+  return Gamepad2;
+}
+
+function getContinueStage(stages: GameStage[]) {
+  if (!stages.length) return null;
+  return (
+    stages.find((stage) => stage.unlocked && stage.best.stars < 1) ??
+    [...stages].reverse().find((stage) => stage.unlocked) ??
+    stages[0]
+  );
+}
+
+function getStageStatus(stage: GameStage, continueStage: GameStage | null) {
+  if (stage.best.stars > 0) return "cleared" as const;
+  if (!stage.unlocked) return "locked" as const;
+  if (continueStage?.id === stage.id) return "current" as const;
+  return "available" as const;
+}
+
+function canPlayStage(stage: GameStage, profile: GameProfile | null) {
+  return stage.unlocked && (profile?.chips ?? 0) >= stage.chipCostOnFail;
+}
+
+function isBriefingRecommended(stage: GameStage) {
+  const mode = getMissionConfig(stage).mode;
+  return stage.best.stars < 1 || stage.levelNumber <= 3 || mode !== "MATCH3";
+}
+
+function formatObjectives(stage: GameStage) {
+  if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
+
+  const objectives = stage.objectives
+    .map((objective) => {
+      if (typeof objective !== "object" || objective === null) return "";
+      const item = objective as { type?: string; tile?: string; count?: number; minRemaining?: number; withinSec?: number };
+      if (item.type === "MISSION_CONFIG" || item.type === "MILESTONE_REWARD") return "";
+      if (item.type === "PROTECT") return `Protect ${formatObjectiveTile(item.tile)} with ${item.minRemaining ?? 1} reserve signal(s).`;
+      if (item.withinSec) return `${formatObjectiveType(item.type)} ${formatObjectiveTile(item.tile)} within ${item.withinSec}s.`;
+      return `${formatObjectiveType(item.type)} ${item.count ?? ""} ${formatObjectiveTile(item.tile)}.`.replace(/\s+/g, " ");
+    })
+    .filter(Boolean);
+
+  return objectives.length ? objectives : ["Clear the cyber mission objectives."];
+}
+
+function formatObjectiveType(value: string | undefined) {
+  if (!value) return "Clear";
+  return value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function formatObjectiveTile(value: string | undefined) {
+  if (!value) return "signal";
+  return value
+    .replace("DATA_FILE", "DATA")
+    .replace("SUSPICIOUS_EMAIL", "SUSPICIOUS EMAIL")
+    .split("_")
+    .join(" ")
+    .toLowerCase();
+}
+
+function normalizeClassName(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+function renderStars(count: number) {
+  return Array.from({ length: 3 }, (_, index) => (
+    <Star className={index < count ? "is-earned" : ""} key={index} size={13} />
+  ));
 }
 
 function formatNextRegen(value: string | null | undefined) {

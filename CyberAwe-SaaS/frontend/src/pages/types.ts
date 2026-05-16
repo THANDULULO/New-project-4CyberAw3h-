@@ -10,4 +10,5 @@ export type NavItem = {
   path: string;
   label: string;
   icon: LucideIcon;
+  requiredPermission?: string;
 };

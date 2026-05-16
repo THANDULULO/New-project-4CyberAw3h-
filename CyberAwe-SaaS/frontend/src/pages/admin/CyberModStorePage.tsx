@@ -22,7 +22,7 @@ export function CyberModStorePage({ token }: { token: string }) {
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [tailoringPrompt, setTailoringPrompt] = useState(
-    "Tailor this module for UMP users using local examples, simple language, and a short scenario-based quiz."
+    "Tailor this module for this institution using local examples, simple language, and a short scenario-based quiz."
   );
 
   const topics = useMemo(
@@ -71,8 +71,8 @@ export function CyberModStorePage({ token }: { token: string }) {
     await refresh();
     setNotice(
       result.alreadyExtracted
-        ? "This module already exists in your tenant library."
-        : "Module extracted into the tenant library as a draft."
+        ? "This module already exists in your institution library."
+        : "Module extracted into the institution library as a draft."
     );
   }
 

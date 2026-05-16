@@ -89,7 +89,7 @@ export function ContentStorePage({ token }: { token: string }) {
       <PageHeader
         eyebrow="Platform CyberModStore"
         title="Master content governance"
-        description="CyberAw3h platform admins add reviewed awareness content, source metadata, and approval status before tenants can extract modules."
+        description="CyberAw3h platform admins add reviewed awareness content, source metadata, and approval status before institutions can extract modules."
       />
 
       <section className="metric-grid">

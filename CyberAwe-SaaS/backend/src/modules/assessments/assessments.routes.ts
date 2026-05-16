@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
 import {
   baselineSubmissionSchema,
   getBaselineAssessment,
@@ -35,6 +36,21 @@ assessmentsRouter.post("/baseline/submissions", async (request, response, next) 
       baselineSubmissionSchema.parse(request.body)
     );
 
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "BASELINE_ASSESSMENT_SUBMITTED",
+      targetType: "AssessmentResult",
+      targetId: result.result.id,
+      metadata: {
+        overallRisk: result.overallRisk,
+        recommendedTopics: result.recommendedTopics
+      }
+    });
+
     response.status(201).json(result);
   } catch (error) {
     if (error instanceof ZodError) {
@@ -60,4 +76,3 @@ assessmentsRouter.get("/me/risk", async (request, response, next) => {
     next(error);
   }
 });
-

@@ -112,6 +112,7 @@ model Tenant {
   userImports UserImport[]
   feedbackTickets FeedbackTicket[]
   auditLogs   AuditLog[]
+  authSessions UserSession[]
 }
 
 model TenantBranding {
@@ -171,10 +172,47 @@ model User {
   cyberChipLedger CyberChipLedger[]
   userImports     UserImport[]       @relation("UserImportCreatedBy")
   feedbackTickets FeedbackTicket[]
+  authSessions    UserSession[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
   @@index([tenantId, institutionCategory])
+}
+
+model UserSession {
+  id            String    @id @default(uuid())
+  tenantId      String
+  userId        String
+  sourceIp      String?
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String?
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
+  refreshTokens RefreshToken[]
+
+  @@index([tenantId, userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid())
+  sessionId         String
+  tokenHash         String    @unique
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime
+  usedAt            DateTime?
+  revokedAt         DateTime?
+  replacedByTokenId String?
+
+  session UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, expiresAt])
+  @@index([revokedAt, usedAt])
 }
 
 model UserPreference {

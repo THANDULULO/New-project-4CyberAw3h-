@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       tenant?: {
@@ -12,14 +13,6 @@ declare global {
 }
 
 export function tenantContext(request: Request, _response: Response, next: NextFunction) {
-  const tenantSlug = request.header("x-tenant-slug") ?? request.query.tenant?.toString();
-  const tenantId = request.header("x-tenant-id");
-
-  request.tenant = {
-    slug: tenantSlug,
-    id: tenantId
-  };
-
+  request.tenant = undefined;
   next();
 }
-

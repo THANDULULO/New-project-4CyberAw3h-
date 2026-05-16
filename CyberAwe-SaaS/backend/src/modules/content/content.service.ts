@@ -1,6 +1,7 @@
 import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { createTailoredDraftOutput } from "./aiTailoring.service.js";
 
 const riskTagSchema = z
   .string()
@@ -109,7 +110,7 @@ export async function updateTenantModule({
   });
 
   if (!existingModule) {
-    return { ok: false as const, reason: "Tenant content module not found." };
+    return { ok: false as const, reason: "Institution content module not found." };
   }
 
   const module = await prisma.contentModule.update({
@@ -165,7 +166,7 @@ export async function createAiTailoringDraft({
   });
 
   if (!module) {
-    return { ok: false as const, reason: "Tenant content module not found." };
+    return { ok: false as const, reason: "Institution content module not found." };
   }
 
   const draft = await prisma.aiDraft.create({
@@ -176,14 +177,14 @@ export async function createAiTailoringDraft({
       draftType: AiDraftType.CONTENT_TAILORING,
       status: AiDraftStatus.DRAFT,
       prompt: input.prompt,
-      output: {
-        moduleTitle: module.title,
-        topic: module.topic,
-        tenantRequirements: input.tenantRequirements,
-        suggestedSummary: `${module.summary ?? ""}\n\nTailoring request: ${input.tenantRequirements || input.prompt}`,
-        reviewNote:
-          "This is a stored AI-tailoring draft request placeholder. A future AI provider integration will generate richer reviewed content from this prompt."
-      }
+      output: createTailoredDraftOutput({
+        module,
+        audience: "institution learners",
+        riskContext: input.tenantRequirements || module.topic,
+        tone: "clear, supportive, action-oriented",
+        prompt: input.prompt,
+        tenantRequirements: input.tenantRequirements
+      })
     },
     include: {
       module: {

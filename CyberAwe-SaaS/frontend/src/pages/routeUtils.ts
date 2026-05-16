@@ -43,3 +43,16 @@ export function formatCategory(category: string) {
     .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
     .join(" ");
 }
+
+export function formatRole(role: string) {
+  const labels: Record<string, string> = {
+    PLATFORM_OWNER: "Platform Owner",
+    TENANT_ADMIN: "Institution Admin",
+    DEPARTMENT_MANAGER: "Department Manager",
+    CONTENT_AUTHOR: "Content Author",
+    LEARNER: "Member",
+    AUDITOR: "Auditor"
+  };
+
+  return labels[role] ?? formatCategory(role);
+}

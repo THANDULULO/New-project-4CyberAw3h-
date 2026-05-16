@@ -1,27 +1,437 @@
+import bcrypt from "bcryptjs";
+import { InstitutionCategory, Role, UserStatus } from "@prisma/client";
 import { Router } from "express";
+import { z, ZodError } from "zod";
+import { prisma } from "../../config/prisma.js";
+import { requireAuth } from "../../middleware/auth.js";
+import {
+  countAuditEvents,
+  countAuditEventsByTenant,
+  listAuditEvents,
+  writeAuditLog
+} from "../audit/audit.service.js";
+import { requirePermission } from "../security/authorization.js";
 
 export const tenantsRouter = Router();
 
-tenantsRouter.get("/", (_request, response) => {
-  response.json({
-    data: [
-      {
-        name: "UMP Pilot",
-        slug: "ump",
-        productBrand: "CyberAwe"
-      }
-    ]
-  });
+const tenantSettingsSchema = z.object({
+  name: z.string().min(2).max(140).optional(),
+  productName: z.string().min(2).max(80).optional(),
+  primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+  accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+  maxCyberChips: z.coerce.number().int().min(1).max(20).optional(),
+  cyberChipRegenMinutes: z.coerce.number().int().min(5).max(240).optional()
 });
 
-tenantsRouter.get("/:slug/branding", (request, response) => {
-  response.json({
-    tenant: request.params.slug,
-    branding: {
-      productName: "CyberAwe",
-      primaryColor: "#105c6e",
-      accentColor: "#f0b429"
+const createInstitutionSchema = z.object({
+  name: z.string().min(2).max(140),
+  institutionId: z
+    .string()
+    .min(2)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/i)
+    .transform((value) => value.trim().toLowerCase()),
+  productName: z.string().min(2).max(80).default("CyberAw3h"),
+  primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).default("#2563eb"),
+  accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).default("#7c3aed"),
+  maxCyberChips: z.coerce.number().int().min(1).max(20).default(5),
+  cyberChipRegenMinutes: z.coerce.number().int().min(5).max(240).default(30)
+});
+
+const createInstitutionAdminSchema = z.object({
+  email: z.string().email(),
+  displayName: z.string().min(2).max(120),
+  password: z.string().min(8).default("CyberAw3hAdmin!2026"),
+  departmentName: z.string().min(2).max(80).default("Administration")
+});
+
+tenantsRouter.get("/resolve/:institutionId", async (request, response, next) => {
+  try {
+    const institutionId = request.params.institutionId.trim().toLowerCase();
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: institutionId },
+      include: { branding: true }
+    });
+
+    if (!tenant) {
+      response.status(404).json({ message: "Institution ID not found." });
+      return;
     }
-  });
+
+    response.json({
+      institution: {
+        id: tenant.id,
+        name: tenant.name,
+        institutionId: tenant.slug,
+        branding: tenant.branding
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
+tenantsRouter.get(
+  "/",
+  requireAuth,
+  requirePermission("platform.tenants.read"),
+  async (_request, response, next) => {
+    try {
+      const institutions = await prisma.tenant.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          branding: true,
+          _count: {
+            select: {
+              users: true,
+              departments: true,
+              campaigns: true,
+              modules: true
+            }
+          }
+        }
+      });
+      const auditCounts = await countAuditEventsByTenant(institutions.map((tenant) => tenant.id));
+
+      response.json({
+        institutions: institutions.map((tenant) => ({
+          id: tenant.id,
+          name: tenant.name,
+          institutionId: tenant.slug,
+          isPilot: tenant.isPilot,
+          maxCyberChips: tenant.maxCyberChips,
+          cyberChipRegenMinutes: tenant.cyberChipRegenMinutes,
+          branding: tenant.branding,
+          counts: {
+            ...tenant._count,
+            auditLogs: auditCounts.get(tenant.id) ?? 0
+          }
+        }))
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.post(
+  "/",
+  requireAuth,
+  requirePermission("platform.tenants.create"),
+  async (request, response, next) => {
+    try {
+      const input = createInstitutionSchema.parse(request.body);
+
+      const institution = await prisma.tenant.create({
+        data: {
+          name: input.name,
+          slug: input.institutionId,
+          maxCyberChips: input.maxCyberChips,
+          cyberChipRegenMinutes: input.cyberChipRegenMinutes,
+          branding: {
+            create: {
+              productName: input.productName,
+              primaryColor: input.primaryColor,
+              accentColor: input.accentColor
+            }
+          }
+        },
+        include: {
+          branding: true,
+          _count: {
+            select: {
+              users: true,
+              departments: true,
+              campaigns: true,
+              modules: true
+            }
+          }
+        }
+      });
+      await writeAuditLog({
+        request,
+        tenantId: institution.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_CREATED",
+        targetType: "Tenant",
+        targetId: institution.id,
+        metadata: {
+          institutionId: input.institutionId,
+          name: input.name
+        }
+      });
+
+      response.status(201).json({
+        institution: {
+          id: institution.id,
+          name: institution.name,
+          institutionId: institution.slug,
+          isPilot: institution.isPilot,
+          maxCyberChips: institution.maxCyberChips,
+          cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
+          branding: institution.branding,
+          counts: {
+            ...institution._count,
+            auditLogs: 1
+          }
+        }
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid institution payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.post(
+  "/:tenantId/admins",
+  requireAuth,
+  requirePermission("platform.tenants.admin.create"),
+  async (request, response, next) => {
+    try {
+      const input = createInstitutionAdminSchema.parse(request.body);
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: request.params.tenantId }
+      });
+
+      if (!tenant) {
+        response.status(404).json({ message: "Institution not found." });
+        return;
+      }
+
+      const existingAdmin = await prisma.user.findUnique({
+        where: {
+          tenantId_email: {
+            tenantId: tenant.id,
+            email: input.email.toLowerCase()
+          }
+        }
+      });
+
+      if (existingAdmin) {
+        response.status(409).json({ message: "A user with this email already exists for this institution." });
+        return;
+      }
+
+      const department = await prisma.department.upsert({
+        where: {
+          tenantId_name: {
+            tenantId: tenant.id,
+            name: input.departmentName
+          }
+        },
+        create: {
+          tenantId: tenant.id,
+          name: input.departmentName
+        },
+        update: {}
+      });
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      const user = await prisma.user.create({
+        data: {
+          tenantId: tenant.id,
+          departmentId: department.id,
+          email: input.email.toLowerCase(),
+          displayName: input.displayName,
+          institutionCategory: InstitutionCategory.ADMIN_STAFF,
+          passwordHash,
+          status: UserStatus.ACTIVE,
+          roleAssignments: {
+            create: {
+              tenantId: tenant.id,
+              role: Role.TENANT_ADMIN
+            }
+          }
+        },
+        include: {
+          department: true,
+          roleAssignments: true
+        }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: tenant.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_ADMIN_CREATED",
+        targetType: "User",
+        targetId: user.id,
+        metadata: {
+          email: user.email,
+          institutionId: tenant.slug
+        }
+      });
+
+      response.status(201).json({
+        admin: {
+          id: user.id,
+          email: user.email,
+          displayName: user.displayName,
+          department: user.department,
+          roles: user.roleAssignments.map((assignment) => assignment.role)
+        }
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid institution admin payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.get(
+  "/platform/audit-log",
+  requireAuth,
+  requirePermission("platform.audit.read"),
+  async (_request, response, next) => {
+    try {
+      const [auditLogs, institutions, users, auditEventCount] = await Promise.all([
+        listAuditEvents({ limit: 40 }),
+        prisma.tenant.count(),
+        prisma.user.count(),
+        countAuditEvents()
+      ]);
+
+      response.json({
+        summary: {
+          institutions,
+          users,
+          auditEvents: auditEventCount
+        },
+        events: auditLogs
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.get("/current/settings", requireAuth, requirePermission("tenant.settings.read"), async (request, response, next) => {
+  try {
+    const tenantId = request.auth?.tenantId;
+
+    if (!tenantId) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { branding: true }
+    });
+
+    if (!tenant) {
+      response.status(404).json({ message: "Institution not found." });
+      return;
+    }
+
+    response.json({ institution: tenant });
+  } catch (error) {
+    next(error);
+  }
+});
+
+tenantsRouter.patch(
+  "/current/settings",
+  requireAuth,
+  requirePermission("tenant.settings.update"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const input = tenantSettingsSchema.parse(request.body);
+
+      const tenant = await prisma.tenant.update({
+        where: { id: tenantId },
+        data: {
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.maxCyberChips ? { maxCyberChips: input.maxCyberChips } : {}),
+          ...(input.cyberChipRegenMinutes
+            ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes }
+            : {}),
+          ...(input.productName || input.primaryColor || input.accentColor
+            ? {
+                branding: {
+                  upsert: {
+                    create: {
+                      productName: input.productName ?? "CyberAw3h",
+                      primaryColor: input.primaryColor ?? "#2563eb",
+                      accentColor: input.accentColor ?? "#7c3aed"
+                    },
+                    update: {
+                      ...(input.productName ? { productName: input.productName } : {}),
+                      ...(input.primaryColor ? { primaryColor: input.primaryColor } : {}),
+                      ...(input.accentColor ? { accentColor: input.accentColor } : {})
+                    }
+                  }
+                }
+              }
+            : {})
+        },
+        include: { branding: true }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_SETTINGS_UPDATED",
+        targetType: "Tenant",
+        targetId: tenantId,
+        metadata: input
+      });
+
+      response.json({ institution: tenant });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid institution settings.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.get("/:institutionId/branding", async (request, response, next) => {
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: request.params.institutionId.trim().toLowerCase() },
+      include: { branding: true }
+    });
+
+    if (!tenant) {
+      response.status(404).json({ message: "Institution ID not found." });
+      return;
+    }
+
+    response.json({
+      institution: tenant.slug,
+      branding: tenant.branding ?? {
+        productName: "CyberAw3h",
+        primaryColor: "#2563eb",
+        accentColor: "#7c3aed"
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});

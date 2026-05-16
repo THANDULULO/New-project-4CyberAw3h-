@@ -1,43 +1,94 @@
 import { Router } from "express";
 import { ZodError } from "zod";
-import { requireAuth, requireRoles } from "../../middleware/auth.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
+import { getDepartmentScope, requirePermission } from "../security/authorization.js";
 import { createCampaign, createCampaignSchema, getCampaignWorkspace } from "./campaigns.service.js";
 
 export const campaignsRouter = Router();
 
 campaignsRouter.use(requireAuth);
-campaignsRouter.use(requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR"));
 
-campaignsRouter.get("/", async (request, response, next) => {
+campaignsRouter.get("/", requirePermission("campaigns.read"), async (request, response, next) => {
   try {
-    const tenantId = request.auth?.tenantId;
+    const auth = request.auth;
 
-    if (!tenantId) {
+    if (!auth) {
       response.status(401).json({ message: "Authentication required." });
       return;
     }
 
-    response.json(await getCampaignWorkspace(tenantId));
+    const departmentScopeId = getDepartmentScope(auth, "campaigns.read");
+
+    if (departmentScopeId === undefined) {
+      response.status(403).json({ message: "Department manager account is not assigned to a department." });
+      return;
+    }
+
+    response.json(await getCampaignWorkspace(auth.tenantId, departmentScopeId));
   } catch (error) {
     next(error);
   }
 });
 
-campaignsRouter.post("/", async (request, response, next) => {
+campaignsRouter.post("/", requirePermission("campaigns.create"), async (request, response, next) => {
   try {
-    const tenantId = request.auth?.tenantId;
+    const auth = request.auth;
 
-    if (!tenantId) {
+    if (!auth) {
       response.status(401).json({ message: "Authentication required." });
       return;
     }
 
-    const result = await createCampaign(tenantId, createCampaignSchema.parse(request.body));
+    const departmentScopeId = getDepartmentScope(auth, "campaigns.create");
 
-    if (!result.ok) {
-      response.status(404).json({ message: result.reason });
+    if (departmentScopeId === undefined) {
+      response.status(403).json({ message: "Department manager account is not assigned to a department." });
       return;
     }
+
+    const result = await createCampaign(
+      auth.tenantId,
+      createCampaignSchema.parse(request.body),
+      departmentScopeId
+    );
+
+    if (!result.ok) {
+      await writeAuditLog({
+        request,
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        actorEmail: auth.email,
+        actorRoles: auth.roles,
+        action: "CAMPAIGN_CREATE_DENIED",
+        targetType: "Campaign",
+        outcome: result.status === 403 ? "DENIED" : "FAILURE",
+        reason: result.reason,
+        metadata: {
+          requestedAudienceDepartmentId: request.body?.audienceDepartmentId
+        }
+      });
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "CAMPAIGN_CREATED",
+      targetType: "Campaign",
+      targetId: result.campaign.id,
+      metadata: {
+        name: result.campaign.name,
+        assignedUsers: result.assignedUsers,
+        audienceDepartmentId: result.campaign.audienceDepartmentId,
+        audienceRole: result.campaign.audienceRole,
+        audienceCategory: result.campaign.audienceCategory
+      }
+    });
 
     response.status(201).json(result);
   } catch (error) {

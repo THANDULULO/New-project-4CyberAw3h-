@@ -15,14 +15,14 @@ export const baselineSubmissionSchema = z.object({
 
 export async function getBaselineAssessment() {
   const existingAssessment = await prisma.assessment.findFirst({
-    where: { title: "CyberAwe Baseline Cybersecurity Assessment" }
+    where: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
   });
 
   const assessment =
     existingAssessment ??
     (await prisma.assessment.create({
       data: {
-      title: "CyberAwe Baseline Cybersecurity Assessment",
+      title: "CyberAw3h Baseline Cybersecurity Assessment",
       purpose: "Measure initial cybersecurity awareness and generate adaptive risk signals."
       }
     }));

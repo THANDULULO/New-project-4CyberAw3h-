@@ -1,45 +1,96 @@
 import { Router } from "express";
 import { ZodError } from "zod";
-import { requireAuth, requireRoles } from "../../middleware/auth.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
+import { getDepartmentScope, requirePermission } from "../security/authorization.js";
 import {
   createDepartment,
   createDepartmentSchema,
   createUser,
   createUserSchema,
-  getTenantPeople
+  getTenantPeople,
+  importUsers,
+  importUsersSchema
 } from "./users.service.js";
 
 export const usersRouter = Router();
 
 usersRouter.use(requireAuth);
-usersRouter.use(requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "DEPARTMENT_MANAGER"));
 
-usersRouter.get("/", async (request, response, next) => {
+usersRouter.get("/", requirePermission("users.read"), async (request, response, next) => {
   try {
-    const tenantId = request.auth?.tenantId;
+    const auth = request.auth;
 
-    if (!tenantId) {
+    if (!auth) {
       response.status(401).json({ message: "Authentication required." });
       return;
     }
 
-    response.json(await getTenantPeople(tenantId));
+    const departmentScopeId = getDepartmentScope(auth, "users.read");
+
+    if (departmentScopeId === undefined) {
+      response.status(403).json({ message: "Department manager account is not assigned to a department." });
+      return;
+    }
+
+    response.json(await getTenantPeople(auth.tenantId, departmentScopeId));
   } catch (error) {
     next(error);
   }
 });
 
-usersRouter.post("/", async (request, response, next) => {
+usersRouter.post("/", requirePermission("users.create"), async (request, response, next) => {
   try {
-    const tenantId = request.auth?.tenantId;
+    const auth = request.auth;
 
-    if (!tenantId) {
+    if (!auth) {
       response.status(401).json({ message: "Authentication required." });
       return;
     }
 
-    const user = await createUser(tenantId, createUserSchema.parse(request.body));
-    response.status(201).json({ user });
+    const result = await createUser({
+      tenantId: auth.tenantId,
+      actor: auth,
+      input: createUserSchema.parse(request.body)
+    });
+
+    if (!result.ok) {
+      await writeAuditLog({
+        request,
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        actorEmail: auth.email,
+        actorRoles: auth.roles,
+        action: "USER_CREATE_DENIED",
+        targetType: "User",
+        outcome: result.status === 403 ? "DENIED" : "FAILURE",
+        reason: result.reason,
+        metadata: {
+          email: request.body?.email,
+          requestedRole: request.body?.role
+        }
+      });
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_CREATED",
+      targetType: "User",
+      targetId: result.user.id,
+      metadata: {
+        email: result.user.email,
+        roles: result.user.roleAssignments.map((assignment) => assignment.role),
+        departmentId: result.user.departmentId
+      }
+    });
+
+    response.status(201).json({ user: result.user });
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid user payload.", issues: error.issues });
@@ -50,24 +101,84 @@ usersRouter.post("/", async (request, response, next) => {
   }
 });
 
-usersRouter.post("/departments", async (request, response, next) => {
+usersRouter.post("/departments", requirePermission("departments.create"), async (request, response, next) => {
   try {
-    const tenantId = request.auth?.tenantId;
+    const auth = request.auth;
 
-    if (!tenantId) {
+    if (!auth) {
       response.status(401).json({ message: "Authentication required." });
       return;
     }
 
     const department = await createDepartment(
-      tenantId,
+      auth.tenantId,
       createDepartmentSchema.parse(request.body)
     );
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "DEPARTMENT_CREATED",
+      targetType: "Department",
+      targetId: department.id,
+      metadata: {
+        name: department.name
+      }
+    });
 
     response.status(201).json({ department });
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid department payload.", issues: error.issues });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+usersRouter.post("/imports", requirePermission("users.import"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const result = await importUsers({
+      tenantId: auth.tenantId,
+      createdById: auth.userId,
+      actor: auth,
+      input: importUsersSchema.parse(request.body)
+    });
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USERS_IMPORTED",
+      targetType: "UserImport",
+      targetId: result.import.id,
+      outcome: result.errors.length ? "FAILURE" : "SUCCESS",
+      reason: result.errors.length ? "One or more import rows failed validation." : null,
+      metadata: {
+        fileName: result.import.fileName,
+        totalRows: result.import.totalRows,
+        importedRows: result.import.importedRows,
+        failedRows: result.import.failedRows
+      }
+    });
+
+    response.status(201).json(result);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid user import payload.", issues: error.issues });
       return;
     }
 

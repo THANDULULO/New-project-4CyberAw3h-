@@ -1,31 +1,46 @@
-import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useState
+} from "react";
 import {
   Activity,
+  AlertTriangle,
+  Brain,
   Building2,
   FileText,
   Gauge,
   GraduationCap,
   Plus,
-  ShieldCheck,
   Siren,
   SlidersHorizontal,
   UsersRound
 } from "lucide-react";
 import {
   type BaselineQuestion,
+  type AdminAnalyticsInsights,
   type DashboardMetrics,
   type Department,
   type RiskScore,
   type TenantUser,
+  type UserImportRow,
   createDepartment,
   createUser,
+  importUsers as importInstitutionUsers,
   submitBaseline
 } from "../../lib/api";
+import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
-import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
+import { AdminSettingsPage } from "./AdminSettingsPage";
+import { AdminAuditPage } from "./AdminAuditPage";
 import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
+import { ReportsPage } from "./ReportsPage";
 
 export function AdminRoute({
   path,
@@ -37,6 +52,7 @@ export function AdminRoute({
   questions,
   risks,
   overallRisk,
+  analyticsInsights,
   token,
   refreshWorkspace
 }: {
@@ -49,13 +65,13 @@ export function AdminRoute({
   questions: BaselineQuestion[];
   risks: RiskScore[];
   overallRisk: number | null;
+  analyticsInsights: AdminAnalyticsInsights;
   token: string;
   refreshWorkspace: () => void;
 }) {
   useEffect(() => {
     if (path === "/admin/users" || path === "/admin/departments") setView("people");
     else if (path === "/admin/analytics") setView("dashboard");
-    else if (path === "/admin/reports") setView("assessment");
   }, [path, setView]);
 
   if (path === "/admin/cybermodstore") {
@@ -67,13 +83,15 @@ export function AdminRoute({
   }
 
   if (path === "/admin/settings") {
-    return (
-      <PlaceholderView
-        eyebrow="Institution Admin"
-        title="Institution settings"
-        description="This route is protected for institution administrators and will be built after the foundation is confirmed."
-      />
-    );
+    return <AdminSettingsPage token={token} />;
+  }
+
+  if (path === "/admin/reports") {
+    return <ReportsPage token={token} />;
+  }
+
+  if (path === "/admin/audit") {
+    return <AdminAuditPage token={token} />;
   }
 
   if (view === "people") {
@@ -99,7 +117,14 @@ export function AdminRoute({
     );
   }
 
-  return <DashboardView metrics={metrics} departments={departments} risks={risks} />;
+  return (
+    <DashboardView
+      analyticsInsights={analyticsInsights}
+      metrics={metrics}
+      risks={risks}
+      users={users}
+    />
+  );
 }
 
 export function viewTitle(view: View) {
@@ -109,32 +134,106 @@ export function viewTitle(view: View) {
 }
 
 export function viewSubtitle(view: View) {
-  if (view === "people") return "Provision users, assign departments, and control tenant roles.";
+  if (view === "people") return "Provision users, assign departments, and control institution roles.";
   if (view === "assessment") return "Capture awareness signals and generate adaptive topic weaknesses.";
   return "Institution-wide awareness posture, compliance metrics, and cyber risk indicators.";
 }
 
 function DashboardView({
   metrics,
-  departments,
-  risks
+  risks,
+  users,
+  analyticsInsights
 }: {
   metrics: DashboardMetrics;
-  departments: Department[];
   risks: RiskScore[];
+  users: TenantUser[];
+  analyticsInsights: AdminAnalyticsInsights;
 }) {
   const topRisks = risks.slice(0, 4);
+  const maxDistribution = Math.max(1, ...analyticsInsights.riskDistribution.map((bucket) => bucket.count));
+  const maxTrend = Math.max(
+    1,
+    ...analyticsInsights.trainingTrend.map((month) => Math.max(month.assigned, month.completed))
+  );
+  const strongestDepartmentSignal =
+    analyticsInsights.departmentRisk.find((department) => department.averageRisk !== null) ??
+    analyticsInsights.departmentRisk[0];
 
   return (
     <>
       <section className="metric-grid">
-        <MetricCard label="Org-Wide Risk" value={`${metrics.averageRisk}/100`} icon={Gauge} tone="cyan" />
+        <MetricCard label="Readiness" value={`${analyticsInsights.readinessScore}%`} icon={Brain} tone="cyan" />
         <MetricCard label="Completion" value={`${metrics.completionRate}%`} icon={GraduationCap} tone="green" />
         <MetricCard label="High Risk Users" value={metrics.highRiskUsers.toString()} icon={Siren} tone="violet" />
-        <MetricCard label="Compliance Items" value={metrics.openComplianceItems.toString()} icon={FileText} tone="blue" />
+        <MetricCard label="Org Risk" value={`${metrics.averageRisk}/100`} icon={Gauge} tone="blue" />
       </section>
 
       <section className="content-grid">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Executive Command Center</span>
+              <h2>Human-risk readiness forecast</h2>
+            </div>
+            <Brain size={22} />
+          </div>
+          <div className="executive-summary">
+            <div
+              className="readiness-ring"
+              style={{ "--score": analyticsInsights.readinessScore } as CSSProperties}
+            >
+              <strong>{analyticsInsights.readinessScore}%</strong>
+              <span>Ready</span>
+            </div>
+            <div className="forecast-grid">
+              <div>
+                <span>Projected 30-day risk</span>
+                <strong>
+                  {analyticsInsights.projectedRiskIn30Days === null
+                    ? "No baseline"
+                    : `${analyticsInsights.projectedRiskIn30Days}/100`}
+                </strong>
+              </div>
+              <div>
+                <span>Report response</span>
+                <strong>{analyticsInsights.reportResponseRate}%</strong>
+              </div>
+              <div>
+                <span>Engagement signal</span>
+                <strong>{analyticsInsights.engagementScore}%</strong>
+              </div>
+              <div>
+                <span>Evidence items</span>
+                <strong>{metrics.openComplianceItems}</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Risk Spread</span>
+              <h2>User distribution</h2>
+            </div>
+            <AlertTriangle size={22} />
+          </div>
+          <div className="distribution-list">
+            {analyticsInsights.riskDistribution.map((bucket) => (
+              <div className="distribution-row" key={bucket.label}>
+                <span>{bucket.label}</span>
+                <div>
+                  <i style={{ width: `${Math.max(5, (bucket.count / maxDistribution) * 100)}%` }} />
+                </div>
+                <strong>{bucket.count}</strong>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -144,15 +243,133 @@ function DashboardView({
             <Activity size={22} />
           </div>
           <div className="heatmap">
-            {(departments.length ? departments : [{ name: "ICT" }, { name: "Finance" }, { name: "HR" }, { name: "Admin" }]).map(
-              (department, index) => (
-                <div className="heat-row" key={department.name}>
-                  <span>{department.name}</span>
+            {analyticsInsights.departmentRisk.length === 0 ? (
+              <p className="panel-copy">
+                Department heatmaps activate once users are imported and baseline or behavior signals exist.
+              </p>
+            ) : (
+              analyticsInsights.departmentRisk.map((department) => (
+                  <div className="heat-row" key={department.departmentId}>
+                    <span>
+                      {department.department}
+                      <small>{department.users} users / {department.completionRate}% complete</small>
+                    </span>
+                    <div>
+                      <i style={{ width: `${department.averageRisk ?? 4}%` }} />
+                    </div>
+                    <strong>{department.averageRisk ?? 0}</strong>
+                  </div>
+                ))
+            )}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Action Queue</span>
+              <h2>Senior admin priorities</h2>
+            </div>
+            <SlidersHorizontal size={22} />
+          </div>
+          <div className="admin-action-list">
+            {(analyticsInsights.recommendedActions.length
+              ? analyticsInsights.recommendedActions
+              : [
+                  {
+                    title: "Import users and run the first baseline assessment",
+                    priority: "HIGH" as const,
+                    rationale: "The dashboard needs real user signals before it can forecast human risk."
+                  }
+                ]
+            ).map((action) => (
+              <div className="admin-action-row" key={action.title}>
+                <strong>{action.priority}</strong>
+                <div>
+                  <span>{action.title}</span>
+                  <p>{action.rationale}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Role Intelligence</span>
+              <h2>Risk by category</h2>
+            </div>
+            <UsersRound size={22} />
+          </div>
+          <div className="risk-list">
+            {(analyticsInsights.categoryRisk.length ? analyticsInsights.categoryRisk : []).map((category) => (
+              <div className="risk-item" key={category.category}>
+                <span>{formatCategory(category.category)}</span>
+                <strong>{category.averageRisk ?? 0}</strong>
+              </div>
+            ))}
+            {analyticsInsights.categoryRisk.length === 0 ? (
+              <p className="panel-copy">Category analysis appears after users have risk scores.</p>
+            ) : null}
+          </div>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Program Movement</span>
+              <h2>Training assigned vs completed</h2>
+            </div>
+            <FileText size={22} />
+          </div>
+          <div className="trend-chart">
+            {analyticsInsights.trainingTrend.map((month) => (
+              <div className="trend-column" key={month.key}>
+                <div>
+                  <i style={{ height: `${Math.max(4, (month.assigned / maxTrend) * 100)}%` }} />
+                  <b style={{ height: `${Math.max(4, (month.completed / maxTrend) * 100)}%` }} />
+                </div>
+                <span>{month.label}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Content Effectiveness</span>
+              <h2>Campaign evidence</h2>
+            </div>
+            <GraduationCap size={22} />
+          </div>
+          <div className="module-list">
+            {analyticsInsights.contentEffectiveness.length === 0 ? (
+              <p className="panel-copy">
+                Campaign effectiveness appears after content is assigned to users.
+              </p>
+            ) : (
+              analyticsInsights.contentEffectiveness.map((campaign) => (
+                <div className="content-module-row" key={campaign.campaignId}>
                   <div>
-                    <i style={{ width: `${Math.min(92, 28 + index * 17)}%` }} />
+                    <strong>{campaign.campaign}</strong>
+                    <span>
+                      {campaign.topic} / {campaign.status}
+                    </span>
+                    <p>{campaign.module}</p>
+                  </div>
+                  <div className="content-module-meta">
+                    <span>{campaign.assigned} assigned</span>
+                    <span>{campaign.completed} completed</span>
+                    <strong>{campaign.completionRate}%</strong>
                   </div>
                 </div>
-              )
+              ))
             )}
           </div>
         </article>
@@ -161,9 +378,9 @@ function DashboardView({
           <div className="panel-heading">
             <div>
               <span className="kicker">Adaptive Signals</span>
-              <h2>Training priorities</h2>
+              <h2>{strongestDepartmentSignal?.department ?? "Training priorities"}</h2>
             </div>
-            <SlidersHorizontal size={22} />
+            <Siren size={22} />
           </div>
           <div className="risk-list">
             {(topRisks.length ? topRisks : seedRiskList()).map((risk) => (
@@ -173,6 +390,9 @@ function DashboardView({
               </div>
             ))}
           </div>
+          <p className="panel-copy">
+            {users.length} active user(s) are currently contributing data to this institution view.
+          </p>
         </article>
       </section>
     </>
@@ -200,6 +420,11 @@ function PeopleView({
     password: "CyberAw3hUser!2026"
   });
   const [message, setMessage] = useState("");
+  const [importText, setImportText] = useState(
+    "email,displayName,departmentName,institutionCategory,role,password\n"
+  );
+  const [importFileName, setImportFileName] = useState("institution-users.csv");
+  const [importErrors, setImportErrors] = useState<Array<{ row: number; email?: string; reason: string }>>([]);
 
   async function addDepartment(event: FormEvent) {
     event.preventDefault();
@@ -222,6 +447,28 @@ function PeopleView({
     });
     setMessage("User provisioned.");
     onChanged();
+  }
+
+  async function submitImport(event: FormEvent) {
+    event.preventDefault();
+    const rows = parseUserImportCsv(importText);
+
+    if (rows.length === 0) {
+      setMessage("No import rows found.");
+      return;
+    }
+
+    const result = await importInstitutionUsers(token, importFileName, rows);
+    setImportErrors(result.errors);
+    setMessage(
+      `Import complete: ${result.import.importedRows} users added, ${result.import.failedRows} rows failed.`
+    );
+    onChanged();
+  }
+
+  async function loadImportFile(file: File) {
+    setImportFileName(file.name);
+    setImportText(await file.text());
   }
 
   return (
@@ -301,7 +548,7 @@ function PeopleView({
             value={userForm.role}
             onChange={(event) => setUserForm({ ...userForm, role: event.target.value })}
           >
-            <option value="LEARNER">Learner</option>
+            <option value="LEARNER">Member</option>
             <option value="DEPARTMENT_MANAGER">Department Manager</option>
             <option value="CONTENT_AUTHOR">Content Author</option>
             <option value="AUDITOR">Auditor</option>
@@ -327,14 +574,80 @@ function PeopleView({
               </div>
               <span>{user.department?.name ?? "Unassigned"}</span>
               <span>{user.institutionCategory.replace("_", " ")}</span>
-              <span>{user.roles.join(", ")}</span>
+              <span>{user.roles.map(formatRole).join(", ")}</span>
               <strong>{user.averageRisk ?? "No risk"}</strong>
             </div>
           ))}
         </div>
       </article>
+
+      <article className="glass-panel wide-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="kicker">Bulk Import</span>
+            <h2>Import users from CSV</h2>
+          </div>
+          <UsersRound size={22} />
+        </div>
+        <form className="form-stack" onSubmit={submitImport}>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void loadImportFile(file);
+            }}
+          />
+          <textarea
+            value={importText}
+            onChange={(event) => setImportText(event.target.value)}
+          />
+          <button className="gradient-button" type="submit">
+            Import Users
+          </button>
+        </form>
+        {importErrors.length ? (
+          <div className="draft-list">
+            {importErrors.slice(0, 8).map((error) => (
+              <div className="draft-row" key={`${error.row}-${error.email ?? "row"}`}>
+                <strong>Row {error.row}</strong>
+                <span>{error.email ?? "No email"}</span>
+                <p>{error.reason}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </article>
     </section>
   );
+}
+
+function parseUserImportCsv(csv: string): UserImportRow[] {
+  const lines = csv
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length < 2) return [];
+
+  const headers = lines[0].split(",").map((header) => header.trim());
+
+  return lines.slice(1).map((line) => {
+    const values = line.split(",").map((value) => value.trim());
+    const row = headers.reduce<Record<string, string>>((record, header, index) => {
+      record[header] = values[index] ?? "";
+      return record;
+    }, {});
+
+    return {
+      email: row.email,
+      displayName: row.displayName,
+      departmentName: row.departmentName,
+      institutionCategory: row.institutionCategory || "STUDENT",
+      role: row.role || "LEARNER",
+      password: row.password || "CyberAw3hUser!2026"
+    };
+  });
 }
 
 function AssessmentView({

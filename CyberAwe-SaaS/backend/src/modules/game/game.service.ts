@@ -73,7 +73,7 @@ export async function getGameStages(tenantId: string, userId: string) {
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
       },
-      orderBy: [{ world: "asc" }, { levelNumber: "asc" }]
+      orderBy: [{ levelNumber: "asc" }, { world: "asc" }]
     }),
     prisma.gameSession.findMany({
       where: { tenantId, userId, completedAt: { not: null } },
@@ -125,7 +125,7 @@ export async function startGameSession({
 
   const chipState = await reconcileCyberChips(tenantId, userId);
 
-  if (chipState.chips <= 0) {
+  if (chipState.chips < stage.chipCostOnFail) {
     return {
       ok: false as const,
       status: 409,
@@ -134,49 +134,41 @@ export async function startGameSession({
     };
   }
 
-  const session = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.update({
-      where: { id: userId },
-      data: {
-        cyberChips: { decrement: stage.chipCostOnFail },
-        lastCyberChipRegeneratedAt: chipState.lastRegeneratedAt
-      },
-      select: { cyberChips: true }
-    });
-
-    await tx.cyberChipLedger.create({
-      data: {
-        tenantId,
-        userId,
-        eventType: "SPENT",
-        amount: -stage.chipCostOnFail,
-        balanceAfter: user.cyberChips,
-        reason: "game_session_start",
-        metadata: { stageId: stage.id }
-      }
-    });
-
-    return tx.gameSession.create({
-      data: {
-        tenantId,
-        userId,
-        stageId: stage.id,
-        topic: stage.topic,
-        outcome: GameOutcome.ABANDONED,
-        chipsConsumed: stage.chipCostOnFail,
-        riskSignals: []
-      },
-      include: { stage: true }
-    });
+  const existingActiveSession = await prisma.gameSession.findFirst({
+    where: {
+      tenantId,
+      userId,
+      completedAt: null
+    }
   });
 
-  const updatedChipState = await getCyberChips(tenantId, userId);
+  if (existingActiveSession) {
+    return {
+      ok: false as const,
+      status: 409,
+      reason: "Finish or exit your current stage before starting another mission.",
+      chipState
+    };
+  }
+
+  const session = await prisma.gameSession.create({
+    data: {
+      tenantId,
+      userId,
+      stageId: stage.id,
+      topic: stage.topic,
+      outcome: GameOutcome.ABANDONED,
+      chipsConsumed: 0,
+      riskSignals: []
+    },
+    include: { stage: true }
+  });
 
   return {
     ok: true as const,
     session,
     stage,
-    chipState: updatedChipState,
+    chipState,
     seed: `${session.id}:${stage.id}`
   };
 }
@@ -216,12 +208,77 @@ export async function completeGameSession({
   const stars = computeStars(input.outcome, score, input.mistakes.length);
   const xpEarned = input.outcome === "PASSED" ? computeXp(session.stage?.xpReward ?? 50, stars) : 0;
   const riskSignals = computeRiskSignals(session.topic, input.outcome, stars, input.mistakes.length);
+  const chipCostOnFail = session.stage?.chipCostOnFail ?? 1;
 
   const updatedSession = await prisma.$transaction(async (tx) => {
+    let chipsConsumed = 0;
+
     if (xpEarned > 0) {
       await tx.user.update({
         where: { id: userId },
         data: { xp: { increment: xpEarned } }
+      });
+    }
+
+    if (input.outcome === "FAILED") {
+      const user = await tx.user.findFirstOrThrow({
+        where: { id: userId, tenantId },
+        select: { cyberChips: true }
+      });
+      chipsConsumed = Math.min(chipCostOnFail, user.cyberChips);
+
+      if (chipsConsumed > 0) {
+        const updatedUser = await tx.user.update({
+          where: { id: userId },
+          data: { cyberChips: { decrement: chipsConsumed } },
+          select: { cyberChips: true }
+        });
+
+        await tx.cyberChipLedger.create({
+          data: {
+            tenantId,
+            userId,
+            eventType: "SPENT",
+            amount: -chipsConsumed,
+            balanceAfter: updatedUser.cyberChips,
+            reason: "game_stage_failed",
+            metadata: { stageId: session.stageId, sessionId: session.id }
+          }
+        });
+      }
+    }
+
+    for (const signal of riskSignals) {
+      const existingRisk = await tx.riskScore.findUnique({
+        where: {
+          tenantId_userId_topic: {
+            tenantId,
+            userId,
+            topic: signal.topic
+          }
+        }
+      });
+      const nextScore = Math.max(0, Math.min(100, (existingRisk?.score ?? 35) + signal.delta));
+
+      await tx.riskScore.upsert({
+        where: {
+          tenantId_userId_topic: {
+            tenantId,
+            userId,
+            topic: signal.topic
+          }
+        },
+        create: {
+          tenantId,
+          userId,
+          topic: signal.topic,
+          score: nextScore,
+          reason: signal.reason
+        },
+        update: {
+          score: nextScore,
+          reason: signal.reason
+        }
       });
     }
 
@@ -232,6 +289,7 @@ export async function completeGameSession({
         score,
         stars,
         xpEarned,
+        chipsConsumed,
         boostersUsed: { items: input.boostersUsed } satisfies Prisma.InputJsonValue,
         mistakes: { items: input.mistakes } as Prisma.InputJsonValue,
         riskSignals: { items: riskSignals } satisfies Prisma.InputJsonValue,

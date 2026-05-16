@@ -1,7 +1,23 @@
+import { useEffect, useState } from "react";
 import { Activity, Bell, LockKeyhole, Moon, ShieldCheck, Sun, Volume2 } from "lucide-react";
-import { type LoginResponse } from "../../lib/api";
+import {
+  type LoginResponse,
+  type UserPreferences,
+  getUserPreferences,
+  updateUserPreferences
+} from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 import { type Theme } from "../types";
+
+const defaultPreferences: UserPreferences = {
+  theme: "system",
+  notificationsEmail: true,
+  notificationsInApp: true,
+  soundEnabled: true,
+  musicEnabled: true,
+  reducedMotion: false,
+  language: "en"
+};
 
 export function UserSettingsPage({
   session,
@@ -12,12 +28,74 @@ export function UserSettingsPage({
   theme: Theme;
   onToggleTheme: () => void;
 }) {
-  const settings = [
-    { icon: Bell, title: "Notifications", detail: "Control training reminders, simulation alerts, and campaign nudges.", enabled: true },
-    { icon: Volume2, title: "Game sound", detail: "Enable or disable sound effects and game music.", enabled: true },
-    { icon: Activity, title: "Reduced motion", detail: "Reduce movement-heavy effects for accessibility.", enabled: false },
-    { icon: LockKeyhole, title: "Account security", detail: `Signed in as ${session.user.email}.`, enabled: true },
-    { icon: ShieldCheck, title: "Privacy", detail: "Review how risk and progress signals are used inside your institution.", enabled: true }
+  const [preferences, setPreferences] = useState<UserPreferences>(
+    session.user.preferences ?? defaultPreferences
+  );
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    getUserPreferences(session.accessToken)
+      .then((response) => setPreferences(response.preferences))
+      .catch((error: Error) => setNotice(error.message));
+  }, [session.accessToken]);
+
+  async function savePreference(update: Partial<UserPreferences>) {
+    setNotice("");
+    const optimisticPreferences = { ...preferences, ...update };
+    setPreferences(optimisticPreferences);
+
+    try {
+      const response = await updateUserPreferences(session.accessToken, update);
+      setPreferences(response.preferences);
+      setNotice("Settings saved.");
+    } catch (error) {
+      setPreferences(preferences);
+      setNotice(error instanceof Error ? error.message : "Settings could not be saved.");
+    }
+  }
+
+  const settings: Array<{
+    icon: typeof Bell;
+    title: string;
+    detail: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+  }> = [
+    {
+      icon: Bell,
+      title: "Email notifications",
+      detail: "Receive training reminders, simulation alerts, and campaign nudges by email.",
+      checked: preferences.notificationsEmail,
+      onChange: (checked) => void savePreference({ notificationsEmail: checked })
+    },
+    {
+      icon: Bell,
+      title: "In-app notifications",
+      detail: "Show important CyberAw3h reminders inside the application.",
+      checked: preferences.notificationsInApp,
+      onChange: (checked) => void savePreference({ notificationsInApp: checked })
+    },
+    {
+      icon: Volume2,
+      title: "Game sound",
+      detail: "Enable or disable game sound effects.",
+      checked: preferences.soundEnabled,
+      onChange: (checked) => void savePreference({ soundEnabled: checked })
+    },
+    {
+      icon: Volume2,
+      title: "Game music",
+      detail: "Enable or disable game background music.",
+      checked: preferences.musicEnabled,
+      onChange: (checked) => void savePreference({ musicEnabled: checked })
+    },
+    {
+      icon: Activity,
+      title: "Reduced motion",
+      detail: "Reduce movement-heavy effects for accessibility.",
+      checked: preferences.reducedMotion,
+      onChange: (checked) => void savePreference({ reducedMotion: checked })
+    }
   ];
 
   return (
@@ -25,7 +103,7 @@ export function UserSettingsPage({
       <PageHeader
         eyebrow="Personal Settings"
         title="Tailor CyberAw3h to your needs"
-        description="These preferences affect the personal app experience without changing tenant-wide admin settings."
+        description="These preferences affect the personal app experience without changing institution-wide admin settings."
       />
       <section className="settings-grid settings-featured">
         <article className="setting-item">
@@ -39,17 +117,36 @@ export function UserSettingsPage({
           </button>
         </article>
       </section>
+      {notice ? <div className="notice">{notice}</div> : null}
       <section className="settings-grid">
-        {settings.map(({ icon: Icon, title, detail, enabled }) => (
+        {settings.map(({ icon: Icon, title, detail, checked, onChange }) => (
           <article className="setting-item" key={title}>
             <Icon size={22} />
             <div>
               <strong>{title}</strong>
               <span>{detail}</span>
             </div>
-            <input type="checkbox" defaultChecked={enabled} />
+            <input
+              checked={checked}
+              type="checkbox"
+              onChange={(event) => onChange(event.target.checked)}
+            />
           </article>
         ))}
+        <article className="setting-item">
+          <LockKeyhole size={22} />
+          <div>
+            <strong>Account security</strong>
+            <span>Signed in as {session.user.email}.</span>
+          </div>
+        </article>
+        <article className="setting-item">
+          <ShieldCheck size={22} />
+          <div>
+            <strong>Privacy</strong>
+            <span>Risk and progress signals stay scoped to your institution and authorized reporting roles.</span>
+          </div>
+        </article>
       </section>
     </>
   );

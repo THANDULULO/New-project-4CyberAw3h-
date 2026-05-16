@@ -11,7 +11,7 @@ UMP can be configured as a pilot tenant, but the platform, UI, API, and document
 - Database: PostgreSQL
 - ORM: Prisma
 - Authentication: tenant-aware email/password first, with SSO/SAML/OIDC extension points
-- Authorization: role-based access control scoped by tenant
+- Authorization: explicit permissions derived from tenant-scoped roles
 - Reports: PDF and Excel export service module
 - Deployment target: containerized frontend, backend, and PostgreSQL services
 
@@ -23,6 +23,7 @@ CyberAwe-SaaS/
     SRS.md
     system-design.md
     database-design.md
+    security-architecture.md
   frontend/
   backend/
   database/
@@ -54,6 +55,13 @@ Create a local environment file:
 ```powershell
 Copy-Item .env.example .env
 Copy-Item backend\.env.example backend\.env
+```
+
+Apply migrations and seed the pilot tenant:
+
+```powershell
+npm run db:migrate
+npm run db:seed --workspace backend
 ```
 
 Run frontend and backend together:
@@ -88,16 +96,18 @@ After running migrations and seeds, use:
 
 ## Current Functional Slice
 
-- Tenant-aware login with JWT claims.
-- RBAC middleware for protected API routes.
+- Tenant-aware login with JWT plus database-backed user/role revalidation on protected requests.
+- Explicit permission middleware for protected API routes.
 - Tenant admin dashboard metrics.
 - Tenant-scoped users and departments APIs.
 - Baseline assessment submission with topic risk scoring.
+- Append-only audit events in `audit.security_events`.
+- Database triggers that reject cross-tenant relationship defects.
 
 ## Architecture Choices Made
 
 - Use a modular monolith first, then split services only when scale or team ownership requires it.
-- Use PostgreSQL shared-schema tenancy with strict `tenant_id` scoping.
+- Use PostgreSQL shared-schema tenancy with strict `tenant_id` scoping, database guardrails, and a documented path to schema-per-tenant or database-per-tenant isolation.
 - Keep UMP as seeded pilot data, not as the product identity.
 - Build the UI as a PWA-ready React app.
 - Keep AI-generated content in draft/review states until an authorized human publishes it.

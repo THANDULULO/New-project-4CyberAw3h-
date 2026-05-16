@@ -19,6 +19,7 @@ type SceneConfig = {
   stage: GameStage;
   objectives: StageObjective[];
   tilePool: TileKind[];
+  powerMovesUnlocked: boolean;
   callbacks: SceneCallbacks;
 };
 
@@ -55,8 +56,11 @@ class CyberMatch3Scene extends Phaser.Scene {
   private matchedTiles = 0;
   private startedAt = 0;
   private selected: { row: number; col: number } | null = null;
+  private dragStart: { row: number; col: number; x: number; y: number } | null = null;
   private busy = false;
   private ended = false;
+  private powerMovesUnlocked = false;
+  private boosterUsed = false;
   private progress: Record<string, number> = {};
 
   constructor() {
@@ -68,13 +72,16 @@ class CyberMatch3Scene extends Phaser.Scene {
     this.objectives = config.objectives;
     this.tilePool = config.tilePool;
     this.callbacks = config.callbacks;
+    this.powerMovesUnlocked = config.powerMovesUnlocked;
     this.movesLeft = config.stage.maxMoves ?? 22;
     this.mistakes = 0;
     this.matchedTiles = 0;
     this.startedAt = Date.now();
     this.selected = null;
+    this.dragStart = null;
     this.busy = false;
     this.ended = false;
+    this.boosterUsed = false;
     this.progress = {};
   }
 
@@ -82,6 +89,7 @@ class CyberMatch3Scene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(this.getBackgroundColor());
     this.layoutBoard();
     this.addStageHeader();
+    this.addPowerMoveButton();
     this.initGrid();
     this.emitHud();
   }
@@ -114,6 +122,43 @@ class CyberMatch3Scene extends Phaser.Scene {
       fontSize: "18px",
       fontFamily: "Arial",
       fontStyle: "bold"
+    });
+    this.add.text(18, 58, "Drag or click adjacent tiles to match 3+ security symbols.", {
+      color: "#b7e9f8",
+      fontSize: "12px",
+      fontFamily: "Arial"
+    });
+  }
+
+  private addPowerMoveButton() {
+    if (!this.powerMovesUnlocked) return;
+
+    const button = this.add.container(this.scale.width - 132, 24);
+    const background = this.add.graphics();
+
+    background.fillStyle(0x00cfff, 0.14);
+    background.lineStyle(2, 0x00cfff, 0.7);
+    background.fillRoundedRect(0, 0, 114, 38, 10);
+    background.strokeRoundedRect(0, 0, 114, 38, 10);
+
+    const label = this.add.text(57, 19, "PULSE +3", {
+      color: "#ffffff",
+      fontSize: "12px",
+      fontFamily: "Arial",
+      fontStyle: "bold"
+    });
+    label.setOrigin(0.5);
+
+    button.add([background, label]);
+    button.setSize(114, 38);
+    button.setInteractive(new Phaser.Geom.Rectangle(0, 0, 114, 38), Phaser.Geom.Rectangle.Contains);
+    button.on("pointerdown", () => {
+      if (this.boosterUsed || this.ended) return;
+      this.boosterUsed = true;
+      this.movesLeft += 3;
+      label.setText("USED");
+      button.setAlpha(0.48);
+      this.emitHud();
     });
   }
 
@@ -187,8 +232,43 @@ class CyberMatch3Scene extends Phaser.Scene {
     tile.add([background, label]);
     tile.setSize(size, size);
     tile.setInteractive(new Phaser.Geom.Rectangle(-size / 2, -size / 2, size, size), Phaser.Geom.Rectangle.Contains);
-    tile.on("pointerdown", () => this.onTileClick(row, col));
+    tile.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onTilePointerDown(row, col, pointer));
+    tile.on("pointerup", (pointer: Phaser.Input.Pointer) => this.onTilePointerUp(row, col, pointer));
     return tile;
+  }
+
+  private onTilePointerDown(row: number, col: number, pointer: Phaser.Input.Pointer) {
+    if (this.busy || this.ended) return;
+    this.dragStart = { row, col, x: pointer.x, y: pointer.y };
+  }
+
+  private onTilePointerUp(row: number, col: number, pointer: Phaser.Input.Pointer) {
+    if (this.busy || this.ended) return;
+    const start = this.dragStart;
+    this.dragStart = null;
+
+    if (!start) {
+      this.onTileClick(row, col);
+      return;
+    }
+
+    const deltaX = pointer.x - start.x;
+    const deltaY = pointer.y - start.y;
+    const dragDistance = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+
+    if (dragDistance < 18) {
+      this.onTileClick(row, col);
+      return;
+    }
+
+    const target =
+      Math.abs(deltaX) > Math.abs(deltaY)
+        ? { row: start.row, col: start.col + (deltaX > 0 ? 1 : -1) }
+        : { row: start.row + (deltaY > 0 ? 1 : -1), col: start.col };
+
+    if (!this.grid[target.row]?.[target.col]) return;
+    this.selected = null;
+    void this.attemptSwap(start.row, start.col, target.row, target.col);
   }
 
   private onTileClick(row: number, col: number) {
@@ -475,7 +555,69 @@ class CyberMatch3Scene extends Phaser.Scene {
       topic: this.stage.topic
     }));
 
-    this.callbacks.onComplete({ outcome, clientScore, movesUsed, timeTaken, mistakes });
+    const result: Match3Result = {
+      outcome,
+      clientScore,
+      movesUsed,
+      timeTaken,
+      boostersUsed: this.boosterUsed ? ["FIREWALL_PULSE"] : [],
+      mistakes
+    };
+
+    this.playFinale(outcome, () => this.callbacks.onComplete(result));
+  }
+
+  private playFinale(outcome: "PASSED" | "FAILED", done: () => void) {
+    const cleared = outcome === "PASSED";
+    const color = cleared ? 0x00ff9c : 0xff5a5f;
+    const panel = this.add.container(this.scale.width / 2, this.scale.height / 2);
+    const background = this.add.graphics();
+
+    background.fillStyle(0x020617, 0.82);
+    background.fillRoundedRect(-190, -72, 380, 144, 18);
+    background.lineStyle(3, color, 0.9);
+    background.strokeRoundedRect(-190, -72, 380, 144, 18);
+
+    const title = this.add.text(0, -18, cleared ? "MISSION CLEARED" : "MISSION FAILED", {
+      color: cleared ? "#bbf7d0" : "#fecaca",
+      fontSize: "28px",
+      fontFamily: "Arial",
+      fontStyle: "bold"
+    });
+    title.setOrigin(0.5);
+
+    const subtitle = this.add.text(0, 28, cleared ? "Security chain strengthened" : "Cyber Chip lost", {
+      color: "#e0f2fe",
+      fontSize: "14px",
+      fontFamily: "Arial",
+      fontStyle: "bold"
+    });
+    subtitle.setOrigin(0.5);
+    panel.add([background, title, subtitle]);
+    panel.setAlpha(0);
+    panel.setScale(0.86);
+
+    this.tweens.add({ targets: panel, alpha: 1, scale: 1, duration: 260, ease: "Back.easeOut" });
+
+    if (cleared) {
+      for (let index = 0; index < 34; index++) {
+        const dot = this.add.circle(this.scale.width / 2, this.scale.height / 2, 4, color, 1);
+        const angle = (index / 34) * Math.PI * 2;
+        const distance = 150 + Math.random() * 190;
+        this.tweens.add({
+          targets: dot,
+          x: this.scale.width / 2 + Math.cos(angle) * distance,
+          y: this.scale.height / 2 + Math.sin(angle) * distance,
+          alpha: 0,
+          scale: 0.2,
+          duration: 1050,
+          ease: "Cubic.easeOut",
+          onComplete: () => dot.destroy()
+        });
+      }
+    }
+
+    this.time.delayedCall(1200, done);
   }
 
   private getBackgroundColor() {
@@ -489,10 +631,12 @@ class CyberMatch3Scene extends Phaser.Scene {
 
 export function Match3PhaserGame({
   stage,
-  onComplete
+  onComplete,
+  powerMovesUnlocked = false
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [hud, setHud] = useState<HudState>({
@@ -527,13 +671,14 @@ export function Match3PhaserGame({
       callbacks: {
         onHud: setHud,
         onComplete
-      }
+      },
+      powerMovesUnlocked
     } satisfies SceneConfig);
 
     return () => {
       game.destroy(true);
     };
-  }, [stage, objectives, tilePool, onComplete]);
+  }, [stage, objectives, tilePool, onComplete, powerMovesUnlocked]);
 
   return (
     <div className="playable-game">

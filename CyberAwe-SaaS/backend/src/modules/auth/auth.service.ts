@@ -1,26 +1,59 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
+import { getEffectivePermissions } from "../security/authorization.js";
 
-export const loginSchema = z.object({
-  tenantSlug: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(8)
-});
+export const refreshTokenCookieName = "cyberaw3h_refresh";
+
+const authUserInclude = {
+  roleAssignments: true,
+  department: true,
+  preferences: true,
+  tenant: {
+    include: {
+      branding: true
+    }
+  }
+} satisfies Prisma.UserInclude;
+
+type AuthUser = Prisma.UserGetPayload<{ include: typeof authUserInclude }>;
+type SessionIssueContext = {
+  sourceIp?: string | null;
+  userAgent?: string | null;
+};
+
+export const loginSchema = z
+  .object({
+    tenantSlug: z.string().min(2).optional(),
+    institutionId: z.string().min(2).optional(),
+    email: z.string().email(),
+    password: z.string().min(8)
+  })
+  .refine((input) => input.tenantSlug || input.institutionId, {
+    message: "Institution ID is required.",
+    path: ["institutionId"]
+  });
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export async function login(input: LoginInput) {
+export async function login(input: LoginInput, context: SessionIssueContext = {}) {
+  const institutionId = (input.institutionId ?? input.tenantSlug)?.trim().toLowerCase();
+
+  if (!institutionId) {
+    return { ok: false as const, reason: "Institution ID is required." };
+  }
+
   const tenant = await prisma.tenant.findUnique({
-    where: { slug: input.tenantSlug },
-    include: { branding: true }
+    where: { slug: institutionId },
+    select: { id: true }
   });
 
   if (!tenant) {
-    return { ok: false as const, reason: "Invalid tenant, email, or password." };
+    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
   }
 
   const user = await prisma.user.findUnique({
@@ -30,59 +63,238 @@ export async function login(input: LoginInput) {
         email: input.email.toLowerCase()
       }
     },
-    include: {
-      roleAssignments: true,
-      department: true
-    }
+    include: authUserInclude
   });
 
   if (!user || user.status !== "ACTIVE" || !user.passwordHash) {
-    return { ok: false as const, reason: "Invalid tenant, email, or password." };
+    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
   }
 
   const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
 
   if (!passwordMatches) {
-    return { ok: false as const, reason: "Invalid tenant, email, or password." };
+    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
   }
 
-  const roles = user.roleAssignments.map((assignment) => assignment.role);
-  const defaultRoute = getDefaultRoute(roles);
-  const accessToken = jwt.sign(
-    {
-      sub: user.id,
-      tenantId: tenant.id,
-      tenantSlug: tenant.slug,
-      roles,
-      institutionCategory: user.institutionCategory,
-      defaultRoute
-    },
-    env.jwtSecret,
-    { expiresIn: "1h" }
-  );
+  const session = await createSession(user, context);
 
   return {
     ok: true as const,
-    accessToken,
-    user: {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      department: user.department?.name ?? null,
-      institutionCategory: user.institutionCategory,
-      roles,
-      defaultRoute
-    },
-    tenant: {
-      id: tenant.id,
-      name: tenant.name,
-      slug: tenant.slug,
-      branding: tenant.branding
-    }
+    ...buildAuthResponse({
+      user,
+      sessionId: session.id,
+      refreshToken: session.refreshToken,
+      refreshTokenExpiresAt: session.expiresAt
+    })
   };
 }
 
-function getDefaultRoute(roles: Role[]) {
+export async function refreshSession(refreshToken: string | null | undefined, context: SessionIssueContext = {}) {
+  if (!refreshToken) {
+    return { ok: false as const, reason: "Refresh token is required.", code: "MISSING_REFRESH_TOKEN" };
+  }
+
+  const tokenHash = hashRefreshToken(refreshToken);
+  const storedToken = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: {
+      session: {
+        include: {
+          user: {
+            include: authUserInclude
+          }
+        }
+      }
+    }
+  });
+
+  if (!storedToken) {
+    return { ok: false as const, reason: "Invalid or expired refresh token.", code: "INVALID_REFRESH_TOKEN" };
+  }
+
+  const now = new Date();
+  const session = storedToken.session;
+  const user = session.user;
+
+  if (storedToken.usedAt || storedToken.revokedAt) {
+    await revokeSession(session.id, "refresh_token_reuse_detected");
+    return {
+      ok: false as const,
+      reason: "Refresh token reuse detected. Session revoked.",
+      code: "TOKEN_REUSE_DETECTED",
+      sessionId: session.id,
+      tenantId: session.tenantId,
+      userId: session.userId,
+      userEmail: user.email,
+      userRoles: getRolesForTenant(user, session.tenantId)
+    };
+  }
+
+  if (
+    storedToken.expiresAt <= now ||
+    session.expiresAt <= now ||
+    session.revokedAt ||
+    user.status !== "ACTIVE"
+  ) {
+    return {
+      ok: false as const,
+      reason: "Invalid or expired refresh token.",
+      code: "EXPIRED_OR_REVOKED_REFRESH_TOKEN",
+      sessionId: session.id,
+      tenantId: session.tenantId,
+      userId: session.userId,
+      userEmail: user.email,
+      userRoles: getRolesForTenant(user, session.tenantId)
+    };
+  }
+
+  const nextRefreshToken = generateRefreshToken();
+  const nextRefreshTokenHash = hashRefreshToken(nextRefreshToken);
+  const nextRefreshTokenId = randomUUID();
+
+  const rotated = await prisma.$transaction(async (transaction) => {
+    const consumed = await transaction.refreshToken.updateMany({
+      where: {
+        id: storedToken.id,
+        usedAt: null,
+        revokedAt: null
+      },
+      data: {
+        usedAt: now,
+        replacedByTokenId: nextRefreshTokenId
+      }
+    });
+
+    if (consumed.count !== 1) return false;
+
+    await transaction.refreshToken.create({
+      data: {
+        id: nextRefreshTokenId,
+        sessionId: session.id,
+        tokenHash: nextRefreshTokenHash,
+        expiresAt: session.expiresAt
+      }
+    });
+
+    await transaction.userSession.update({
+      where: { id: session.id },
+      data: {
+        lastSeenAt: now,
+        sourceIp: context.sourceIp ?? session.sourceIp,
+        userAgent: context.userAgent ?? session.userAgent
+      }
+    });
+
+    return true;
+  });
+
+  if (!rotated) {
+    await revokeSession(session.id, "refresh_token_race_reuse_detected");
+    return {
+      ok: false as const,
+      reason: "Refresh token reuse detected. Session revoked.",
+      code: "TOKEN_REUSE_DETECTED",
+      sessionId: session.id,
+      tenantId: session.tenantId,
+      userId: session.userId,
+      userEmail: user.email,
+      userRoles: getRolesForTenant(user, session.tenantId)
+    };
+  }
+
+  return {
+    ok: true as const,
+    ...buildAuthResponse({
+      user,
+      sessionId: session.id,
+      refreshToken: nextRefreshToken,
+      refreshTokenExpiresAt: session.expiresAt
+    })
+  };
+}
+
+export async function revokeSession(sessionId: string, reason: string) {
+  const now = new Date();
+
+  await prisma.$transaction([
+    prisma.userSession.updateMany({
+      where: {
+        id: sessionId,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: now,
+        revokedReason: reason
+      }
+    }),
+    prisma.refreshToken.updateMany({
+      where: {
+        sessionId,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: now
+      }
+    })
+  ]);
+}
+
+export async function revokeSessionByRefreshToken(refreshToken: string | null | undefined, reason: string) {
+  if (!refreshToken) return null;
+
+  const storedToken = await prisma.refreshToken.findUnique({
+    where: {
+      tokenHash: hashRefreshToken(refreshToken)
+    },
+    include: {
+      session: {
+        include: {
+          user: {
+            include: authUserInclude
+          }
+        }
+      }
+    }
+  });
+
+  if (!storedToken) return null;
+
+  await revokeSession(storedToken.sessionId, reason);
+
+  return {
+    sessionId: storedToken.sessionId,
+    tenantId: storedToken.session.tenantId,
+    userId: storedToken.session.userId,
+    userEmail: storedToken.session.user.email,
+    userRoles: getRolesForTenant(storedToken.session.user, storedToken.session.tenantId)
+  };
+}
+
+export function hashRefreshToken(refreshToken: string) {
+  return createHash("sha256").update(refreshToken).digest("hex");
+}
+
+export function getRefreshTokenCookieOptions(expiresAt: Date) {
+  return {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: "strict" as const,
+    path: "/api/auth",
+    expires: expiresAt
+  };
+}
+
+export function getExpiredRefreshTokenCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: "strict" as const,
+    path: "/api/auth",
+    expires: new Date(0)
+  };
+}
+
+export function getDefaultRoute(roles: Role[]) {
   if (roles.includes(Role.PLATFORM_OWNER)) return "/platform";
 
   const adminRoles: Role[] = [
@@ -97,4 +309,118 @@ function getDefaultRoute(roles: Role[]) {
   }
 
   return "/app";
+}
+
+async function createSession(user: AuthUser, context: SessionIssueContext) {
+  const refreshToken = generateRefreshToken();
+  const expiresAt = addDays(new Date(), env.refreshTokenTtlDays);
+
+  const session = await prisma.userSession.create({
+    data: {
+      tenantId: user.tenantId,
+      userId: user.id,
+      sourceIp: context.sourceIp ?? null,
+      userAgent: context.userAgent ?? null,
+      expiresAt,
+      refreshTokens: {
+        create: {
+          tokenHash: hashRefreshToken(refreshToken),
+          expiresAt
+        }
+      }
+    }
+  });
+
+  return {
+    id: session.id,
+    refreshToken,
+    expiresAt
+  };
+}
+
+function buildAuthResponse(input: {
+  user: AuthUser;
+  sessionId: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: Date;
+}) {
+  const roles = getRolesForTenant(input.user, input.user.tenantId);
+  const defaultRoute = getDefaultRoute(roles);
+  const accessToken = jwt.sign(
+    {
+      sub: input.user.id,
+      sid: input.sessionId,
+      tenantId: input.user.tenantId,
+      tenantSlug: input.user.tenant.slug,
+      roles,
+      departmentId: input.user.departmentId,
+      institutionCategory: input.user.institutionCategory,
+      defaultRoute
+    },
+    env.jwtSecret,
+    { expiresIn: env.accessTokenTtlSeconds }
+  );
+
+  return {
+    accessToken,
+    refreshToken: input.refreshToken,
+    refreshTokenExpiresAt: input.refreshTokenExpiresAt.toISOString(),
+    session: {
+      id: input.sessionId,
+      expiresAt: input.refreshTokenExpiresAt.toISOString()
+    },
+    user: {
+      id: input.user.id,
+      email: input.user.email,
+      displayName: input.user.displayName,
+      departmentId: input.user.departmentId,
+      department: input.user.department?.name ?? null,
+      institutionCategory: input.user.institutionCategory,
+      roles,
+      permissions: getEffectivePermissions({
+        userId: input.user.id,
+        tenantId: input.user.tenantId,
+        tenantSlug: input.user.tenant.slug,
+        email: input.user.email,
+        departmentId: input.user.departmentId,
+        roles
+      }),
+      preferences: input.user.preferences ?? defaultUserPreferences(),
+      defaultRoute
+    },
+    tenant: {
+      id: input.user.tenant.id,
+      name: input.user.tenant.name,
+      slug: input.user.tenant.slug,
+      branding: input.user.tenant.branding
+    }
+  };
+}
+
+function defaultUserPreferences() {
+  return {
+    theme: "system",
+    notificationsEmail: true,
+    notificationsInApp: true,
+    soundEnabled: true,
+    musicEnabled: true,
+    reducedMotion: false,
+    language: "en"
+  };
+}
+
+function getRolesForTenant(user: AuthUser, tenantId: string) {
+  return user.roleAssignments
+    .filter((assignment) => assignment.tenantId === tenantId || assignment.tenantId === null)
+    .map((assignment) => assignment.role);
+}
+
+function generateRefreshToken() {
+  return randomBytes(64).toString("base64url");
+}
+
+function addDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
 }

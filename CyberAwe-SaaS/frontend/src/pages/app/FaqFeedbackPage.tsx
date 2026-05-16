@@ -1,14 +1,38 @@
+import { type FormEvent, useEffect, useState } from "react";
 import { HelpCircle, Search, Send } from "lucide-react";
+import { type FaqEntry, getFaqs, submitFeedback } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
-export function FaqFeedbackPage() {
+export function FaqFeedbackPage({ token }: { token: string }) {
+  const [faqs, setFaqs] = useState<FaqEntry[]>([]);
+  const [form, setForm] = useState({
+    category: "CONTENT_FEEDBACK",
+    subject: "",
+    message: ""
+  });
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    getFaqs(token)
+      .then((response) => setFaqs(response.faqs))
+      .catch((error: Error) => setNotice(error.message));
+  }, [token]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    await submitFeedback(token, form);
+    setForm({ category: "CONTENT_FEEDBACK", subject: "", message: "" });
+    setNotice("Feedback submitted. Your institution team can review it in the support queue.");
+  }
+
   return (
     <>
       <PageHeader
         eyebrow="FAQ and Feedback"
         title="Get help and improve CyberAw3h"
-        description="Users can find answers, report confusing content, submit support issues, and suggest new cyber topics."
+        description="Find answers, report confusing content, submit support issues, and suggest new cyber topics."
       />
+      {notice ? <div className="notice">{notice}</div> : null}
       <section className="content-grid">
         <article className="glass-panel">
           <div className="panel-heading">
@@ -19,16 +43,12 @@ export function FaqFeedbackPage() {
             <HelpCircle size={22} />
           </div>
           <div className="task-list">
-            {[
-              ["Why do I need to sign in?", "CyberAw3h records personal progress and risk signals, so institutional authentication protects your data."],
-              ["What are Cyber Chips?", "Cyber Chips are the game life system used when attempting awareness stages."],
-              ["Who sees my results?", "Authorized tenant roles can view the reporting level they are allowed to manage."]
-            ].map(([question, answer]) => (
-              <div className="task-row" key={question}>
+            {faqs.map((faq) => (
+              <div className="task-row" key={faq.id}>
                 <Search size={18} />
                 <div>
-                  <strong>{question}</strong>
-                  <span>{answer}</span>
+                  <strong>{faq.question}</strong>
+                  <span>{faq.answer}</span>
                 </div>
               </div>
             ))}
@@ -42,15 +62,27 @@ export function FaqFeedbackPage() {
             </div>
             <Send size={22} />
           </div>
-          <form className="form-stack">
-            <select defaultValue="CONTENT_FEEDBACK">
+          <form className="form-stack" onSubmit={submit}>
+            <select
+              value={form.category}
+              onChange={(event) => setForm({ ...form, category: event.target.value })}
+            >
               <option value="CONTENT_FEEDBACK">Content feedback</option>
               <option value="SUPPORT">Support request</option>
               <option value="TOPIC_SUGGESTION">Topic suggestion</option>
+              <option value="BUG_REPORT">Bug report</option>
             </select>
-            <input placeholder="Subject" />
-            <textarea placeholder="Describe what you need help with or what should improve." />
-            <button className="gradient-button" type="button">
+            <input
+              placeholder="Subject"
+              value={form.subject}
+              onChange={(event) => setForm({ ...form, subject: event.target.value })}
+            />
+            <textarea
+              placeholder="Describe what you need help with or what should improve."
+              value={form.message}
+              onChange={(event) => setForm({ ...form, message: event.target.value })}
+            />
+            <button className="gradient-button" type="submit">
               Submit Feedback
             </button>
           </form>

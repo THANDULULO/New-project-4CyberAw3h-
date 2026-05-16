@@ -48,6 +48,9 @@ Initial institutional categories:
 - Users shall not self-register for tenant accounts; they shall authenticate using provisioned credentials, invite links, or future institutional SSO.
 - The system shall support future SCIM, SAML, and OIDC provisioning.
 - The system shall enforce role-based access control.
+- The system shall enforce explicit action permissions derived from roles.
+- The system shall scope department manager access to assigned departments.
+- The system shall prevent tenant users from assigning platform-owner privileges.
 
 ### User and Department Management
 
@@ -100,6 +103,8 @@ Initial institutional categories:
 - Tenant admins shall view dashboards for completion, risk, phishing outcomes, topic weaknesses, compliance, and engagement.
 - The system shall generate audit-ready PDF and Excel reports.
 - The system shall maintain audit logs for security-sensitive actions.
+- Audit logs shall capture actor, tenant, action, target, source IP, user agent, request ID, outcome, timestamp, and tamper-evidence hashes.
+- Audit logs shall be queryable and exportable by authorized tenant admins, auditors, and platform owners.
 
 ### Notifications
 
@@ -117,7 +122,7 @@ Initial institutional categories:
 - Scalability: stateless API, PostgreSQL indexing by tenant, background jobs for reports and notifications.
 - Reliability: health checks and database migration discipline.
 - Maintainability: modular codebase, TypeScript across frontend/backend, documented architecture decisions.
-- Compliance: exportable evidence, immutable audit trails for critical events.
+- Compliance: exportable evidence, immutable audit trails for critical events, and documented tenant isolation tiers.
 
 ## 6. Initial MVP Boundary
 

@@ -1,25 +1,135 @@
+import type { Request, Response } from "express";
 import { Router } from "express";
 import { ZodError } from "zod";
-import { login, loginSchema } from "./auth.service.js";
+import { createRateLimiter } from "../../middleware/rateLimit.js";
+import { writeAuditLog } from "../audit/audit.service.js";
+import {
+  clearLoginFailures,
+  getLoginLockout,
+  recordLoginFailure
+} from "./authGuards.js";
+import {
+  getExpiredRefreshTokenCookieOptions,
+  getRefreshTokenCookieOptions,
+  login,
+  loginSchema,
+  refreshSession,
+  refreshTokenCookieName,
+  revokeSessionByRefreshToken
+} from "./auth.service.js";
 
 export const authRouter = Router();
 
-authRouter.post("/login", async (request, response, next) => {
+const loginRateLimiter = createRateLimiter({
+  name: "auth-login",
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  keyGenerator: (request) => getClientIp(request)
+});
+
+const refreshRateLimiter = createRateLimiter({
+  name: "auth-refresh",
+  windowMs: 60 * 1000,
+  maxRequests: 60,
+  keyGenerator: (request) => getClientIp(request)
+});
+
+const logoutRateLimiter = createRateLimiter({
+  name: "auth-logout",
+  windowMs: 60 * 1000,
+  maxRequests: 60,
+  keyGenerator: (request) => getClientIp(request)
+});
+
+authRouter.post("/login", loginRateLimiter, async (request, response, next) => {
   try {
     const input = loginSchema.parse({
-      tenantSlug: request.body.tenantSlug ?? request.tenant?.slug,
+      tenantSlug: request.body.tenantSlug,
+      institutionId: request.body.institutionId,
       email: request.body.email,
       password: request.body.password
     });
+    const institutionId = (input.institutionId ?? input.tenantSlug ?? "").trim().toLowerCase();
+    const loginGuardInput = {
+      institutionId,
+      email: input.email,
+      sourceIp: getClientIp(request)
+    };
+    const activeLockout = getLoginLockout(loginGuardInput);
 
-    const result = await login(input);
+    if (activeLockout) {
+      response.setHeader("Retry-After", activeLockout.retryAfterSeconds.toString());
+      await writeAuditLog({
+        request,
+        action: "AUTH_LOCKED_OUT",
+        targetType: "UserSession",
+        outcome: "DENIED",
+        reason: "Login temporarily locked after repeated failures.",
+        metadata: {
+          institutionId,
+          email: input.email.toLowerCase(),
+          scope: activeLockout.scope,
+          lockedUntil: activeLockout.lockedUntil.toISOString()
+        }
+      });
+      response.status(423).json({
+        message: "Login is temporarily locked. Please wait before trying again.",
+        lockedUntil: activeLockout.lockedUntil.toISOString(),
+        retryAfterSeconds: activeLockout.retryAfterSeconds
+      });
+      return;
+    }
+
+    const result = await login(input, getRequestIssueContext(request));
 
     if (!result.ok) {
+      const nextLockout = recordLoginFailure(loginGuardInput);
+      await writeAuditLog({
+        request,
+        action: nextLockout ? "AUTH_LOCKED_OUT" : "AUTH_LOGIN_FAILURE",
+        targetType: "UserSession",
+        outcome: "FAILURE",
+        reason: result.reason,
+        metadata: {
+          institutionId,
+          email: input.email.toLowerCase(),
+          lockedUntil: nextLockout?.lockedUntil.toISOString() ?? null
+        }
+      });
+
+      if (nextLockout) {
+        response.setHeader("Retry-After", nextLockout.retryAfterSeconds.toString());
+        response.status(423).json({
+          message: "Login is temporarily locked. Please wait before trying again.",
+          lockedUntil: nextLockout.lockedUntil.toISOString(),
+          retryAfterSeconds: nextLockout.retryAfterSeconds
+        });
+        return;
+      }
+
       response.status(401).json({ message: result.reason });
       return;
     }
 
-    response.json(result);
+    clearLoginFailures(loginGuardInput);
+
+    await writeAuditLog({
+      request,
+      tenantId: result.tenant.id,
+      actorUserId: result.user.id,
+      actorEmail: result.user.email,
+      actorRoles: result.user.roles,
+      action: "SESSION_CREATED",
+      targetType: "UserSession",
+      targetId: result.session.id,
+      metadata: {
+        institutionId: result.tenant.slug,
+        defaultRoute: result.user.defaultRoute,
+        sessionExpiresAt: result.session.expiresAt
+      }
+    });
+
+    sendAuthResponse(response, result);
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({
@@ -33,6 +143,122 @@ authRouter.post("/login", async (request, response, next) => {
   }
 });
 
-authRouter.post("/logout", (_request, response) => {
-  response.json({ message: "Client token discarded. Refresh-token revocation will be added next." });
+authRouter.post("/refresh", refreshRateLimiter, async (request, response, next) => {
+  try {
+    const refreshToken = getRefreshTokenFromRequest(request);
+    const result = await refreshSession(refreshToken, getRequestIssueContext(request));
+
+    if (!result.ok) {
+      const action = result.code === "TOKEN_REUSE_DETECTED" ? "TOKEN_REUSE_DETECTED" : "AUTH_REFRESH_FAILURE";
+      await writeAuditLog({
+        request,
+        tenantId: "tenantId" in result ? result.tenantId : null,
+        actorUserId: "userId" in result ? result.userId : null,
+        actorEmail: "userEmail" in result ? result.userEmail : null,
+        actorRoles: "userRoles" in result ? result.userRoles : [],
+        action,
+        targetType: "UserSession",
+        targetId: "sessionId" in result ? result.sessionId : null,
+        outcome: result.code === "TOKEN_REUSE_DETECTED" ? "DENIED" : "FAILURE",
+        reason: result.reason,
+        metadata: {
+          code: result.code
+        }
+      });
+      response.clearCookie(refreshTokenCookieName, getExpiredRefreshTokenCookieOptions());
+      response.status(401).json({ message: "Session expired. Please sign in again." });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: result.tenant.id,
+      actorUserId: result.user.id,
+      actorEmail: result.user.email,
+      actorRoles: result.user.roles,
+      action: "REFRESH_ROTATED",
+      targetType: "UserSession",
+      targetId: result.session.id,
+      metadata: {
+        sessionExpiresAt: result.session.expiresAt
+      }
+    });
+
+    sendAuthResponse(response, result);
+  } catch (error) {
+    next(error);
+  }
 });
+
+authRouter.post("/logout", logoutRateLimiter, async (request, response, next) => {
+  try {
+    const revoked = await revokeSessionByRefreshToken(getRefreshTokenFromRequest(request), "logout");
+    await writeAuditLog({
+      request,
+      tenantId: revoked?.tenantId ?? null,
+      actorUserId: revoked?.userId ?? null,
+      actorEmail: revoked?.userEmail ?? null,
+      actorRoles: revoked?.userRoles ?? [],
+      action: "SESSION_REVOKED",
+      targetType: "UserSession",
+      targetId: revoked?.sessionId ?? null,
+      outcome: revoked ? "SUCCESS" : "FAILURE",
+      reason: revoked ? null : "No refresh-token session was available to revoke.",
+      metadata: {
+        reason: "logout"
+      }
+    });
+
+    response.clearCookie(refreshTokenCookieName, getExpiredRefreshTokenCookieOptions());
+    response.json({ message: "Session revoked." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+function sendAuthResponse(
+  response: Response,
+  result: {
+    refreshToken: string;
+    refreshTokenExpiresAt: string;
+  } & Record<string, unknown>
+) {
+  response.cookie(
+    refreshTokenCookieName,
+    result.refreshToken,
+    getRefreshTokenCookieOptions(new Date(result.refreshTokenExpiresAt))
+  );
+
+  const body = Object.fromEntries(Object.entries(result).filter(([key]) => key !== "refreshToken"));
+  response.json(body);
+}
+
+function getRefreshTokenFromRequest(request: Request) {
+  const cookieToken = getCookie(request, refreshTokenCookieName);
+  const bodyToken = typeof request.body?.refreshToken === "string" ? request.body.refreshToken : null;
+
+  return cookieToken ?? bodyToken;
+}
+
+function getCookie(request: Request, name: string) {
+  const cookieHeader = request.header("cookie");
+  if (!cookieHeader) return null;
+
+  const cookies = cookieHeader.split(";").map((cookie) => cookie.trim());
+  const prefix = `${name}=`;
+  const match = cookies.find((cookie) => cookie.startsWith(prefix));
+  if (!match) return null;
+
+  return decodeURIComponent(match.slice(prefix.length));
+}
+
+function getRequestIssueContext(request: Request) {
+  return {
+    sourceIp: getClientIp(request),
+    userAgent: request.header("user-agent") ?? null
+  };
+}
+
+function getClientIp(request: Request) {
+  return request.header("x-forwarded-for")?.split(",")[0]?.trim() || request.ip || request.socket.remoteAddress || "unknown";
+}

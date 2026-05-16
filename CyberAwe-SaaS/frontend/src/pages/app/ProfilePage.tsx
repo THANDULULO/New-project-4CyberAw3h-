@@ -1,6 +1,6 @@
 import { Award, UsersRound } from "lucide-react";
 import { type LoginResponse } from "../../lib/api";
-import { formatCategory } from "../routeUtils";
+import { formatCategory, formatRole } from "../routeUtils";
 import { PageHeader } from "../shared/PageHeader";
 
 export function ProfilePage({ session }: { session: LoginResponse }) {
@@ -31,7 +31,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
             </div>
             <div className="risk-item">
               <span>Roles</span>
-              <strong>{session.user.roles.join(", ")}</strong>
+              <strong>{session.user.roles.map(formatRole).join(", ")}</strong>
             </div>
           </div>
         </article>

@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { prisma } from "../../config/prisma.js";
-import { requireAuth, requireRoles } from "../../middleware/auth.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { getDepartmentScope, requirePermission } from "../security/authorization.js";
+import { getThreatFeed } from "../threats/threats.service.js";
 
 export const analyticsRouter = Router();
 
@@ -8,50 +10,250 @@ analyticsRouter.use(requireAuth);
 
 analyticsRouter.get(
   "/dashboard",
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "DEPARTMENT_MANAGER", "AUDITOR"),
+  requirePermission("analytics.read"),
   async (request, response, next) => {
     try {
-      const tenantId = request.auth?.tenantId;
+      const auth = request.auth;
 
-      if (!tenantId) {
+      if (!auth) {
         response.status(401).json({ message: "Authentication required." });
         return;
       }
 
-      const [users, departments, riskScores, campaignAssignments] = await Promise.all([
-        prisma.user.count({ where: { tenantId } }),
-        prisma.department.count({ where: { tenantId } }),
-        prisma.riskScore.findMany({ where: { tenantId } }),
-        prisma.campaignAssignment.findMany({ where: { tenantId } })
-      ]);
+      const tenantId = auth.tenantId;
+      const departmentScopeId = getDepartmentScope(auth, "analytics.read");
 
-      const highRiskUsers = await prisma.riskScore.groupBy({
-        by: ["userId"],
-        where: { tenantId, score: { gte: 60 } }
-      });
+      if (departmentScopeId === undefined) {
+        response.status(403).json({ message: "Department manager account is not assigned to a department." });
+        return;
+      }
+
+      const userWhere = {
+        tenantId,
+        ...(departmentScopeId ? { departmentId: departmentScopeId } : {})
+      };
+      const userRelationWhere = departmentScopeId ? { user: { departmentId: departmentScopeId } } : {};
+      const campaignWhere = departmentScopeId
+        ? {
+            tenantId,
+            assignments: {
+              some: {
+                user: {
+                  departmentId: departmentScopeId
+                }
+              }
+            }
+          }
+        : { tenantId };
+
+      const [
+        users,
+        departments,
+        riskScores,
+        campaignAssignments,
+        campaigns,
+        quizAttempts,
+        gameSessions,
+        assessmentResults
+      ] = await Promise.all([
+        prisma.user.findMany({
+          where: userWhere,
+          include: {
+            department: true,
+            roleAssignments: true,
+            riskScores: true
+          }
+        }),
+        prisma.department.findMany({
+          where: {
+            tenantId,
+            ...(departmentScopeId ? { id: departmentScopeId } : {})
+          },
+          orderBy: { name: "asc" }
+        }),
+        prisma.riskScore.findMany({ where: { tenantId, ...userRelationWhere } }),
+        prisma.campaignAssignment.findMany({
+          where: { tenantId, ...userRelationWhere },
+          include: {
+            user: {
+              select: {
+                id: true,
+                departmentId: true,
+                institutionCategory: true
+              }
+            },
+            campaign: {
+              select: {
+                id: true,
+                name: true,
+                status: true,
+                dueDate: true,
+                contentModule: {
+                  select: {
+                    title: true,
+                    topic: true
+                  }
+                }
+              }
+            }
+          }
+        }),
+        prisma.campaign.findMany({
+          where: campaignWhere,
+          include: {
+            contentModule: true,
+            assignments: {
+              where: userRelationWhere,
+              include: {
+                user: {
+                  select: {
+                    departmentId: true
+                  }
+                }
+              }
+            }
+          },
+          orderBy: { updatedAt: "desc" }
+        }),
+        prisma.quizAttempt.findMany({
+          where: { tenantId, ...userRelationWhere },
+          orderBy: { createdAt: "desc" },
+          take: 250
+        }),
+        prisma.gameSession.findMany({
+          where: { tenantId, completedAt: { not: null }, ...userRelationWhere },
+          orderBy: { completedAt: "desc" },
+          take: 250
+        }),
+        prisma.assessmentResult.findMany({
+          where: { tenantId, ...userRelationWhere },
+          orderBy: { createdAt: "desc" },
+          take: 250
+        })
+      ]);
 
       const completionRate =
         campaignAssignments.length === 0
-          ? 78
+          ? 0
           : Math.round(
               (campaignAssignments.filter((assignment) => assignment.completedAt).length /
                 campaignAssignments.length) *
                 100
             );
+      const userRiskProfiles = users.map((user) => ({
+        user,
+        averageRisk: average(user.riskScores.map((risk) => risk.score))
+      }));
+      const highRiskUsers = userRiskProfiles.filter(
+        (profile) => profile.averageRisk !== null && profile.averageRisk >= 60
+      );
+      const averageRisk = average(riskScores.map((risk) => risk.score)) ?? 0;
+      const latestSimulationSignals = riskScores.filter((risk) =>
+        risk.reason?.startsWith("Simulation action:")
+      );
+      const reportedSignals = latestSimulationSignals.filter((risk) =>
+        risk.reason?.includes("REPORTED")
+      ).length;
+      const reportResponseRate =
+        latestSimulationSignals.length === 0
+          ? 0
+          : Math.round((reportedSignals / latestSimulationSignals.length) * 100);
+      const engagementScore = users.length
+        ? Math.min(
+            100,
+            Math.round(((quizAttempts.length + gameSessions.length + assessmentResults.length) / users.length) * 18)
+          )
+        : 0;
+      const readinessScore = Math.round(
+        completionRate * 0.35 +
+          (100 - averageRisk) * 0.35 +
+          reportResponseRate * 0.15 +
+          engagementScore * 0.15
+      );
 
       response.json({
         tenant: request.tenant,
         metrics: {
-          users,
-          departments,
+          users: users.length,
+          departments: departments.length,
           completionRate,
           highRiskUsers: highRiskUsers.length,
-          openComplianceItems: Math.max(3, highRiskUsers.length + departments),
-          phishingClickRate: riskScores.length === 0 ? 9 : Math.min(36, 6 + highRiskUsers.length * 4),
-          averageRisk:
+          openComplianceItems: countOpenComplianceItems({ campaigns, highRiskUsers: highRiskUsers.length }),
+          phishingClickRate:
+            latestSimulationSignals.length === 0 ? 0 : Math.max(0, 100 - reportResponseRate),
+          averageRisk
+        },
+        insights: {
+          modelVersion: "human-risk-readiness-v1",
+          readinessScore,
+          projectedRiskIn30Days:
             riskScores.length === 0
-              ? 24
-              : Math.round(riskScores.reduce((total, risk) => total + risk.score, 0) / riskScores.length)
+              ? null
+              : Math.max(
+                  0,
+                  Math.min(100, Math.round(averageRisk - completionRate * 0.08 + highRiskUsers.length * 0.7))
+                ),
+          reportResponseRate,
+          engagementScore,
+          riskDistribution: buildRiskDistribution(userRiskProfiles.map((profile) => profile.averageRisk)),
+          departmentRisk: departments.map((department) => {
+            const departmentUsers = userRiskProfiles.filter(
+              (profile) => profile.user.departmentId === department.id
+            );
+            const departmentAssignments = campaignAssignments.filter(
+              (assignment) => assignment.user.departmentId === department.id
+            );
+            const departmentCompletion =
+              departmentAssignments.length === 0
+                ? 0
+                : Math.round(
+                    (departmentAssignments.filter((assignment) => assignment.completedAt).length /
+                      departmentAssignments.length) *
+                      100
+                  );
+
+            return {
+              departmentId: department.id,
+              department: department.name,
+              users: departmentUsers.length,
+              averageRisk: average(
+                departmentUsers
+                  .map((profile) => profile.averageRisk)
+                  .filter((score): score is number => score !== null)
+              ),
+              highRiskUsers: departmentUsers.filter(
+                (profile) => profile.averageRisk !== null && profile.averageRisk >= 60
+              ).length,
+              completionRate: departmentCompletion
+            };
+          }),
+          categoryRisk: buildCategoryRisk(userRiskProfiles),
+          trainingTrend: buildTrainingTrend(campaignAssignments),
+          phishingSignals: buildPhishingSignals(latestSimulationSignals),
+          contentEffectiveness: campaigns.slice(0, 6).map((campaign) => {
+            const completed = campaign.assignments.filter((assignment) => assignment.completedAt).length;
+            return {
+              campaignId: campaign.id,
+              campaign: campaign.name,
+              module: campaign.contentModule?.title ?? "No module",
+              topic: campaign.contentModule?.topic ?? "General Awareness",
+              assigned: campaign.assignments.length,
+              completed,
+              completionRate:
+                campaign.assignments.length === 0
+                  ? 0
+                  : Math.round((completed / campaign.assignments.length) * 100),
+              status: campaign.status
+            };
+          }),
+          recommendedActions: buildRecommendedActions({
+            campaigns: campaigns.length,
+            completionRate,
+            highRiskUsers: highRiskUsers.length,
+            departments: departments.length,
+            riskScores: riskScores.length,
+            reportResponseRate
+          })
         }
       });
     } catch (error) {
@@ -59,3 +261,346 @@ analyticsRouter.get(
     }
   }
 );
+
+analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const [user, risks, tenantModules, platformModules, gameSessions, campaignAssignments] =
+      await Promise.all([
+        prisma.user.findFirst({
+          where: { id: auth.userId, tenantId: auth.tenantId },
+          include: { tenant: true, department: true }
+        }),
+        prisma.riskScore.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          orderBy: { score: "desc" }
+        }),
+        prisma.contentModule.findMany({
+          where: { tenantId: auth.tenantId, isPlatform: false },
+          orderBy: { updatedAt: "desc" }
+        }),
+        prisma.contentModule.findMany({
+          where: { isPlatform: true, status: "PUBLISHED" },
+          orderBy: { updatedAt: "desc" }
+        }),
+        prisma.gameSession.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          orderBy: { startedAt: "desc" },
+          take: 8
+        }),
+        prisma.campaignAssignment.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          include: { campaign: true },
+          orderBy: { assignedAt: "desc" }
+        })
+      ]);
+
+    if (!user) {
+      response.status(404).json({ message: "User not found." });
+      return;
+    }
+
+    const highestRisk = risks[0] ?? null;
+    const sourceModules = tenantModules.length ? tenantModules : platformModules;
+    const recommendedModules = sourceModules
+      .filter((module) => {
+        const categoryMatch =
+          module.targetCategories.length === 0 ||
+          module.targetCategories.includes(user.institutionCategory);
+        const riskMatch =
+          !highestRisk ||
+          module.topic === highestRisk.topic ||
+          module.riskTags.some((tag) =>
+            tag.toLowerCase().includes(highestRisk.topic.toLowerCase().split(" ")[0])
+          );
+
+        return categoryMatch && riskMatch;
+      })
+      .slice(0, 4);
+
+    const latestFailedGame = gameSessions.find((session) => session.outcome === "FAILED");
+    const openAssignments = campaignAssignments.filter((assignment) => !assignment.completedAt);
+    const overallRisk =
+      risks.length === 0
+        ? null
+        : Math.round(risks.reduce((total, risk) => total + risk.score, 0) / risks.length);
+    const practiceTopic = highestRisk?.topic ?? "Password Security";
+    const phishingIsHighestRisk = highestRisk?.topic === "Phishing Awareness" && highestRisk.score >= 60;
+
+    const recommendations = [
+      highestRisk
+        ? {
+            id: "risk-remediation",
+            title: `Complete ${highestRisk.topic} microlearning`,
+            reason: `Your current ${highestRisk.topic.toLowerCase()} risk score is ${highestRisk.score}/100.`,
+            source: "risk_score",
+            priority: highestRisk.score >= 60 ? "high" : "medium",
+            topic: highestRisk.topic
+          }
+        : {
+            id: "baseline-first",
+            title: "Complete your baseline assessment",
+            reason: "CyberAw3h needs an initial signal before it can personalize your path.",
+            source: "assessment",
+            priority: "high",
+            topic: "Baseline"
+          },
+      latestFailedGame
+        ? {
+            id: "game-replay",
+            title: `Replay ${latestFailedGame.topic} game stage`,
+            reason: "A recent failed stage raised a behavioral signal for this topic.",
+            source: "game",
+            priority: "high",
+            topic: latestFailedGame.topic
+          }
+        : {
+            id: "game-practice",
+            title: `Play ${practiceTopic} practice stage`,
+            reason: "Game performance feeds your awareness risk model.",
+            source: "game",
+            priority: "medium",
+            topic: practiceTopic
+          },
+      openAssignments[0]
+        ? {
+            id: "campaign-open",
+            title: `Finish ${openAssignments[0].campaign.name}`,
+            reason: "This campaign is still open in your compliance evidence trail.",
+            source: "campaign",
+            priority: "medium",
+            topic: highestRisk?.topic ?? "Training"
+          }
+        : {
+            id: "simulation-challenge",
+            title: "Try the next adaptive phishing simulation",
+            reason: "Simulation outcomes tune future difficulty and remediation.",
+            source: "phishing",
+            priority: "low",
+            topic: "Phishing Awareness"
+          }
+    ];
+
+    response.json({
+      profile: {
+        overallRisk,
+        cyberChips: user.cyberChips,
+        maxCyberChips: user.tenant.maxCyberChips,
+        xp: user.xp,
+        department: user.department?.name ?? null,
+        highestRisk
+      },
+      recommendations,
+      recommendedModules,
+      threatFeed: buildThreatFeed(highestRisk?.topic),
+      gamePlan: {
+        topic: practiceTopic,
+        stageTitle: latestFailedGame ? `${latestFailedGame.topic} Replay` : "Password Fortress",
+        chipCostOnFail: 1,
+        xpReward: highestRisk && highestRisk.score >= 60 ? 100 : 70
+      },
+      simulationPlan: {
+        topic: "Phishing Awareness",
+        difficulty: phishingIsHighestRisk ? "HARD" : "ADAPTIVE",
+        reason: phishingIsHighestRisk
+          ? "Phishing is currently your top risk signal."
+          : "A periodic phishing check keeps your behavior model fresh."
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export function buildThreatFeed(primaryTopic?: string) {
+  return getThreatFeed(primaryTopic);
+}
+
+function average(values: number[]) {
+  if (values.length === 0) return null;
+  return Math.round(values.reduce((total, value) => total + value, 0) / values.length);
+}
+
+function buildRiskDistribution(values: Array<number | null>) {
+  const buckets = [
+    { label: "Low", min: 0, max: 29, count: 0 },
+    { label: "Medium", min: 30, max: 59, count: 0 },
+    { label: "High", min: 60, max: 79, count: 0 },
+    { label: "Critical", min: 80, max: 100, count: 0 }
+  ];
+
+  values.forEach((value) => {
+    if (value === null) return;
+    const bucket = buckets.find((item) => value >= item.min && value <= item.max);
+    if (bucket) bucket.count += 1;
+  });
+
+  return buckets;
+}
+
+function buildCategoryRisk(
+  userRiskProfiles: Array<{
+    user: {
+      institutionCategory: string;
+    };
+    averageRisk: number | null;
+  }>
+) {
+  const categories = new Map<string, Array<number | null>>();
+
+  userRiskProfiles.forEach((profile) => {
+    const current = categories.get(profile.user.institutionCategory) ?? [];
+    current.push(profile.averageRisk);
+    categories.set(profile.user.institutionCategory, current);
+  });
+
+  return Array.from(categories.entries())
+    .map(([category, scores]) => {
+      const usableScores = scores.filter((score): score is number => score !== null);
+      return {
+        category,
+        users: scores.length,
+        averageRisk: average(usableScores)
+      };
+    })
+    .sort((left, right) => (right.averageRisk ?? 0) - (left.averageRisk ?? 0));
+}
+
+function buildTrainingTrend(
+  assignments: Array<{
+    assignedAt: Date;
+    completedAt: Date | null;
+  }>
+) {
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    return {
+      key,
+      label: date.toLocaleString("en", { month: "short" }),
+      assigned: 0,
+      completed: 0
+    };
+  });
+
+  assignments.forEach((assignment) => {
+    const assignedKey = `${assignment.assignedAt.getFullYear()}-${String(
+      assignment.assignedAt.getMonth() + 1
+    ).padStart(2, "0")}`;
+    const assignedMonth = months.find((month) => month.key === assignedKey);
+    if (assignedMonth) assignedMonth.assigned += 1;
+
+    if (assignment.completedAt) {
+      const completedKey = `${assignment.completedAt.getFullYear()}-${String(
+        assignment.completedAt.getMonth() + 1
+      ).padStart(2, "0")}`;
+      const completedMonth = months.find((month) => month.key === completedKey);
+      if (completedMonth) completedMonth.completed += 1;
+    }
+  });
+
+  return months;
+}
+
+function buildPhishingSignals(risks: Array<{ reason: string | null }>) {
+  const counts = new Map<string, number>();
+
+  risks.forEach((risk) => {
+    const action = risk.reason?.replace("Simulation action:", "").trim() || "UNKNOWN";
+    counts.set(action, (counts.get(action) ?? 0) + 1);
+  });
+
+  return Array.from(counts.entries()).map(([action, count]) => ({ action, count }));
+}
+
+function countOpenComplianceItems({
+  campaigns,
+  highRiskUsers
+}: {
+  campaigns: Array<{ dueDate: Date | null; assignments: Array<{ completedAt: Date | null }> }>;
+  highRiskUsers: number;
+}) {
+  const overdueCampaigns = campaigns.filter(
+    (campaign) =>
+      campaign.dueDate &&
+      campaign.dueDate.getTime() < Date.now() &&
+      campaign.assignments.some((assignment) => !assignment.completedAt)
+  ).length;
+
+  return overdueCampaigns + highRiskUsers;
+}
+
+function buildRecommendedActions({
+  campaigns,
+  completionRate,
+  highRiskUsers,
+  departments,
+  riskScores,
+  reportResponseRate
+}: {
+  campaigns: number;
+  completionRate: number;
+  highRiskUsers: number;
+  departments: number;
+  riskScores: number;
+  reportResponseRate: number;
+}) {
+  const actions: Array<{ title: string; priority: "HIGH" | "MEDIUM" | "LOW"; rationale: string }> = [];
+
+  if (campaigns === 0) {
+    actions.push({
+      title: "Launch the first institution-wide awareness campaign",
+      priority: "HIGH",
+      rationale: "No campaign evidence exists yet, so executive reporting cannot show training movement."
+    });
+  }
+
+  if (riskScores === 0) {
+    actions.push({
+      title: "Run the baseline risk assessment for all active users",
+      priority: "HIGH",
+      rationale: "Adaptive learning and human-risk scoring need an initial signal per user."
+    });
+  }
+
+  if (highRiskUsers > 0) {
+    actions.push({
+      title: "Assign remediation to high-risk users and their managers",
+      priority: "HIGH",
+      rationale: `${highRiskUsers} user(s) are currently above the high-risk threshold.`
+    });
+  }
+
+  if (completionRate > 0 && completionRate < 85) {
+    actions.push({
+      title: "Send completion nudges before the next executive report",
+      priority: "MEDIUM",
+      rationale: `Completion is ${completionRate}%, below an enterprise-ready 85% operating target.`
+    });
+  }
+
+  if (reportResponseRate > 0 && reportResponseRate < 60) {
+    actions.push({
+      title: "Prioritize report-button and suspicious email training",
+      priority: "MEDIUM",
+      rationale: `Only ${reportResponseRate}% of latest simulation signals ended in a report action.`
+    });
+  }
+
+  if (departments === 0) {
+    actions.push({
+      title: "Create departments before importing the full institution",
+      priority: "LOW",
+      rationale: "Department structure unlocks meaningful heatmaps and manager reporting."
+    });
+  }
+
+  return actions.slice(0, 5);
+}

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
 import {
   completeGameSession,
   completeGameSessionSchema,
@@ -83,6 +84,21 @@ gameRouter.post("/session/start", async (request, response, next) => {
       return;
     }
 
+    await writeAuditLog({
+      request,
+      tenantId,
+      actorUserId: userId,
+      actorEmail: request.auth?.email,
+      actorRoles: request.auth?.roles,
+      action: "GAME_SESSION_STARTED",
+      targetType: "GameSession",
+      targetId: result.session.id,
+      metadata: {
+        stageId: result.stage.id,
+        topic: result.stage.topic
+      }
+    });
+
     response.status(201).json({
       session: result.session,
       stage: result.stage,
@@ -114,6 +130,25 @@ gameRouter.post("/session/complete", async (request, response, next) => {
       response.status(result.status).json({ message: result.reason });
       return;
     }
+
+    await writeAuditLog({
+      request,
+      tenantId,
+      actorUserId: userId,
+      actorEmail: request.auth?.email,
+      actorRoles: request.auth?.roles,
+      action: "GAME_SESSION_COMPLETED",
+      targetType: "GameSession",
+      targetId: result.session.id,
+      outcome: result.session.outcome === "PASSED" ? "SUCCESS" : "FAILURE",
+      metadata: {
+        outcome: result.session.outcome,
+        score: result.session.score,
+        stars: result.session.stars,
+        xpEarned: result.session.xpEarned,
+        chipsConsumed: result.session.chipsConsumed
+      }
+    });
 
     response.json({
       session: result.session,

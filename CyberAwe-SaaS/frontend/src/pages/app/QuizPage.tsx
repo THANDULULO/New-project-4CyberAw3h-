@@ -79,7 +79,7 @@ export function QuizPage({
       <PageHeader
         eyebrow="Adaptive Quiz"
         title={content?.title ?? assignment?.campaign.name ?? "Training Quiz"}
-        description="This first quiz flow records scores and weak topics now, then the adaptive engine will use those signals for future recommendations."
+        description="Quiz scores and weak topics are recorded as risk signals for adaptive recommendations, reports, and campaign evidence."
       />
 
       <section className="metric-grid">

@@ -7,6 +7,7 @@ import {
   createCampaign,
   getCampaignWorkspace
 } from "../../lib/api";
+import { formatCategory, formatRole } from "../routeUtils";
 import { PageHeader } from "../shared/PageHeader";
 
 const roleOptions = ["", "LEARNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR", "AUDITOR", "TENANT_ADMIN"];
@@ -75,7 +76,7 @@ export function CampaignsPage({ token }: { token: string }) {
     <>
       <PageHeader
         eyebrow="Campaign Assignment"
-        title="Assign tenant content to people"
+        title="Assign institution content to people"
         description="Campaigns connect tailored CyberModStore content to departments, roles, and institutional categories."
       />
 
@@ -116,7 +117,7 @@ export function CampaignsPage({ token }: { token: string }) {
 
           {contentModules.length === 0 ? (
             <p className="panel-copy">
-              Extract and tailor CyberModStore content first. Campaigns need tenant-owned content.
+              Extract and tailor CyberModStore content first. Campaigns need institution-owned content.
             </p>
           ) : (
             <form className="form-stack" onSubmit={submit}>
@@ -156,7 +157,7 @@ export function CampaignsPage({ token }: { token: string }) {
                 >
                   {roleOptions.map((role) => (
                     <option key={role || "ALL"} value={role}>
-                      {role || "All roles"}
+                      {role ? formatRole(role) : "All roles"}
                     </option>
                   ))}
                 </select>
@@ -166,7 +167,7 @@ export function CampaignsPage({ token }: { token: string }) {
                 >
                   {categoryOptions.map((category) => (
                     <option key={category || "ALL"} value={category}>
-                      {category ? category.replace("_", " ") : "All categories"}
+                      {category ? formatCategory(category) : "All categories"}
                     </option>
                   ))}
                 </select>
@@ -217,8 +218,8 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
       </div>
       <div className="content-module-meta">
         <span>{campaign.assignments.length} assigned</span>
-        <span>{campaign.audienceRole || "All roles"}</span>
-        <span>{campaign.audienceCategory?.replace("_", " ") || "All categories"}</span>
+        <span>{campaign.audienceRole ? formatRole(campaign.audienceRole) : "All roles"}</span>
+        <span>{campaign.audienceCategory ? formatCategory(campaign.audienceCategory) : "All categories"}</span>
         <strong>{campaign.dueDate ? new Date(campaign.dueDate).toLocaleDateString() : "No due date"}</strong>
       </div>
     </div>

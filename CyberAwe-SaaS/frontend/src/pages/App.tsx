@@ -2,15 +2,20 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import {
   type BaselineQuestion,
+  type AdminAnalyticsInsights,
   type DashboardMetrics,
   type Department,
   type LoginResponse,
   type RiskScore,
   type TenantUser,
+  type UserPreferences,
   getBaseline,
   getDashboard,
   getPeople,
-  getRiskProfile
+  getRiskProfile,
+  logoutSession,
+  refreshSession as refreshAuthSession,
+  updateUserPreferences
 } from "../lib/api";
 import { AdminRoute, viewSubtitle, viewTitle } from "./admin/AdminRoute";
 import { UserRoute } from "./app/UserRoute";
@@ -19,6 +24,7 @@ import { LoginPage } from "./public/LoginPage";
 import { PublicLanding } from "./public/PublicLanding";
 import {
   canAccessArea,
+  formatRole,
   getAllowedArea,
   getRouteArea,
   normalizePath,
@@ -38,6 +44,36 @@ const fallbackMetrics: DashboardMetrics = {
   averageRisk: 24
 };
 
+const fallbackInsights: AdminAnalyticsInsights = {
+  modelVersion: "human-risk-readiness-v1",
+  readinessScore: 0,
+  projectedRiskIn30Days: null,
+  reportResponseRate: 0,
+  engagementScore: 0,
+  riskDistribution: [
+    { label: "Low", min: 0, max: 29, count: 0 },
+    { label: "Medium", min: 30, max: 59, count: 0 },
+    { label: "High", min: 60, max: 79, count: 0 },
+    { label: "Critical", min: 80, max: 100, count: 0 }
+  ],
+  departmentRisk: [],
+  categoryRisk: [],
+  trainingTrend: [],
+  phishingSignals: [],
+  contentEffectiveness: [],
+  recommendedActions: []
+};
+
+const defaultUserPreferences: UserPreferences = {
+  theme: "system",
+  notificationsEmail: true,
+  notificationsInApp: true,
+  soundEnabled: true,
+  musicEnabled: true,
+  reducedMotion: false,
+  language: "en"
+};
+
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => {
     const savedTheme = localStorage.getItem("cyberaw3h-theme");
@@ -50,6 +86,7 @@ export function App() {
   const [path, setPath] = useState(() => normalizePath(window.location.pathname));
   const [view, setView] = useState<View>("dashboard");
   const [metrics, setMetrics] = useState<DashboardMetrics>(fallbackMetrics);
+  const [analyticsInsights, setAnalyticsInsights] = useState<AdminAnalyticsInsights>(fallbackInsights);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [questions, setQuestions] = useState<BaselineQuestion[]>([]);
@@ -76,28 +113,97 @@ export function App() {
   async function refreshWorkspace(activeToken = token) {
     if (!activeToken) return;
 
-    const [dashboardData, peopleData, baselineData, riskData] = await Promise.all([
+    const [dashboardData, peopleData, baselineData, riskData] = await Promise.allSettled([
       getDashboard(activeToken),
       getPeople(activeToken),
       getBaseline(activeToken),
       getRiskProfile(activeToken)
     ]);
 
-    setMetrics(dashboardData.metrics);
-    setDepartments(peopleData.departments);
-    setUsers(peopleData.users);
-    setQuestions(baselineData.questions);
-    setRisks(riskData.risks);
-    setOverallRisk(riskData.overallRisk);
+    if (dashboardData.status === "fulfilled") {
+      setMetrics(dashboardData.value.metrics);
+      setAnalyticsInsights(dashboardData.value.insights);
+    }
+
+    if (peopleData.status === "fulfilled") {
+      setDepartments(peopleData.value.departments);
+      setUsers(peopleData.value.users);
+    }
+
+    if (baselineData.status === "fulfilled") {
+      setQuestions(baselineData.value.questions);
+    }
+
+    if (riskData.status === "fulfilled") {
+      setRisks(riskData.value.risks);
+      setOverallRisk(riskData.value.overallRisk);
+    }
+
+    const unexpectedError = [dashboardData, peopleData, baselineData, riskData].find(
+      (result) =>
+        result.status === "rejected" &&
+        result.reason instanceof Error &&
+        !result.reason.message.toLowerCase().includes("permission")
+    );
+
+    if (unexpectedError?.status === "rejected" && unexpectedError.reason instanceof Error) {
+      setNotice(unexpectedError.reason.message);
+    }
   }
 
   useEffect(() => {
     refreshWorkspace().catch((error: Error) => setNotice(error.message));
   }, [token]);
 
+  useEffect(() => {
+    const saved = localStorage.getItem("cyberaw3h-session");
+    if (!saved) return;
+
+    refreshAuthSession()
+      .then((nextSession) => {
+        setSession(nextSession);
+        localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+        setTheme(themeFromPreference(nextSession.user.preferences?.theme));
+      })
+      .catch(() => {
+        localStorage.removeItem("cyberaw3h-session");
+        setSession(null);
+        navigate("/login");
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    async function rotateSession() {
+      try {
+        const nextSession = await refreshAuthSession();
+        if (cancelled) return;
+        setSession(nextSession);
+        localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+        setTheme(themeFromPreference(nextSession.user.preferences?.theme));
+      } catch {
+        // Existing API calls will surface auth expiry; this keeps background refresh quiet.
+      }
+    }
+
+    const intervalId = window.setInterval(rotateSession, 10 * 60 * 1000);
+    window.addEventListener("focus", rotateSession);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", rotateSession);
+    };
+  }, [session?.session.id]);
+
   function handleSession(nextSession: LoginResponse) {
+    const preferredTheme = themeFromPreference(nextSession.user.preferences?.theme);
+
     setSession(nextSession);
     localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+    setTheme(preferredTheme);
     setNotice("");
     navigate(nextSession.user.defaultRoute);
     refreshWorkspace(nextSession.accessToken).catch((error: Error) => setNotice(error.message));
@@ -110,10 +216,47 @@ export function App() {
   }
 
   function logout() {
+    if (token) {
+      logoutSession(token).catch(() => undefined);
+    }
+
     localStorage.removeItem("cyberaw3h-session");
     setSession(null);
     setView("dashboard");
     navigate("/login");
+  }
+
+  function toggleAndSaveTheme() {
+    const nextTheme = toggleTheme(theme);
+    setTheme(nextTheme);
+    persistSessionPreferences({ theme: nextTheme });
+
+    if (token) {
+      updateUserPreferences(token, { theme: nextTheme })
+        .then((response) => persistSessionPreferences(response.preferences))
+        .catch((error: Error) => setNotice(error.message));
+    }
+  }
+
+  function persistSessionPreferences(preferences: Partial<UserPreferences>) {
+    setSession((currentSession) => {
+      if (!currentSession) return currentSession;
+
+      const nextSession = {
+        ...currentSession,
+        user: {
+          ...currentSession.user,
+          preferences: {
+            ...defaultUserPreferences,
+            ...(currentSession.user.preferences ?? {}),
+            ...preferences
+          }
+        }
+      };
+
+      localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+      return nextSession;
+    });
   }
 
   const routeArea = getRouteArea(path);
@@ -154,7 +297,7 @@ export function App() {
         theme={theme}
         onNavigate={navigate}
         onLogout={logout}
-        onToggleTheme={() => setTheme(toggleTheme)}
+        onToggleTheme={toggleAndSaveTheme}
       >
         <PlaceholderView
           eyebrow="Protected Route"
@@ -166,6 +309,18 @@ export function App() {
   }
 
   if (activeArea === "app") {
+    if (path === "/app/game") {
+      return (
+        <UserRoute
+          path={path}
+          session={session}
+          onNavigate={navigate}
+          theme={theme}
+          onToggleTheme={toggleAndSaveTheme}
+        />
+      );
+    }
+
     return (
       <RoleShell
         area="app"
@@ -174,7 +329,7 @@ export function App() {
         theme={theme}
         onNavigate={navigate}
         onLogout={logout}
-        onToggleTheme={() => setTheme(toggleTheme)}
+        onToggleTheme={toggleAndSaveTheme}
       >
         <UserRoute
           path={path}
@@ -211,17 +366,17 @@ export function App() {
       theme={theme}
       onNavigate={navigate}
       onLogout={logout}
-      onToggleTheme={() => setTheme(toggleTheme)}
+      onToggleTheme={toggleAndSaveTheme}
     >
       <header className="workspace-header">
         <div>
-          <span className="kicker">Institution Admin Console</span>
+          <span className="kicker">{session.tenant.slug.toUpperCase()} Access</span>
           <h1>{viewTitle(view)}</h1>
           <p>{viewSubtitle(view)}</p>
         </div>
         <div className="user-chip">
           <ShieldCheck size={18} />
-          <span>{session.user.roles.join(", ")}</span>
+          <span>{session.user.roles.map(formatRole).join(", ")}</span>
         </div>
       </header>
 
@@ -237,9 +392,17 @@ export function App() {
         questions={questions}
         risks={risks}
         overallRisk={overallRisk}
+        analyticsInsights={analyticsInsights}
         token={session.accessToken}
         refreshWorkspace={() => refreshWorkspace()}
       />
     </RoleShell>
   );
+}
+
+function themeFromPreference(preference?: string | null): Theme {
+  if (preference === "dark") return "dark";
+  if (preference === "light") return "light";
+
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }

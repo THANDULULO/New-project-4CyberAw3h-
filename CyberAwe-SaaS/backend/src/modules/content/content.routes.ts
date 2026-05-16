@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { ZodError } from "zod";
-import { requireAuth, requireRoles } from "../../middleware/auth.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { writeAuditLog } from "../audit/audit.service.js";
+import { requirePermission } from "../security/authorization.js";
 import {
   createAiTailoringDraft,
   createAiTailoringDraftSchema,
@@ -17,7 +19,7 @@ import {
 
 export const contentRouter = Router();
 
-contentRouter.get("/platform/modules", requireAuth, requireRoles("PLATFORM_OWNER"), async (_request, response, next) => {
+contentRouter.get("/platform/modules", requireAuth, requirePermission("platform.content.read"), async (_request, response, next) => {
   try {
     response.json({ modules: await getPlatformModules() });
   } catch (error) {
@@ -25,12 +27,28 @@ contentRouter.get("/platform/modules", requireAuth, requireRoles("PLATFORM_OWNER
   }
 });
 
-contentRouter.post("/platform/modules", requireAuth, requireRoles("PLATFORM_OWNER"), async (request, response, next) => {
+contentRouter.post("/platform/modules", requireAuth, requirePermission("platform.content.write"), async (request, response, next) => {
   try {
     const module = await createPlatformModule(
       createPlatformModuleSchema.parse(request.body),
       request.auth?.userId
     );
+
+    await writeAuditLog({
+      request,
+      tenantId: request.auth?.tenantId,
+      actorUserId: request.auth?.userId,
+      actorEmail: request.auth?.email,
+      actorRoles: request.auth?.roles,
+      action: "PLATFORM_CONTENT_CREATED",
+      targetType: "ContentModule",
+      targetId: module.id,
+      metadata: {
+        title: module.title,
+        topic: module.topic,
+        status: module.status
+      }
+    });
 
     response.status(201).json({ module });
   } catch (error) {
@@ -43,7 +61,7 @@ contentRouter.post("/platform/modules", requireAuth, requireRoles("PLATFORM_OWNE
   }
 });
 
-contentRouter.get("/modules", requireAuth, async (request, response) => {
+contentRouter.get("/modules", requireAuth, requirePermission("content.tenant.read"), async (request, response) => {
   const tenantId = request.auth?.tenantId;
 
   if (!tenantId) {
@@ -57,7 +75,7 @@ contentRouter.get("/modules", requireAuth, async (request, response) => {
 contentRouter.put(
   "/modules/:moduleId",
   requireAuth,
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "CONTENT_AUTHOR"),
+  requirePermission("content.tenant.write"),
   async (request, response, next) => {
     try {
       const tenantId = request.auth?.tenantId;
@@ -78,10 +96,25 @@ contentRouter.put(
         return;
       }
 
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "TENANT_CONTENT_UPDATED",
+        targetType: "ContentModule",
+        targetId: result.module.id,
+        metadata: {
+          title: result.module.title,
+          status: result.module.status
+        }
+      });
+
       response.json({ module: result.module });
     } catch (error) {
       if (error instanceof ZodError) {
-        response.status(400).json({ message: "Invalid tenant content payload.", issues: error.issues });
+        response.status(400).json({ message: "Invalid institution content payload.", issues: error.issues });
         return;
       }
 
@@ -93,7 +126,7 @@ contentRouter.put(
 contentRouter.get(
   "/ai-drafts",
   requireAuth,
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "CONTENT_AUTHOR"),
+  requirePermission("content.ai_drafts.read"),
   async (request, response, next) => {
     try {
       const tenantId = request.auth?.tenantId;
@@ -113,7 +146,7 @@ contentRouter.get(
 contentRouter.post(
   "/modules/:moduleId/ai-tailoring-drafts",
   requireAuth,
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "CONTENT_AUTHOR"),
+  requirePermission("content.ai_drafts.create"),
   async (request, response, next) => {
     try {
       const tenantId = request.auth?.tenantId;
@@ -135,6 +168,21 @@ contentRouter.post(
         return;
       }
 
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "AI_TAILORING_DRAFT_CREATED",
+        targetType: "AiDraft",
+        targetId: result.draft.id,
+        metadata: {
+          moduleId: request.params.moduleId,
+          promptLength: request.body?.prompt?.length ?? 0
+        }
+      });
+
       response.status(201).json({ draft: result.draft });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -150,7 +198,7 @@ contentRouter.post(
 contentRouter.get(
   "/cybermodstore/modules",
   requireAuth,
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR"),
+  requirePermission("content.cybermodstore.read"),
   async (request, response, next) => {
     try {
       const tenantId = request.auth?.tenantId;
@@ -170,7 +218,7 @@ contentRouter.get(
 contentRouter.post(
   "/cybermodstore/modules/:moduleId/extract",
   requireAuth,
-  requireRoles("TENANT_ADMIN", "PLATFORM_OWNER", "CONTENT_AUTHOR"),
+  requirePermission("content.cybermodstore.extract"),
   async (request, response, next) => {
     try {
       const tenantId = request.auth?.tenantId;
@@ -191,6 +239,21 @@ contentRouter.post(
         return;
       }
 
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: result.alreadyExtracted ? "CYBERMODSTORE_EXTRACTION_REUSED" : "CYBERMODSTORE_MODULE_EXTRACTED",
+        targetType: "ContentModule",
+        targetId: result.module.id,
+        metadata: {
+          sourceModuleId: request.params.moduleId,
+          alreadyExtracted: result.alreadyExtracted
+        }
+      });
+
       response.status(result.alreadyExtracted ? 200 : 201).json({
         module: result.module,
         alreadyExtracted: result.alreadyExtracted
@@ -201,10 +264,10 @@ contentRouter.post(
   }
 );
 
-contentRouter.get("/scaffold", requireAuth, (request, response) => {
+contentRouter.get("/workspace-status", requireAuth, (request, response) => {
   response.json({
     tenant: request.tenant,
     data: [],
-    message: "Tenant module library, extraction, quizlets, and AI-assisted drafts endpoint scaffold."
+    message: "Institution module library, extraction, quizlets, and AI-assisted drafts workspace."
   });
 });

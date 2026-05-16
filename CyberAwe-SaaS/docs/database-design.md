@@ -14,6 +14,10 @@ Tenant-owned tables must include:
 - indexes that include `tenant_id`
 - authorization checks in service code
 
+The current enterprise-hardening pass keeps shared schema for MVP speed, but adds database-level tenant guardrails. The `20260514113000_enterprise_security_controls` migration creates triggers that reject cross-tenant relationships for users, departments, roles, campaigns, assignments, learner signals, content extraction, AI drafts, feedback, and quiz attempts.
+
+Security events are intentionally stored outside the app's normal public tables in `audit.security_events`.
+
 ## Initial Core Entities
 
 - Tenant
@@ -120,7 +124,18 @@ Game sessions should store:
 - Keep global platform content separate from tenant-created content.
 - Store branding settings separately from tenant account metadata.
 - Preserve audit logs even if related users are deactivated.
+- Store immutable security events in the `audit` schema and block update/delete at the database layer.
 - Use soft deletion for users, content, campaigns, and simulations where audit history matters.
+
+## Enterprise Isolation Path
+
+CyberAw3h should maintain three deployment/isolation tiers:
+
+- Standard: shared database, shared schema, tenant-scoped rows, database tenant guard triggers.
+- Enterprise: shared database with a dedicated schema per tenant.
+- Regulated Enterprise: dedicated database or instance per tenant, with a separate encryption and backup boundary.
+
+The shared-schema MVP must preserve tenant ownership in every domain object so records can be migrated to tenant schemas or tenant databases without redefining the product model.
 
 ## Recommended Indexes
 
