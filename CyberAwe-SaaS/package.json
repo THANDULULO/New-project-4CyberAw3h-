@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspace frontend && npm run typecheck --workspace backend",
     "smoke:production": "node scripts/production-validation-smoke.mjs",
     "smoke:golden": "npm run smoke:production",
+    "push:safe": "node scripts/sync-remotes.mjs",
     "db:migrate": "npm run db:migrate --workspace backend",
     "db:studio": "npm run db:studio --workspace backend"
   },
