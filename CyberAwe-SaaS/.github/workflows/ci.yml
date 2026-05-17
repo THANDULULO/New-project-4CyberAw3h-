@@ -111,6 +111,11 @@ jobs:
           CYBERAW3H_API_BASE: http://localhost:4000/api
         run: npm run smoke:production
 
+      - name: Security route permission smoke validation
+        env:
+          CYBERAW3H_API_BASE: http://localhost:4000/api
+        run: npm run smoke:security
+
       - name: Backend log on failure
         if: failure()
         run: cat backend-ci.log || true

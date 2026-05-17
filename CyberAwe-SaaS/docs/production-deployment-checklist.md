@@ -14,6 +14,7 @@ Every push and pull request to `main` runs GitHub Actions:
 - Prisma migration deploy plus seed against PostgreSQL
 - API readiness check
 - `npm run smoke:production`
+- `npm run smoke:security`
 
 Do not deploy from a commit with a failing CI run.
 
@@ -44,6 +45,7 @@ The backend refuses to boot in production if the database URL is missing, the fr
 5. Start the backend with `NODE_ENV=production`.
 6. Check `GET /api/health/ready`.
 7. Run `CYBERAW3H_API_BASE=https://your-api-host/api npm run smoke:production`.
+8. Run `CYBERAW3H_API_BASE=https://your-api-host/api npm run smoke:security`.
 
 ## 4. Remote Sync Discipline
 

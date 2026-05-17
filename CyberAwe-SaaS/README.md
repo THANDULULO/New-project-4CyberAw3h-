@@ -104,6 +104,12 @@ npm run config:check
 
 GitHub Actions runs the same quality gate on `main`, including a production-mode backend readiness check and smoke validation against PostgreSQL and Redis. See `docs/production-deployment-checklist.md` for the release checklist.
 
+Run the security route permission smoke after the API is running:
+
+```powershell
+npm run smoke:security
+```
+
 ## Local Pilot Login
 
 After running migrations and seeds, use:
