@@ -26,6 +26,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
   const [form, setForm] = useState({
     name: "",
     productName: "CyberAw3h",
+    logoUrl: "",
     primaryColor: "#2563eb",
     accentColor: "#7c3aed",
     maxCyberChips: 5,
@@ -41,6 +42,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
         setForm({
           name: institution.name,
           productName: institution.branding?.productName ?? "CyberAw3h",
+          logoUrl: institution.branding?.logoUrl ?? "",
           primaryColor: institution.branding?.primaryColor ?? "#2563eb",
           accentColor: institution.branding?.accentColor ?? "#7c3aed",
           maxCyberChips: institution.maxCyberChips,
@@ -109,6 +111,19 @@ export function AdminSettingsPage({ token }: { token: string }) {
                 onChange={(event) => setForm({ ...form, productName: event.target.value })}
               />
             </label>
+            <label>
+              Institution Logo URL
+              <input
+                placeholder="/institutions/ump-logo.png"
+                value={form.logoUrl}
+                onChange={(event) => setForm({ ...form, logoUrl: event.target.value })}
+              />
+            </label>
+            {form.logoUrl ? (
+              <div className="settings-logo-preview">
+                <img alt={`${form.name || "Institution"} logo preview`} src={form.logoUrl} />
+              </div>
+            ) : null}
             <button className="gradient-button" type="submit">
               <Save size={16} /> Save Settings
             </button>

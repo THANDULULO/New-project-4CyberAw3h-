@@ -4,6 +4,7 @@ import { type LoginResponse, login, resolveInstitution } from "../../lib/api";
 import { type Theme } from "../types";
 
 type PortalKey = "user" | "institution" | "cyberaw3h";
+type TenantBranding = NonNullable<LoginResponse["tenant"]["branding"]>;
 
 const portalPresets: Record<
   PortalKey,
@@ -42,6 +43,7 @@ export function LoginPage({
   const [activePortal, setActivePortal] = useState<PortalKey>(initialPortal);
   const [institutionId, setInstitutionId] = useState("");
   const [institutionName, setInstitutionName] = useState("");
+  const [institutionBranding, setInstitutionBranding] = useState<TenantBranding | null>(null);
   const [email, setEmail] = useState(portalPresets[initialPortal].email);
   const [password, setPassword] = useState(portalPresets[initialPortal].password);
   const [error, setError] = useState("");
@@ -65,9 +67,11 @@ export function LoginPage({
     try {
       const result = await resolveInstitution(cleanId);
       setInstitutionName(result.institution.name);
+      setInstitutionBranding(result.institution.branding);
       setError("");
     } catch {
       setInstitutionName("");
+      setInstitutionBranding(null);
       setError("Institution ID not found yet. Check the ID issued by your organization.");
     }
   }
@@ -89,6 +93,7 @@ export function LoginPage({
   const tenantCode = institutionId.trim() ? institutionId.trim().toUpperCase() : "Institution";
   const institutionLabel = institutionName || tenantCode;
   const selectedCopy = getPortalCopy(activePortal, tenantCode);
+  const institutionLogoUrl = institutionBranding?.logoUrl ?? null;
 
   return (
     <main className="access-page">
@@ -106,6 +111,16 @@ export function LoginPage({
             CyberAw3h uses one secure sign-in screen. Your role decides where you land:
             {` ${tenantCode} member workspace, ${tenantCode} admin console, or CyberAw3h platform administration.`}
           </p>
+
+          {institutionLogoUrl ? (
+            <div className="institution-brand-card">
+              <img alt={`${institutionLabel} logo`} src={institutionLogoUrl} />
+              <div>
+                <strong>{institutionLabel}</strong>
+                <span>{tenantCode} verified workspace</span>
+              </div>
+            </div>
+          ) : null}
 
           <div className="portal-card-list">
             <PortalCard
@@ -133,6 +148,11 @@ export function LoginPage({
         </div>
 
         <form className="access-card" onSubmit={handleSubmit}>
+          {institutionLogoUrl ? (
+            <div className="access-institution-logo">
+              <img alt={`${institutionLabel} logo`} src={institutionLogoUrl} />
+            </div>
+          ) : null}
           <span className="kicker">{selectedCopy.label}</span>
           <h2>{selectedCopy.title}</h2>
           <p>{selectedCopy.description}</p>
@@ -147,6 +167,7 @@ export function LoginPage({
               onChange={(event) => {
                 setInstitutionId(event.target.value);
                 setInstitutionName("");
+                setInstitutionBranding(null);
               }}
             />
           </label>

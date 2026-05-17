@@ -620,6 +620,43 @@ textarea {
   max-width: 660px;
 }
 
+.institution-brand-card {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 8px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.16);
+  display: flex;
+  gap: 18px;
+  margin-top: 24px;
+  max-width: 560px;
+  padding: 14px 18px;
+}
+
+.institution-brand-card img {
+  display: block;
+  max-height: 72px;
+  max-width: 220px;
+  object-fit: contain;
+}
+
+.institution-brand-card div {
+  display: grid;
+  gap: 3px;
+}
+
+.institution-brand-card strong {
+  color: #242753;
+  line-height: 1.15;
+}
+
+.institution-brand-card span {
+  color: #668c2d;
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
 .portal-card,
 .access-card {
   background: rgba(48, 52, 67, 0.54);
@@ -658,6 +695,22 @@ textarea {
   display: grid;
   gap: 16px;
   padding: 30px;
+}
+
+.access-institution-logo {
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+
+.access-institution-logo img {
+  display: block;
+  max-height: 92px;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .access-card h2 {
@@ -2417,6 +2470,22 @@ textarea {
   margin-top: 18px;
 }
 
+.settings-logo-preview {
+  background: #ffffff;
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+}
+
+.settings-logo-preview img {
+  display: block;
+  max-height: 110px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
 .quiz-panel,
 .result-panel {
   margin-top: 20px;
@@ -2983,6 +3052,15 @@ body[data-theme="light"] .metric-card.violet svg {
     width: 100%;
   }
 
+  .institution-brand-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .institution-brand-card img {
+    max-width: 100%;
+  }
+
   .hero-visual {
     border-width: 4px;
     min-height: 420px;
@@ -3393,6 +3471,17 @@ body[data-theme="light"] .metric-card.violet svg {
   font-size: 0.92rem;
 }
 
+.tenant-context-logo {
+  background: #ffffff;
+  border-radius: 8px;
+  display: block;
+  margin-bottom: 6px;
+  max-height: 82px;
+  object-fit: contain;
+  padding: 8px;
+  width: 100%;
+}
+
 .console-nav {
   display: grid;
   gap: 6px;
@@ -3475,6 +3564,26 @@ body[data-theme="light"] .metric-card.violet svg {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.topbar-tenant-logo {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 8px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 52px;
+  justify-content: center;
+  max-width: 230px;
+  padding: 7px 10px;
+}
+
+.topbar-tenant-logo img {
+  display: block;
+  max-height: 38px;
+  max-width: 200px;
+  object-fit: contain;
 }
 
 .system-bar-label {
@@ -3825,12 +3934,24 @@ body[data-theme="light"] .notification-dismiss {
     min-width: 210px;
   }
 
+  .topbar-tenant-logo {
+    max-width: 180px;
+  }
+
+  .topbar-tenant-logo img {
+    max-width: 156px;
+  }
+
   .app-actions .user-chip {
     display: none;
   }
 }
 
 @media (max-width: 1120px) {
+  .topbar-tenant-logo {
+    display: none;
+  }
+
   .app-actions .user-chip,
   .app-actions > strong {
     display: none;

@@ -214,3 +214,10 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Campaign pushes now queue content-assigned and quiz-due reminders for matching users while respecting each user's in-app notification preference.
 - Published platform CyberModStore content now notifies tenant admins and content authors that new platform content is available.
 - Added a shared notification bell and personal notification toggles in learner and admin settings.
+
+## 2026-05-17 - Tenant Branding Home Feel
+
+- Applied the local notification Prisma migration so the notification table is ready for testing.
+- Added the UMP logo asset to the frontend public bundle and seeded the UMP tenant branding with `logoUrl`.
+- Updated institution resolution, login, admin settings, and the shared app/admin shell to render tenant branding when available.
+- Updated the UMP seed tenant name and domain to `University of Mpumalanga` and `ump.ac.za` for a stronger pilot identity.

@@ -13,15 +13,20 @@ const prisma = new PrismaClient();
 async function main() {
   const tenant = await prisma.tenant.upsert({
     where: { slug: "ump" },
-    update: {},
+    update: {
+      name: "University of Mpumalanga",
+      domain: "ump.ac.za",
+      isPilot: true
+    },
     create: {
-      name: "UMP Pilot",
+      name: "University of Mpumalanga",
       slug: "ump",
-      domain: "ump.example.edu",
+      domain: "ump.ac.za",
       isPilot: true,
       branding: {
         create: {
           productName: "CyberAw3h",
+          logoUrl: "/institutions/ump-logo.png",
           primaryColor: "#105c6e",
           accentColor: "#f0b429"
         }
@@ -33,12 +38,14 @@ async function main() {
     where: { tenantId: tenant.id },
     update: {
       productName: "CyberAw3h",
+      logoUrl: "/institutions/ump-logo.png",
       primaryColor: "#105c6e",
       accentColor: "#f0b429"
     },
     create: {
       tenantId: tenant.id,
       productName: "CyberAw3h",
+      logoUrl: "/institutions/ump-logo.png",
       primaryColor: "#105c6e",
       accentColor: "#f0b429"
     }

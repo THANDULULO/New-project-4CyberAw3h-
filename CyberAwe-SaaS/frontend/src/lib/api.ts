@@ -25,6 +25,7 @@ export type LoginResponse = {
     slug: string;
     branding: {
       productName: string;
+      logoUrl: string | null;
       primaryColor: string;
       accentColor: string;
     } | null;
@@ -395,6 +396,7 @@ export type InstitutionSettings = {
   cyberChipRegenMinutes: number;
   branding: {
     productName: string;
+    logoUrl: string | null;
     primaryColor: string;
     accentColor: string;
   } | null;
@@ -683,6 +685,7 @@ export function updateInstitutionSettings(
   payload: {
     name?: string;
     productName?: string;
+    logoUrl?: string;
     primaryColor?: string;
     accentColor?: string;
     maxCyberChips?: number;

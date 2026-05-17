@@ -17,6 +17,7 @@ export const tenantsRouter = Router();
 const tenantSettingsSchema = z.object({
   name: z.string().min(2).max(140).optional(),
   productName: z.string().min(2).max(80).optional(),
+  logoUrl: z.string().url().max(500).optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   maxCyberChips: z.coerce.number().int().min(1).max(20).optional(),
@@ -32,6 +33,7 @@ const createInstitutionSchema = z.object({
     .regex(/^[a-z0-9-]+$/i)
     .transform((value) => value.trim().toLowerCase()),
   productName: z.string().min(2).max(80).default("CyberAw3h"),
+  logoUrl: z.string().url().max(500).optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).default("#2563eb"),
   accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).default("#7c3aed"),
   maxCyberChips: z.coerce.number().int().min(1).max(20).default(5),
@@ -131,6 +133,7 @@ tenantsRouter.post(
           branding: {
             create: {
               productName: input.productName,
+              logoUrl: input.logoUrl || null,
               primaryColor: input.primaryColor,
               accentColor: input.accentColor
             }
@@ -365,17 +368,19 @@ tenantsRouter.patch(
           ...(input.cyberChipRegenMinutes
             ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes }
             : {}),
-          ...(input.productName || input.primaryColor || input.accentColor
+          ...(input.productName || input.logoUrl !== undefined || input.primaryColor || input.accentColor
             ? {
                 branding: {
                   upsert: {
                     create: {
                       productName: input.productName ?? "CyberAw3h",
+                      logoUrl: input.logoUrl || null,
                       primaryColor: input.primaryColor ?? "#2563eb",
                       accentColor: input.accentColor ?? "#7c3aed"
                     },
                     update: {
                       ...(input.productName ? { productName: input.productName } : {}),
+                      ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl || null } : {}),
                       ...(input.primaryColor ? { primaryColor: input.primaryColor } : {}),
                       ...(input.accentColor ? { accentColor: input.accentColor } : {})
                     }
@@ -427,6 +432,7 @@ tenantsRouter.get("/:institutionId/branding", async (request, response, next) =>
       institution: tenant.slug,
       branding: tenant.branding ?? {
         productName: "CyberAw3h",
+        logoUrl: null,
         primaryColor: "#2563eb",
         accentColor: "#7c3aed"
       }

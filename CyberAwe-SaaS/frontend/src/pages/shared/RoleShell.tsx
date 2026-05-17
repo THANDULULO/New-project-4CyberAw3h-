@@ -58,6 +58,8 @@ export function RoleShell({
       : `${tenantCode} ${area === "admin" ? "Administration" : "Member"} Access`;
   const railLabel = area === "platform" ? "System Console" : "Institution Console";
   const roleLabel = session.user.roles.map(formatRole).join(", ");
+  const tenantLogoUrl = session.tenant.branding?.logoUrl ?? null;
+  const productName = session.tenant.branding?.productName ?? "CyberAw3h";
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [notificationsMuted, setNotificationsMuted] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -120,12 +122,15 @@ export function RoleShell({
               <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
             </span>
             <div>
-              <strong>CyberAw3h</strong>
+              <strong>{productName}</strong>
               <small>{railLabel}</small>
             </div>
           </button>
 
           <div className="console-context">
+            {tenantLogoUrl ? (
+              <img className="tenant-context-logo" alt={`${session.tenant.name} logo`} src={tenantLogoUrl} />
+            ) : null}
             <span>{session.tenant.name}</span>
             <strong>{accessLabel}</strong>
           </div>
@@ -156,10 +161,16 @@ export function RoleShell({
               <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
             </span>
             <div>
-              <strong>CyberAw3h</strong>
+              <strong>{productName}</strong>
               <small>{session.tenant.name}</small>
             </div>
           </button>
+
+          {tenantLogoUrl ? (
+            <div className="topbar-tenant-logo">
+              <img alt={`${session.tenant.name} logo`} src={tenantLogoUrl} />
+            </div>
+          ) : null}
 
           {!isConsoleArea ? (
             <nav className="app-nav" aria-label={`${accessLabel} navigation`}>
