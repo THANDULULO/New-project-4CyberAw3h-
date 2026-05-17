@@ -1,5 +1,6 @@
 import { prisma } from "../../config/prisma.js";
 import { revokeSession } from "../auth/auth.service.js";
+import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
 
 export type TenantSessionStatus = "ACTIVE" | "EXPIRED" | "REVOKED";
 
@@ -9,51 +10,62 @@ export function getSessionStatus(session: { expiresAt: Date; revokedAt: Date | n
   return "ACTIVE";
 }
 
-export async function getTenantSessions(tenantId: string, currentSessionId: string) {
+export async function getTenantSessions(
+  tenantId: string,
+  currentSessionId: string,
+  paginationInput: PaginationInput = { page: 1, pageSize: 50 }
+) {
   const now = new Date();
-  const sessions = await prisma.userSession.findMany({
-    where: {
-      tenantId
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          displayName: true,
-          email: true,
-          roleAssignments: {
-            where: {
-              OR: [{ tenantId }, { tenantId: null }]
+  const pagination = getPagination(paginationInput);
+  const where = { tenantId };
+  const [sessions, totalSessions] = await Promise.all([
+    prisma.userSession.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            email: true,
+            roleAssignments: {
+              where: {
+                OR: [{ tenantId }, { tenantId: null }]
+              },
+              select: {
+                role: true
+              }
             },
-            select: {
-              role: true
-            }
           }
         }
-      }
-    },
-    orderBy: [{ lastSeenAt: "desc" }, { createdAt: "desc" }],
-    take: 200
-  });
+      },
+      orderBy: [{ lastSeenAt: "desc" }, { createdAt: "desc" }],
+      skip: pagination.skip,
+      take: pagination.take
+    }),
+    prisma.userSession.count({ where })
+  ]);
 
-  return sessions.map((session) => ({
-    id: session.id,
-    sourceIp: session.sourceIp,
-    userAgent: session.userAgent,
-    createdAt: session.createdAt,
-    lastSeenAt: session.lastSeenAt,
-    expiresAt: session.expiresAt,
-    revokedAt: session.revokedAt,
-    revokedReason: session.revokedReason,
-    status: getSessionStatus(session, now),
-    isCurrentSession: session.id === currentSessionId,
-    user: {
-      id: session.user.id,
-      displayName: session.user.displayName,
-      email: session.user.email,
-      roles: session.user.roleAssignments.map((assignment) => assignment.role)
-    }
-  }));
+  return {
+    sessions: sessions.map((session) => ({
+      id: session.id,
+      sourceIp: session.sourceIp,
+      userAgent: session.userAgent,
+      createdAt: session.createdAt,
+      lastSeenAt: session.lastSeenAt,
+      expiresAt: session.expiresAt,
+      revokedAt: session.revokedAt,
+      revokedReason: session.revokedReason,
+      status: getSessionStatus(session, now),
+      isCurrentSession: session.id === currentSessionId,
+      user: {
+        id: session.user.id,
+        displayName: session.user.displayName,
+        email: session.user.email,
+        roles: session.user.roleAssignments.map((assignment) => assignment.role)
+      }
+    })),
+    pagination: buildPaginationMeta(totalSessions, paginationInput)
+  };
 }
 
 export async function revokeTenantSession({

@@ -115,7 +115,7 @@ export function App() {
 
     const [dashboardData, peopleData, baselineData, riskData] = await Promise.allSettled([
       getDashboard(activeToken),
-      getPeople(activeToken),
+      getPeople(activeToken, { pageSize: 100 }),
       getBaseline(activeToken),
       getRiskProfile(activeToken)
     ]);

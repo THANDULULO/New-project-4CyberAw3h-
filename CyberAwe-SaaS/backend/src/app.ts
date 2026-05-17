@@ -12,6 +12,7 @@ import { campaignsRouter } from "./modules/campaigns/campaigns.routes.js";
 import { complianceRouter } from "./modules/compliance/compliance.routes.js";
 import { contentRouter } from "./modules/content/content.routes.js";
 import { gameRouter } from "./modules/game/game.routes.js";
+import { getReadinessHealth } from "./modules/health/health.service.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { phishingRouter } from "./modules/phishing/phishing.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
@@ -59,8 +60,30 @@ export function createApp() {
   app.get("/health", (_request, response) => {
     response.json({ status: "ok", service: "cyberawe-api" });
   });
+  app.get("/health/live", (_request, response) => {
+    response.json({ status: "ok", service: "cyberawe-api" });
+  });
+  app.get("/health/ready", async (_request, response, next) => {
+    try {
+      const health = await getReadinessHealth();
+      response.status(health.status === "ready" ? 200 : 503).json(health);
+    } catch (error) {
+      next(error);
+    }
+  });
   app.get("/api/health", (_request, response) => {
     response.json({ status: "ok", service: "cyberawe-api" });
+  });
+  app.get("/api/health/live", (_request, response) => {
+    response.json({ status: "ok", service: "cyberawe-api" });
+  });
+  app.get("/api/health/ready", async (_request, response, next) => {
+    try {
+      const health = await getReadinessHealth();
+      response.status(health.status === "ready" ? 200 : 503).json(health);
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use("/api/auth", authRouter);

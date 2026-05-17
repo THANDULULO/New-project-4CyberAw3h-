@@ -2397,6 +2397,22 @@ textarea {
   gap: 12px;
 }
 
+.pagination-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.pagination-actions span {
+  color: #869399;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-right: auto;
+}
+
 .content-module-row {
   background: rgba(22, 27, 41, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.06);

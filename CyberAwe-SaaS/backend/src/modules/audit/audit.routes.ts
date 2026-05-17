@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z, ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
+import { paginationQuerySchema } from "../shared/pagination.js";
 import { requirePermission, hasRole } from "../security/authorization.js";
-import { auditEventsToCsv, listAuditEvents } from "./audit.service.js";
+import { auditEventsToCsv, listAuditEvents, listAuditEventsPage } from "./audit.service.js";
 import { Role } from "@prisma/client";
 
 export const auditRouter = Router();
@@ -15,7 +16,8 @@ const auditQuerySchema = z.object({
   outcome: z.enum(["SUCCESS", "FAILURE", "DENIED"]).optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(100)
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  ...paginationQuerySchema.shape
 });
 
 auditRouter.use(requireAuth);
@@ -31,7 +33,7 @@ auditRouter.get("/", requirePermission("audit.read"), async (request, response, 
 
     const query = auditQuerySchema.parse(request.query);
     const tenantId = hasRole(auth, Role.PLATFORM_OWNER) ? query.tenantId : auth.tenantId;
-    const events = await listAuditEvents({
+    const result = await listAuditEventsPage({
       tenantId,
       action: query.action,
       targetType: query.targetType,
@@ -39,10 +41,11 @@ auditRouter.get("/", requirePermission("audit.read"), async (request, response, 
       outcome: query.outcome,
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
-      limit: query.limit
+      page: query.page,
+      pageSize: query.limit ?? query.pageSize
     });
 
-    response.json({ events });
+    response.json(result);
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid audit query.", issues: error.issues });
@@ -72,7 +75,7 @@ auditRouter.get("/export", requirePermission("audit.export"), async (request, re
       outcome: query.outcome,
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
-      limit: query.limit
+      limit: query.limit ?? query.pageSize
     });
 
     response.setHeader("Content-Type", "text/csv; charset=utf-8");

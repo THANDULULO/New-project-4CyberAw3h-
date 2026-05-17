@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { InstitutionCategory, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
 import { type AuthContext, canAssignTenantRole } from "../security/authorization.js";
 
 export const createDepartmentSchema = z.object({
@@ -31,24 +32,35 @@ export const importUsersSchema = z.object({
   rows: z.array(importUserRowSchema).min(1).max(1000)
 });
 
-export async function getTenantPeople(tenantId: string, departmentScopeId?: string | null) {
+export async function getTenantPeople(
+  tenantId: string,
+  departmentScopeId?: string | null,
+  paginationInput: PaginationInput = { page: 1, pageSize: 100 }
+) {
   const scopedDepartmentWhere = departmentScopeId ? { id: departmentScopeId } : {};
-  const scopedUserWhere = departmentScopeId ? { departmentId: departmentScopeId } : {};
-  const [departments, users] = await Promise.all([
+  const userWhere = {
+    tenantId,
+    ...(departmentScopeId ? { departmentId: departmentScopeId } : {})
+  };
+  const pagination = getPagination(paginationInput);
+  const [departments, users, totalUsers] = await Promise.all([
     prisma.department.findMany({
       where: { tenantId, ...scopedDepartmentWhere },
       orderBy: { name: "asc" },
       include: { _count: { select: { users: true } } }
     }),
     prisma.user.findMany({
-      where: { tenantId, ...scopedUserWhere },
+      where: userWhere,
       orderBy: { createdAt: "desc" },
+      skip: pagination.skip,
+      take: pagination.take,
       include: {
         department: true,
         roleAssignments: true,
         riskScores: true
       }
-    })
+    }),
+    prisma.user.count({ where: userWhere })
   ]);
 
   return {
@@ -69,7 +81,8 @@ export async function getTenantPeople(tenantId: string, departmentScopeId?: stri
                 user.riskScores.length
             ),
       createdAt: user.createdAt
-    }))
+    })),
+    pagination: buildPaginationMeta(totalUsers, paginationInput)
   };
 }
 

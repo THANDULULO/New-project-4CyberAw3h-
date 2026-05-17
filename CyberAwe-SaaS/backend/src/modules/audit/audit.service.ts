@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma, Role } from "@prisma/client";
 import type { Request } from "express";
 import { prisma } from "../../config/prisma.js";
+import { buildPaginationMeta, type PaginationInput } from "../shared/pagination.js";
 
 export type AuditOutcome = "SUCCESS" | "FAILURE" | "DENIED";
 
@@ -144,9 +145,16 @@ export async function listAuditEvents(input: {
   from?: Date;
   to?: Date;
   limit?: number;
+  page?: number;
+  pageSize?: number;
 }) {
   const where = buildAuditWhere(input);
-  const limit = Math.min(Math.max(input.limit ?? 50, 1), 500);
+  const paginationInput: PaginationInput = {
+    page: input.page ?? 1,
+    pageSize: input.pageSize ?? input.limit ?? 50
+  };
+  const limit = Math.min(Math.max(paginationInput.pageSize, 1), 500);
+  const offset = (paginationInput.page - 1) * limit;
   const rows = await prisma.$queryRaw<AuditEventRow[]>`
     SELECT
       id::text,
@@ -171,9 +179,51 @@ export async function listAuditEvents(input: {
     ${where}
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit}
+    OFFSET ${offset}
   `;
 
   return rows.map(mapAuditEvent);
+}
+
+export async function listAuditEventsPage(input: {
+  tenantId?: string | null;
+  action?: string;
+  targetType?: string;
+  actorUserId?: string;
+  outcome?: AuditOutcome;
+  from?: Date;
+  to?: Date;
+  page: number;
+  pageSize: number;
+}) {
+  const [events, total] = await Promise.all([
+    listAuditEvents(input),
+    countAuditEventsFiltered(input)
+  ]);
+
+  return {
+    events,
+    pagination: buildPaginationMeta(total, input)
+  };
+}
+
+export async function countAuditEventsFiltered(input: {
+  tenantId?: string | null;
+  action?: string;
+  targetType?: string;
+  actorUserId?: string;
+  outcome?: AuditOutcome;
+  from?: Date;
+  to?: Date;
+}) {
+  const where = buildAuditWhere(input);
+  const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT COUNT(*)::bigint AS count
+    FROM audit.security_events
+    ${where}
+  `;
+
+  return Number(rows[0]?.count ?? 0);
 }
 
 export async function countAuditEvents(tenantId?: string | null) {

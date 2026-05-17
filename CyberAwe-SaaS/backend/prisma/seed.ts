@@ -148,7 +148,7 @@ async function main() {
     create: {
       tenantId: tenant.id,
       email: "student@ump.example.edu",
-      displayName: "UMP Student Demo",
+      displayName: "UMP Student Pilot",
       passwordHash: learnerPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.STUDENT

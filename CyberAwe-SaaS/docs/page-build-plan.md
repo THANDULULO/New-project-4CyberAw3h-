@@ -10,7 +10,7 @@
 
 ## Phase 1 - User Experience
 
-Build enough of the normal user experience to prove that CyberAw3h is not an exposed admin demo.
+Build enough of the normal user experience to prove that CyberAw3h is not an exposed admin prototype.
 
 Pages:
 

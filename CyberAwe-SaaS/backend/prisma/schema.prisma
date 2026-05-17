@@ -189,6 +189,8 @@ model User {
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
   @@index([tenantId, institutionCategory])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, status, departmentId])
 }
 
 model UserSession {
@@ -208,6 +210,8 @@ model UserSession {
   refreshTokens RefreshToken[]
 
   @@index([tenantId, userId, revokedAt])
+  @@index([tenantId, lastSeenAt])
+  @@index([tenantId, revokedAt, expiresAt])
   @@index([expiresAt])
 }
 
@@ -262,6 +266,7 @@ model Notification {
 
   @@unique([tenantId, userId, dedupeKey])
   @@index([tenantId, userId, readAt, createdAt])
+  @@index([tenantId, userId, dismissedAt, createdAt])
   @@index([tenantId, type, createdAt])
 }
 
@@ -427,6 +432,8 @@ model CampaignAssignment {
 
   @@unique([campaignId, userId])
   @@index([tenantId, userId])
+  @@index([tenantId, userId, completedAt])
+  @@index([tenantId, campaignId, completedAt])
 }
 
 model QuizAttempt {

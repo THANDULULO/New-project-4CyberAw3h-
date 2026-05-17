@@ -3,6 +3,7 @@ import { Activity, Clock, LogOut, ShieldCheck } from "lucide-react";
 import {
   getTenantSessions,
   revokeTenantSession,
+  type PaginationMeta,
   type TenantSessionRecord
 } from "../../lib/api";
 import { formatRole } from "../routeUtils";
@@ -11,16 +12,19 @@ import { PageHeader } from "../shared/PageHeader";
 
 export function AdminSessionsPage({ token }: { token: string }) {
   const [sessions, setSessions] = useState<TenantSessionRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
 
   async function refresh() {
-    const response = await getTenantSessions(token);
+    const response = await getTenantSessions(token, { page, pageSize: 50 });
     setSessions(response.sessions);
+    setPagination(response.pagination);
   }
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
-  }, [token]);
+  }, [page, token]);
 
   const counts = useMemo(
     () => ({
@@ -54,7 +58,7 @@ export function AdminSessionsPage({ token }: { token: string }) {
         <MetricCard label="Active Sessions" value={counts.active.toString()} icon={Activity} tone="cyan" />
         <MetricCard label="Expired" value={counts.expired.toString()} icon={Clock} tone="blue" />
         <MetricCard label="Revoked" value={counts.revoked.toString()} icon={LogOut} tone="violet" />
-        <MetricCard label="Visible Devices" value={sessions.length.toString()} icon={ShieldCheck} tone="green" />
+        <MetricCard label="Visible Devices" value={(pagination?.total ?? sessions.length).toString()} icon={ShieldCheck} tone="green" />
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
@@ -77,6 +81,29 @@ export function AdminSessionsPage({ token }: { token: string }) {
             ))
           )}
         </div>
+        {pagination ? (
+          <div className="pagination-actions">
+            <span>
+              Page {pagination.page} of {pagination.totalPages} / {pagination.total} sessions
+            </span>
+            <button
+              className="secondary-action"
+              disabled={!pagination.hasPreviousPage}
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </button>
+            <button
+              className="secondary-action"
+              disabled={!pagination.hasNextPage}
+              type="button"
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </button>
+          </div>
+        ) : null}
       </article>
     </>
   );

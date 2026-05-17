@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { requirePermission } from "../security/authorization.js";
+import { paginationQuerySchema } from "../shared/pagination.js";
 import { getTenantSessions, revokeTenantSession } from "./sessions.service.js";
 
 export const sessionsRouter = Router();
@@ -15,9 +16,9 @@ sessionsRouter.get("/", requirePermission("sessions.read"), async (request, resp
       return;
     }
 
-    response.json({
-      sessions: await getTenantSessions(request.auth.tenantId, request.auth.sessionId)
-    });
+    const pagination = paginationQuerySchema.parse(request.query);
+
+    response.json(await getTenantSessions(request.auth.tenantId, request.auth.sessionId, pagination));
   } catch (error) {
     next(error);
   }

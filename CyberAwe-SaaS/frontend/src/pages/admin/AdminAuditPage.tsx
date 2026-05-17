@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
 import { Activity, Download, Fingerprint, ShieldCheck } from "lucide-react";
-import { exportAuditLog, getAuditLog, type PlatformAuditEvent } from "../../lib/api";
+import { exportAuditLog, getAuditLog, type PaginationMeta, type PlatformAuditEvent } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
 export function AdminAuditPage({ token }: { token: string }) {
   const [events, setEvents] = useState<PlatformAuditEvent[]>([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    getAuditLog(token)
-      .then((response) => setEvents(response.events))
+    getAuditLog(token, { page, pageSize: 50 })
+      .then((response) => {
+        setEvents(response.events);
+        setPagination(response.pagination);
+      })
       .catch((error: Error) => setNotice(error.message));
-  }, [token]);
+  }, [page, token]);
 
   async function downloadAudit() {
     const file = await exportAuditLog(token);
@@ -37,7 +42,7 @@ export function AdminAuditPage({ token }: { token: string }) {
       />
 
       <section className="metric-grid">
-        <MetricCard label="Events" value={events.length.toString()} icon={Activity} tone="cyan" />
+        <MetricCard label="Events" value={(pagination?.total ?? events.length).toString()} icon={Activity} tone="cyan" />
         <MetricCard label="Denied" value={denied.toString()} icon={ShieldCheck} tone="violet" />
         <MetricCard label="Failed" value={failed.toString()} icon={Fingerprint} tone="blue" />
         <button className="metric-card metric-button" onClick={downloadAudit} type="button">
@@ -79,6 +84,29 @@ export function AdminAuditPage({ token }: { token: string }) {
             ))
           )}
         </div>
+        {pagination ? (
+          <div className="pagination-actions">
+            <span>
+              Page {pagination.page} of {pagination.totalPages} / {pagination.total} events
+            </span>
+            <button
+              className="secondary-action"
+              disabled={!pagination.hasPreviousPage}
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </button>
+            <button
+              className="secondary-action"
+              disabled={!pagination.hasNextPage}
+              type="button"
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </button>
+          </div>
+        ) : null}
       </article>
     </>
   );

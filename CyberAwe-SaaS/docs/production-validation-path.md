@@ -1,6 +1,6 @@
-# CyberAw3h Golden Demo Path
+# CyberAw3h Production Validation Path
 
-This is the delivery path that must stay working before new feature work is considered impressive.
+This is the release-validation path that must stay working before new feature work is considered production-ready.
 
 ## Local Start
 
@@ -27,7 +27,13 @@ Desktop URL: `http://localhost:5173`
 
 Phone URL on the same Wi-Fi: `http://<laptop-ip>:5173`
 
-## Demo Accounts
+Validation command:
+
+```powershell
+npm run smoke:production
+```
+
+## Pilot Accounts
 
 | Persona | Institution ID | Email | Password | Expected Route |
 | --- | --- | --- | --- | --- |
@@ -35,11 +41,11 @@ Phone URL on the same Wi-Fi: `http://<laptop-ip>:5173`
 | Institution admin | `ump` | `admin@ump.example.edu` | `CyberAw3hAdmin!2026` | `/admin` |
 | Learner | `ump` | `student@ump.example.edu` | `CyberAw3hStudent!2026` | `/app` |
 
-## Golden Path
+## Production Validation Path
 
 ### 1. Platform Owner
 
-Goal: prove CyberAw3h is a SaaS operator platform, not a single-school demo.
+Goal: prove CyberAw3h is a SaaS operator platform, not a single-institution deployment.
 
 1. Sign in as `owner@cyberaw3h.example`.
 2. Open `/platform/institutions`.
@@ -100,7 +106,7 @@ Pass signal: CyberAw3h can defend its recommendations with visible assessment, q
 
 ## Stop-Ship Checks
 
-- Login fails for any demo account.
+- Login fails for any pilot account.
 - Normal learner can access `/admin` or `/platform`.
 - Institution admin can assign `PLATFORM_OWNER`.
 - Adaptive feed shows no risk model after assessment, quiz, game, or simulation evidence.

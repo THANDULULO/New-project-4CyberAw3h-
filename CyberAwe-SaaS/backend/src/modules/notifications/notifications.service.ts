@@ -7,6 +7,7 @@ import {
   UserStatus
 } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
+import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
 
 const DUE_REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -193,35 +194,53 @@ export async function notifyTenantAdminsOfPlatformContent(moduleId: string) {
   return created;
 }
 
-export async function getMyNotifications(tenantId: string, userId: string) {
+export async function getMyNotifications(
+  tenantId: string,
+  userId: string,
+  paginationInput: PaginationInput = { page: 1, pageSize: 20 }
+) {
   const notificationsEnabled = await areInAppNotificationsEnabled(userId);
 
   if (!notificationsEnabled) {
     return {
       muted: true,
       unreadCount: 0,
-      notifications: []
+      notifications: [],
+      pagination: buildPaginationMeta(0, paginationInput)
     };
   }
 
   await ensureActionableUserNotifications(tenantId, userId);
 
-  const notifications = await prisma.notification.findMany({
-    where: {
-      tenantId,
-      userId,
-      dismissedAt: null
-    },
-    orderBy: {
-      createdAt: "desc"
-    },
-    take: 40
-  });
+  const pagination = getPagination(paginationInput);
+  const where = {
+    tenantId,
+    userId,
+    dismissedAt: null
+  };
+  const [notifications, totalNotifications, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: {
+        createdAt: "desc"
+      },
+      skip: pagination.skip,
+      take: pagination.take
+    }),
+    prisma.notification.count({ where }),
+    prisma.notification.count({
+      where: {
+        ...where,
+        readAt: null
+      }
+    })
+  ]);
 
   return {
     muted: false,
-    unreadCount: notifications.filter((notification) => getNotificationStatus(notification) === "unread").length,
-    notifications
+    unreadCount,
+    notifications,
+    pagination: buildPaginationMeta(totalNotifications, paginationInput)
   };
 }
 

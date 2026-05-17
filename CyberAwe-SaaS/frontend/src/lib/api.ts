@@ -52,6 +52,15 @@ export type DashboardMetrics = {
   averageRisk: number;
 };
 
+export type PaginationMeta = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
 export type AdminAnalyticsInsights = {
   modelVersion: string;
   riskConfidence?: string;
@@ -611,8 +620,16 @@ export function getDashboard(token: string) {
   );
 }
 
-export function getPeople(token: string) {
-  return request<{ departments: Department[]; users: TenantUser[] }>("/users", token);
+export function getPeople(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const params = new URLSearchParams();
+  if (pagination.page) params.set("page", pagination.page.toString());
+  if (pagination.pageSize) params.set("pageSize", pagination.pageSize.toString());
+  const query = params.toString() ? `?${params.toString()}` : "";
+
+  return request<{ departments: Department[]; users: TenantUser[]; pagination: PaginationMeta }>(
+    `/users${query}`,
+    token
+  );
 }
 
 export function getPlatformInstitutions(token: string) {
@@ -668,8 +685,14 @@ export function getPlatformAuditLog(token: string) {
   }>("/tenants/platform/audit-log", token);
 }
 
-export function getAuditLog(token: string) {
-  return request<{ events: PlatformAuditEvent[] }>("/audit?limit=100", token);
+export function getAuditLog(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 50;
+
+  return request<{ events: PlatformAuditEvent[]; pagination: PaginationMeta }>(
+    `/audit?page=${page}&pageSize=${pageSize}`,
+    token
+  );
 }
 
 export function exportAuditLog(token: string) {
@@ -709,9 +732,17 @@ export function updateUserPreferences(token: string, payload: Partial<UserPrefer
   });
 }
 
-export function getMyNotifications(token: string) {
-  return request<{ muted: boolean; unreadCount: number; notifications: NotificationRecord[] }>(
-    "/notifications/me",
+export function getMyNotifications(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 20;
+
+  return request<{
+    muted: boolean;
+    unreadCount: number;
+    notifications: NotificationRecord[];
+    pagination: PaginationMeta;
+  }>(
+    `/notifications/me?page=${page}&pageSize=${pageSize}`,
     token
   );
 }
@@ -732,8 +763,14 @@ export function dismissNotification(token: string, notificationId: string) {
   );
 }
 
-export function getTenantSessions(token: string) {
-  return request<{ sessions: TenantSessionRecord[] }>("/sessions", token);
+export function getTenantSessions(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 50;
+
+  return request<{ sessions: TenantSessionRecord[]; pagination: PaginationMeta }>(
+    `/sessions?page=${page}&pageSize=${pageSize}`,
+    token
+  );
 }
 
 export function revokeTenantSession(token: string, sessionId: string) {

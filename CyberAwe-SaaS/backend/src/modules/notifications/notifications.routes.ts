@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
+import { paginationQuerySchema } from "../shared/pagination.js";
 import {
   dismissNotification,
   getMyNotifications,
@@ -17,7 +18,9 @@ notificationsRouter.get("/me", async (request, response, next) => {
       return;
     }
 
-    response.json(await getMyNotifications(request.auth.tenantId, request.auth.userId));
+    const pagination = paginationQuerySchema.parse(request.query);
+
+    response.json(await getMyNotifications(request.auth.tenantId, request.auth.userId, pagination));
   } catch (error) {
     next(error);
   }

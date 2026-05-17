@@ -104,6 +104,25 @@ export function resetThrottleStoreForTests() {
   memoryStore.clear();
 }
 
+export async function getThrottleStoreHealth() {
+  if (env.authThrottleStore !== "redis") {
+    return {
+      status: "ok" as const,
+      mode: "memory" as const
+    };
+  }
+
+  const startedAt = Date.now();
+  const client = await getRedisClient();
+  await client.ping();
+
+  return {
+    status: "ok" as const,
+    mode: "redis" as const,
+    latencyMs: Date.now() - startedAt
+  };
+}
+
 async function getRedisClient() {
   if (!redisClient) {
     redisClient = createClient({ url: env.redisUrl });

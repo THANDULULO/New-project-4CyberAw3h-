@@ -4,7 +4,7 @@ This log records major implementation decisions and build steps so the project c
 
 ## 2026-05-10 - Architecture Foundation
 
-- Confirmed CyberAw3h as a multi-tenant cybersecurity awareness SaaS, not a single-institution demo.
+- Confirmed CyberAw3h as a multi-tenant cybersecurity awareness SaaS, not a single-institution prototype.
 - Confirmed users are provisioned by tenant institutions and authenticate through institutional credentials.
 - Separated system roles from institutional categories.
 - Added the route model for public, user, tenant admin, and platform-owner areas.
@@ -65,7 +65,7 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 
 - Renamed the visible product brand from CyberAwe to CyberAw3h.
 - Kept internal package, workspace, database, and migration identifiers stable where changing them would create avoidable project churn.
-- Updated tenant branding defaults, seed data, demo login password, manifest, frontend copy, backend messages, and product documentation.
+- Updated tenant branding defaults, seed data, pilot login password, manifest, frontend copy, backend messages, and product documentation.
 - Added a Prisma migration for the CyberAw3h branding default.
 - Reseeded the UMP pilot tenant with CyberAw3h branding and credentials.
 - Documented the page-by-page development workflow.
@@ -89,7 +89,7 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added tenant module listing through `GET /api/content/modules`.
 - Added extraction logic that creates tenant-owned draft copies while preserving the source module relationship.
 - Built `/admin/cybermodstore` for tenant admins to search, filter, and extract approved platform content.
-- Seeded published master modules from OWASP, CISA, and NIST reference areas for demo use.
+- Seeded published master modules from OWASP, CISA, and NIST reference areas for pilot use.
 - Verified seed, backend/frontend typechecks, and full build.
 
 ## 2026-05-14 - Enterprise Security Hardening Pass
@@ -173,7 +173,7 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 
 ## 2026-05-12 - Public Entry and Access Flow Cleanup
 
-- Reworked the public landing page toward the original demo direction: polished top navigation, brighter CyberAw3h product feel, hero visual, module showcase, and clearer call-to-action buttons.
+- Reworked the public landing page toward the original product direction: polished top navigation, brighter CyberAw3h product feel, hero visual, module showcase, and clearer call-to-action buttons.
 - Replaced vague "institutional sign in" behavior with a clear access selector:
   - User Access
   - Institution Admin
@@ -194,7 +194,7 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 
 ## 2026-05-16 - Delivery Hardening and AI Quiz Drafts
 
-- Added `docs/golden-demo-path.md` as the canonical platform-owner, institution-admin, learner, evidence, and phone-demo runbook.
+- Added `docs/production-validation-path.md` as the canonical platform-owner, institution-admin, learner, evidence, and phone-validation runbook.
 - Added `npm run smoke:golden` to verify the seeded golden-path API surfaces and learner RBAC denial against a running local/staging API.
 - Added Redis-backed throttle storage support for auth rate limits and login lockouts through `AUTH_THROTTLE_STORE=redis` and `REDIS_URL`, while keeping memory mode as the local default.
 - Added Redis to local Docker Compose for production-style auth throttling tests.
@@ -221,3 +221,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added the UMP logo asset to the frontend public bundle and seeded the UMP tenant branding with `logoUrl`.
 - Updated institution resolution, login, admin settings, and the shared app/admin shell to render tenant branding when available.
 - Updated the UMP seed tenant name and domain to `University of Mpumalanga` and `ump.ac.za` for a stronger pilot identity.
+
+## 2026-05-17 - Production Readiness Wave 1
+
+- Replaced remaining prototype-facing runbook language with production validation and pilot-account terminology.
+- Renamed the validation runbook to `docs/production-validation-path.md` and added `npm run smoke:production`.
+- Added pagination metadata and bounded page sizes to users, audit events, sessions, and in-app notifications.
+- Added production readiness checks at `/health/ready` and `/api/health/ready` for database and throttle-store health.
+- Added scale indexes for tenant users, sessions, notifications, campaign assignments, and audit-event filters.

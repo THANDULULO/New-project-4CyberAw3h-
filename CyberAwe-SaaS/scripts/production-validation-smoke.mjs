@@ -82,7 +82,7 @@ async function expectDenied(name, path, token) {
 }
 
 async function main() {
-  console.log(`CyberAw3h golden path smoke against ${apiBase}`);
+  console.log(`CyberAw3h production validation smoke against ${apiBase}`);
 
   const health = await fetch(`${apiBase}/health`);
   record("API health", health.ok, `${health.status}`);
@@ -111,11 +111,11 @@ async function main() {
   const failures = checks.filter((check) => !check.ok);
 
   if (failures.length > 0) {
-    console.error(`Golden path smoke failed: ${failures.length} check(s) failed.`);
+    console.error(`Production validation smoke failed: ${failures.length} check(s) failed.`);
     process.exit(1);
   }
 
-  console.log(`Golden path smoke passed: ${checks.length} checks.`);
+  console.log(`Production validation smoke passed: ${checks.length} checks.`);
 }
 
 main().catch((error) => {

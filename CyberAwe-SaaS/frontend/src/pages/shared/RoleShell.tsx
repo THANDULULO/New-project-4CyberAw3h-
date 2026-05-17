@@ -70,7 +70,7 @@ export function RoleShell({
 
     async function refreshNotifications() {
       try {
-        const response = await getMyNotifications(session.accessToken);
+        const response = await getMyNotifications(session.accessToken, { pageSize: 8 });
         if (cancelled) return;
         setNotifications(response.notifications);
         setNotificationsMuted(response.muted);

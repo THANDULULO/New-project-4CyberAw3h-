@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { getDepartmentScope, requirePermission } from "../security/authorization.js";
+import { paginationQuerySchema } from "../shared/pagination.js";
 import {
   createDepartment,
   createDepartmentSchema,
@@ -33,8 +34,15 @@ usersRouter.get("/", requirePermission("users.read"), async (request, response, 
       return;
     }
 
-    response.json(await getTenantPeople(auth.tenantId, departmentScopeId));
+    const pagination = paginationQuerySchema.parse(request.query);
+
+    response.json(await getTenantPeople(auth.tenantId, departmentScopeId, pagination));
   } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid users query.", issues: error.issues });
+      return;
+    }
+
     next(error);
   }
 });
