@@ -74,6 +74,16 @@ const defaultUserPreferences: UserPreferences = {
   language: "en"
 };
 
+let bootRefreshPromise: Promise<LoginResponse> | null = null;
+
+function refreshBootSession() {
+  bootRefreshPromise ??= refreshAuthSession().finally(() => {
+    bootRefreshPromise = null;
+  });
+
+  return bootRefreshPromise;
+}
+
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => {
     const savedTheme = localStorage.getItem("cyberaw3h-theme");
@@ -110,8 +120,9 @@ export function App() {
     localStorage.setItem("cyberaw3h-theme", theme);
   }, [theme]);
 
-  async function refreshWorkspace(activeToken = token) {
+  async function refreshWorkspace(activeToken = token, activeRoles = session?.user.roles ?? []) {
     if (!activeToken) return;
+    if (!canLoadAdminWorkspace(activeRoles)) return;
 
     const [dashboardData, peopleData, baselineData, riskData] = await Promise.allSettled([
       getDashboard(activeToken),
@@ -152,14 +163,14 @@ export function App() {
   }
 
   useEffect(() => {
-    refreshWorkspace().catch((error: Error) => setNotice(error.message));
-  }, [token]);
+    refreshWorkspace(token, session?.user.roles).catch((error: Error) => setNotice(error.message));
+  }, [session?.user.roles, token]);
 
   useEffect(() => {
     const saved = localStorage.getItem("cyberaw3h-session");
     if (!saved) return;
 
-    refreshAuthSession()
+    refreshBootSession()
       .then((nextSession) => {
         setSession(nextSession);
         localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
@@ -206,7 +217,7 @@ export function App() {
     setTheme(preferredTheme);
     setNotice("");
     navigate(nextSession.user.defaultRoute);
-    refreshWorkspace(nextSession.accessToken).catch((error: Error) => setNotice(error.message));
+    refreshWorkspace(nextSession.accessToken, nextSession.user.roles).catch((error: Error) => setNotice(error.message));
   }
 
   function navigate(nextPath: string) {
@@ -394,9 +405,15 @@ export function App() {
         overallRisk={overallRisk}
         analyticsInsights={analyticsInsights}
         token={session.accessToken}
-        refreshWorkspace={() => refreshWorkspace()}
+        refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
       />
     </RoleShell>
+  );
+}
+
+function canLoadAdminWorkspace(roles: string[]) {
+  return roles.some((role) =>
+    ["PLATFORM_OWNER", "TENANT_ADMIN", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR", "AUDITOR"].includes(role)
   );
 }
 

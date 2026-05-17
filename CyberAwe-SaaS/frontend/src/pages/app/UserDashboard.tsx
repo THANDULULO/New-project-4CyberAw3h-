@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, Gamepad2, Gauge, Target, Trophy } from "lucide-react";
+import {
+  BookOpen,
+  Brain,
+  CheckCircle2,
+  Clock,
+  Gamepad2,
+  Gauge,
+  MailWarning,
+  Radar,
+  ShieldAlert,
+  Target,
+  Trophy
+} from "lucide-react";
 import {
   type AdaptiveFeed,
   type GameProfile,
@@ -41,6 +53,8 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
     ? Math.round((completedAssignments / assignments.length) * 100)
     : 0;
   const recommendations = feed?.recommendations ?? [];
+  const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
+  const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
 
   return (
     <>
@@ -77,6 +91,59 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
+              <span className="kicker">Command Briefing</span>
+              <h2>{feed?.profile.highestRisk?.topic ?? "Baseline signal needed"}</h2>
+            </div>
+            <Brain size={22} />
+          </div>
+          <div className="briefing-grid">
+            <div>
+              <span>Risk model</span>
+              <strong>{feed?.profile.riskModel?.version ?? "Pending"}</strong>
+              <p>{feed?.profile.riskModel?.confidence ?? "No"} confidence / {feed?.profile.riskModel?.signalCount ?? 0} signal(s)</p>
+            </div>
+            <div>
+              <span>Next training</span>
+              <strong>{nextAssignment?.campaign.contentModule?.topic ?? "Queue clear"}</strong>
+              <p>{nextAssignment?.campaign.contentModule?.title ?? "Your admin has not assigned another module yet."}</p>
+            </div>
+            <div>
+              <span>Simulation</span>
+              <strong>{feed?.simulationPlan.difficulty ?? "Adaptive"}</strong>
+              <p>{feed?.simulationPlan.reason ?? "Simulation difficulty adjusts as your behavior signals improve."}</p>
+            </div>
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Today</span>
+              <h2>Operating window</h2>
+            </div>
+            <Clock size={22} />
+          </div>
+          <div className="timeline-list">
+            <div className="timeline-item">
+              <strong>{feed?.gamePlan.stageTitle ?? "Practice stage"}</strong>
+              <span><Gamepad2 size={14} /> {feed?.gamePlan.topic ?? "Password Security"}</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{nextAssignment ? "Training open" : "No open training"}</strong>
+              <span><BookOpen size={14} /> {nextAssignment?.campaign.dueDate ? new Date(nextAssignment.campaign.dueDate).toLocaleDateString() : "No due date"}</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{feed?.simulationPlan.topic ?? "Phishing Awareness"}</strong>
+              <span><MailWarning size={14} /> Simulation focus</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
               <span className="kicker">Adaptive Focus</span>
               <h2>Recommended next actions</h2>
             </div>
@@ -89,15 +156,19 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
                   {
                     id: "baseline",
                     title: "Complete your baseline assessment",
-                    reason: "CyberAw3h needs your first awareness signal before it can personalize your path."
+                    reason: "CyberAw3h needs your first awareness signal before it can personalize your path.",
+                    source: "assessment",
+                    priority: "high",
+                    topic: "Baseline"
                   }
                 ]
             ).map((recommendation) => (
               <div className="task-row" key={recommendation.id}>
-                <CheckCircle2 size={20} />
+                {recommendation.priority === "high" ? <ShieldAlert size={20} /> : <CheckCircle2 size={20} />}
                 <div>
                   <strong>{recommendation.title}</strong>
                   <span>{recommendation.reason}</span>
+                  {"topic" in recommendation ? <small>{recommendation.topic} / {recommendation.source}</small> : null}
                 </div>
               </div>
             ))}
@@ -124,6 +195,60 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
                 })}.`
               : "Cyber Chips are full. Game outcomes will feed the awareness analytics model."}
           </p>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Risk Topics</span>
+              <h2>What the engine is watching</h2>
+            </div>
+            <ShieldAlert size={22} />
+          </div>
+          <div className="risk-list">
+            {(topRiskTopics.length ? topRiskTopics : []).map((risk) => (
+              <div className="risk-item" key={risk.topic}>
+                <span>{risk.topic}</span>
+                <strong>{risk.score}</strong>
+              </div>
+            ))}
+            {topRiskTopics.length === 0 ? (
+              <p className="panel-copy">Risk topics appear after an assessment, quiz, game session, or simulation event.</p>
+            ) : null}
+          </div>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Threat Pulse</span>
+              <h2>Current awareness context</h2>
+            </div>
+            <Radar size={22} />
+          </div>
+          <div className="module-list">
+            {(feed?.threatFeed ?? []).slice(0, 3).map((item) => (
+              <div className="content-module-row" key={item.id}>
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>{item.topic}</span>
+                  <p>{item.trainingNudge}</p>
+                </div>
+                <div className="content-module-meta">
+                  <span className="status-pill">{item.severity}</span>
+                </div>
+              </div>
+            ))}
+            {feed && feed.threatFeed.length === 0 ? (
+              <div className="empty-state">
+                <Radar size={24} />
+                <strong>No threat items yet</strong>
+                <span>Threat context appears once your adaptive feed receives a topic signal.</span>
+              </div>
+            ) : null}
+          </div>
         </article>
       </section>
     </>

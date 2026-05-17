@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Clock, GraduationCap } from "lucide-react";
+import {
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  GraduationCap,
+  ListChecks,
+  Target
+} from "lucide-react";
 import {
   type LoginResponse,
   type TrainingAssignment,
@@ -8,6 +15,8 @@ import {
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
+
+type TrainingFilter = "all" | "priority" | "due-soon" | "completed";
 
 export function TrainingPage({
   session,
@@ -19,12 +28,42 @@ export function TrainingPage({
   onNavigate: (path: string) => void;
 }) {
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
+  const [filter, setFilter] = useState<TrainingFilter>("all");
   const [notice, setNotice] = useState("");
 
   const completedCount = useMemo(
     () => assignments.filter((assignment) => assignment.completedAt).length,
     [assignments]
   );
+  const pendingAssignments = useMemo(
+    () => assignments.filter((assignment) => !assignment.completedAt),
+    [assignments]
+  );
+  const dueSoonAssignments = useMemo(
+    () =>
+      pendingAssignments.filter((assignment) => {
+        if (!assignment.campaign.dueDate) return false;
+        const dueAt = new Date(assignment.campaign.dueDate).getTime();
+        const daysUntilDue = (dueAt - Date.now()) / (1000 * 60 * 60 * 24);
+        return daysUntilDue <= 7;
+      }),
+    [pendingAssignments]
+  );
+  const priorityAssignment = useMemo(
+    () =>
+      [...pendingAssignments].sort((left, right) => {
+        const leftDue = left.campaign.dueDate ? new Date(left.campaign.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const rightDue = right.campaign.dueDate ? new Date(right.campaign.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return leftDue - rightDue;
+      })[0],
+    [pendingAssignments]
+  );
+  const visibleAssignments = useMemo(() => {
+    if (filter === "completed") return assignments.filter((assignment) => assignment.completedAt);
+    if (filter === "due-soon") return dueSoonAssignments;
+    if (filter === "priority") return priorityAssignment ? [priorityAssignment] : [];
+    return assignments;
+  }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
 
   async function refresh() {
     const response = await getMyTrainingAssignments(token);
@@ -46,42 +85,151 @@ export function TrainingPage({
       <section className="metric-grid">
         <MetricCard label="Assigned" value={assignments.length.toString()} icon={GraduationCap} tone="cyan" />
         <MetricCard label="Completed" value={completedCount.toString()} icon={CheckCircle2} tone="green" />
-        <MetricCard label="Pending" value={(assignments.length - completedCount).toString()} icon={Clock} tone="violet" />
+        <MetricCard label="Due Soon" value={dueSoonAssignments.length.toString()} icon={CalendarClock} tone="violet" />
         <MetricCard label="Progress" value={`${assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0}%`} icon={BookOpen} tone="blue" />
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
 
-      <section className="module-grid">
-        {assignments.length === 0 ? (
-          <article className="glass-panel">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">No Assignments</span>
-                <h2>No training assigned yet</h2>
-              </div>
-              <BookOpen size={22} />
+      <section className="content-grid">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Learning Operations</span>
+              <h2>Priority training queue</h2>
             </div>
-            <p className="panel-copy">
-              Assigned campaigns will appear here once an institution admin assigns content to your role,
-              department, or institutional category.
-            </p>
-          </article>
-        ) : (
-          assignments.map((assignment) => (
-            <TrainingCard
-              assignment={assignment}
-              key={assignment.id}
-              onNavigate={onNavigate}
-            />
-          ))
-        )}
+            <ListChecks size={22} />
+          </div>
+          <div className="section-toolbar">
+            {[
+              { id: "all", label: "All" },
+              { id: "priority", label: "Priority" },
+              { id: "due-soon", label: "Due soon" },
+              { id: "completed", label: "Completed" }
+            ].map((item) => (
+              <button
+                className={filter === item.id ? "is-active" : ""}
+                key={item.id}
+                onClick={() => setFilter(item.id as TrainingFilter)}
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="module-list">
+            {visibleAssignments.length === 0 ? (
+              <div className="empty-state">
+                <BookOpen size={24} />
+                <strong>{assignments.length === 0 ? "No training assigned yet" : "No items match this view"}</strong>
+                <span>
+                  {assignments.length === 0
+                    ? "Assigned campaigns will appear here once content is pushed to your department, role, or category."
+                    : "Switch filters or complete the active queue to keep the learning plan moving."}
+                </span>
+              </div>
+            ) : (
+              visibleAssignments.map((assignment) => (
+                <TrainingRow
+                  assignment={assignment}
+                  key={assignment.id}
+                  onNavigate={onNavigate}
+                />
+              ))
+            )}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Next Best Action</span>
+              <h2>{priorityAssignment?.campaign.contentModule?.topic ?? "Training clear"}</h2>
+            </div>
+            <Target size={22} />
+          </div>
+          {priorityAssignment ? (
+            <div className="timeline-list">
+              <div className="timeline-item">
+                <strong>{priorityAssignment.campaign.contentModule?.title ?? priorityAssignment.campaign.name}</strong>
+                <span>{priorityAssignment.campaign.description ?? "Assigned institution training."}</span>
+              </div>
+              <div className="timeline-item">
+                <strong>{formatDueLabel(priorityAssignment.campaign.dueDate)}</strong>
+                <span>Due date</span>
+              </div>
+              <button
+                className="gradient-button"
+                onClick={() => onNavigate(`/app/training/${priorityAssignment.id}/quiz`)}
+                type="button"
+              >
+                Start Priority Quiz
+              </button>
+            </div>
+          ) : (
+            <div className="empty-state compact">
+              <CheckCircle2 size={24} />
+              <strong>All visible training is complete</strong>
+              <span>New assignments will appear here when your admin pushes more content.</span>
+            </div>
+          )}
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Evidence</span>
+              <h2>Completion snapshot</h2>
+            </div>
+            <CheckCircle2 size={22} />
+          </div>
+          <div className="risk-list">
+            <div className="risk-item">
+              <span>Completed</span>
+              <strong>{completedCount}</strong>
+            </div>
+            <div className="risk-item">
+              <span>Pending</span>
+              <strong>{pendingAssignments.length}</strong>
+            </div>
+            <div className="risk-item">
+              <span>Due soon</span>
+              <strong>{dueSoonAssignments.length}</strong>
+            </div>
+          </div>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Learning Roadmap</span>
+              <h2>How your queue is organized</h2>
+            </div>
+            <BookOpen size={22} />
+          </div>
+          <div className="timeline-list horizontal">
+            <div className="timeline-item">
+              <strong>1. Priority</strong>
+              <span>Open item with the nearest due date.</span>
+            </div>
+            <div className="timeline-item">
+              <strong>2. Quiz evidence</strong>
+              <span>Attempts feed the adaptive risk engine.</span>
+            </div>
+            <div className="timeline-item">
+              <strong>3. Completion</strong>
+              <span>Finished assignments support compliance reports.</span>
+            </div>
+          </div>
+        </article>
       </section>
     </>
   );
 }
 
-function TrainingCard({
+function TrainingRow({
   assignment,
   onNavigate
 }: {
@@ -93,26 +241,39 @@ function TrainingCard({
   const latestAttempt = assignment.quizAttempts?.[0];
 
   return (
-    <article className="module-card">
-      {isComplete ? <CheckCircle2 size={22} /> : <BookOpen size={22} />}
-      <span>{content?.topic ?? "Campaign"}</span>
-      <h2>{content?.title ?? assignment.campaign.name}</h2>
-      <p>{content?.summary ?? assignment.campaign.description ?? "Assigned CyberAw3h training campaign."}</p>
+    <div className="content-module-row">
       <div>
-        <strong>
-          {isComplete
-            ? "Completed"
-            : latestAttempt
-              ? `Last score ${latestAttempt.score}%`
-              : assignment.campaign.status}
-        </strong>
+        <strong>{content?.title ?? assignment.campaign.name}</strong>
+        <span>{content?.topic ?? "Campaign"} / {formatDueLabel(assignment.campaign.dueDate)}</span>
+        <p>{content?.summary ?? assignment.campaign.description ?? "Assigned CyberAw3h training campaign."}</p>
+      </div>
+      <div className="content-module-meta">
+        <span className={isComplete ? "status-pill success" : isDueSoon(assignment.campaign.dueDate) ? "status-pill warning" : "status-pill"}>
+          {isComplete ? "Complete" : isDueSoon(assignment.campaign.dueDate) ? "Due soon" : assignment.campaign.status}
+        </span>
+        <span>{latestAttempt ? `Last score ${latestAttempt.score}%` : "No attempt"}</span>
         <button onClick={() => onNavigate(`/app/training/${assignment.id}/quiz`)} type="button">
-          {isComplete ? "Review Quiz" : "Start Quiz"}
+          {isComplete ? "Review" : "Open"}
         </button>
       </div>
-      <small>
-        Due: {assignment.campaign.dueDate ? new Date(assignment.campaign.dueDate).toLocaleDateString() : "No due date"}
-      </small>
-    </article>
+    </div>
   );
+}
+
+function isDueSoon(dueDate: string | null) {
+  if (!dueDate) return false;
+  const daysUntilDue = (new Date(dueDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+  return daysUntilDue <= 7;
+}
+
+function formatDueLabel(dueDate: string | null) {
+  if (!dueDate) return "No due date";
+  const dueAt = new Date(dueDate);
+  const daysUntilDue = Math.ceil((dueAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+
+  if (daysUntilDue < 0) return `Overdue by ${Math.abs(daysUntilDue)} day(s)`;
+  if (daysUntilDue === 0) return "Due today";
+  if (daysUntilDue <= 7) return `Due in ${daysUntilDue} day(s)`;
+
+  return dueAt.toLocaleDateString();
 }

@@ -1,24 +1,64 @@
-import { useEffect, useState } from "react";
-import { CheckCircle2, MailWarning, MousePointerClick, ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  MailWarning,
+  MousePointerClick,
+  ShieldAlert,
+  Target,
+  TimerReset
+} from "lucide-react";
 import {
   type PhishingSimulation,
   getPhishingSimulations,
   submitPhishingSimulationEvent
 } from "../../lib/api";
+import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
 export function SimulationsPage({ token }: { token: string }) {
   const [simulations, setSimulations] = useState<PhishingSimulation[]>([]);
+  const [activeSimulationId, setActiveSimulationId] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<{
+    action: string;
+    topic: string;
+    score: number;
+    recommendation: string;
+  } | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     getPhishingSimulations(token)
-      .then((response) => setSimulations(response.simulations))
+      .then((response) => {
+        setSimulations(response.simulations);
+        setActiveSimulationId(response.simulations[0]?.id ?? null);
+      })
       .catch((error: Error) => setNotice(error.message));
   }, [token]);
 
-  async function record(simulationId: string, action: "CLICKED_LINK" | "REPORTED" | "IGNORED") {
+  const activeSimulation =
+    simulations.find((simulation) => simulation.id === activeSimulationId) ?? simulations[0];
+  const assignedCount = useMemo(
+    () => simulations.filter((simulation) => simulation.status === "ASSIGNED").length,
+    [simulations]
+  );
+  const advancedCount = useMemo(
+    () => simulations.filter((simulation) => ["INTERMEDIATE", "ADVANCED", "HARD"].includes(simulation.difficulty)).length,
+    [simulations]
+  );
+
+  async function record(
+    simulationId: string,
+    action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS"
+  ) {
     const result = await submitPhishingSimulationEvent(token, { simulationId, action });
+    setLastResult({
+      action,
+      topic: result.risk.topic,
+      score: result.risk.score,
+      recommendation: result.recommendation
+    });
     setNotice(`${result.recommendation} ${result.risk.topic} risk is now ${result.risk.score}/100.`);
   }
 
@@ -30,31 +70,117 @@ export function SimulationsPage({ token }: { token: string }) {
         description="Simulations measure realistic phishing, social-engineering, and reporting behavior."
       />
       {notice ? <div className="notice">{notice}</div> : null}
-      <section className="module-grid">
-        {simulations.map((simulation) => (
-          <article className="glass-panel module-card" key={simulation.id}>
-            <MailWarning size={26} />
-            <span className="kicker">{simulation.topic}</span>
-            <h2>{simulation.title}</h2>
-            <p>{simulation.reason}</p>
-            <div className="badge-row">
-              <span>{simulation.difficulty}</span>
-              <span>{simulation.status}</span>
+
+      <section className="metric-grid">
+        <MetricCard label="Scenarios" value={simulations.length.toString()} icon={MailWarning} tone="cyan" />
+        <MetricCard label="Assigned" value={assignedCount.toString()} icon={Target} tone="green" />
+        <MetricCard label="Advanced" value={advancedCount.toString()} icon={ShieldAlert} tone="violet" />
+        <MetricCard label="Last Score" value={lastResult ? `${lastResult.score}/100` : "Pending"} icon={TimerReset} tone="blue" />
+      </section>
+
+      <section className="content-grid">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Simulation Queue</span>
+              <h2>Scenario decision lab</h2>
             </div>
-            <div className="simulation-actions">
-              <button type="button" onClick={() => record(simulation.id, "REPORTED")}>
-                <CheckCircle2 size={16} /> Reported
+            <MailWarning size={22} />
+          </div>
+          <div className="module-list">
+            {simulations.map((simulation) => (
+              <button
+                className={simulation.id === activeSimulation?.id ? "scenario-row is-active" : "scenario-row"}
+                key={simulation.id}
+                onClick={() => setActiveSimulationId(simulation.id)}
+                type="button"
+              >
+                <span>
+                  <strong>{simulation.title}</strong>
+                  <small>{simulation.topic} / {simulation.difficulty}</small>
+                </span>
+                <span className={simulation.status === "ASSIGNED" ? "status-pill warning" : "status-pill"}>
+                  {simulation.status}
+                </span>
               </button>
-              <button type="button" onClick={() => record(simulation.id, "CLICKED_LINK")}>
-                <MousePointerClick size={16} /> Clicked
-              </button>
-              <button type="button" onClick={() => record(simulation.id, "IGNORED")}>
-                <ShieldAlert size={16} /> Ignored
-              </button>
+            ))}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Active Scenario</span>
+              <h2>{activeSimulation?.topic ?? "No scenario"}</h2>
             </div>
-          </article>
-        ))}
+            <Eye size={22} />
+          </div>
+          {activeSimulation ? (
+            <>
+              <p className="panel-copy">{activeSimulation.reason}</p>
+              <div className="simulation-actions stacked">
+                <button type="button" onClick={() => record(activeSimulation.id, "REPORTED")}>
+                  <CheckCircle2 size={16} /> Reported
+                </button>
+                <button type="button" onClick={() => record(activeSimulation.id, "CLICKED_LINK")}>
+                  <MousePointerClick size={16} /> Clicked
+                </button>
+                <button type="button" onClick={() => record(activeSimulation.id, "IGNORED")}>
+                  <ShieldAlert size={16} /> Ignored
+                </button>
+                <button type="button" onClick={() => record(activeSimulation.id, "SUBMITTED_CREDENTIALS")}>
+                  <AlertTriangle size={16} /> Submitted
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="empty-state compact">
+              <MailWarning size={24} />
+              <strong>No simulations assigned</strong>
+              <span>Your simulation lab will populate when scenarios are available.</span>
+            </div>
+          )}
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Response Coaching</span>
+              <h2>{lastResult ? `${lastResult.topic} updated` : "Awaiting your first action"}</h2>
+            </div>
+            <ShieldAlert size={22} />
+          </div>
+          {lastResult ? (
+            <div className="timeline-list horizontal">
+              <div className="timeline-item">
+                <strong>{formatAction(lastResult.action)}</strong>
+                <span>Recorded behavior</span>
+              </div>
+              <div className="timeline-item">
+                <strong>{lastResult.score}/100</strong>
+                <span>Current topic risk</span>
+              </div>
+              <div className="timeline-item">
+                <strong>Recommendation</strong>
+                <span>{lastResult.recommendation}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="panel-copy">
+              Simulation results will update this coaching panel and feed the adaptive risk engine.
+            </p>
+          )}
+        </article>
       </section>
     </>
   );
+}
+
+function formatAction(action: string) {
+  return action
+    .split("_")
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(" ");
 }
