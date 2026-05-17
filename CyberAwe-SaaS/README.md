@@ -77,6 +77,32 @@ npm run dev
 - Frontend: `http://localhost:5173`
 - Backend API: `http://localhost:4000`
 - Health check: `http://localhost:4000/health`
+- Readiness check: `http://localhost:4000/api/health/ready`
+
+## Production Safety
+
+Before deployment, run the full local gate:
+
+```powershell
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```
+
+Validate production configuration with real deployment values:
+
+```powershell
+$env:NODE_ENV="production"
+$env:AUTH_THROTTLE_STORE="redis"
+$env:DATABASE_URL="postgresql://..."
+$env:FRONTEND_URL="https://your-production-frontend-host"
+$env:JWT_SECRET="use-a-long-random-secret-at-least-32-characters"
+$env:REDIS_URL="redis://..."
+npm run config:check
+```
+
+GitHub Actions runs the same quality gate on `main`, including a production-mode backend readiness check and smoke validation against PostgreSQL and Redis. See `docs/production-deployment-checklist.md` for the release checklist.
 
 ## Local Pilot Login
 

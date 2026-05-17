@@ -14,6 +14,7 @@
     "lint": "npm run lint --workspace frontend && npm run lint --workspace backend",
     "test": "npm run test --workspace backend",
     "typecheck": "npm run typecheck --workspace frontend && npm run typecheck --workspace backend",
+    "config:check": "npm run config:check --workspace backend",
     "smoke:production": "node scripts/production-validation-smoke.mjs",
     "smoke:golden": "npm run smoke:production",
     "push:safe": "node scripts/sync-remotes.mjs",
