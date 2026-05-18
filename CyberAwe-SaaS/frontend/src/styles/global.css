@@ -5234,3 +5234,26 @@ body[data-theme="light"] .topbar-user {
     right: -58px;
   }
 }
+
+/* Legacy shell quarantine: old hot-loaded tabs must not keep the crowded horizontal nav alive. */
+.app-shell:not(.enterprise-shell) .app-nav,
+.console-shell:not(.enterprise-shell) .app-nav,
+.app-shell:not(.enterprise-shell) .compact-theme-toggle,
+.console-shell:not(.enterprise-shell) .compact-theme-toggle,
+.app-shell:not(.enterprise-shell) .app-actions .user-chip,
+.console-shell:not(.enterprise-shell) .app-actions .user-chip,
+.app-shell:not(.enterprise-shell) .topbar-tenant-logo,
+.console-shell:not(.enterprise-shell) .topbar-tenant-logo {
+  display: none !important;
+}
+
+.app-shell:not(.enterprise-shell) .app-topbar-inner,
+.console-shell:not(.enterprise-shell) .app-topbar-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.app-shell:not(.enterprise-shell) .app-actions,
+.console-shell:not(.enterprise-shell) .app-actions {
+  min-width: 0;
+}

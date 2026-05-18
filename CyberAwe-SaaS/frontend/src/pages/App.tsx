@@ -91,7 +91,20 @@ export function App() {
   });
   const [session, setSession] = useState<LoginResponse | null>(() => {
     const saved = localStorage.getItem("cyberaw3h-session");
-    return saved ? (JSON.parse(saved) as LoginResponse) : null;
+    if (!saved) return null;
+
+    try {
+      const parsedSession = JSON.parse(saved) as LoginResponse;
+      if (isLegacySeedSession(parsedSession)) {
+        localStorage.removeItem("cyberaw3h-session");
+        return null;
+      }
+
+      return parsedSession;
+    } catch {
+      localStorage.removeItem("cyberaw3h-session");
+      return null;
+    }
   });
   const [path, setPath] = useState(() => normalizePath(window.location.pathname));
   const [view, setView] = useState<View>("dashboard");
@@ -410,4 +423,14 @@ function themeFromPreference(preference?: string | null): Theme {
   if (preference === "light") return "light";
 
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function isLegacySeedSession(session: LoginResponse) {
+  return (
+    session.user.displayName.toLowerCase().includes("demo") ||
+    session.user.displayName.toLowerCase().includes("pilot") ||
+    session.user.email.endsWith(".example.edu") ||
+    session.user.email.endsWith("@cyberaw3h.example") ||
+    ["/app", "/admin", "/platform"].includes(session.user.defaultRoute)
+  );
 }
