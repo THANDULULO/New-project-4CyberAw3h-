@@ -15,6 +15,7 @@ export function AdminSessionsPage({ token }: { token: string }) {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   async function refresh() {
     const response = await getTenantSessions(token, { page, pageSize: 50 });
@@ -37,12 +38,16 @@ export function AdminSessionsPage({ token }: { token: string }) {
 
   async function revoke(session: TenantSessionRecord) {
     setNotice("");
+    setRevokingSessionId(session.id);
+
     try {
       await revokeTenantSession(token, session.id);
       await refresh();
       setNotice(`Session revoked for ${session.user.email}.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Session could not be revoked.");
+    } finally {
+      setRevokingSessionId(null);
     }
   }
 
@@ -77,7 +82,12 @@ export function AdminSessionsPage({ token }: { token: string }) {
             <p className="panel-copy">No sessions have been recorded for this institution yet.</p>
           ) : (
             sessions.map((session) => (
-              <SessionRow key={session.id} session={session} onRevoke={() => void revoke(session)} />
+              <SessionRow
+                isRevoking={revokingSessionId === session.id}
+                key={session.id}
+                session={session}
+                onRevoke={() => void revoke(session)}
+              />
             ))
           )}
         </div>
@@ -110,13 +120,15 @@ export function AdminSessionsPage({ token }: { token: string }) {
 }
 
 function SessionRow({
+  isRevoking,
   session,
   onRevoke
 }: {
+  isRevoking: boolean;
   session: TenantSessionRecord;
   onRevoke: () => void;
 }) {
-  const canRevoke = session.status === "ACTIVE" && !session.isCurrentSession;
+  const canRevoke = session.status === "ACTIVE" && !session.isCurrentSession && !isRevoking;
 
   return (
     <div className="content-module-row session-row">
@@ -135,8 +147,14 @@ function SessionRow({
         <span>Last seen {new Date(session.lastSeenAt).toLocaleString()}</span>
         <span>Expires {new Date(session.expiresAt).toLocaleString()}</span>
         {session.revokedReason ? <span>{session.revokedReason.replace(/_/g, " ")}</span> : null}
-        <button className="secondary-action" disabled={!canRevoke} type="button" onClick={onRevoke}>
-          Revoke
+        <button
+          aria-busy={isRevoking}
+          className="secondary-action"
+          disabled={!canRevoke}
+          type="button"
+          onClick={onRevoke}
+        >
+          {isRevoking ? "Revoking..." : "Revoke"}
         </button>
       </div>
     </div>

@@ -12,6 +12,8 @@ import { PageHeader } from "../shared/PageHeader";
 export function PlatformInstitutionsPage({ token }: { token: string }) {
   const [institutions, setInstitutions] = useState<PlatformInstitution[]>([]);
   const [notice, setNotice] = useState("");
+  const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
+  const [isCreatingManager, setIsCreatingManager] = useState(false);
   const [form, setForm] = useState({
     name: "",
     institutionId: "",
@@ -40,11 +42,20 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const response = await createPlatformInstitution(token, form);
-    setInstitutions((current) => [response.institution, ...current]);
-    setForm({ ...form, name: "", institutionId: "" });
-    setAdminForm((current) => ({ ...current, tenantId: response.institution.id }));
-    setNotice("Organization created. Provision its first workspace manager next.");
+    setNotice("");
+    setIsCreatingOrganization(true);
+
+    try {
+      const response = await createPlatformInstitution(token, form);
+      setInstitutions((current) => [response.institution, ...current]);
+      setForm({ ...form, name: "", institutionId: "" });
+      setAdminForm((current) => ({ ...current, tenantId: response.institution.id }));
+      setNotice("Organization created. Provision its first workspace manager next.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create organization right now.");
+    } finally {
+      setIsCreatingOrganization(false);
+    }
   }
 
   async function submitAdmin(event: FormEvent) {
@@ -54,16 +65,25 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       return;
     }
 
-    const result = await createInstitutionAdmin(token, adminForm.tenantId, adminForm);
-    await refresh();
-    setAdminForm({
-      tenantId: adminForm.tenantId,
-      displayName: "",
-      email: "",
-      password: "CyberAw3hAdmin!2026",
-      departmentName: "Administration"
-    });
-    setNotice(`${result.admin.displayName} can now sign in as a workspace manager.`);
+    setNotice("");
+    setIsCreatingManager(true);
+
+    try {
+      const result = await createInstitutionAdmin(token, adminForm.tenantId, adminForm);
+      await refresh();
+      setAdminForm({
+        tenantId: adminForm.tenantId,
+        displayName: "",
+        email: "",
+        password: "CyberAw3hAdmin!2026",
+        departmentName: "Administration"
+      });
+      setNotice(`${result.admin.displayName} can now sign in as a workspace manager.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create workspace manager right now.");
+    } finally {
+      setIsCreatingManager(false);
+    }
   }
 
   const totalUsers = institutions.reduce((total, institution) => total + institution.counts.users, 0);
@@ -128,8 +148,13 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                 onChange={(event) => setForm({ ...form, accentColor: event.target.value })}
               />
             </div>
-            <button className="gradient-button" type="submit">
-              Create Organization
+            <button
+              aria-busy={isCreatingOrganization}
+              className="gradient-button"
+              disabled={isCreatingOrganization || !form.name.trim() || !form.institutionId.trim()}
+              type="submit"
+            >
+              {isCreatingOrganization ? "Creating Organization..." : "Create Organization"}
             </button>
           </form>
         </article>
@@ -174,8 +199,19 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               value={adminForm.password}
               onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })}
             />
-            <button className="gradient-button" type="submit">
-              Create Manager
+            <button
+              aria-busy={isCreatingManager}
+              className="gradient-button"
+              disabled={
+                isCreatingManager ||
+                !adminForm.tenantId ||
+                !adminForm.displayName.trim() ||
+                !adminForm.email.trim() ||
+                !adminForm.password.trim()
+              }
+              type="submit"
+            >
+              {isCreatingManager ? "Creating Manager..." : "Create Manager"}
             </button>
           </form>
         </article>

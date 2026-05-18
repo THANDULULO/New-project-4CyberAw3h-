@@ -33,6 +33,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
     cyberChipRegenMinutes: 30
   });
   const [notice, setNotice] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     getInstitutionSettings(token)
@@ -58,9 +59,18 @@ export function AdminSettingsPage({ token }: { token: string }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const response = await updateInstitutionSettings(token, form);
-    setSettings(response.institution);
-    setNotice("Institution settings saved.");
+    setNotice("");
+    setIsSaving(true);
+
+    try {
+      const response = await updateInstitutionSettings(token, form);
+      setSettings(response.institution);
+      setNotice("Workspace settings saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save workspace settings right now.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   async function savePreference(update: Partial<UserPreferences>) {
@@ -121,11 +131,16 @@ export function AdminSettingsPage({ token }: { token: string }) {
             </label>
             {form.logoUrl ? (
               <div className="settings-logo-preview">
-                <img alt={`${form.name || "Institution"} logo preview`} src={form.logoUrl} />
+                <img alt={`${form.name || "Workspace"} logo preview`} src={form.logoUrl} />
               </div>
             ) : null}
-            <button className="gradient-button" type="submit">
-              <Save size={16} /> Save Settings
+            <button
+              aria-busy={isSaving}
+              className="gradient-button"
+              disabled={isSaving || !form.name.trim() || !form.productName.trim()}
+              type="submit"
+            >
+              <Save size={16} /> {isSaving ? "Saving Settings..." : "Save Settings"}
             </button>
           </form>
         </article>
@@ -183,7 +198,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
           <div className="policy-callout">
             <Zap size={20} />
             <div>
-              <strong>Institution policy is now data-backed.</strong>
+              <strong>Workspace policy is now data-backed.</strong>
               <span>
                 Updates are saved to the database and audit logged for governance review.
               </span>

@@ -29,9 +29,10 @@ export function CampaignsPage({ token }: { token: string }) {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [audienceUsers, setAudienceUsers] = useState<CampaignAudienceUser[]>([]);
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: "Phishing Awareness Sprint",
-    description: "Assign the tailored phishing module to selected institutional users.",
+    description: "Assign the tailored phishing module to selected workspace members.",
     contentModuleId: "",
     status: "ACTIVE",
     dueDate: "",
@@ -78,25 +79,32 @@ export function CampaignsPage({ token }: { token: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setNotice("");
+    setIsSubmitting(true);
 
-    const result = await createCampaign(token, {
-      ...form,
-      dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : "",
-      startDate: new Date().toISOString()
-    });
+    try {
+      const result = await createCampaign(token, {
+        ...form,
+        dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : "",
+        startDate: new Date().toISOString()
+      });
 
-    await refresh();
-    setNotice(
-      `Campaign created and assigned to ${result.assignedUsers} user(s). ${result.notificationCount} reminder(s) queued.`
-    );
+      await refresh();
+      setNotice(
+        `Campaign created and assigned to ${result.assignedUsers} user(s). ${result.notificationCount} reminder(s) queued.`
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create campaign right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <>
       <PageHeader
         eyebrow="Campaign Assignment"
-        title="Assign institution content to people"
-        description="Campaigns connect tailored CyberModStore content to departments, roles, and institutional categories."
+        title="Assign workspace content to people"
+        description="Campaigns connect tailored CyberModStore content to departments, roles, and member categories."
       />
 
       <section className="metric-grid">
@@ -214,8 +222,13 @@ export function CampaignsPage({ token }: { token: string }) {
                   {matchingAudience.length === 0 ? <span>No users match these rules</span> : null}
                 </div>
               </div>
-              <button className="gradient-button" disabled={matchingAudience.length === 0} type="submit">
-                Push Content to Selected Users
+              <button
+                aria-busy={isSubmitting}
+                className="gradient-button"
+                disabled={isSubmitting || matchingAudience.length === 0 || !form.contentModuleId}
+                type="submit"
+              >
+                {isSubmitting ? "Pushing Content..." : "Push Content to Selected Users"}
               </button>
             </form>
           )}

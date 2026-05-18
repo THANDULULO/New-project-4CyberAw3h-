@@ -422,7 +422,7 @@ function themeFromPreference(preference?: string | null): Theme {
   if (preference === "dark") return "dark";
   if (preference === "light") return "light";
 
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "light";
 }
 
 function isLegacySeedSession(session: LoginResponse) {

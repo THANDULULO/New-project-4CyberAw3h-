@@ -5257,3 +5257,322 @@ body[data-theme="light"] .topbar-user {
 .console-shell:not(.enterprise-shell) .app-actions {
   min-width: 0;
 }
+
+/* Enterprise stabilization layer: responsive, light-first, and interaction-safe defaults. */
+button:disabled,
+button[aria-busy="true"] {
+  cursor: not-allowed;
+}
+
+button[aria-busy="true"] {
+  position: relative;
+}
+
+.enterprise-shell,
+.enterprise-shell * {
+  min-width: 0;
+}
+
+body[data-theme="light"] {
+  background:
+    linear-gradient(180deg, #f3f7fc 0%, #eef5fb 42%, #f8fafc 100%);
+  color: #0f172a;
+}
+
+.enterprise-shell .workspace {
+  min-height: 100vh;
+  padding-top: 116px;
+}
+
+.enterprise-shell .workspace-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  margin: -18px 0 24px;
+  padding: 18px 0 24px;
+}
+
+.enterprise-shell .workspace-header h1 {
+  font-size: 3rem;
+  letter-spacing: 0;
+  line-height: 1.03;
+  max-width: 980px;
+}
+
+.enterprise-shell .workspace-header p {
+  max-width: 880px;
+}
+
+body[data-theme="light"] .enterprise-rail {
+  background: linear-gradient(180deg, #082845 0%, #0b355a 56%, #0f4168 100%);
+  border-color: rgba(191, 219, 254, 0.2);
+  box-shadow: 18px 0 44px rgba(15, 23, 42, 0.16);
+}
+
+body[data-theme="light"] .enterprise-rail .logo-box,
+body[data-theme="light"] .enterprise-rail .rail-collapse-button,
+body[data-theme="light"] .enterprise-rail .rail-signout-button {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(191, 219, 254, 0.22);
+  color: #dbeafe;
+}
+
+body[data-theme="light"] .enterprise-rail .console-brand,
+body[data-theme="light"] .enterprise-rail .console-brand strong,
+body[data-theme="light"] .enterprise-rail .console-context strong {
+  color: #f8fafc;
+}
+
+body[data-theme="light"] .enterprise-rail .console-brand small,
+body[data-theme="light"] .enterprise-rail .console-context span,
+body[data-theme="light"] .enterprise-rail .nav-section-title,
+body[data-theme="light"] .enterprise-rail .console-nav-link {
+  color: #b7c7da;
+}
+
+body[data-theme="light"] .enterprise-rail .console-context {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(191, 219, 254, 0.18);
+}
+
+body[data-theme="light"] .enterprise-rail .console-nav-link:hover,
+body[data-theme="light"] .enterprise-rail .console-nav-link.is-active {
+  background: rgba(219, 234, 254, 0.14);
+  box-shadow: inset 3px 0 0 #93c5fd;
+  color: #ffffff;
+}
+
+body[data-theme="light"] .enterprise-shell .app-topbar {
+  background: rgba(248, 250, 252, 0.9);
+  border-color: rgba(203, 213, 225, 0.72);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+}
+
+body[data-theme="light"] .enterprise-shell .workspace-header {
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+body[data-theme="light"] .glass-panel,
+body[data-theme="light"] .metric-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow:
+    0 22px 52px rgba(15, 23, 42, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.86) inset;
+}
+
+body[data-theme="light"] .content-module-row,
+body[data-theme="light"] .risk-item,
+body[data-theme="light"] .department-list div,
+body[data-theme="light"] .user-row,
+body[data-theme="light"] .assessment-form label,
+body[data-theme="light"] .forecast-grid div,
+body[data-theme="light"] .report-summary-list div,
+body[data-theme="light"] .admin-action-row,
+body[data-theme="light"] .engine-summary div,
+body[data-theme="light"] .evidence-row,
+body[data-theme="light"] .audience-preview,
+body[data-theme="light"] .timeline-item,
+body[data-theme="light"] .task-row,
+body[data-theme="light"] .setting-item,
+body[data-theme="light"] .setting-card,
+body[data-theme="light"] .draft-row,
+body[data-theme="light"] .scenario-row {
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.content-module-row,
+.user-row,
+.risk-item,
+.heat-row,
+.timeline-item,
+.task-row,
+.setting-item,
+.department-list div,
+.forecast-grid div,
+.report-summary-list div,
+.admin-action-row,
+.engine-summary div,
+.evidence-row,
+.audience-preview {
+  overflow-wrap: anywhere;
+}
+
+.content-module-meta {
+  min-width: 0;
+}
+
+.enterprise-shell .user-row {
+  grid-template-columns:
+    minmax(0, 1.35fr)
+    minmax(0, 0.75fr)
+    minmax(0, 0.8fr)
+    minmax(0, 1fr)
+    minmax(0, 0.55fr);
+}
+
+.metric-button:disabled,
+.secondary-action:disabled,
+.simulation-actions button:disabled {
+  filter: grayscale(0.25);
+  opacity: 0.62;
+}
+
+.secondary-button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  opacity: 0.62;
+}
+
+@media (min-width: 1600px) {
+  .enterprise-shell .workspace {
+    padding-left: 64px;
+    padding-right: 64px;
+  }
+
+  .enterprise-shell .content-grid {
+    gap: 22px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .enterprise-shell .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .content-module-row,
+  .session-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content-module-meta {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 900px) {
+  .enterprise-shell .workspace {
+    padding: 96px 18px 112px;
+  }
+
+  .enterprise-shell .workspace-header {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .enterprise-shell .workspace-header h1 {
+    font-size: 2.25rem;
+  }
+
+  .enterprise-shell .content-grid,
+  .enterprise-shell .form-grid,
+  .enterprise-shell .compact-form-grid,
+  .enterprise-shell .settings-grid,
+  .enterprise-shell .forecast-grid,
+  .enterprise-shell .report-summary-list,
+  .enterprise-shell .engine-summary,
+  .enterprise-shell .briefing-grid,
+  .enterprise-shell .glass-panel > .briefing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-heading {
+    align-items: flex-start;
+  }
+
+  .pagination-actions {
+    justify-content: stretch;
+  }
+
+  .pagination-actions span {
+    flex-basis: 100%;
+  }
+
+  .pagination-actions button {
+    flex: 1 1 120px;
+  }
+}
+
+@media (max-width: 640px) {
+  .enterprise-shell .workspace {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .enterprise-shell .metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .enterprise-shell .workspace-header {
+    gap: 12px;
+  }
+
+  .enterprise-shell .workspace-header h1 {
+    font-size: 2rem;
+  }
+
+  .glass-panel,
+  .metric-card {
+    padding: 18px;
+  }
+
+  .panel-heading,
+  .risk-item,
+  .department-list div,
+  .setting-item,
+  .evidence-row,
+  .admin-action-row {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-heading {
+    display: grid;
+  }
+
+  .admin-action-row > strong {
+    width: fit-content;
+  }
+
+  .user-row,
+  .heat-row,
+  .distribution-row {
+    grid-template-columns: 1fr;
+  }
+
+  .simulation-actions,
+  .simulation-actions.stacked,
+  .section-toolbar,
+  .category-pills,
+  .audience-chip-list {
+    grid-template-columns: 1fr;
+  }
+
+  .simulation-actions button,
+  .section-toolbar button,
+  .category-pills button {
+    width: 100%;
+  }
+
+  .mobile-bottom-nav button {
+    flex-basis: 70px;
+  }
+}
+
+@media (max-width: 420px) {
+  .enterprise-shell .workspace-header h1 {
+    font-size: 1.75rem;
+  }
+
+  .topbar-tenant-logo {
+    display: none;
+  }
+
+  .notification-popover {
+    max-width: calc(100vw - 24px);
+    right: -76px;
+    width: 320px;
+  }
+}

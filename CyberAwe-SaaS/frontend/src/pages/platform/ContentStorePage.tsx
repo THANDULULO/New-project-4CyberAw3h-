@@ -29,6 +29,7 @@ const categoryOptions = [
 export function ContentStorePage({ token }: { token: string }) {
   const [modules, setModules] = useState<PlatformContentModule[]>([]);
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState({
     title: "OWASP Top 10 Awareness Brief",
     topic: "Web Application Security",
@@ -61,22 +62,29 @@ export function ContentStorePage({ token }: { token: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setNotice("");
+    setIsSubmitting(true);
 
-    const response = await createPlatformModule(token, {
-      ...form,
-      riskTags: form.riskTags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-      estimatedMinutes: Number(form.estimatedMinutes)
-    });
+    try {
+      const response = await createPlatformModule(token, {
+        ...form,
+        riskTags: form.riskTags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        estimatedMinutes: Number(form.estimatedMinutes)
+      });
 
-    setModules((current) => [response.module, ...current]);
-    setNotice(
-      response.notificationCount
-        ? `Master CyberModStore module published and ${response.notificationCount} workspace manager reminder(s) queued.`
-        : "Master CyberModStore module added for review."
-    );
+      setModules((current) => [response.module, ...current]);
+      setNotice(
+        response.notificationCount
+          ? `Master CyberModStore module published and ${response.notificationCount} workspace manager reminder(s) queued.`
+          : "Master CyberModStore module added for review."
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to add this master content right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function toggleCategory(category: string) {
@@ -219,8 +227,13 @@ export function ContentStorePage({ token }: { token: string }) {
                 onChange={(event) => setForm({ ...form, sourceUrl: event.target.value })}
               />
             </div>
-            <button className="gradient-button" type="submit">
-              Add to Master Store
+            <button
+              aria-busy={isSubmitting}
+              className="gradient-button"
+              disabled={isSubmitting || !form.title.trim() || !form.topic.trim()}
+              type="submit"
+            >
+              {isSubmitting ? "Adding Content..." : "Add to Master Store"}
             </button>
           </form>
         </article>

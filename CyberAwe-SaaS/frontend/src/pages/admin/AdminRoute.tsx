@@ -37,6 +37,7 @@ import {
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
+import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
 import { AdminSettingsPage } from "./AdminSettingsPage";
 import { AdminSessionsPage } from "./AdminSessionsPage";
@@ -44,6 +45,18 @@ import { AdminAuditPage } from "./AdminAuditPage";
 import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
 import { ReportsPage } from "./ReportsPage";
+
+const knownAdminRoutes = new Set([
+  "/admin/analytics",
+  "/admin/users",
+  "/admin/departments",
+  "/admin/cybermodstore",
+  "/admin/campaigns",
+  "/admin/settings",
+  "/admin/reports",
+  "/admin/audit",
+  "/admin/sessions"
+]);
 
 export function AdminRoute({
   path,
@@ -76,6 +89,16 @@ export function AdminRoute({
     if (path === "/admin/users" || path === "/admin/departments") setView("people");
     else if (path === "/admin/analytics") setView("dashboard");
   }, [path, setView]);
+
+  if (path.startsWith("/admin") && !knownAdminRoutes.has(path)) {
+    return (
+      <PlaceholderView
+        eyebrow="Workspace Route"
+        title="This management area is not available"
+        description="Use the navigation to open a governed workspace area. Unknown routes stay contained so privileged tools do not fail silently."
+      />
+    );
+  }
 
   if (path === "/admin/cybermodstore") {
     return <CyberModStorePage token={token} />;
@@ -499,32 +522,54 @@ function PeopleView({
   );
   const [importFileName, setImportFileName] = useState("institution-users.csv");
   const [importErrors, setImportErrors] = useState<Array<{ row: number; email?: string; reason: string }>>([]);
+  const [isCreatingDepartment, setIsCreatingDepartment] = useState(false);
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   async function addDepartment(event: FormEvent) {
     event.preventDefault();
-    await createDepartment(token, departmentName);
-    setDepartmentName("");
-    setMessage("Department created.");
-    onChanged();
+    setMessage("");
+    setIsCreatingDepartment(true);
+
+    try {
+      await createDepartment(token, departmentName);
+      setDepartmentName("");
+      setMessage("Department created.");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to create department right now.");
+    } finally {
+      setIsCreatingDepartment(false);
+    }
   }
 
   async function addUser(event: FormEvent) {
     event.preventDefault();
-    await createUser(token, userForm);
-    setUserForm({
-      displayName: "",
-      email: "",
-      departmentId: "",
-      institutionCategory: "STUDENT",
-      role: "LEARNER",
-      password: "CyberAw3hUser!2026"
-    });
-    setMessage("User provisioned.");
-    onChanged();
+    setMessage("");
+    setIsCreatingUser(true);
+
+    try {
+      await createUser(token, userForm);
+      setUserForm({
+        displayName: "",
+        email: "",
+        departmentId: "",
+        institutionCategory: "STUDENT",
+        role: "LEARNER",
+        password: "CyberAw3hUser!2026"
+      });
+      setMessage("User provisioned.");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to provision this user right now.");
+    } finally {
+      setIsCreatingUser(false);
+    }
   }
 
   async function submitImport(event: FormEvent) {
     event.preventDefault();
+    setMessage("");
     const rows = parseUserImportCsv(importText);
 
     if (rows.length === 0) {
@@ -532,12 +577,20 @@ function PeopleView({
       return;
     }
 
-    const result = await importInstitutionUsers(token, importFileName, rows);
-    setImportErrors(result.errors);
-    setMessage(
-      `Import complete: ${result.import.importedRows} users added, ${result.import.failedRows} rows failed.`
-    );
-    onChanged();
+    setIsImporting(true);
+
+    try {
+      const result = await importInstitutionUsers(token, importFileName, rows);
+      setImportErrors(result.errors);
+      setMessage(
+        `Import complete: ${result.import.importedRows} users added, ${result.import.failedRows} rows failed.`
+      );
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to import users right now.");
+    } finally {
+      setIsImporting(false);
+    }
   }
 
   async function loadImportFile(file: File) {
@@ -561,8 +614,13 @@ function PeopleView({
             value={departmentName}
             onChange={(event) => setDepartmentName(event.target.value)}
           />
-          <button className="gradient-button" type="submit">
-            <Plus size={16} /> Create Department
+          <button
+            aria-busy={isCreatingDepartment}
+            className="gradient-button"
+            disabled={isCreatingDepartment || !departmentName.trim()}
+            type="submit"
+          >
+            <Plus size={16} /> {isCreatingDepartment ? "Creating..." : "Create Department"}
           </button>
         </form>
 
@@ -633,8 +691,18 @@ function PeopleView({
             value={userForm.password}
             onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
           />
-          <button className="gradient-button" type="submit">
-            <Plus size={16} /> Provision User
+          <button
+            aria-busy={isCreatingUser}
+            className="gradient-button"
+            disabled={
+              isCreatingUser ||
+              !userForm.displayName.trim() ||
+              !userForm.email.trim() ||
+              !userForm.password.trim()
+            }
+            type="submit"
+          >
+            <Plus size={16} /> {isCreatingUser ? "Provisioning..." : "Provision User"}
           </button>
         </form>
         {message ? <div className="notice">{message}</div> : null}
@@ -676,8 +744,8 @@ function PeopleView({
             value={importText}
             onChange={(event) => setImportText(event.target.value)}
           />
-          <button className="gradient-button" type="submit">
-            Import Users
+          <button aria-busy={isImporting} className="gradient-button" disabled={isImporting} type="submit">
+            {isImporting ? "Importing Users..." : "Import Users"}
           </button>
         </form>
         {importErrors.length ? (
@@ -747,6 +815,7 @@ function AssessmentView({
   );
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setAnswers(initialAnswers);
@@ -754,13 +823,22 @@ function AssessmentView({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = await submitBaseline(token, answers);
-    setMessage(
-      result.recommendedTopics.length
-        ? `Risk profile updated. Focus: ${result.recommendedTopics.join(", ")}.`
-        : "Risk profile updated. No urgent topic weaknesses detected."
-    );
-    onChanged();
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const result = await submitBaseline(token, answers);
+      setMessage(
+        result.recommendedTopics.length
+          ? `Risk profile updated. Focus: ${result.recommendedTopics.join(", ")}.`
+          : "Risk profile updated. No urgent topic weaknesses detected."
+      );
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to calculate this risk score right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -790,8 +868,8 @@ function AssessmentView({
               <strong>{answers[question.id] ?? 70}%</strong>
             </label>
           ))}
-          <button className="gradient-button" type="submit">
-            Calculate Risk Score
+          <button aria-busy={isSubmitting} className="gradient-button" disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Calculating..." : "Calculate Risk Score"}
           </button>
         </form>
         {message ? <div className="notice">{message}</div> : null}

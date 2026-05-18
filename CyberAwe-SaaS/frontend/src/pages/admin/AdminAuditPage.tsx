@@ -9,6 +9,7 @@ export function AdminAuditPage({ token }: { token: string }) {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     getAuditLog(token, { page, pageSize: 50 })
@@ -20,14 +21,24 @@ export function AdminAuditPage({ token }: { token: string }) {
   }, [page, token]);
 
   async function downloadAudit() {
-    const file = await exportAuditLog(token);
-    const blob = new Blob([file.content], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = file.fileName;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setNotice("");
+    setIsExporting(true);
+
+    try {
+      const file = await exportAuditLog(token);
+      const blob = new Blob([file.content], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice("Audit export prepared.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to export audit events right now.");
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   const denied = events.filter((event) => event.outcome === "DENIED").length;
@@ -45,10 +56,16 @@ export function AdminAuditPage({ token }: { token: string }) {
         <MetricCard label="Events" value={(pagination?.total ?? events.length).toString()} icon={Activity} tone="cyan" />
         <MetricCard label="Denied" value={denied.toString()} icon={ShieldCheck} tone="violet" />
         <MetricCard label="Failed" value={failed.toString()} icon={Fingerprint} tone="blue" />
-        <button className="metric-card metric-button" onClick={downloadAudit} type="button">
+        <button
+          aria-busy={isExporting}
+          className="metric-card metric-button"
+          disabled={isExporting}
+          onClick={downloadAudit}
+          type="button"
+        >
           <Download size={20} />
           <span>Export</span>
-          <strong>CSV</strong>
+          <strong>{isExporting ? "Preparing" : "CSV"}</strong>
         </button>
       </section>
 

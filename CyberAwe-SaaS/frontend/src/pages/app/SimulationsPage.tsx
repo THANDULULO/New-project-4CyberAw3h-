@@ -27,6 +27,7 @@ export function SimulationsPage({ token }: { token: string }) {
     recommendation: string;
   } | null>(null);
   const [notice, setNotice] = useState("");
+  const [recordingAction, setRecordingAction] = useState<string | null>(null);
 
   useEffect(() => {
     getPhishingSimulations(token)
@@ -52,14 +53,23 @@ export function SimulationsPage({ token }: { token: string }) {
     simulationId: string,
     action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS"
   ) {
-    const result = await submitPhishingSimulationEvent(token, { simulationId, action });
-    setLastResult({
-      action,
-      topic: result.risk.topic,
-      score: result.risk.score,
-      recommendation: result.recommendation
-    });
-    setNotice(`${result.recommendation} ${result.risk.topic} risk is now ${result.risk.score}/100.`);
+    setNotice("");
+    setRecordingAction(action);
+
+    try {
+      const result = await submitPhishingSimulationEvent(token, { simulationId, action });
+      setLastResult({
+        action,
+        topic: result.risk.topic,
+        score: result.risk.score,
+        recommendation: result.recommendation
+      });
+      setNotice(`${result.recommendation} ${result.risk.topic} risk is now ${result.risk.score}/100.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to record this simulation action right now.");
+    } finally {
+      setRecordingAction(null);
+    }
   }
 
   return (
@@ -119,17 +129,38 @@ export function SimulationsPage({ token }: { token: string }) {
             <>
               <p className="panel-copy">{activeSimulation.reason}</p>
               <div className="simulation-actions stacked">
-                <button type="button" onClick={() => record(activeSimulation.id, "REPORTED")}>
-                  <CheckCircle2 size={16} /> Reported
+                <button
+                  aria-busy={recordingAction === "REPORTED"}
+                  disabled={recordingAction !== null}
+                  type="button"
+                  onClick={() => record(activeSimulation.id, "REPORTED")}
+                >
+                  <CheckCircle2 size={16} /> {recordingAction === "REPORTED" ? "Recording..." : "Reported"}
                 </button>
-                <button type="button" onClick={() => record(activeSimulation.id, "CLICKED_LINK")}>
-                  <MousePointerClick size={16} /> Clicked
+                <button
+                  aria-busy={recordingAction === "CLICKED_LINK"}
+                  disabled={recordingAction !== null}
+                  type="button"
+                  onClick={() => record(activeSimulation.id, "CLICKED_LINK")}
+                >
+                  <MousePointerClick size={16} /> {recordingAction === "CLICKED_LINK" ? "Recording..." : "Clicked"}
                 </button>
-                <button type="button" onClick={() => record(activeSimulation.id, "IGNORED")}>
-                  <ShieldAlert size={16} /> Ignored
+                <button
+                  aria-busy={recordingAction === "IGNORED"}
+                  disabled={recordingAction !== null}
+                  type="button"
+                  onClick={() => record(activeSimulation.id, "IGNORED")}
+                >
+                  <ShieldAlert size={16} /> {recordingAction === "IGNORED" ? "Recording..." : "Ignored"}
                 </button>
-                <button type="button" onClick={() => record(activeSimulation.id, "SUBMITTED_CREDENTIALS")}>
-                  <AlertTriangle size={16} /> Submitted
+                <button
+                  aria-busy={recordingAction === "SUBMITTED_CREDENTIALS"}
+                  disabled={recordingAction !== null}
+                  type="button"
+                  onClick={() => record(activeSimulation.id, "SUBMITTED_CREDENTIALS")}
+                >
+                  <AlertTriangle size={16} />{" "}
+                  {recordingAction === "SUBMITTED_CREDENTIALS" ? "Recording..." : "Submitted"}
                 </button>
               </div>
             </>

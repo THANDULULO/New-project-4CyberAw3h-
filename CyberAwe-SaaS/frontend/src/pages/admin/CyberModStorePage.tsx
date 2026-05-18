@@ -22,6 +22,9 @@ export function CyberModStorePage({ token }: { token: string }) {
   const [topicFilter, setTopicFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
+  const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
+  const [isTailoringDrafting, setIsTailoringDrafting] = useState(false);
+  const [isQuizDrafting, setIsQuizDrafting] = useState(false);
   const [tailoringPrompt, setTailoringPrompt] = useState(
     "Tailor this module for this workspace using local examples, simple language, and a short scenario-based quiz."
   );
@@ -73,13 +76,21 @@ export function CyberModStorePage({ token }: { token: string }) {
 
   async function extract(moduleId: string) {
     setNotice("");
-    const result = await extractCyberModStoreModule(token, moduleId);
-    await refresh();
-    setNotice(
-      result.alreadyExtracted
-        ? "This module already exists in your workspace library."
-        : "Module extracted into the workspace library as a draft."
-    );
+    setExtractingModuleId(moduleId);
+
+    try {
+      const result = await extractCyberModStoreModule(token, moduleId);
+      await refresh();
+      setNotice(
+        result.alreadyExtracted
+          ? "This module already exists in your workspace library."
+          : "Module extracted into the workspace library as a draft."
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to extract this module right now.");
+    } finally {
+      setExtractingModuleId(null);
+    }
   }
 
   const selectedModule = tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
@@ -148,7 +159,12 @@ export function CyberModStorePage({ token }: { token: string }) {
               <p className="panel-copy">No approved modules match this filter yet.</p>
             ) : (
               filteredModules.map((module) => (
-                <StoreModuleRow key={module.id} module={module} onExtract={extract} />
+                <StoreModuleRow
+                  isExtracting={extractingModuleId === module.id}
+                  key={module.id}
+                  module={module}
+                  onExtract={extract}
+                />
               ))
             )}
           </div>
@@ -157,14 +173,14 @@ export function CyberModStorePage({ token }: { token: string }) {
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Institution Library</span>
+              <span className="kicker">Workspace Library</span>
               <h2>Extracted drafts</h2>
             </div>
             <Library size={22} />
           </div>
           <div className="risk-list">
             {tenantModules.length === 0 ? (
-              <p className="panel-copy">Extracted modules will appear here as institution-owned drafts.</p>
+              <p className="panel-copy">Extracted modules will appear here as workspace-owned drafts.</p>
             ) : (
               tenantModules.slice(0, 6).map((module) => (
                 <div className="risk-item" key={module.id}>
@@ -203,12 +219,21 @@ export function CyberModStorePage({ token }: { token: string }) {
                 className="form-stack"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const result = await createAiTailoringDraft(token, selectedModule.id, {
-                    prompt: tailoringPrompt,
-                    tenantRequirements: tailoringPrompt
-                  });
-                  await refresh();
-                  setNotice(`AI tailoring draft created for ${result.draft.module?.title ?? "module"}.`);
+                  setNotice("");
+                  setIsTailoringDrafting(true);
+
+                  try {
+                    const result = await createAiTailoringDraft(token, selectedModule.id, {
+                      prompt: tailoringPrompt,
+                      tenantRequirements: tailoringPrompt
+                    });
+                    await refresh();
+                    setNotice(`AI tailoring draft created for ${result.draft.module?.title ?? "module"}.`);
+                  } catch (error) {
+                    setNotice(error instanceof Error ? error.message : "Unable to create tailoring draft right now.");
+                  } finally {
+                    setIsTailoringDrafting(false);
+                  }
                 }}
               >
                 <textarea
@@ -216,24 +241,32 @@ export function CyberModStorePage({ token }: { token: string }) {
                   value={tailoringPrompt}
                   onChange={(event) => setTailoringPrompt(event.target.value)}
                 />
-                <button className="gradient-button" type="submit">
-                  Create Tailoring Draft
+                <button aria-busy={isTailoringDrafting} className="gradient-button" disabled={isTailoringDrafting} type="submit">
+                  {isTailoringDrafting ? "Creating Draft..." : "Create Tailoring Draft"}
                 </button>
               </form>
               <form
                 className="form-stack"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const result = await createAiQuizDraft(token, selectedModule.id, {
-                    prompt: quizPrompt,
-                    weakTopics: quizWeakTopics
-                      .split(",")
-                      .map((topic) => topic.trim())
-                      .filter(Boolean),
-                    questionCount: quizQuestionCount
-                  });
-                  await refresh();
-                  setNotice(`Adaptive quiz draft created for ${result.draft.module?.title ?? "module"}.`);
+                  setNotice("");
+                  setIsQuizDrafting(true);
+                  try {
+                    const result = await createAiQuizDraft(token, selectedModule.id, {
+                      prompt: quizPrompt,
+                      weakTopics: quizWeakTopics
+                        .split(",")
+                        .map((topic) => topic.trim())
+                        .filter(Boolean),
+                      questionCount: quizQuestionCount
+                    });
+                    await refresh();
+                    setNotice(`Adaptive quiz draft created for ${result.draft.module?.title ?? "module"}.`);
+                  } catch (error) {
+                    setNotice(error instanceof Error ? error.message : "Unable to create quiz draft right now.");
+                  } finally {
+                    setIsQuizDrafting(false);
+                  }
                 }}
               >
                 <textarea
@@ -256,8 +289,8 @@ export function CyberModStorePage({ token }: { token: string }) {
                     onChange={(event) => setQuizQuestionCount(Number(event.target.value))}
                   />
                 </div>
-                <button className="secondary-button" type="submit">
-                  Create Quiz Draft
+                <button aria-busy={isQuizDrafting} className="secondary-button" disabled={isQuizDrafting} type="submit">
+                  {isQuizDrafting ? "Creating Draft..." : "Create Quiz Draft"}
                 </button>
               </form>
             </div>
@@ -298,6 +331,7 @@ function TenantTailoringPanel({
   onSaved: (message: string) => void;
 }) {
   const [form, setForm] = useState(() => moduleToForm(module));
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setForm(moduleToForm(module));
@@ -306,24 +340,31 @@ function TenantTailoringPanel({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!module) return;
+    setIsSaving(true);
 
-    await updateTenantContentModule(token, module.id, {
-      ...form,
-      riskTags: form.riskTags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-      estimatedMinutes: Number(form.estimatedMinutes)
-    });
+    try {
+      await updateTenantContentModule(token, module.id, {
+        ...form,
+        riskTags: form.riskTags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        estimatedMinutes: Number(form.estimatedMinutes)
+      });
 
-    onSaved("Institution module tailored and saved.");
+      onSaved("Workspace module tailored and saved.");
+    } catch (error) {
+      onSaved(error instanceof Error ? error.message : "Unable to save this workspace module right now.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
     <article className="glass-panel wide-panel">
       <div className="panel-heading">
         <div>
-          <span className="kicker">Institution Tailoring</span>
+          <span className="kicker">Workspace Tailoring</span>
           <h2>Edit extracted draft</h2>
         </div>
         <Pencil size={22} />
@@ -377,8 +418,8 @@ function TenantTailoringPanel({
             value={form.riskTags}
             onChange={(event) => setForm({ ...form, riskTags: event.target.value })}
           />
-          <button className="gradient-button" type="submit">
-            Save Institution Module
+          <button aria-busy={isSaving} className="gradient-button" disabled={isSaving} type="submit">
+            {isSaving ? "Saving Module..." : "Save Workspace Module"}
           </button>
         </form>
       )}
@@ -401,10 +442,12 @@ function moduleToForm(module?: PlatformContentModule) {
 
 function StoreModuleRow({
   module,
+  isExtracting,
   onExtract
 }: {
   module: CyberModStoreModule;
-  onExtract: (moduleId: string) => void;
+  isExtracting: boolean;
+  onExtract: (moduleId: string) => Promise<void>;
 }) {
   const sourceTag = module.riskTags.find((tag) => tag.startsWith("source:"));
   const source = sourceTag?.replace("source:", "") ?? "Reviewed source";
@@ -424,12 +467,13 @@ function StoreModuleRow({
         <span>{module.targetCategories.map((category) => category.replace("_", " ")).join(", ")}</span>
         <button
           className={module.isExtracted ? "secondary-action is-complete" : "secondary-action"}
-          disabled={module.isExtracted}
+          aria-busy={isExtracting}
+          disabled={module.isExtracted || isExtracting}
           onClick={() => onExtract(module.id)}
           type="button"
         >
           {module.isExtracted ? <CheckCircle2 size={16} /> : <Download size={16} />}
-          {module.isExtracted ? "Extracted" : "Extract"}
+          {isExtracting ? "Extracting..." : module.isExtracted ? "Extracted" : "Extract"}
         </button>
       </div>
     </div>

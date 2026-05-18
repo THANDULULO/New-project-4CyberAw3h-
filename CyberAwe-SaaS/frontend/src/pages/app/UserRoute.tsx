@@ -1,4 +1,5 @@
 import { type LoginResponse } from "../../lib/api";
+import { PlaceholderView } from "../shared/PlaceholderView";
 import { type Theme } from "../types";
 import { FaqFeedbackPage } from "./FaqFeedbackPage";
 import { GameLandingPage } from "./GameLandingPage";
@@ -38,6 +39,15 @@ export function UserRoute({
   if (path === "/app/simulations") return <SimulationsPage token={session.accessToken} />;
   if (path === "/app/threat-pulse") return <ThreatPulsePage session={session} />;
   if (path === "/app/profile") return <ProfilePage session={session} />;
+  if (path !== "/app/dashboard") {
+    return (
+      <PlaceholderView
+        eyebrow="Workspace Route"
+        title="This workspace area is not available"
+        description="Use the navigation to return to an active learning, simulation, profile, or settings area."
+      />
+    );
+  }
 
   return <UserDashboard session={session} token={session.accessToken} />;
 }

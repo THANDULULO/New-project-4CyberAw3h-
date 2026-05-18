@@ -14,6 +14,7 @@ export function FaqFeedbackPage({ token }: { token: string }) {
     message: ""
   });
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     getFaqs(token)
@@ -44,9 +45,18 @@ export function FaqFeedbackPage({ token }: { token: string }) {
       return;
     }
 
-    await submitFeedback(token, form);
-    setForm({ category: "CONTENT_FEEDBACK", subject: "", message: "" });
-    setNotice("Feedback submitted. Your institution team can review it in the support queue.");
+    setNotice("");
+    setIsSubmitting(true);
+
+    try {
+      await submitFeedback(token, form);
+      setForm({ category: "CONTENT_FEEDBACK", subject: "", message: "" });
+      setNotice("Feedback submitted. Your workspace team can review it in the support queue.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to submit this feedback right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -115,7 +125,7 @@ export function FaqFeedbackPage({ token }: { token: string }) {
               <div className="empty-state">
                 <HelpCircle size={24} />
                 <strong>No matching articles</strong>
-                <span>Send the support note and the institution team can turn it into a future FAQ.</span>
+                <span>Send the support note and the workspace team can turn it into a future FAQ.</span>
               </div>
             ) : null}
           </div>
@@ -153,8 +163,13 @@ export function FaqFeedbackPage({ token }: { token: string }) {
               <span>{messageLength} characters</span>
               <span>{canSubmit ? "Ready" : "Needs more detail"}</span>
             </div>
-            <button className="gradient-button" disabled={!canSubmit} type="submit">
-              Submit Feedback
+            <button
+              aria-busy={isSubmitting}
+              className="gradient-button"
+              disabled={!canSubmit || isSubmitting}
+              type="submit"
+            >
+              {isSubmitting ? "Submitting Feedback..." : "Submit Feedback"}
             </button>
           </form>
         </article>
