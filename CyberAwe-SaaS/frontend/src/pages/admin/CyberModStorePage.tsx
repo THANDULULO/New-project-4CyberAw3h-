@@ -5,11 +5,13 @@ import {
   type CyberModStoreModule,
   type PlatformContentModule,
   createAiQuizDraft,
+  createAiSimulationDraft,
   createAiTailoringDraft,
   extractCyberModStoreModule,
   getAiDrafts,
   getCyberModStoreModules,
   getTenantContentModules,
+  reviewAiDraft,
   updateTenantContentModule
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
@@ -25,6 +27,8 @@ export function CyberModStorePage({ token }: { token: string }) {
   const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
   const [isTailoringDrafting, setIsTailoringDrafting] = useState(false);
   const [isQuizDrafting, setIsQuizDrafting] = useState(false);
+  const [isSimulationDrafting, setIsSimulationDrafting] = useState(false);
+  const [reviewingDraftId, setReviewingDraftId] = useState<string | null>(null);
   const [tailoringPrompt, setTailoringPrompt] = useState(
     "Tailor this module for this workspace using local examples, simple language, and a short scenario-based quiz."
   );
@@ -33,6 +37,11 @@ export function CyberModStorePage({ token }: { token: string }) {
   );
   const [quizWeakTopics, setQuizWeakTopics] = useState("phishing, reporting, credentials");
   const [quizQuestionCount, setQuizQuestionCount] = useState(5);
+  const [simulationPrompt, setSimulationPrompt] = useState(
+    "Create a realistic phishing simulation draft that tests verification, reporting, and credential safety."
+  );
+  const [simulationScenarioType, setSimulationScenarioType] = useState("Phishing email");
+  const [simulationDifficulty, setSimulationDifficulty] = useState("FOUNDATIONAL");
 
   const topics = useMemo(
     () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.topic))).sort()],
@@ -90,6 +99,31 @@ export function CyberModStorePage({ token }: { token: string }) {
       setNotice(error instanceof Error ? error.message : "Unable to extract this module right now.");
     } finally {
       setExtractingModuleId(null);
+    }
+  }
+
+  async function reviewDraft(draftId: string, status: "APPROVED" | "REJECTED") {
+    setNotice("");
+    setReviewingDraftId(draftId);
+
+    try {
+      const result = await reviewAiDraft(token, draftId, {
+        status,
+        reviewNotes:
+          status === "APPROVED"
+            ? "Reviewed and approved by workspace content owner."
+            : "Rejected by workspace content owner."
+      });
+      await refresh();
+      setNotice(
+        result.simulationTemplate
+          ? "Simulation draft approved and published into the learner simulation lab."
+          : `AI draft ${status.toLowerCase()}.`
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to review this AI draft right now.");
+    } finally {
+      setReviewingDraftId(null);
     }
   }
 
@@ -293,6 +327,53 @@ export function CyberModStorePage({ token }: { token: string }) {
                   {isQuizDrafting ? "Creating Draft..." : "Create Quiz Draft"}
                 </button>
               </form>
+              <form
+                className="form-stack"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setNotice("");
+                  setIsSimulationDrafting(true);
+                  try {
+                    const result = await createAiSimulationDraft(token, selectedModule.id, {
+                      prompt: simulationPrompt,
+                      scenarioType: simulationScenarioType,
+                      difficulty: simulationDifficulty
+                    });
+                    await refresh();
+                    setNotice(`Simulation draft created for ${result.draft.module?.title ?? "module"}. Review it before learners see it.`);
+                  } catch (error) {
+                    setNotice(error instanceof Error ? error.message : "Unable to create simulation draft right now.");
+                  } finally {
+                    setIsSimulationDrafting(false);
+                  }
+                }}
+              >
+                <textarea
+                  aria-label="Simulation draft prompt"
+                  value={simulationPrompt}
+                  onChange={(event) => setSimulationPrompt(event.target.value)}
+                />
+                <div className="form-grid two-column">
+                  <input
+                    aria-label="Simulation scenario type"
+                    value={simulationScenarioType}
+                    onChange={(event) => setSimulationScenarioType(event.target.value)}
+                  />
+                  <select
+                    aria-label="Simulation difficulty"
+                    value={simulationDifficulty}
+                    onChange={(event) => setSimulationDifficulty(event.target.value)}
+                  >
+                    <option value="FOUNDATIONAL">Foundational</option>
+                    <option value="INTERMEDIATE">Intermediate</option>
+                    <option value="ADVANCED">Advanced</option>
+                    <option value="HARD">Hard</option>
+                  </select>
+                </div>
+                <button aria-busy={isSimulationDrafting} className="secondary-button" disabled={isSimulationDrafting} type="submit">
+                  {isSimulationDrafting ? "Creating Draft..." : "Create Simulation Draft"}
+                </button>
+              </form>
             </div>
           ) : (
             <p className="panel-copy">Extract a module first, then request an AI tailoring draft.</p>
@@ -307,6 +388,29 @@ export function CyberModStorePage({ token }: { token: string }) {
                   <strong>{draft.module?.title ?? "Unlinked module"}</strong>
                   <span>{draft.status} / {draft.draftType.replace("_", " ")}</span>
                   <p>{draft.prompt}</p>
+                  {draft.status === "REVIEW" ? (
+                    <div className="draft-review-actions">
+                      <button
+                        aria-busy={reviewingDraftId === draft.id}
+                        className="secondary-action is-complete"
+                        disabled={reviewingDraftId !== null}
+                        type="button"
+                        onClick={() => reviewDraft(draft.id, "APPROVED")}
+                      >
+                        <CheckCircle2 size={16} />
+                        Approve
+                      </button>
+                      <button
+                        aria-busy={reviewingDraftId === draft.id}
+                        className="secondary-action"
+                        disabled={reviewingDraftId !== null}
+                        type="button"
+                        onClick={() => reviewDraft(draft.id, "REJECTED")}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ))
             )}

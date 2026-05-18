@@ -1,6 +1,9 @@
+import { useState } from "react";
 import {
+  ArrowUpRight,
   BarChart3,
   Brain,
+  ChevronDown,
   FileCheck2,
   Gamepad2,
   GraduationCap,
@@ -20,11 +23,125 @@ const heroImage =
 const riskImage =
   "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80";
 
+const marketingMenus = [
+  {
+    id: "platform",
+    label: "Platform",
+    columns: [
+      {
+        title: "CyberAw3h Platform",
+        links: [
+          { label: "Adaptive training", target: "#modules" },
+          { label: "Risk intelligence", target: "#risk" },
+          { label: "Threat simulations", target: "#modules" },
+          { label: "Cyber Chips game", target: "#game" }
+        ]
+      },
+      {
+        title: "Operations",
+        links: [
+          { label: "Workspace management", target: "#trust" },
+          { label: "Department analytics", target: "#risk" },
+          { label: "CyberModStore", target: "#modules" },
+          { label: "Evidence reports", target: "#trust" }
+        ]
+      }
+    ],
+    feature: {
+      title: "Behavior-led awareness",
+      copy: "Training, quizzes, simulations, and game sessions become one adaptive human-risk profile."
+    }
+  },
+  {
+    id: "solutions",
+    label: "Solutions",
+    columns: [
+      {
+        title: "For Institutions",
+        links: [
+          { label: "Students", target: "#about" },
+          { label: "Lecturers", target: "#about" },
+          { label: "Admin staff", target: "#about" },
+          { label: "IT teams", target: "#about" }
+        ]
+      },
+      {
+        title: "Risk Programs",
+        links: [
+          { label: "Phishing readiness", target: "#modules" },
+          { label: "Credential safety", target: "#modules" },
+          { label: "Data protection", target: "#risk" },
+          { label: "Incident reporting", target: "#trust" }
+        ]
+      }
+    ],
+    feature: {
+      title: "Simple at the surface",
+      copy: "Every member sees a focused workspace while managers get the operational power underneath."
+    }
+  },
+  {
+    id: "resources",
+    label: "Resources",
+    columns: [
+      {
+        title: "Learn",
+        links: [
+          { label: "Security culture", target: "#about" },
+          { label: "Human risk", target: "#risk" },
+          { label: "Adaptive learning", target: "#modules" },
+          { label: "Gamified practice", target: "#game" }
+        ]
+      },
+      {
+        title: "Readiness",
+        links: [
+          { label: "Trust architecture", target: "#trust" },
+          { label: "Audit trail", target: "#trust" },
+          { label: "Workspace access", target: "#access" },
+          { label: "Contact", target: "#access" }
+        ]
+      }
+    ],
+    feature: {
+      title: "Executive-ready evidence",
+      copy: "Dashboards and reports are designed to support governance reviews, not just training completion."
+    }
+  },
+  {
+    id: "company",
+    label: "About",
+    columns: [
+      {
+        title: "CyberAw3h",
+        links: [
+          { label: "About the platform", target: "#about" },
+          { label: "Trust and readiness", target: "#trust" },
+          { label: "Contact", target: "#access" }
+        ]
+      }
+    ],
+    feature: {
+      title: "Built to evolve",
+      copy: "CyberAw3h keeps the proven awareness-platform foundation and adds behavior learning plus gamified practice."
+    }
+  }
+];
+
 export function PublicLanding({
   onNavigate
 }: {
   onNavigate: (path: string) => void;
 }) {
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const activeMenu = marketingMenus.find((menu) => menu.id === activeMenuId);
+
+  function closeMenus() {
+    setActiveMenuId(null);
+    setMobileMenuOpen(false);
+  }
+
   return (
     <main className="marketing-page product-landing">
       <header className="marketing-header">
@@ -37,19 +154,78 @@ export function PublicLanding({
           </button>
 
           <nav className="marketing-nav" aria-label="CyberAw3h sections">
-            <a className="is-active" href="#home">Home</a>
-            <a href="#modules">Modules</a>
-            <a href="#game">Game</a>
-            <a href="#risk">Risk Meter</a>
-            <a href="#about">About</a>
-            <a href="#trust">Trust</a>
-            <a href="#access">Access</a>
+            {marketingMenus.map((menu) => (
+              <button
+                aria-expanded={activeMenuId === menu.id}
+                className={activeMenuId === menu.id ? "is-active" : ""}
+                key={menu.id}
+                type="button"
+                onClick={() => setActiveMenuId((current) => (current === menu.id ? null : menu.id))}
+              >
+                {menu.label}
+                <ChevronDown size={16} />
+              </button>
+            ))}
           </nav>
 
-          <button className="marketing-signin" type="button" onClick={() => onNavigate("/login")}>
-            Sign in
+          <div className="marketing-header-actions">
+            <button className="marketing-signin" type="button" onClick={() => onNavigate("/login")}>
+              Sign in
+            </button>
+            <button className="marketing-cta" type="button" onClick={() => onNavigate("/login")}>
+              Enter workspace <ArrowUpRight size={18} />
+            </button>
+          </div>
+          <button
+            aria-expanded={mobileMenuOpen}
+            className="marketing-menu-button"
+            type="button"
+            onClick={() => setMobileMenuOpen((current) => !current)}
+          >
+            Menu
           </button>
         </div>
+        {activeMenu ? (
+          <div className="marketing-mega-panel">
+            <div className="marketing-mega-inner">
+              {activeMenu.columns.map((column) => (
+                <div className="mega-column" key={column.title}>
+                  <span>{column.title}</span>
+                  {column.links.map((link) => (
+                    <a href={link.target} key={link.label} onClick={closeMenus}>
+                      {link.label}
+                    </a>
+                  ))}
+                </div>
+              ))}
+              <article className="mega-feature-card">
+                <ShieldCheck size={24} />
+                <strong>{activeMenu.feature.title}</strong>
+                <p>{activeMenu.feature.copy}</p>
+                <button type="button" onClick={() => onNavigate("/login")}>
+                  Secure sign in <ArrowUpRight size={16} />
+                </button>
+              </article>
+            </div>
+          </div>
+        ) : null}
+        {mobileMenuOpen ? (
+          <div className="marketing-mobile-menu">
+            {marketingMenus.map((menu) => (
+              <div key={menu.id}>
+                <strong>{menu.label}</strong>
+                {menu.columns.flatMap((column) => column.links).map((link) => (
+                  <a href={link.target} key={`${menu.id}-${link.label}`} onClick={closeMenus}>
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+            ))}
+            <button type="button" onClick={() => onNavigate("/login")}>
+              Sign in
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <section className="product-hero" id="home">
@@ -258,31 +434,69 @@ export function PublicLanding({
         </div>
       </section>
 
-      <footer className="marketing-footer" id="access">
-        <div className="marketing-footer-brand">
-          <span className="logo-box">
-            <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
-          </span>
-          <strong>CyberAw3h</strong>
-        </div>
-        <nav>
+      <footer className="marketing-footer enterprise-marketing-footer" id="access">
+        <div className="footer-cta-panel">
+          <div>
+            <span className="kicker">CyberAw3h Access</span>
+            <h2>Reduce human risk with one adaptive awareness workspace.</h2>
+          </div>
           <button type="button" onClick={() => onNavigate("/login")}>
-            Sign in
+            Enter workspace <ArrowUpRight size={18} />
           </button>
-        </nav>
-        <div className="social-links" aria-label="CyberAw3h social links">
-          <a href="mailto:hello@cyberaw3h.example">
-            <Mail size={16} />
-            Contact
-          </a>
-          <a href="https://www.linkedin.com/company/cyberaw3h" rel="noreferrer" target="_blank">
-            <ShieldCheck size={16} />
-            LinkedIn
-          </a>
-          <a href="https://x.com/cyberaw3h" rel="noreferrer" target="_blank">
-            <MessageCircle size={16} />
-            X
-          </a>
+        </div>
+
+        <div className="footer-grid">
+          <div className="footer-positioning">
+            <div className="marketing-footer-brand">
+              <span className="logo-box">
+                <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
+              </span>
+              <strong>CyberAw3h</strong>
+            </div>
+            <p>
+              Adaptive cybersecurity awareness, simulations, department risk analytics,
+              content governance, and gamified practice in one enterprise-ready platform.
+            </p>
+          </div>
+
+          <nav aria-label="CyberAw3h platform footer">
+            <strong>Platform</strong>
+            <a href="#modules">Training</a>
+            <a href="#risk">Risk analytics</a>
+            <a href="#modules">Simulations</a>
+            <a href="#game">Cyber Chips game</a>
+          </nav>
+
+          <nav aria-label="CyberAw3h resources footer">
+            <strong>Resources</strong>
+            <a href="#about">Security culture</a>
+            <a href="#trust">Trust readiness</a>
+            <a href="#modules">CyberModStore</a>
+            <a href="#access">Workspace access</a>
+          </nav>
+
+          <div className="footer-contact">
+            <strong>Contact</strong>
+            <a href="mailto:hello@cyberaw3h.example">
+              <Mail size={16} />
+              hello@cyberaw3h.example
+            </a>
+            <a href="https://www.linkedin.com/company/cyberaw3h" rel="noreferrer" target="_blank">
+              <ShieldCheck size={16} />
+              LinkedIn
+            </a>
+            <a href="https://x.com/cyberaw3h" rel="noreferrer" target="_blank">
+              <MessageCircle size={16} />
+              X
+            </a>
+          </div>
+        </div>
+
+        <div className="footer-bottom-bar">
+          <span>Copyright 2026 CyberAw3h</span>
+          <span>Security statement</span>
+          <span>Privacy</span>
+          <span>Service status</span>
         </div>
       </footer>
     </main>

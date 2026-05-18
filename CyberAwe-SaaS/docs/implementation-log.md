@@ -2,6 +2,15 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-18 - Adaptive Simulation Persistence and Enterprise Landing Polish
+
+- Added persistent simulation templates, attempts, and events so learner simulation behavior is auditable and can feed the adaptive risk engine directly.
+- Added migration `20260518201500_simulation_adaptive_events` and seeded realistic adaptive test personas for controlled scoring validation.
+- Connected simulation events into learner adaptive feed and management analytics instead of relying only on the latest `RiskScore` reason string.
+- Added AI simulation draft generation and explicit admin review actions before generated simulation content can reach learners.
+- Reduced repeated UMP branding in the learner shell and dashboard greeting so the institution appears as workspace context, not as every identity label.
+- Upgraded the public landing navigation with enterprise-style mega panels and a stronger footer pattern inspired by mature security SaaS sites while preserving CyberAw3h identity.
+
 ## 2026-05-10 - Architecture Foundation
 
 - Confirmed CyberAw3h as a multi-tenant cybersecurity awareness SaaS, not a single-institution prototype.

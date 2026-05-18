@@ -59,6 +59,7 @@ enum AiDraftType {
   CONTENT_TAILORING
   ADAPTIVE_QUIZ
   REMEDIATION_PLAN
+  SIMULATION_SCENARIO
 }
 
 enum AiDraftStatus {
@@ -98,32 +99,49 @@ enum NotificationType {
   SYSTEM
 }
 
-model Tenant {
-  id          String   @id @default(uuid())
-  name        String
-  slug        String   @unique
-  domain      String?
-  isPilot     Boolean  @default(false)
-  maxCyberChips Int     @default(5)
-  cyberChipRegenMinutes Int @default(30)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum SimulationAction {
+  CLICKED_LINK
+  REPORTED
+  IGNORED
+  SUBMITTED_CREDENTIALS
+}
 
-  branding    TenantBranding?
-  departments Department[]
-  users       User[]
-  modules     ContentModule[]
-  contentExtractions ContentExtraction[]
-  aiDrafts    AiDraft[]
-  campaigns   Campaign[]
-  gameStages  GameStage[]
-  gameSessions GameSession[]
-  cyberChipLedger CyberChipLedger[]
-  userImports UserImport[]
-  feedbackTickets FeedbackTicket[]
-  auditLogs   AuditLog[]
-  authSessions UserSession[]
-  notifications Notification[]
+enum SimulationAttemptStatus {
+  ASSIGNED
+  STARTED
+  COMPLETED
+  EXPIRED
+}
+
+model Tenant {
+  id                    String   @id @default(uuid())
+  name                  String
+  slug                  String   @unique
+  domain                String?
+  isPilot               Boolean  @default(false)
+  maxCyberChips         Int      @default(5)
+  cyberChipRegenMinutes Int      @default(30)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  branding            TenantBranding?
+  departments         Department[]
+  users               User[]
+  modules             ContentModule[]
+  contentExtractions  ContentExtraction[]
+  aiDrafts            AiDraft[]
+  campaigns           Campaign[]
+  gameStages          GameStage[]
+  gameSessions        GameSession[]
+  simulationTemplates SimulationTemplate[]
+  simulationAttempts  SimulationAttempt[]
+  simulationEvents    SimulationEvent[]
+  cyberChipLedger     CyberChipLedger[]
+  userImports         UserImport[]
+  feedbackTickets     FeedbackTicket[]
+  auditLogs           AuditLog[]
+  authSessions        UserSession[]
+  notifications       Notification[]
 }
 
 model TenantBranding {
@@ -154,37 +172,39 @@ model Department {
 }
 
 model User {
-  id           String              @id @default(uuid())
-  tenantId     String
-  departmentId String?
-  email        String
-  displayName  String
-  passwordHash String?
-  status       UserStatus          @default(INVITED)
-  institutionCategory InstitutionCategory @default(STUDENT)
-  xp           Int                 @default(0)
-  cyberChips   Int                 @default(5)
+  id                         String              @id @default(uuid())
+  tenantId                   String
+  departmentId               String?
+  email                      String
+  displayName                String
+  passwordHash               String?
+  status                     UserStatus          @default(INVITED)
+  institutionCategory        InstitutionCategory @default(STUDENT)
+  xp                         Int                 @default(0)
+  cyberChips                 Int                 @default(5)
   lastCyberChipRegeneratedAt DateTime?
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
 
-  tenant          Tenant             @relation(fields: [tenantId], references: [id])
-  department      Department?        @relation(fields: [departmentId], references: [id])
-  preferences     UserPreference?
-  roleAssignments RoleAssignment[]
-  results         AssessmentResult[]
-  riskScores      RiskScore[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id])
+  department          Department?          @relation(fields: [departmentId], references: [id])
+  preferences         UserPreference?
+  roleAssignments     RoleAssignment[]
+  results             AssessmentResult[]
+  riskScores          RiskScore[]
   campaignAssignments CampaignAssignment[]
-  quizAttempts    QuizAttempt[]
-  createdModules  ContentModule[]    @relation("ContentCreatedBy")
-  createdAiDrafts AiDraft[]          @relation("AiDraftCreatedBy")
-  reviewedAiDrafts AiDraft[]         @relation("AiDraftReviewedBy")
-  gameSessions    GameSession[]
-  cyberChipLedger CyberChipLedger[]
-  userImports     UserImport[]       @relation("UserImportCreatedBy")
-  feedbackTickets FeedbackTicket[]
-  authSessions    UserSession[]
-  notifications    Notification[]
+  quizAttempts        QuizAttempt[]
+  createdModules      ContentModule[]      @relation("ContentCreatedBy")
+  createdAiDrafts     AiDraft[]            @relation("AiDraftCreatedBy")
+  reviewedAiDrafts    AiDraft[]            @relation("AiDraftReviewedBy")
+  gameSessions        GameSession[]
+  simulationAttempts  SimulationAttempt[]
+  simulationEvents    SimulationEvent[]
+  cyberChipLedger     CyberChipLedger[]
+  userImports         UserImport[]         @relation("UserImportCreatedBy")
+  feedbackTickets     FeedbackTicket[]
+  authSessions        UserSession[]
+  notifications       Notification[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -285,31 +305,31 @@ model RoleAssignment {
 }
 
 model ContentModule {
-  id          String        @id @default(uuid())
-  tenantId    String?
-  sourceModuleId String?
-  title       String
-  topic       String
-  summary     String?
-  contentType ContentType   @default(MODULE)
-  difficulty  String        @default("FOUNDATIONAL")
+  id               String                @id @default(uuid())
+  tenantId         String?
+  sourceModuleId   String?
+  title            String
+  topic            String
+  summary          String?
+  contentType      ContentType           @default(MODULE)
+  difficulty       String                @default("FOUNDATIONAL")
   estimatedMinutes Int?
   targetCategories InstitutionCategory[] @default([])
-  riskTags    String[]      @default([])
-  status      ContentStatus @default(DRAFT)
-  isPlatform  Boolean       @default(false)
-  createdById String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  riskTags         String[]              @default([])
+  status           ContentStatus         @default(DRAFT)
+  isPlatform       Boolean               @default(false)
+  createdById      String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
-  tenant Tenant? @relation(fields: [tenantId], references: [id])
-  sourceModule ContentModule? @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
-  extractedCopies ContentModule[] @relation("ContentModuleSource")
-  createdBy User? @relation("ContentCreatedBy", fields: [createdById], references: [id])
+  tenant            Tenant?             @relation(fields: [tenantId], references: [id])
+  sourceModule      ContentModule?      @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
+  extractedCopies   ContentModule[]     @relation("ContentModuleSource")
+  createdBy         User?               @relation("ContentCreatedBy", fields: [createdById], references: [id])
   sourceExtractions ContentExtraction[] @relation("ExtractionSource")
   tenantExtractions ContentExtraction[] @relation("ExtractionCopy")
-  aiDrafts AiDraft[]
-  campaigns Campaign[]
+  aiDrafts          AiDraft[]
+  campaigns         Campaign[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
@@ -317,13 +337,13 @@ model ContentModule {
 }
 
 model ContentExtraction {
-  id             String   @id @default(uuid())
-  tenantId       String
-  sourceModuleId String
-  tenantModuleId String
-  extractedById  String?
+  id              String   @id @default(uuid())
+  tenantId        String
+  sourceModuleId  String
+  tenantModuleId  String
+  extractedById   String?
   extractionNotes String?
-  createdAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   sourceModule ContentModule @relation("ExtractionSource", fields: [sourceModuleId], references: [id])
@@ -334,18 +354,18 @@ model ContentExtraction {
 }
 
 model AiDraft {
-  id              String        @id @default(uuid())
-  tenantId        String
-  moduleId        String?
-  createdById     String?
-  reviewedById    String?
-  draftType       AiDraftType
-  status          AiDraftStatus @default(DRAFT)
-  prompt          String
-  output          Json
-  reviewNotes     String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id           String        @id @default(uuid())
+  tenantId     String
+  moduleId     String?
+  createdById  String?
+  reviewedById String?
+  draftType    AiDraftType
+  status       AiDraftStatus @default(DRAFT)
+  prompt       String
+  output       Json
+  reviewNotes  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   tenant     Tenant         @relation(fields: [tenantId], references: [id])
   module     ContentModule? @relation(fields: [moduleId], references: [id])
@@ -366,13 +386,13 @@ model Assessment {
 }
 
 model AssessmentResult {
-  id           String   @id @default(uuid())
-  tenantId     String
-  userId       String
-  assessmentId String
-  score        Int
+  id             String   @id @default(uuid())
+  tenantId       String
+  userId         String
+  assessmentId   String
+  score          Int
   topicBreakdown Json
-  createdAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
 
   user       User       @relation(fields: [userId], references: [id])
   assessment Assessment @relation(fields: [assessmentId], references: [id])
@@ -396,23 +416,23 @@ model RiskScore {
 }
 
 model Campaign {
-  id          String         @id @default(uuid())
-  tenantId    String
-  contentModuleId String?
-  name        String
-  description String?
-  status      CampaignStatus @default(DRAFT)
-  startDate   DateTime?
-  dueDate     DateTime?
+  id                   String               @id @default(uuid())
+  tenantId             String
+  contentModuleId      String?
+  name                 String
+  description          String?
+  status               CampaignStatus       @default(DRAFT)
+  startDate            DateTime?
+  dueDate              DateTime?
   audienceDepartmentId String?
-  audienceRole Role?
-  audienceCategory InstitutionCategory?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  audienceRole         Role?
+  audienceCategory     InstitutionCategory?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
-  tenant      Tenant               @relation(fields: [tenantId], references: [id])
-  contentModule ContentModule? @relation(fields: [contentModuleId], references: [id])
-  assignments CampaignAssignment[]
+  tenant        Tenant               @relation(fields: [tenantId], references: [id])
+  contentModule ContentModule?       @relation(fields: [contentModuleId], references: [id])
+  assignments   CampaignAssignment[]
 
   @@index([tenantId, status, startDate])
   @@index([tenantId, contentModuleId])
@@ -426,8 +446,8 @@ model CampaignAssignment {
   assignedAt  DateTime  @default(now())
   completedAt DateTime?
 
-  campaign Campaign @relation(fields: [campaignId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  campaign     Campaign      @relation(fields: [campaignId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
   quizAttempts QuizAttempt[]
 
   @@unique([campaignId, userId])
@@ -437,16 +457,16 @@ model CampaignAssignment {
 }
 
 model QuizAttempt {
-  id           String   @id @default(uuid())
-  tenantId     String
-  userId       String
-  assignmentId String
-  score        Int
-  passed       Boolean  @default(false)
-  answers      Json
+  id             String   @id @default(uuid())
+  tenantId       String
+  userId         String
+  assignmentId   String
+  score          Int
+  passed         Boolean  @default(false)
+  answers        Json
   topicBreakdown Json
-  weakTopics   String[] @default([])
-  createdAt    DateTime @default(now())
+  weakTopics     String[] @default([])
+  createdAt      DateTime @default(now())
 
   user       User               @relation(fields: [userId], references: [id])
   assignment CampaignAssignment @relation(fields: [assignmentId], references: [id])
@@ -472,7 +492,7 @@ model GameStage {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  tenant Tenant? @relation(fields: [tenantId], references: [id])
+  tenant   Tenant?       @relation(fields: [tenantId], references: [id])
   sessions GameSession[]
 
   @@unique([tenantId, world, levelNumber])
@@ -497,24 +517,96 @@ model GameSession {
   completedAt   DateTime?
   createdAt     DateTime    @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  user   User   @relation(fields: [userId], references: [id])
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  user   User       @relation(fields: [userId], references: [id])
   stage  GameStage? @relation(fields: [stageId], references: [id])
 
   @@index([tenantId, userId, createdAt])
   @@index([tenantId, topic, outcome])
 }
 
+model SimulationTemplate {
+  id          String        @id @default(uuid())
+  tenantId    String?
+  title       String
+  topic       String
+  difficulty  String        @default("FOUNDATIONAL")
+  scenario    String
+  reason      String
+  riskTags    String[]      @default([])
+  status      ContentStatus @default(PUBLISHED)
+  isPlatform  Boolean       @default(false)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  tenant   Tenant?             @relation(fields: [tenantId], references: [id])
+  attempts SimulationAttempt[]
+  events   SimulationEvent[]
+
+  @@index([tenantId, status])
+  @@index([topic, status, isPlatform])
+}
+
+model SimulationAttempt {
+  id          String                  @id @default(uuid())
+  tenantId    String
+  userId      String
+  templateId  String
+  status      SimulationAttemptStatus @default(ASSIGNED)
+  assignedAt  DateTime                @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  outcome     SimulationAction?
+  riskDelta   Int                     @default(0)
+  feedback    String?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id])
+  user     User               @relation(fields: [userId], references: [id])
+  template SimulationTemplate @relation(fields: [templateId], references: [id])
+  events   SimulationEvent[]
+
+  @@index([tenantId, userId, status, assignedAt])
+  @@index([tenantId, templateId, status])
+  @@index([tenantId, completedAt])
+}
+
+model SimulationEvent {
+  id             String           @id @default(uuid())
+  tenantId       String
+  userId         String
+  attemptId      String
+  templateId     String
+  action         SimulationAction
+  topic          String
+  riskDelta      Int
+  riskScore      Int
+  recommendation String
+  metadata       Json?
+  createdAt      DateTime         @default(now())
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id])
+  user     User               @relation(fields: [userId], references: [id])
+  attempt  SimulationAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  template SimulationTemplate @relation(fields: [templateId], references: [id])
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, topic, createdAt])
+  @@index([tenantId, action, createdAt])
+}
+
 model CyberChipLedger {
-  id        String             @id @default(uuid())
-  tenantId  String
-  userId    String
-  eventType CyberChipEventType
-  amount    Int
+  id           String             @id @default(uuid())
+  tenantId     String
+  userId       String
+  eventType    CyberChipEventType
+  amount       Int
   balanceAfter Int
-  reason    String?
-  metadata  Json?
-  createdAt DateTime           @default(now())
+  reason       String?
+  metadata     Json?
+  createdAt    DateTime           @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   user   User   @relation(fields: [userId], references: [id])
@@ -524,15 +616,15 @@ model CyberChipLedger {
 }
 
 model UserImport {
-  id             String   @id @default(uuid())
-  tenantId       String
-  createdById    String?
-  fileName       String
-  totalRows      Int      @default(0)
-  importedRows   Int      @default(0)
-  failedRows     Int      @default(0)
+  id               String   @id @default(uuid())
+  tenantId         String
+  createdById      String?
+  fileName         String
+  totalRows        Int      @default(0)
+  importedRows     Int      @default(0)
+  failedRows       Int      @default(0)
   validationErrors Json?
-  createdAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
 
   tenant    Tenant @relation(fields: [tenantId], references: [id])
   createdBy User?  @relation("UserImportCreatedBy", fields: [createdById], references: [id])

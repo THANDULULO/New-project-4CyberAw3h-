@@ -63,12 +63,13 @@ export function UserDashboard({
   const recommendations = feed?.recommendations ?? [];
   const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
   const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
+  const firstName = getPersonalGreetingName(session.user.displayName);
 
   return (
     <>
       <PageHeader
         eyebrow={`${formatCategory(session.user.institutionCategory)} Workspace`}
-        title={`Welcome back, ${session.user.displayName}`}
+        title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
         description="Your personal awareness space keeps training, game progress, simulations, and risk focus separate from management tools."
       />
 
@@ -280,4 +281,14 @@ export function UserDashboard({
       </section>
     </>
   );
+}
+
+function getPersonalGreetingName(displayName: string) {
+  const cleaned = displayName
+    .replace(/\bUMP\b/gi, "")
+    .replace(/\bStudent\b/gi, "")
+    .replace(/\bDemo\b/gi, "")
+    .trim();
+
+  return cleaned.split(/\s+/).filter(Boolean)[0] ?? "";
 }

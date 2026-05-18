@@ -255,6 +255,21 @@ export type AiDraft = {
   } | null;
 };
 
+export type SimulationTemplateRecord = {
+  id: string;
+  tenantId: string | null;
+  title: string;
+  topic: string;
+  difficulty: string;
+  scenario: string;
+  reason: string;
+  riskTags: string[];
+  status: string;
+  isPlatform: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type CampaignAssignment = {
   id: string;
   assignedAt: string;
@@ -504,6 +519,38 @@ export type PhishingSimulation = {
   difficulty: string;
   status: string;
   reason: string;
+  scenario?: string;
+  riskTags?: string[];
+  lastAction?: string | null;
+  completedAt?: string | null;
+};
+
+export type SimulationAttemptRecord = {
+  id: string;
+  tenantId: string;
+  userId: string;
+  templateId: string;
+  status: string;
+  assignedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  outcome: string | null;
+  riskDelta: number;
+  feedback: string | null;
+};
+
+export type SimulationEventRecord = {
+  id: string;
+  tenantId: string;
+  userId: string;
+  attemptId: string;
+  templateId: string;
+  action: string;
+  topic: string;
+  riskDelta: number;
+  riskScore: number;
+  recommendation: string;
+  createdAt: string;
 };
 
 export type NotificationRecord = {
@@ -887,7 +934,12 @@ export function submitPhishingSimulationEvent(
     action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
   }
 ) {
-  return request<{ recommendation: string; risk: RiskScore }>("/phishing/simulations/events", token, {
+  return request<{
+    recommendation: string;
+    attempt: SimulationAttemptRecord;
+    event: SimulationEventRecord;
+    risk: RiskScore;
+  }>("/phishing/simulations/events", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });
@@ -986,6 +1038,39 @@ export function createAiQuizDraft(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function createAiSimulationDraft(
+  token: string,
+  moduleId: string,
+  payload: {
+    prompt?: string;
+    scenarioType: string;
+    difficulty: string;
+  }
+) {
+  return request<{ draft: AiDraft }>(`/content/modules/${moduleId}/ai-simulation-drafts`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function reviewAiDraft(
+  token: string,
+  draftId: string,
+  payload: {
+    status: "APPROVED" | "REJECTED";
+    reviewNotes?: string;
+  }
+) {
+  return request<{ draft: AiDraft; simulationTemplate: SimulationTemplateRecord | null }>(
+    `/content/ai-drafts/${draftId}/review`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
+  );
 }
 
 export function getCampaignWorkspace(token: string) {

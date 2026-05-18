@@ -85,3 +85,42 @@ export function createAdaptiveQuizDraftOutput(input: AdaptiveQuizDraftInput) {
     provider: "local-rules-v1"
   };
 }
+
+export type SimulationDraftInput = {
+  module: ContentModule;
+  prompt?: string;
+  scenarioType: string;
+  difficulty: string;
+};
+
+export function createSimulationDraftOutput(input: SimulationDraftInput) {
+  const topic = input.module.topic;
+
+  return {
+    title: `${input.module.title} simulation scenario`,
+    moduleId: input.module.id,
+    moduleTitle: input.module.title,
+    topic,
+    difficulty: input.difficulty,
+    scenarioType: input.scenarioType,
+    prompt: input.prompt,
+    scenario:
+      `A learner receives a ${input.scenarioType.toLowerCase()} request related to ${topic.toLowerCase()} ` +
+      `while working through "${input.module.title}". They must decide whether to verify, report, ignore, or interact.`,
+    safeResponse: "Pause, inspect the request, verify through an approved channel, and report suspicious activity.",
+    riskyResponses: [
+      "Clicking an unverified link.",
+      "Submitting credentials or sensitive information.",
+      "Ignoring a suspicious request without reporting it."
+    ],
+    scoring: {
+      reported: -10,
+      clickedLink: 12,
+      ignored: 4,
+      submittedCredentials: 24
+    },
+    reviewRequired: true,
+    publishState: "draft_only",
+    provider: "local-rules-v1"
+  };
+}

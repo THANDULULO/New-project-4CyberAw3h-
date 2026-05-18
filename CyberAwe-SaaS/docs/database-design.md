@@ -36,8 +36,9 @@ Security events are intentionally stored outside the app's normal public tables 
 - RiskScore
 - Campaign
 - CampaignAssignment
-- PhishingSimulation
-- PhishingEvent
+- SimulationTemplate
+- SimulationAttempt
+- SimulationEvent
 - GameStage
 - GameSession
 - CyberChipLedger
@@ -118,6 +119,16 @@ Game sessions should store:
 - risk signals
 - started and completed timestamps
 
+## Simulation Behavior Model
+
+Simulations must be stored as first-class adaptive behavior records, not just static UI cards.
+
+- `SimulationTemplate` stores approved scenario definitions, risk tags, topic, difficulty, scenario copy, and platform/tenant ownership.
+- `SimulationAttempt` stores the user's assigned/completed state, outcome, risk delta, and coaching feedback.
+- `SimulationEvent` stores the immutable behavior signal used by analytics and the adaptive risk engine.
+
+Simulation events should feed the adaptive engine directly while `RiskScore` keeps the latest topic score for fast dashboard reads.
+
 ## Key Design Rules
 
 - Never query tenant-owned data without tenant context.
@@ -148,6 +159,11 @@ The shared-schema MVP must preserve tenant ownership in every domain object so r
 - `campaigns(tenant_id, status, start_date)`
 - `assessment_results(tenant_id, user_id, created_at)`
 - `risk_scores(tenant_id, user_id, topic)`
+- `simulation_templates(tenant_id, status)`
+- `simulation_templates(topic, status, is_platform)`
+- `simulation_attempts(tenant_id, user_id, status, assigned_at)`
+- `simulation_events(tenant_id, user_id, created_at)`
+- `simulation_events(tenant_id, topic, created_at)`
 - `game_sessions(tenant_id, user_id, created_at)`
 - `game_sessions(tenant_id, topic, outcome)`
 - `feedback_tickets(tenant_id, status, created_at)`

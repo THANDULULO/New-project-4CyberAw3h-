@@ -64,6 +64,18 @@ export function SimulationsPage({ token }: { token: string }) {
         score: result.risk.score,
         recommendation: result.recommendation
       });
+      setSimulations((current) =>
+        current.map((simulation) =>
+          simulation.id === simulationId
+            ? {
+                ...simulation,
+                status: result.attempt.status,
+                lastAction: action,
+                completedAt: result.attempt.completedAt
+              }
+            : simulation
+        )
+      );
       setNotice(`${result.recommendation} ${result.risk.topic} risk is now ${result.risk.score}/100.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to record this simulation action right now.");
@@ -108,6 +120,7 @@ export function SimulationsPage({ token }: { token: string }) {
                 <span>
                   <strong>{simulation.title}</strong>
                   <small>{simulation.topic} / {simulation.difficulty}</small>
+                  {simulation.lastAction ? <small>Last action: {formatAction(simulation.lastAction)}</small> : null}
                 </span>
                 <span className={simulation.status === "ASSIGNED" ? "status-pill warning" : "status-pill"}>
                   {simulation.status}
@@ -128,6 +141,12 @@ export function SimulationsPage({ token }: { token: string }) {
           {activeSimulation ? (
             <>
               <p className="panel-copy">{activeSimulation.reason}</p>
+              {activeSimulation.scenario ? (
+                <div className="simulation-scenario-card">
+                  <strong>Scenario</strong>
+                  <span>{activeSimulation.scenario}</span>
+                </div>
+              ) : null}
               <div className="simulation-actions stacked">
                 <button
                   aria-busy={recordingAction === "REPORTED"}

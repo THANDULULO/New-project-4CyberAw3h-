@@ -36,11 +36,22 @@ export type GameSessionEvidence = {
   completedAt?: Date | string | null;
 };
 
+export type SimulationEventEvidence = {
+  id?: string;
+  topic: string;
+  action: string;
+  riskDelta?: number | null;
+  riskScore?: number | null;
+  recommendation?: string | null;
+  createdAt?: Date | string | null;
+};
+
 export type AdaptiveRiskInput = {
   riskScores?: StoredRiskScoreEvidence[];
   assessmentResults?: AssessmentResultEvidence[];
   quizAttempts?: QuizAttemptEvidence[];
   gameSessions?: GameSessionEvidence[];
+  simulationEvents?: SimulationEventEvidence[];
   now?: Date;
 };
 
@@ -94,11 +105,13 @@ const sourceBaseWeights: Record<RiskEvidenceSource, number> = {
 
 export function buildAdaptiveRiskProfile(input: AdaptiveRiskInput): AdaptiveRiskProfile {
   const now = input.now ?? new Date();
+  const simulationEvents = input.simulationEvents ?? [];
   const signals = [
     ...signalsFromAssessmentResults(input.assessmentResults ?? [], now),
     ...signalsFromQuizAttempts(input.quizAttempts ?? [], now),
     ...signalsFromGameSessions(input.gameSessions ?? [], now),
-    ...signalsFromStoredRiskScores(input.riskScores ?? [], now)
+    ...signalsFromSimulationEvents(simulationEvents, now),
+    ...signalsFromStoredRiskScores(input.riskScores ?? [], now, simulationEvents.length > 0)
   ];
   const evidenceCounts = countEvidence(signals);
 
@@ -160,10 +173,12 @@ export function buildAdaptiveRiskProfile(input: AdaptiveRiskInput): AdaptiveRisk
 
 function signalsFromStoredRiskScores(
   risks: StoredRiskScoreEvidence[],
-  now: Date
+  now: Date,
+  ignoreSimulationDerived = false
 ): AdaptiveRiskSignal[] {
   return risks
     .filter((risk) => risk.topic.trim().length > 0 && Number.isFinite(risk.score))
+    .filter((risk) => !(ignoreSimulationDerived && risk.reason?.startsWith("Simulation action:")))
     .map((risk) => {
       const source: RiskEvidenceSource = risk.reason?.startsWith("Simulation action:")
         ? "simulation"
@@ -176,6 +191,26 @@ function signalsFromStoredRiskScores(
         score: clampScore(risk.score),
         weight: sourceBaseWeights[source] * recencyMultiplier(occurredAt, now),
         reason: risk.reason ?? "Persisted topic risk score.",
+        occurredAt
+      };
+    });
+}
+
+function signalsFromSimulationEvents(
+  events: SimulationEventEvidence[],
+  now: Date
+): AdaptiveRiskSignal[] {
+  return events
+    .filter((event) => event.topic.trim().length > 0)
+    .map((event) => {
+      const occurredAt = coerceDate(event.createdAt);
+
+      return {
+        source: "simulation" as const,
+        topic: normalizeRiskTopic(event.topic),
+        score: clampScore(event.riskScore ?? scoreSimulationAction(event.action)),
+        weight: sourceBaseWeights.simulation * recencyMultiplier(occurredAt, now),
+        reason: event.recommendation ?? `Simulation action: ${event.action}`,
         occurredAt
       };
     });
@@ -346,6 +381,17 @@ function asNumber(value: unknown) {
 
 function stringValue(value: unknown) {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function scoreSimulationAction(action: string) {
+  const normalized = action.toUpperCase();
+
+  if (normalized === "REPORTED") return 12;
+  if (normalized === "CLICKED_LINK") return 68;
+  if (normalized === "SUBMITTED_CREDENTIALS") return 90;
+  if (normalized === "IGNORED") return 54;
+
+  return 45;
 }
 
 function coerceDate(value: Date | string | null | undefined) {

@@ -61,8 +61,10 @@ export function RoleShell({
   const activeItem = navItems.find((item) => isActivePath(path, item.path));
   const workspaceLabels = getWorkspaceLabels(area, session.tenant.name);
   const tenantLogoUrl = session.tenant.branding?.logoUrl ?? null;
+  const showTopbarTenantLogo = area !== "app" && tenantLogoUrl;
   const productName = session.tenant.branding?.productName ?? "CyberAw3h";
   const roleLabel = session.user.roles.map(formatRole).join(", ");
+  const userLabel = cleanUserDisplayName(session.user.displayName) || session.user.displayName;
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [notificationsMuted, setNotificationsMuted] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -184,7 +186,7 @@ export function RoleShell({
             <strong>{activeItem?.label ?? workspaceLabels.railLabel}</strong>
           </div>
 
-          {tenantLogoUrl ? (
+          {showTopbarTenantLogo ? (
             <div className="topbar-tenant-logo">
               <img alt={`${session.tenant.name} logo`} src={tenantLogoUrl} />
             </div>
@@ -259,7 +261,7 @@ export function RoleShell({
             </div>
             <div className="topbar-user">
               <ShieldCheck size={16} />
-              <span>{session.user.displayName}</span>
+              <span>{userLabel}</span>
             </div>
             <span className="screen-reader-only">{roleLabel}</span>
             <button className="signout-button topbar-signout" type="button" onClick={onLogout}>
@@ -341,6 +343,15 @@ function settingsPathForArea(area: ProtectedRouteArea) {
   return "/app/settings";
 }
 
+function cleanUserDisplayName(displayName: string) {
+  return displayName
+    .replace(/\bUMP\b/gi, "")
+    .replace(/\bDemo\b/gi, "")
+    .replace(/\bStudent\b/gi, "Member")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function getWorkspaceLabels(area: ProtectedRouteArea, tenantName: string) {
   if (area === "platform") {
     return {
@@ -357,7 +368,7 @@ function getWorkspaceLabels(area: ProtectedRouteArea, tenantName: string) {
   }
 
   return {
-    accessLabel: `${tenantName} Workspace`,
+    accessLabel: "Member Workspace",
     railLabel: "Security Workspace"
   };
 }

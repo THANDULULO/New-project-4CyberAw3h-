@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { ContentStatus, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
 import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
@@ -8,40 +9,63 @@ export const phishingRouter = Router();
 
 const simulationEventSchema = z.object({
   simulationId: z.string().min(2),
-  action: z.enum(["CLICKED_LINK", "REPORTED", "IGNORED", "SUBMITTED_CREDENTIALS"])
+  action: z.nativeEnum(SimulationAction)
 });
-
-const simulations = [
-  {
-    id: "invoice-lure",
-    title: "Suspicious invoice email",
-    topic: "Phishing Awareness",
-    difficulty: "FOUNDATIONAL",
-    status: "ASSIGNED",
-    reason: "Finance-themed lures are common and easy to miss under deadline pressure."
-  },
-  {
-    id: "fake-login",
-    title: "Fake login page check",
-    topic: "Credential Theft",
-    difficulty: "INTERMEDIATE",
-    status: "AVAILABLE",
-    reason: "Credential harvesting is one of the highest-impact awareness scenarios."
-  },
-  {
-    id: "file-share",
-    title: "Unexpected shared document",
-    topic: "Data Handling",
-    difficulty: "FOUNDATIONAL",
-    status: "AVAILABLE",
-    reason: "Shared-document lures test link inspection and approved storage behavior."
-  }
-];
 
 phishingRouter.use(requireAuth);
 
-phishingRouter.get("/simulations", (_request, response) => {
-  response.json({ simulations });
+phishingRouter.get("/simulations", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const templates = await prisma.simulationTemplate.findMany({
+      where: {
+        status: ContentStatus.PUBLISHED,
+        OR: [{ tenantId: auth.tenantId }, { isPlatform: true }]
+      },
+      orderBy: [{ tenantId: "desc" }, { difficulty: "asc" }, { title: "asc" }]
+    });
+    const attempts = await prisma.simulationAttempt.findMany({
+      where: {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        templateId: { in: templates.map((template) => template.id) }
+      },
+      orderBy: { assignedAt: "desc" }
+    });
+    const latestAttemptByTemplate = new Map<string, (typeof attempts)[number]>();
+
+    attempts.forEach((attempt) => {
+      if (!latestAttemptByTemplate.has(attempt.templateId)) {
+        latestAttemptByTemplate.set(attempt.templateId, attempt);
+      }
+    });
+
+    response.json({
+      simulations: templates.map((template, index) => {
+        const latestAttempt = latestAttemptByTemplate.get(template.id);
+        return {
+          id: template.id,
+          title: template.title,
+          topic: template.topic,
+          difficulty: template.difficulty,
+          status: latestAttempt?.status ?? (index === 0 ? "ASSIGNED" : "AVAILABLE"),
+          reason: template.reason,
+          scenario: template.scenario,
+          riskTags: template.riskTags,
+          lastAction: latestAttempt?.outcome ?? null,
+          completedAt: latestAttempt?.completedAt ?? null
+        };
+      })
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 phishingRouter.post("/simulations/events", async (request, response, next) => {
@@ -54,41 +78,110 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
     }
 
     const input = simulationEventSchema.parse(request.body);
-    const simulation =
-      simulations.find((item) => item.id === input.simulationId) ?? simulations[0];
-    const riskDelta = getRiskDelta(input.action);
-    const recommendation =
-      input.action === "REPORTED"
-        ? "Good response. Keep reporting suspicious messages even when uncertain."
-        : "Review sender verification, link inspection, and reporting steps before the next simulation.";
-
-    const risk = await prisma.riskScore.upsert({
+    const simulation = await prisma.simulationTemplate.findFirst({
       where: {
-        tenantId_userId_topic: {
-          tenantId: auth.tenantId,
-          userId: auth.userId,
-          topic: simulation.topic
-        }
-      },
-      create: {
-        tenantId: auth.tenantId,
-        userId: auth.userId,
-        topic: simulation.topic,
-        score: Math.max(0, Math.min(100, 45 + riskDelta)),
-        reason: `Simulation action: ${input.action}`
-      },
-      update: {
-        score: {
-          increment: riskDelta
-        },
-        reason: `Simulation action: ${input.action}`
+        id: input.simulationId,
+        status: ContentStatus.PUBLISHED,
+        OR: [{ tenantId: auth.tenantId }, { isPlatform: true }]
       }
     });
-    const normalizedRisk = await prisma.riskScore.update({
-      where: { id: risk.id },
-      data: {
-        score: Math.max(0, Math.min(100, risk.score))
-      }
+
+    if (!simulation) {
+      response.status(404).json({ message: "Simulation scenario not found." });
+      return;
+    }
+
+    const riskDelta = getRiskDelta(input.action);
+    const recommendation = getRecommendation(input.action);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const latestAttempt = await tx.simulationAttempt.findFirst({
+        where: {
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          templateId: simulation.id
+        },
+        orderBy: { assignedAt: "desc" }
+      });
+      const attempt =
+        !latestAttempt || latestAttempt.status === SimulationAttemptStatus.COMPLETED
+          ? await tx.simulationAttempt.create({
+              data: {
+                tenantId: auth.tenantId,
+                userId: auth.userId,
+                templateId: simulation.id,
+                status: SimulationAttemptStatus.STARTED,
+                startedAt: now
+              }
+            })
+          : await tx.simulationAttempt.update({
+              where: { id: latestAttempt.id },
+              data: {
+                status: SimulationAttemptStatus.STARTED,
+                startedAt: latestAttempt.startedAt ?? now
+              }
+            });
+      const existingRisk = await tx.riskScore.findUnique({
+        where: {
+          tenantId_userId_topic: {
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            topic: simulation.topic
+          }
+        }
+      });
+      const nextRiskScore = clampRiskScore((existingRisk?.score ?? 45) + riskDelta);
+      const risk = await tx.riskScore.upsert({
+        where: {
+          tenantId_userId_topic: {
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            topic: simulation.topic
+          }
+        },
+        create: {
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          topic: simulation.topic,
+          score: nextRiskScore,
+          reason: `Simulation action: ${input.action}`
+        },
+        update: {
+          score: nextRiskScore,
+          reason: `Simulation action: ${input.action}`
+        }
+      });
+      const completedAttempt = await tx.simulationAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          status: SimulationAttemptStatus.COMPLETED,
+          outcome: input.action,
+          riskDelta,
+          feedback: recommendation,
+          completedAt: now
+        }
+      });
+      const event = await tx.simulationEvent.create({
+        data: {
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          attemptId: completedAttempt.id,
+          templateId: simulation.id,
+          action: input.action,
+          topic: simulation.topic,
+          riskDelta,
+          riskScore: risk.score,
+          recommendation,
+          metadata: {
+            templateTitle: simulation.title,
+            difficulty: simulation.difficulty,
+            previousRiskScore: existingRisk?.score ?? null
+          }
+        }
+      });
+
+      return { attempt: completedAttempt, event, risk };
     });
 
     await writeAuditLog({
@@ -98,19 +191,24 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
       actorEmail: auth.email,
       actorRoles: auth.roles,
       action: "PHISHING_SIMULATION_EVENT_RECORDED",
-      targetType: "PhishingSimulation",
+      targetType: "SimulationTemplate",
       targetId: input.simulationId,
       outcome: input.action === "REPORTED" ? "SUCCESS" : "FAILURE",
       metadata: {
         action: input.action,
         topic: simulation.topic,
-        riskScore: normalizedRisk.score
+        attemptId: result.attempt.id,
+        eventId: result.event.id,
+        riskDelta,
+        riskScore: result.risk.score
       }
     });
 
     response.json({
       recommendation,
-      risk: normalizedRisk
+      attempt: result.attempt,
+      event: result.event,
+      risk: result.risk
     });
   } catch (error) {
     if (error instanceof ZodError) {
@@ -122,9 +220,29 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
   }
 });
 
-function getRiskDelta(action: z.infer<typeof simulationEventSchema>["action"]) {
-  if (action === "REPORTED") return -10;
-  if (action === "CLICKED_LINK") return 12;
-  if (action === "SUBMITTED_CREDENTIALS") return 24;
+function getRiskDelta(action: SimulationAction) {
+  if (action === SimulationAction.REPORTED) return -10;
+  if (action === SimulationAction.CLICKED_LINK) return 12;
+  if (action === SimulationAction.SUBMITTED_CREDENTIALS) return 24;
   return 4;
+}
+
+function getRecommendation(action: SimulationAction) {
+  if (action === SimulationAction.REPORTED) {
+    return "Good response. Keep reporting suspicious messages even when uncertain.";
+  }
+
+  if (action === SimulationAction.SUBMITTED_CREDENTIALS) {
+    return "Credential submission is a critical signal. Review verification, MFA prompts, and reporting steps immediately.";
+  }
+
+  if (action === SimulationAction.CLICKED_LINK) {
+    return "Review sender verification and link inspection before interacting with future messages.";
+  }
+
+  return "Ignoring suspicious messages leaves risk unresolved. Report uncertain messages so the security team can respond.";
+}
+
+function clampRiskScore(score: number) {
+  return Math.max(0, Math.min(100, score));
 }

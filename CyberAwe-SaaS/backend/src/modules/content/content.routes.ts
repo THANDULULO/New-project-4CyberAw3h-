@@ -7,6 +7,8 @@ import { requirePermission } from "../security/authorization.js";
 import {
   createAiQuizDraft,
   createAiQuizDraftSchema,
+  createAiSimulationDraft,
+  createAiSimulationDraftSchema,
   createAiTailoringDraft,
   createAiTailoringDraftSchema,
   createPlatformModule,
@@ -16,6 +18,8 @@ import {
   getPlatformModules,
   getPublishedPlatformModulesForTenant,
   getTenantModules,
+  reviewAiDraft,
+  reviewAiDraftSchema,
   updateTenantModule,
   updateTenantModuleSchema
 } from "./content.service.js";
@@ -245,6 +249,115 @@ contentRouter.post(
     } catch (error) {
       if (error instanceof ZodError) {
         response.status(400).json({ message: "Invalid AI quiz draft payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+contentRouter.post(
+  "/modules/:moduleId/ai-simulation-drafts",
+  requireAuth,
+  requirePermission("content.ai_drafts.create"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await createAiSimulationDraft({
+        tenantId,
+        moduleId: request.params.moduleId,
+        createdById: request.auth?.userId,
+        input: createAiSimulationDraftSchema.parse(request.body)
+      });
+
+      if (!result.ok) {
+        response.status(404).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "AI_SIMULATION_DRAFT_CREATED",
+        targetType: "AiDraft",
+        targetId: result.draft.id,
+        metadata: {
+          moduleId: request.params.moduleId,
+          scenarioType: request.body?.scenarioType,
+          difficulty: request.body?.difficulty
+        }
+      });
+
+      response.status(201).json({ draft: result.draft });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid AI simulation draft payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+contentRouter.post(
+  "/ai-drafts/:draftId/review",
+  requireAuth,
+  requirePermission("content.ai_drafts.review"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await reviewAiDraft({
+        tenantId,
+        draftId: request.params.draftId,
+        reviewedById: request.auth?.userId,
+        input: reviewAiDraftSchema.parse(request.body)
+      });
+
+      if (!result.ok) {
+        response.status(404).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "AI_DRAFT_REVIEWED",
+        targetType: "AiDraft",
+        targetId: result.draft.id,
+        metadata: {
+          status: result.draft.status,
+          draftType: result.draft.draftType,
+          simulationTemplateId: result.simulationTemplate?.id ?? null
+        }
+      });
+
+      response.json({
+        draft: result.draft,
+        simulationTemplate: result.simulationTemplate
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid AI draft review payload.", issues: error.issues });
         return;
       }
 

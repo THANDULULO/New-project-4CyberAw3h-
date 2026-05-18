@@ -34,6 +34,16 @@ describe("buildAdaptiveRiskProfile", () => {
           completedAt: "2026-05-15T14:00:00.000Z"
         }
       ],
+      simulationEvents: [
+        {
+          topic: "Phishing Awareness",
+          action: "SUBMITTED_CREDENTIALS",
+          riskDelta: 24,
+          riskScore: 88,
+          recommendation: "Credential submission during simulation requires immediate remediation.",
+          createdAt: "2026-05-15T15:00:00.000Z"
+        }
+      ],
       riskScores: [
         {
           topic: "Phishing Awareness",
@@ -51,6 +61,7 @@ describe("buildAdaptiveRiskProfile", () => {
     assert.equal(profile.evidenceCounts.quiz, 2);
     assert.equal(profile.evidenceCounts.game, 1);
     assert.equal(profile.evidenceCounts.simulation, 1);
+    assert.equal(profile.signalCount, 6);
     assert.equal(profile.confidence, "high");
   });
 
@@ -81,6 +92,16 @@ describe("buildAdaptiveRiskProfile", () => {
           stars: 3,
           mistakes: { items: [] },
           completedAt: "2026-05-16T11:00:00.000Z"
+        }
+      ],
+      simulationEvents: [
+        {
+          topic: "Password Security",
+          action: "REPORTED",
+          riskDelta: -10,
+          riskScore: 8,
+          recommendation: "Correctly reported a suspicious prompt.",
+          createdAt: "2026-05-16T11:30:00.000Z"
         }
       ],
       riskScores: [

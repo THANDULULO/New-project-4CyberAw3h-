@@ -2,9 +2,12 @@ import bcrypt from "bcryptjs";
 import {
   ContentStatus,
   ContentType,
+  GameOutcome,
   InstitutionCategory,
   PrismaClient,
   Role,
+  SimulationAction,
+  SimulationAttemptStatus,
   UserStatus
 } from "@prisma/client";
 
@@ -104,12 +107,12 @@ async function main() {
       passwordHash: adminPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.MANAGEMENT,
-      displayName: "UMP Security Manager"
+      displayName: "Security Programme Manager"
     },
     create: {
       tenantId: tenant.id,
       email: "admin@ump.ac.za",
-      displayName: "UMP Security Manager",
+      displayName: "Security Programme Manager",
       passwordHash: adminPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.MANAGEMENT
@@ -186,12 +189,12 @@ async function main() {
       passwordHash: learnerPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.STUDENT,
-      displayName: "UMP Student"
+      displayName: "Thandululo Tshivhase"
     },
     create: {
       tenantId: tenant.id,
       email: "student@ump.ac.za",
-      displayName: "UMP Student",
+      displayName: "Thandululo Tshivhase",
       passwordHash: learnerPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.STUDENT
@@ -235,9 +238,10 @@ async function main() {
   });
 
   const departmentNames = ["ICT", "Finance", "Human Resources", "Student Support"];
+  const departmentsByName = new Map<string, { id: string; name: string }>();
 
   for (const name of departmentNames) {
-    await prisma.department.upsert({
+    const department = await prisma.department.upsert({
       where: {
         tenantId_name: {
           tenantId: tenant.id,
@@ -250,6 +254,7 @@ async function main() {
         name
       }
     });
+    departmentsByName.set(name, department);
   }
 
   await prisma.assessment.updateMany({
@@ -257,12 +262,12 @@ async function main() {
     data: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
   });
 
-  const baselineAssessment = await prisma.assessment.findFirst({
+  let baselineAssessment = await prisma.assessment.findFirst({
     where: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
   });
 
   if (!baselineAssessment) {
-    await prisma.assessment.create({
+    baselineAssessment = await prisma.assessment.create({
       data: {
         title: "CyberAw3h Baseline Cybersecurity Assessment",
         purpose: "Measure initial cybersecurity awareness and generate adaptive risk signals."
@@ -343,6 +348,61 @@ async function main() {
         }
       });
     }
+  }
+
+  const simulationTemplates = [
+    {
+      id: "invoice-lure",
+      title: "Suspicious invoice email",
+      topic: "Phishing Awareness",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A user receives an invoice email that appears to come from a trusted supplier but includes urgency, an unfamiliar sender domain, and a payment link.",
+      reason: "Finance-themed lures are common and easy to miss under deadline pressure.",
+      riskTags: ["phishing", "invoice", "urgency", "link inspection"]
+    },
+    {
+      id: "fake-login",
+      title: "Fake login page check",
+      topic: "Credential Theft",
+      difficulty: "INTERMEDIATE",
+      scenario:
+        "A user is sent to a login page that imitates an institutional portal and asks for password and MFA details after a suspicious email link.",
+      reason: "Credential harvesting is one of the highest-impact awareness scenarios.",
+      riskTags: ["credentials", "mfa", "lookalike domain", "identity"]
+    },
+    {
+      id: "file-share",
+      title: "Unexpected shared document",
+      topic: "Data Handling",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A user receives a shared-document notification for a file they were not expecting and must decide how to verify it safely.",
+      reason: "Shared-document lures test link inspection and approved storage behavior.",
+      riskTags: ["data", "file sharing", "cloud storage", "reporting"]
+    }
+  ];
+
+  for (const template of simulationTemplates) {
+    await prisma.simulationTemplate.upsert({
+      where: { id: template.id },
+      update: {
+        title: template.title,
+        topic: template.topic,
+        difficulty: template.difficulty,
+        scenario: template.scenario,
+        reason: template.reason,
+        riskTags: template.riskTags,
+        status: ContentStatus.PUBLISHED,
+        isPlatform: true
+      },
+      create: {
+        ...template,
+        status: ContentStatus.PUBLISHED,
+        isPlatform: true,
+        createdById: platformOwner.id
+      }
+    });
   }
 
   const gameStages = [
@@ -559,9 +619,466 @@ async function main() {
     });
   }
 
+  const existingAdaptiveModule = await prisma.contentModule.findFirst({
+    where: {
+      tenantId: tenant.id,
+      title: "Adaptive Phishing Response Lab"
+    }
+  });
+  const adaptiveModule = existingAdaptiveModule
+    ? await prisma.contentModule.update({
+        where: { id: existingAdaptiveModule.id },
+        data: {
+          topic: "Phishing Awareness",
+          summary:
+            "Workspace-owned module used to validate adaptive training, quiz, simulation, and risk-engine behavior.",
+          contentType: ContentType.MODULE,
+          difficulty: "FOUNDATIONAL",
+          estimatedMinutes: 12,
+          targetCategories: [InstitutionCategory.STUDENT, InstitutionCategory.ADMIN_STAFF],
+          riskTags: ["phishing", "reporting", "credentials", "adaptive-test"],
+          status: ContentStatus.PUBLISHED,
+          isPlatform: false
+        }
+      })
+    : await prisma.contentModule.create({
+        data: {
+          tenantId: tenant.id,
+          title: "Adaptive Phishing Response Lab",
+          topic: "Phishing Awareness",
+          summary:
+            "Workspace-owned module used to validate adaptive training, quiz, simulation, and risk-engine behavior.",
+          contentType: ContentType.MODULE,
+          difficulty: "FOUNDATIONAL",
+          estimatedMinutes: 12,
+          targetCategories: [InstitutionCategory.STUDENT, InstitutionCategory.ADMIN_STAFF],
+          riskTags: ["phishing", "reporting", "credentials", "adaptive-test"],
+          status: ContentStatus.PUBLISHED,
+          isPlatform: false,
+          createdById: admin.id
+        }
+      });
+
+  const existingAdaptiveCampaign = await prisma.campaign.findFirst({
+    where: {
+      tenantId: tenant.id,
+      name: "Adaptive Readiness Validation"
+    }
+  });
+  const adaptiveCampaign = existingAdaptiveCampaign
+    ? await prisma.campaign.update({
+        where: { id: existingAdaptiveCampaign.id },
+        data: {
+          contentModuleId: adaptiveModule.id,
+          description:
+            "Controlled validation campaign for adaptive-risk personas and enterprise readiness testing.",
+          status: "ACTIVE",
+          startDate: new Date("2026-05-18T08:00:00.000Z"),
+          dueDate: new Date("2026-05-25T16:00:00.000Z")
+        }
+      })
+    : await prisma.campaign.create({
+        data: {
+          tenantId: tenant.id,
+          contentModuleId: adaptiveModule.id,
+          name: "Adaptive Readiness Validation",
+          description:
+            "Controlled validation campaign for adaptive-risk personas and enterprise readiness testing.",
+          status: "ACTIVE",
+          startDate: new Date("2026-05-18T08:00:00.000Z"),
+          dueDate: new Date("2026-05-25T16:00:00.000Z")
+        }
+      });
+
+  const personaPasswordHash = await bcrypt.hash("CyberAw3hUser!2026", 12);
+  const adaptivePersonas = [
+    {
+      key: "high-phishing",
+      email: "amina.nkosi@ump.ac.za",
+      displayName: "Amina Nkosi",
+      department: "Finance",
+      category: InstitutionCategory.ADMIN_STAFF,
+      xp: 40,
+      cyberChips: 3,
+      assessment: {
+        score: 48,
+        topicBreakdown: { phishing: 24, passwords: 64, data: 58, reporting: 35 }
+      },
+      quiz: {
+        score: 42,
+        passed: false,
+        weakTopics: ["Phishing Awareness", "Credential Theft"],
+        topicBreakdown: { topic: "Phishing Awareness" }
+      },
+      risk: {
+        topic: "Phishing Awareness",
+        score: 84,
+        reason: "Adaptive persona: high phishing risk"
+      },
+      simulation: {
+        templateId: "fake-login",
+        action: SimulationAction.SUBMITTED_CREDENTIALS,
+        riskDelta: 24,
+        riskScore: 84,
+        recommendation:
+          "Credential submission is a critical signal. Review verification, MFA prompts, and reporting steps immediately."
+      },
+      game: {
+        stageId: "phishing-bay-001",
+        topic: "Phishing Awareness",
+        outcome: GameOutcome.FAILED,
+        score: 280,
+        stars: 0,
+        xpEarned: 0,
+        chipsConsumed: 1,
+        mistakes: { items: [{ code: "clicked-lookalike-link" }, { code: "trusted-urgency" }] }
+      }
+    },
+    {
+      key: "credential-risk",
+      email: "kabelo.mokoena@ump.ac.za",
+      displayName: "Kabelo Mokoena",
+      department: "ICT",
+      category: InstitutionCategory.IT_STAFF,
+      xp: 120,
+      cyberChips: 4,
+      assessment: {
+        score: 62,
+        topicBreakdown: { phishing: 58, passwords: 38, data: 76, reporting: 70 }
+      },
+      quiz: {
+        score: 55,
+        passed: false,
+        weakTopics: ["Credential Theft", "Password Security"],
+        topicBreakdown: { topic: "Credential Theft" }
+      },
+      risk: {
+        topic: "Credential Theft",
+        score: 72,
+        reason: "Adaptive persona: credential reuse risk"
+      },
+      simulation: {
+        templateId: "fake-login",
+        action: SimulationAction.CLICKED_LINK,
+        riskDelta: 12,
+        riskScore: 72,
+        recommendation: "Review sender verification and link inspection before interacting with future messages."
+      },
+      game: {
+        stageId: "password-fortress-002",
+        topic: "MFA",
+        outcome: GameOutcome.ABANDONED,
+        score: 620,
+        stars: 1,
+        xpEarned: 30,
+        chipsConsumed: 1,
+        mistakes: { items: [{ code: "weak-mfa-choice" }] }
+      }
+    },
+    {
+      key: "strong-reporter",
+      email: "lerato.dlamini@ump.ac.za",
+      displayName: "Lerato Dlamini",
+      department: "Human Resources",
+      category: InstitutionCategory.ADMIN_STAFF,
+      xp: 260,
+      cyberChips: 5,
+      assessment: {
+        score: 88,
+        topicBreakdown: { phishing: 90, passwords: 84, data: 82, reporting: 96 }
+      },
+      quiz: {
+        score: 94,
+        passed: true,
+        weakTopics: [],
+        topicBreakdown: { topic: "Phishing Awareness" }
+      },
+      risk: {
+        topic: "Phishing Awareness",
+        score: 12,
+        reason: "Adaptive persona: strong reporter"
+      },
+      simulation: {
+        templateId: "invoice-lure",
+        action: SimulationAction.REPORTED,
+        riskDelta: -10,
+        riskScore: 12,
+        recommendation: "Good response. Keep reporting suspicious messages even when uncertain."
+      },
+      game: {
+        stageId: "phishing-bay-001",
+        topic: "Phishing Awareness",
+        outcome: GameOutcome.PASSED,
+        score: 1800,
+        stars: 3,
+        xpEarned: 130,
+        chipsConsumed: 0,
+        mistakes: { items: [] }
+      }
+    },
+    {
+      key: "inactive-learner",
+      email: "sipho.maseko@ump.ac.za",
+      displayName: "Sipho Maseko",
+      department: "Student Support",
+      category: InstitutionCategory.STUDENT,
+      xp: 0,
+      cyberChips: 5,
+      assessment: {
+        score: 58,
+        topicBreakdown: { phishing: 55, passwords: 60, data: 52, reporting: 44 }
+      },
+      quiz: null,
+      risk: {
+        topic: "Incident Reporting",
+        score: 56,
+        reason: "Adaptive persona: inactive training follow-up"
+      },
+      simulation: {
+        templateId: "file-share",
+        action: SimulationAction.IGNORED,
+        riskDelta: 4,
+        riskScore: 56,
+        recommendation:
+          "Ignoring suspicious messages leaves risk unresolved. Report uncertain messages so the security team can respond."
+      },
+      game: null
+    }
+  ];
+
+  for (const persona of adaptivePersonas) {
+    const department = departmentsByName.get(persona.department);
+    const user = await prisma.user.upsert({
+      where: {
+        tenantId_email: {
+          tenantId: tenant.id,
+          email: persona.email
+        }
+      },
+      update: {
+        displayName: persona.displayName,
+        passwordHash: personaPasswordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: persona.category,
+        departmentId: department?.id,
+        xp: persona.xp,
+        cyberChips: persona.cyberChips
+      },
+      create: {
+        tenantId: tenant.id,
+        departmentId: department?.id,
+        email: persona.email,
+        displayName: persona.displayName,
+        passwordHash: personaPasswordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: persona.category,
+        xp: persona.xp,
+        cyberChips: persona.cyberChips
+      }
+    });
+
+    await prisma.roleAssignment.upsert({
+      where: {
+        userId_role_tenantId: {
+          userId: user.id,
+          role: Role.LEARNER,
+          tenantId: tenant.id
+        }
+      },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        userId: user.id,
+        role: Role.LEARNER
+      }
+    });
+
+    const assignment = await prisma.campaignAssignment.upsert({
+      where: {
+        campaignId_userId: {
+          campaignId: adaptiveCampaign.id,
+          userId: user.id
+        }
+      },
+      update: {
+        completedAt: persona.quiz?.passed ? new Date("2026-05-18T13:00:00.000Z") : null
+      },
+      create: {
+        tenantId: tenant.id,
+        campaignId: adaptiveCampaign.id,
+        userId: user.id,
+        assignedAt: new Date("2026-05-18T08:30:00.000Z"),
+        completedAt: persona.quiz?.passed ? new Date("2026-05-18T13:00:00.000Z") : null
+      }
+    });
+
+    await prisma.assessmentResult.upsert({
+      where: { id: `seed-${persona.key}-assessment` },
+      update: {
+        tenantId: tenant.id,
+        userId: user.id,
+        assessmentId: baselineAssessment.id,
+        score: persona.assessment.score,
+        topicBreakdown: persona.assessment.topicBreakdown
+      },
+      create: {
+        id: `seed-${persona.key}-assessment`,
+        tenantId: tenant.id,
+        userId: user.id,
+        assessmentId: baselineAssessment.id,
+        score: persona.assessment.score,
+        topicBreakdown: persona.assessment.topicBreakdown,
+        createdAt: new Date("2026-05-18T09:00:00.000Z")
+      }
+    });
+
+    if (persona.quiz) {
+      await prisma.quizAttempt.upsert({
+        where: { id: `seed-${persona.key}-quiz` },
+        update: {
+          tenantId: tenant.id,
+          userId: user.id,
+          assignmentId: assignment.id,
+          score: persona.quiz.score,
+          passed: persona.quiz.passed,
+          answers: { seeded: true, persona: persona.key },
+          topicBreakdown: persona.quiz.topicBreakdown,
+          weakTopics: persona.quiz.weakTopics
+        },
+        create: {
+          id: `seed-${persona.key}-quiz`,
+          tenantId: tenant.id,
+          userId: user.id,
+          assignmentId: assignment.id,
+          score: persona.quiz.score,
+          passed: persona.quiz.passed,
+          answers: { seeded: true, persona: persona.key },
+          topicBreakdown: persona.quiz.topicBreakdown,
+          weakTopics: persona.quiz.weakTopics,
+          createdAt: new Date("2026-05-18T10:00:00.000Z")
+        }
+      });
+    }
+
+    await prisma.riskScore.upsert({
+      where: {
+        tenantId_userId_topic: {
+          tenantId: tenant.id,
+          userId: user.id,
+          topic: persona.risk.topic
+        }
+      },
+      update: {
+        score: persona.risk.score,
+        reason: persona.risk.reason
+      },
+      create: {
+        tenantId: tenant.id,
+        userId: user.id,
+        topic: persona.risk.topic,
+        score: persona.risk.score,
+        reason: persona.risk.reason
+      }
+    });
+
+    const simulationAttempt = await prisma.simulationAttempt.upsert({
+      where: { id: `seed-${persona.key}-simulation-attempt` },
+      update: {
+        tenantId: tenant.id,
+        userId: user.id,
+        templateId: persona.simulation.templateId,
+        status: SimulationAttemptStatus.COMPLETED,
+        startedAt: new Date("2026-05-18T11:00:00.000Z"),
+        completedAt: new Date("2026-05-18T11:04:00.000Z"),
+        outcome: persona.simulation.action,
+        riskDelta: persona.simulation.riskDelta,
+        feedback: persona.simulation.recommendation
+      },
+      create: {
+        id: `seed-${persona.key}-simulation-attempt`,
+        tenantId: tenant.id,
+        userId: user.id,
+        templateId: persona.simulation.templateId,
+        status: SimulationAttemptStatus.COMPLETED,
+        assignedAt: new Date("2026-05-18T10:45:00.000Z"),
+        startedAt: new Date("2026-05-18T11:00:00.000Z"),
+        completedAt: new Date("2026-05-18T11:04:00.000Z"),
+        outcome: persona.simulation.action,
+        riskDelta: persona.simulation.riskDelta,
+        feedback: persona.simulation.recommendation
+      }
+    });
+
+    await prisma.simulationEvent.upsert({
+      where: { id: `seed-${persona.key}-simulation-event` },
+      update: {
+        tenantId: tenant.id,
+        userId: user.id,
+        attemptId: simulationAttempt.id,
+        templateId: persona.simulation.templateId,
+        action: persona.simulation.action,
+        topic: persona.risk.topic,
+        riskDelta: persona.simulation.riskDelta,
+        riskScore: persona.simulation.riskScore,
+        recommendation: persona.simulation.recommendation,
+        metadata: { seeded: true, persona: persona.key }
+      },
+      create: {
+        id: `seed-${persona.key}-simulation-event`,
+        tenantId: tenant.id,
+        userId: user.id,
+        attemptId: simulationAttempt.id,
+        templateId: persona.simulation.templateId,
+        action: persona.simulation.action,
+        topic: persona.risk.topic,
+        riskDelta: persona.simulation.riskDelta,
+        riskScore: persona.simulation.riskScore,
+        recommendation: persona.simulation.recommendation,
+        metadata: { seeded: true, persona: persona.key },
+        createdAt: new Date("2026-05-18T11:04:00.000Z")
+      }
+    });
+
+    if (persona.game) {
+      await prisma.gameSession.upsert({
+        where: { id: `seed-${persona.key}-game-session` },
+        update: {
+          tenantId: tenant.id,
+          userId: user.id,
+          stageId: persona.game.stageId,
+          topic: persona.game.topic,
+          outcome: persona.game.outcome,
+          score: persona.game.score,
+          stars: persona.game.stars,
+          xpEarned: persona.game.xpEarned,
+          chipsConsumed: persona.game.chipsConsumed,
+          mistakes: persona.game.mistakes,
+          completedAt: new Date("2026-05-18T12:00:00.000Z")
+        },
+        create: {
+          id: `seed-${persona.key}-game-session`,
+          tenantId: tenant.id,
+          userId: user.id,
+          stageId: persona.game.stageId,
+          topic: persona.game.topic,
+          outcome: persona.game.outcome,
+          score: persona.game.score,
+          stars: persona.game.stars,
+          xpEarned: persona.game.xpEarned,
+          chipsConsumed: persona.game.chipsConsumed,
+          mistakes: persona.game.mistakes,
+          startedAt: new Date("2026-05-18T11:45:00.000Z"),
+          completedAt: new Date("2026-05-18T12:00:00.000Z"),
+          createdAt: new Date("2026-05-18T11:45:00.000Z")
+        }
+      });
+    }
+  }
+
   console.log("Seeded CyberAw3h operations workspace and UMP institution.");
   console.log("Management: admin@ump.ac.za / CyberAw3hAdmin!2026 / workspace ID: ump");
   console.log("Learner: student@ump.ac.za / CyberAw3hStudent!2026 / workspace ID: ump");
+  console.log("Adaptive test personas: amina.nkosi@ump.ac.za, kabelo.mokoena@ump.ac.za, lerato.dlamini@ump.ac.za, sipho.maseko@ump.ac.za / CyberAw3hUser!2026 / workspace ID: ump");
   console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
 }
 

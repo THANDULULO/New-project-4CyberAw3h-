@@ -55,6 +55,7 @@ analyticsRouter.get(
         campaigns,
         quizAttempts,
         gameSessions,
+        simulationEvents,
         assessmentResults
       ] = await Promise.all([
         prisma.user.findMany({
@@ -126,6 +127,11 @@ analyticsRouter.get(
           orderBy: { completedAt: "desc" },
           take: 250
         }),
+        prisma.simulationEvent.findMany({
+          where: { tenantId, ...userRelationWhere },
+          orderBy: { createdAt: "desc" },
+          take: 250
+        }),
         prisma.assessmentResult.findMany({
           where: { tenantId, ...userRelationWhere },
           orderBy: { createdAt: "desc" },
@@ -137,14 +143,16 @@ analyticsRouter.get(
         riskScores,
         assessmentResults,
         quizAttempts,
-        gameSessions
+        gameSessions,
+        simulationEvents
       });
       const userRiskProfiles = users.map((user) => {
         const profile = buildAdaptiveRiskProfile({
           riskScores: user.riskScores,
           assessmentResults: assessmentResults.filter((result) => result.userId === user.id),
           quizAttempts: quizAttempts.filter((attempt) => attempt.userId === user.id),
-          gameSessions: gameSessions.filter((session) => session.userId === user.id)
+          gameSessions: gameSessions.filter((session) => session.userId === user.id),
+          simulationEvents: simulationEvents.filter((event) => event.userId === user.id)
         });
 
         return {
@@ -164,11 +172,9 @@ analyticsRouter.get(
         (profile) => profile.averageRisk !== null && profile.averageRisk >= 60
       );
       const averageRisk = tenantRiskProfile.overallRisk ?? 0;
-      const latestSimulationSignals = riskScores.filter((risk) =>
-        risk.reason?.startsWith("Simulation action:")
-      );
+      const latestSimulationSignals = simulationEvents;
       const reportedSignals = latestSimulationSignals.filter((risk) =>
-        risk.reason?.includes("REPORTED")
+        risk.action === "REPORTED"
       ).length;
       const reportResponseRate =
         latestSimulationSignals.length === 0
@@ -291,7 +297,7 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       return;
     }
 
-    const [user, risks, assessmentResults, quizAttempts, tenantModules, platformModules, gameSessions, campaignAssignments] =
+    const [user, risks, assessmentResults, quizAttempts, tenantModules, platformModules, gameSessions, simulationEvents, campaignAssignments] =
       await Promise.all([
         prisma.user.findFirst({
           where: { id: auth.userId, tenantId: auth.tenantId },
@@ -324,6 +330,11 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
           orderBy: { startedAt: "desc" },
           take: 8
         }),
+        prisma.simulationEvent.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          orderBy: { createdAt: "desc" },
+          take: 12
+        }),
         prisma.campaignAssignment.findMany({
           where: { tenantId: auth.tenantId, userId: auth.userId },
           include: { campaign: true },
@@ -340,7 +351,8 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       riskScores: risks,
       assessmentResults,
       quizAttempts,
-      gameSessions
+      gameSessions,
+      simulationEvents
     });
     const highestRisk = riskProfile.highestRisk;
     const sourceModules = tenantModules.length ? tenantModules : platformModules;
@@ -549,12 +561,11 @@ function buildTrainingTrend(
   return months;
 }
 
-function buildPhishingSignals(risks: Array<{ reason: string | null }>) {
+function buildPhishingSignals(events: Array<{ action: string }>) {
   const counts = new Map<string, number>();
 
-  risks.forEach((risk) => {
-    const action = risk.reason?.replace("Simulation action:", "").trim() || "UNKNOWN";
-    counts.set(action, (counts.get(action) ?? 0) + 1);
+  events.forEach((event) => {
+    counts.set(event.action, (counts.get(event.action) ?? 0) + 1);
   });
 
   return Array.from(counts.entries()).map(([action, count]) => ({ action, count }));

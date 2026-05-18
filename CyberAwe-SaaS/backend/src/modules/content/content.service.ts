@@ -1,7 +1,11 @@
 import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
-import { createAdaptiveQuizDraftOutput, createTailoredDraftOutput } from "./aiTailoring.service.js";
+import {
+  createAdaptiveQuizDraftOutput,
+  createSimulationDraftOutput,
+  createTailoredDraftOutput
+} from "./aiTailoring.service.js";
 
 const riskTagSchema = z
   .string()
@@ -52,9 +56,27 @@ export const createAiQuizDraftSchema = z.object({
   questionCount: z.coerce.number().int().min(3).max(8).default(5)
 });
 
+export const createAiSimulationDraftSchema = z.object({
+  prompt: z
+    .string()
+    .min(10)
+    .max(1200)
+    .optional()
+    .default("Create a human-reviewed social engineering simulation draft from this module."),
+  scenarioType: z.string().min(3).max(80).default("Phishing email"),
+  difficulty: z.string().min(3).max(40).default("FOUNDATIONAL")
+});
+
+export const reviewAiDraftSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+  reviewNotes: z.string().max(1200).optional().default("")
+});
+
 export type UpdateTenantModuleInput = z.infer<typeof updateTenantModuleSchema>;
 export type CreateAiTailoringDraftInput = z.infer<typeof createAiTailoringDraftSchema>;
 export type CreateAiQuizDraftInput = z.infer<typeof createAiQuizDraftSchema>;
+export type CreateAiSimulationDraftInput = z.infer<typeof createAiSimulationDraftSchema>;
+export type ReviewAiDraftInput = z.infer<typeof reviewAiDraftSchema>;
 
 export async function getPlatformModules() {
   return prisma.contentModule.findMany({
@@ -182,7 +204,7 @@ export async function createAiTailoringDraft({
       moduleId,
       createdById,
       draftType: AiDraftType.CONTENT_TAILORING,
-      status: AiDraftStatus.DRAFT,
+      status: AiDraftStatus.REVIEW,
       prompt: input.prompt,
       output: createTailoredDraftOutput({
         module,
@@ -236,7 +258,7 @@ export async function createAiQuizDraft({
       moduleId,
       createdById,
       draftType: AiDraftType.ADAPTIVE_QUIZ,
-      status: AiDraftStatus.DRAFT,
+      status: AiDraftStatus.REVIEW,
       prompt: input.prompt,
       output: createAdaptiveQuizDraftOutput({
         module,
@@ -257,6 +279,130 @@ export async function createAiQuizDraft({
   });
 
   return { ok: true as const, draft };
+}
+
+export async function createAiSimulationDraft({
+  tenantId,
+  moduleId,
+  createdById,
+  input
+}: {
+  tenantId: string;
+  moduleId: string;
+  createdById?: string;
+  input: CreateAiSimulationDraftInput;
+}) {
+  const module = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!module) {
+    return { ok: false as const, reason: "Institution content module not found." };
+  }
+
+  const draft = await prisma.aiDraft.create({
+    data: {
+      tenantId,
+      moduleId,
+      createdById,
+      draftType: AiDraftType.SIMULATION_SCENARIO,
+      status: AiDraftStatus.REVIEW,
+      prompt: input.prompt,
+      output: createSimulationDraftOutput({
+        module,
+        prompt: input.prompt,
+        scenarioType: input.scenarioType,
+        difficulty: input.difficulty
+      })
+    },
+    include: {
+      module: {
+        select: {
+          id: true,
+          title: true,
+          topic: true
+        }
+      }
+    }
+  });
+
+  return { ok: true as const, draft };
+}
+
+export async function reviewAiDraft({
+  tenantId,
+  draftId,
+  reviewedById,
+  input
+}: {
+  tenantId: string;
+  draftId: string;
+  reviewedById?: string;
+  input: ReviewAiDraftInput;
+}) {
+  const existingDraft = await prisma.aiDraft.findFirst({
+    where: { id: draftId, tenantId },
+    include: { module: true }
+  });
+
+  if (!existingDraft) {
+    return { ok: false as const, reason: "AI draft not found." };
+  }
+
+  const nextStatus =
+    input.status === "APPROVED" ? AiDraftStatus.APPROVED : AiDraftStatus.REJECTED;
+  const shouldPublishSimulation =
+    nextStatus === AiDraftStatus.APPROVED &&
+    existingDraft.status !== AiDraftStatus.APPROVED &&
+    existingDraft.draftType === AiDraftType.SIMULATION_SCENARIO;
+  const output = asRecord(existingDraft.output);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const simulationTemplate =
+      shouldPublishSimulation && existingDraft.module
+        ? await tx.simulationTemplate.create({
+            data: {
+              tenantId,
+              title: stringValue(output.title) ?? `${existingDraft.module.title} simulation`,
+              topic: stringValue(output.topic) ?? existingDraft.module.topic,
+              difficulty: stringValue(output.difficulty) ?? existingDraft.module.difficulty,
+              scenario: stringValue(output.scenario) ?? existingDraft.prompt,
+              reason:
+                stringValue(output.safeResponse) ??
+                "Admin-approved simulation scenario generated from a reviewed CyberAw3h draft.",
+              riskTags: existingDraft.module.riskTags,
+              status: ContentStatus.PUBLISHED,
+              isPlatform: false,
+              createdById: reviewedById
+            }
+          })
+        : null;
+    const draft = await tx.aiDraft.update({
+      where: { id: existingDraft.id },
+      data: {
+        status: nextStatus,
+        reviewedById,
+        reviewNotes: input.reviewNotes || null
+      },
+      include: {
+        module: {
+          select: {
+            id: true,
+            title: true,
+            topic: true
+          }
+        }
+      }
+    });
+
+    return { draft, simulationTemplate };
+  });
+
+  return { ok: true as const, ...result };
 }
 
 export async function createPlatformModule(input: CreatePlatformModuleInput, createdById?: string) {
@@ -349,4 +495,13 @@ export async function extractPlatformModule({
   });
 
   return { ok: true as const, module: result, alreadyExtracted: false };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
