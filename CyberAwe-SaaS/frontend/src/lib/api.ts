@@ -553,6 +553,7 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    notifyAuthExpired(response.status, token);
     throw new Error(body.message ?? "CyberAw3h request failed.");
   }
 
@@ -571,6 +572,7 @@ async function requestText(path: string, token?: string, options: RequestInit = 
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    notifyAuthExpired(response.status, token);
     throw new Error(body.message ?? "CyberAw3h request failed.");
   }
 
@@ -581,6 +583,11 @@ async function requestText(path: string, token?: string, options: RequestInit = 
     fileName,
     content: await response.text()
   };
+}
+
+function notifyAuthExpired(status: number, token?: string) {
+  if (status !== 401 || !token || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("cyberaw3h-auth-expired"));
 }
 
 export function login(payload: { institutionId: string; email: string; password: string }) {

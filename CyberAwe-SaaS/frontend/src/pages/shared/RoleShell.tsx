@@ -274,15 +274,17 @@ export function RoleShell({
       <nav className="mobile-bottom-nav" aria-label={`${workspaceLabels.accessLabel} mobile navigation`}>
         {navItems.map((item) => {
           const Icon = item.icon;
+          const mobileLabel = getMobileLabel(item.label);
           return (
             <button
               className={isActivePath(path, item.path) ? "is-active" : ""}
               key={item.path}
               onClick={() => onNavigate(item.path)}
+              title={item.label}
               type="button"
             >
               <Icon size={20} />
-              <span>{item.label}</span>
+              <span>{mobileLabel}</span>
             </button>
           );
         })}
@@ -366,6 +368,21 @@ function formatNotificationType(type: string) {
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function getMobileLabel(label: string) {
+  const labels: Record<string, string> = {
+    "Audit Trail": "Audit",
+    "Content Library": "Content",
+    "Cyber Game": "Game",
+    "Departments": "Depts",
+    "Help & Feedback": "Help",
+    "Organizations": "Orgs",
+    "Simulations": "Sim Lab",
+    "Threat Pulse": "Threat"
+  };
+
+  return labels[label] ?? label;
 }
 
 function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSection[] {

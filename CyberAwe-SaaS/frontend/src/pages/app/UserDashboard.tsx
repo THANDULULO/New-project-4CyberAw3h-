@@ -25,7 +25,15 @@ import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
-export function UserDashboard({ session, token }: { session: LoginResponse; token: string }) {
+export function UserDashboard({
+  session,
+  token,
+  onNavigate
+}: {
+  session: LoginResponse;
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
   const [gameProfile, setGameProfile] = useState<GameProfile | null>(null);
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
@@ -86,6 +94,25 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
+
+      <section className="quick-action-row dashboard-quick-actions" aria-label="Workspace quick actions">
+        <button type="button" onClick={() => onNavigate("/app/training")}>
+          <BookOpen size={18} />
+          <span>{nextAssignment ? "Continue Training" : "View Training"}</span>
+        </button>
+        <button type="button" onClick={() => onNavigate("/app/simulations")}>
+          <MailWarning size={18} />
+          <span>Simulation Lab</span>
+        </button>
+        <button type="button" onClick={() => onNavigate("/app/game")}>
+          <Gamepad2 size={18} />
+          <span>Practice Game</span>
+        </button>
+        <button type="button" onClick={() => onNavigate("/app/threat-pulse")}>
+          <Radar size={18} />
+          <span>Threat Pulse</span>
+        </button>
+      </section>
 
       <section className="content-grid">
         <article className="glass-panel wide-panel">

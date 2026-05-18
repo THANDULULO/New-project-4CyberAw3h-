@@ -49,5 +49,5 @@ export function UserRoute({
     );
   }
 
-  return <UserDashboard session={session} token={session.accessToken} />;
+  return <UserDashboard session={session} token={session.accessToken} onNavigate={onNavigate} />;
 }

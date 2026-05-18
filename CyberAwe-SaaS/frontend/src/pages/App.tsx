@@ -133,6 +133,11 @@ export function App() {
     localStorage.setItem("cyberaw3h-theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    window.addEventListener("cyberaw3h-auth-expired", expireSession);
+    return () => window.removeEventListener("cyberaw3h-auth-expired", expireSession);
+  }, []);
+
   async function refreshWorkspace(activeToken = token, activeRoles = session?.user.roles ?? []) {
     if (!activeToken) return;
     if (!canLoadAdminWorkspace(activeRoles)) return;
@@ -244,9 +249,14 @@ export function App() {
       logoutSession(token).catch(() => undefined);
     }
 
+    expireSession();
+  }
+
+  function expireSession() {
     localStorage.removeItem("cyberaw3h-session");
     setSession(null);
     setView("dashboard");
+    setNotice("");
     navigate("/login");
   }
 
