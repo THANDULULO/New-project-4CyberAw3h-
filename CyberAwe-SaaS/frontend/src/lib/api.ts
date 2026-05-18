@@ -407,6 +407,8 @@ export type GameSession = {
   stars: number;
   xpEarned: number;
   chipsConsumed: number;
+  telemetryEvents?: unknown;
+  riskSignals?: unknown;
   completedAt: string | null;
 };
 
@@ -1219,6 +1221,7 @@ export function completeGameSession(
     timeTaken: number;
     boostersUsed?: string[];
     mistakes?: Record<string, unknown>[];
+    telemetryEvents?: Record<string, unknown>[];
   }
 ) {
   return request<{ session: GameSession; chipState: GameChipState; alreadyCompleted: boolean }>(

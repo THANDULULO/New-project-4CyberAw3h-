@@ -33,6 +33,8 @@ export type GameSessionEvidence = {
   score: number;
   stars: number;
   mistakes?: unknown;
+  riskSignals?: unknown;
+  telemetryEvents?: unknown;
   completedAt?: Date | string | null;
 };
 
@@ -293,6 +295,9 @@ function signalsFromGameSessions(sessions: GameSessionEvidence[], now: Date): Ad
       const occurredAt = coerceDate(session.completedAt);
       const mistakes = countMistakes(session.mistakes);
       const outcome = session.outcome.toUpperCase();
+      const gameRiskSignals = extractGameRiskSignals(session.riskSignals);
+      const signalDelta = gameRiskSignals.reduce((total, signal) => total + signal.delta, 0);
+      const strongestSignal = [...gameRiskSignals].sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta))[0];
       const baseRisk =
         outcome === "FAILED"
           ? 72
@@ -304,14 +309,15 @@ function signalsFromGameSessions(sessions: GameSessionEvidence[], now: Date): Ad
       return {
         source: "game" as const,
         topic: normalizeRiskTopic(session.topic),
-        score: clampScore(baseRisk + mistakes * 4 + scoreAdjustment),
+        score: clampScore(baseRisk + mistakes * 4 + scoreAdjustment + Math.max(-15, Math.min(15, signalDelta))),
         weight: sourceBaseWeights.game * recencyMultiplier(occurredAt, now),
         reason:
-          outcome === "PASSED"
-            ? "Completed gameplay mission."
-            : outcome === "FAILED"
-              ? "Failed gameplay mission."
-              : "Abandoned gameplay mission.",
+          strongestSignal?.reason ??
+          (outcome === "PASSED"
+              ? "Completed gameplay mission."
+              : outcome === "FAILED"
+                ? "Failed gameplay mission."
+                : "Abandoned gameplay mission."),
         occurredAt
       };
     });
@@ -367,6 +373,26 @@ function countMistakes(value: unknown) {
   const items = record.items;
 
   return Array.isArray(items) ? items.length : 0;
+}
+
+function extractGameRiskSignals(value: unknown) {
+  const record = asRecord(value);
+  const items = Array.isArray(record.items) ? record.items : Array.isArray(value) ? value : [];
+
+  return items
+    .map((item) => {
+      const signal = asRecord(item);
+      const delta = asNumber(signal.delta);
+      const reason = stringValue(signal.reason);
+
+      if (delta === null) return null;
+
+      return {
+        delta,
+        reason
+      };
+    })
+    .filter((signal): signal is { delta: number; reason: string | null } => Boolean(signal));
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

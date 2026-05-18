@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  GAME_LEARNING_CONTRACT_VERSION,
+  buildGameLearningSummary,
+  gameTelemetryEventsSchema
+} from "./gameLearningContract.js";
+
+describe("game learning contract", () => {
+  it("validates capped behavior telemetry and produces explainable risk signals", () => {
+    const telemetryEvents = gameTelemetryEventsSchema.parse([
+      {
+        type: "WARNING_IGNORED",
+        topic: "Phishing Awareness",
+        severity: "HIGH",
+        timestampOffsetMs: 9000,
+        details: { scenarioId: "mfa-reset" }
+      },
+      {
+        type: "SECURE_ACTION_SELECTED",
+        topic: "Phishing Awareness",
+        severity: "LOW",
+        timestampOffsetMs: 12000,
+        details: { scenarioId: "campus-update" }
+      },
+      {
+        type: "HINT_USED",
+        topic: "Phishing Awareness",
+        severity: "LOW",
+        timestampOffsetMs: 14000
+      }
+    ]);
+
+    const summary = buildGameLearningSummary({
+      stageTopic: "Phishing Awareness",
+      outcome: "FAILED",
+      stars: 0,
+      mistakes: 3,
+      telemetryEvents
+    });
+
+    assert.equal(summary.schemaVersion, GAME_LEARNING_CONTRACT_VERSION);
+    assert.equal(summary.events[0]?.behavior, "phishing_detection");
+    assert.ok(summary.riskSignals.some((signal) => signal.reason === "Ignored a gameplay warning signal"));
+    assert.ok(summary.riskSignals.every((signal) => signal.delta <= 12));
+    assert.ok(summary.behaviorSummary.some((item) => item.behavior === "phishing_detection"));
+  });
+});

@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Phaser from "phaser";
 import { type GameStage } from "../lib/api";
-import { type Match3Result, type StageObjective, type TileKind, getStageObjectives, getTilePool } from "./gameTypes";
+import {
+  type GameTelemetryEvent,
+  type Match3Result,
+  type StageObjective,
+  type TileKind,
+  getStageObjectives,
+  getTilePool,
+  inferGameBehaviorArea
+} from "./gameTypes";
 
 type HudState = {
   movesLeft: number;
@@ -62,6 +70,7 @@ class CyberMatch3Scene extends Phaser.Scene {
   private powerMovesUnlocked = false;
   private boosterUsed = false;
   private progress: Record<string, number> = {};
+  private telemetryEvents: GameTelemetryEvent[] = [];
 
   constructor() {
     super("CyberMatch3Scene");
@@ -83,6 +92,7 @@ class CyberMatch3Scene extends Phaser.Scene {
     this.ended = false;
     this.boosterUsed = false;
     this.progress = {};
+    this.telemetryEvents = [];
   }
 
   create() {
@@ -156,6 +166,7 @@ class CyberMatch3Scene extends Phaser.Scene {
       if (this.boosterUsed || this.ended) return;
       this.boosterUsed = true;
       this.movesLeft += 3;
+      this.recordTelemetry("BOOSTER_USED", "LOW", { booster: "FIREWALL_PULSE" });
       label.setText("USED");
       button.setAlpha(0.48);
       this.emitHud();
@@ -313,6 +324,11 @@ class CyberMatch3Scene extends Phaser.Scene {
 
     if (this.findMatches().length === 0) {
       this.mistakes++;
+      this.recordTelemetry("MISTAKE_MADE", "LOW", {
+        type: "INVALID_SWAP",
+        from: { row: rowA, col: colA },
+        to: { row: rowB, col: colB }
+      });
       await this.swapSprites(rowA, colA, rowB, colB);
       this.swapData(rowA, colA, rowB, colB);
       this.emitHud();
@@ -321,6 +337,11 @@ class CyberMatch3Scene extends Phaser.Scene {
     }
 
     this.movesLeft--;
+    this.recordTelemetry("SECURE_ACTION_SELECTED", "LOW", {
+      type: "VALID_MATCH_SWAP",
+      from: { row: rowA, col: colA },
+      to: { row: rowB, col: colB }
+    });
     await this.resolveMatches();
     this.emitHud();
     this.busy = false;
@@ -554,6 +575,18 @@ class CyberMatch3Scene extends Phaser.Scene {
       index,
       topic: this.stage.topic
     }));
+    const telemetryEvents = [
+      ...this.telemetryEvents,
+      this.createTelemetryEvent(
+        outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+        outcome === "PASSED" ? "LOW" : "MEDIUM",
+        {
+          matchedTiles: this.matchedTiles,
+          movesUsed,
+          mistakes: this.mistakes
+        }
+      )
+    ];
 
     const result: Match3Result = {
       outcome,
@@ -561,7 +594,8 @@ class CyberMatch3Scene extends Phaser.Scene {
       movesUsed,
       timeTaken,
       boostersUsed: this.boosterUsed ? ["FIREWALL_PULSE"] : [],
-      mistakes
+      mistakes,
+      telemetryEvents
     };
 
     this.playFinale(outcome, () => this.callbacks.onComplete(result));
@@ -626,6 +660,29 @@ class CyberMatch3Scene extends Phaser.Scene {
     if (difficulty === "HARD") return "#2a0d0d";
     if (difficulty === "MEDIUM") return "#2a1f0a";
     return "#0d2438";
+  }
+
+  private recordTelemetry(
+    type: GameTelemetryEvent["type"],
+    severity: GameTelemetryEvent["severity"],
+    details: Record<string, unknown> = {}
+  ) {
+    this.telemetryEvents.push(this.createTelemetryEvent(type, severity, details));
+  }
+
+  private createTelemetryEvent(
+    type: GameTelemetryEvent["type"],
+    severity: GameTelemetryEvent["severity"],
+    details: Record<string, unknown> = {}
+  ): GameTelemetryEvent {
+    return {
+      type,
+      topic: this.stage.topic,
+      behavior: inferGameBehaviorArea(this.stage.topic),
+      severity,
+      timestampOffsetMs: Math.max(0, Date.now() - this.startedAt),
+      details
+    };
   }
 }
 

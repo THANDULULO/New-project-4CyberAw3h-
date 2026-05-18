@@ -1,6 +1,10 @@
 import { GameOutcome, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import {
+  buildGameLearningSummary,
+  gameTelemetryEventsSchema
+} from "./gameLearningContract.js";
 
 export const startGameSessionSchema = z.object({
   stageId: z.string().min(1)
@@ -13,7 +17,8 @@ export const completeGameSessionSchema = z.object({
   movesUsed: z.number().int().min(0).default(0),
   timeTaken: z.number().int().min(0).default(0),
   boostersUsed: z.array(z.string()).default([]),
-  mistakes: z.array(z.record(z.unknown())).default([])
+  mistakes: z.array(z.record(z.unknown())).default([]),
+  telemetryEvents: gameTelemetryEventsSchema
 });
 
 export type StartGameSessionInput = z.infer<typeof startGameSessionSchema>;
@@ -207,7 +212,14 @@ export async function completeGameSession({
   const score = computeServerScore(input);
   const stars = computeStars(input.outcome, score, input.mistakes.length);
   const xpEarned = input.outcome === "PASSED" ? computeXp(session.stage?.xpReward ?? 50, stars) : 0;
-  const riskSignals = computeRiskSignals(session.topic, input.outcome, stars, input.mistakes.length);
+  const learningSummary = buildGameLearningSummary({
+    stageTopic: session.topic,
+    outcome: input.outcome,
+    stars,
+    mistakes: input.mistakes.length,
+    telemetryEvents: input.telemetryEvents
+  });
+  const riskSignals = learningSummary.riskSignals;
   const chipCostOnFail = session.stage?.chipCostOnFail ?? 1;
 
   const updatedSession = await prisma.$transaction(async (tx) => {
@@ -292,6 +304,7 @@ export async function completeGameSession({
         chipsConsumed,
         boostersUsed: { items: input.boostersUsed } satisfies Prisma.InputJsonValue,
         mistakes: { items: input.mistakes } as Prisma.InputJsonValue,
+        telemetryEvents: learningSummary as unknown as Prisma.InputJsonValue,
         riskSignals: { items: riskSignals } satisfies Prisma.InputJsonValue,
         completedAt: new Date()
       },
@@ -413,26 +426,4 @@ function computeStars(outcome: CompleteGameSessionInput["outcome"], score: numbe
 function computeXp(baseXp: number, stars: number) {
   if (stars <= 0) return 0;
   return Math.round(baseXp * (0.6 + stars * 0.2));
-}
-
-function computeRiskSignals(topic: string, outcome: CompleteGameSessionInput["outcome"], stars: number, mistakes: number) {
-  const signals: Array<{ topic: string; delta: number; reason: string }> = [];
-
-  if (outcome === "FAILED") {
-    signals.push({ topic, delta: 5, reason: "Failed gameplay mission" });
-  }
-
-  if (outcome === "ABANDONED") {
-    signals.push({ topic, delta: 2, reason: "Abandoned gameplay mission" });
-  }
-
-  if (outcome === "PASSED") {
-    signals.push({ topic, delta: stars === 3 ? -6 : stars === 2 ? -3 : -1, reason: "Completed gameplay mission" });
-  }
-
-  if (mistakes >= 3) {
-    signals.push({ topic, delta: 3, reason: "Repeated gameplay mistakes" });
-  }
-
-  return signals;
 }

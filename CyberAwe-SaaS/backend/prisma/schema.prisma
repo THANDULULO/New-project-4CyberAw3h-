@@ -500,22 +500,23 @@ model GameStage {
 }
 
 model GameSession {
-  id            String      @id @default(uuid())
-  tenantId      String
-  userId        String
-  stageId       String?
-  topic         String
-  outcome       GameOutcome
-  score         Int         @default(0)
-  stars         Int         @default(0)
-  xpEarned      Int         @default(0)
-  chipsConsumed Int         @default(0)
-  boostersUsed  Json?
-  mistakes      Json?
-  riskSignals   Json?
-  startedAt     DateTime    @default(now())
-  completedAt   DateTime?
-  createdAt     DateTime    @default(now())
+  id              String      @id @default(uuid())
+  tenantId        String
+  userId          String
+  stageId         String?
+  topic           String
+  outcome         GameOutcome
+  score           Int         @default(0)
+  stars           Int         @default(0)
+  xpEarned        Int         @default(0)
+  chipsConsumed   Int         @default(0)
+  boostersUsed    Json?
+  mistakes        Json?
+  telemetryEvents Json?
+  riskSignals     Json?
+  startedAt       DateTime    @default(now())
+  completedAt     DateTime?
+  createdAt       DateTime    @default(now())
 
   tenant Tenant     @relation(fields: [tenantId], references: [id])
   user   User       @relation(fields: [userId], references: [id])

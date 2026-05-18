@@ -139,4 +139,54 @@ describe("buildAdaptiveRiskProfile", () => {
     assert.equal(profile.evidenceCounts.quiz, 3);
     assert.equal(profile.confidence, "low");
   });
+
+  it("uses game behavior risk signals when gameplay captures risky choices", () => {
+    const riskyProfile = buildAdaptiveRiskProfile({
+      now,
+      gameSessions: [
+        {
+          topic: "Phishing Awareness",
+          outcome: "PASSED",
+          score: 1500,
+          stars: 2,
+          mistakes: { items: [] },
+          riskSignals: {
+            items: [
+              {
+                topic: "Phishing Awareness",
+                delta: 12,
+                reason: "Ignored a gameplay warning signal"
+              }
+            ]
+          },
+          completedAt: "2026-05-16T11:00:00.000Z"
+        }
+      ]
+    });
+    const cleanProfile = buildAdaptiveRiskProfile({
+      now,
+      gameSessions: [
+        {
+          topic: "Phishing Awareness",
+          outcome: "PASSED",
+          score: 1500,
+          stars: 2,
+          mistakes: { items: [] },
+          riskSignals: {
+            items: [
+              {
+                topic: "Phishing Awareness",
+                delta: -6,
+                reason: "Selected a secure gameplay action"
+              }
+            ]
+          },
+          completedAt: "2026-05-16T11:00:00.000Z"
+        }
+      ]
+    });
+
+    assert.equal(riskyProfile.highestRisk?.reason, "Ignored a gameplay warning signal");
+    assert.ok((riskyProfile.overallRisk ?? 0) > (cleanProfile.overallRisk ?? 0));
+  });
 });

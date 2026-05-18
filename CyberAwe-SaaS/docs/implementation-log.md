@@ -246,3 +246,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Expanded Campaign Builder with recipient previews, stronger assignment metrics, and simulation campaign assignment against approved simulation templates.
 - Added persistent simulation campaign creation that writes assigned attempts, queues user notifications, and records audit events.
 - Added a dedicated learner/admin Notification Center with filters, refresh, mark-all-read, dismiss actions, priority triage, loading states, and muted-state guidance.
+
+## 2026-05-19 - Game Learning Contract
+
+- Added `docs/game-learning-contract.md` to define the CyberAw3h game as a behavior-learning layer rather than a standalone toy.
+- Added server-validated game telemetry events, behavior areas, severity levels, and bounded risk-signal generation through `game-learning-contract-v1`.
+- Persisted game telemetry summaries on `GameSession` so session outcomes, mistakes, hints, risky choices, ignored warnings, and secure actions can be defended later.
+- Updated the Phaser match-3, triage, and sequence game modes to submit behavior telemetry with completion payloads.
+- Updated adaptive risk scoring to consider persisted game risk signals while keeping game-derived risk bounded.

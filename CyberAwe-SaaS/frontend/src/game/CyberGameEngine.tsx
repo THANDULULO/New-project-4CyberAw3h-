@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type GameStage } from "../lib/api";
 import {
+  type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
   getMissionConfig,
   getSequenceSteps,
-  getTriageScenarios
+  getTriageScenarios,
+  inferGameBehaviorArea
 } from "./gameTypes";
 import { Match3PhaserGame } from "./Match3PhaserGame";
 
@@ -66,6 +68,7 @@ function TriageMission({
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
   const [usedHint, setUsedHint] = useState(false);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
   const startedAt = useRef(Date.now());
 
@@ -87,9 +90,21 @@ function TriageMission({
 
   const scenario = scenarios[index] ?? scenarios[scenarios.length - 1];
 
-  function finish(outcome: "PASSED" | "FAILED", finalCorrect = correct, finalMistakes = mistakes) {
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalCorrect = correct,
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents
+  ) {
     if (finished) return;
     setFinished(outcome);
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { correct: finalCorrect, mistakes: finalMistakes.length }
+    );
 
     window.setTimeout(() => {
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
@@ -99,7 +114,8 @@ function TriageMission({
         movesUsed: index + 1,
         timeTaken,
         boostersUsed: usedHint ? ["ANALYST_HINT"] : [],
-        mistakes: finalMistakes
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
       });
     }, 1050);
   }
@@ -108,6 +124,17 @@ function TriageMission({
     if (finished || !scenario) return;
 
     const isCorrect = reportAsThreat === scenario.isThreat;
+    const decisionEvent = telemetryEvent(
+      isCorrect ? "SECURE_ACTION_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_ACTION_SELECTED",
+      stage.topic,
+      isCorrect ? "LOW" : scenario.isThreat ? "HIGH" : "MEDIUM",
+      startedAt.current,
+      {
+        scenarioId: scenario.id,
+        expected: scenario.isThreat ? "REPORT" : "ALLOW",
+        selected: reportAsThreat ? "REPORT" : "ALLOW"
+      }
+    );
     const nextCorrect = correct + (isCorrect ? 1 : 0);
     const nextMistakes = isCorrect
       ? mistakes
@@ -122,16 +149,18 @@ function TriageMission({
         ];
     const nextIndex = index + 1;
 
+    const nextTelemetry = [...telemetryEvents, decisionEvent];
+    setTelemetryEvents(nextTelemetry);
     setCorrect(nextCorrect);
     setMistakes(nextMistakes);
 
     if (nextCorrect >= targetCorrect) {
-      finish("PASSED", nextCorrect, nextMistakes);
+      finish("PASSED", nextCorrect, nextMistakes, nextTelemetry);
       return;
     }
 
     if (nextIndex >= scenarios.length) {
-      finish("FAILED", nextCorrect, nextMistakes);
+      finish("FAILED", nextCorrect, nextMistakes, nextTelemetry);
       return;
     }
 
@@ -176,7 +205,13 @@ function TriageMission({
           </button>
           <button
             disabled={!powerMovesUnlocked || usedHint || Boolean(finished)}
-            onClick={() => setUsedHint(true)}
+            onClick={() => {
+              setUsedHint(true);
+              setTelemetryEvents((current) => [
+                ...current,
+                telemetryEvent("HINT_USED", stage.topic, "LOW", startedAt.current, { scenarioId: scenario.id })
+              ]);
+            }}
             type="button"
           >
             Analyst Hint
@@ -203,13 +238,26 @@ function SequenceMission({
   const [selected, setSelected] = useState<SequenceStep[]>([]);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [usedHint, setUsedHint] = useState(false);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
   const startedAt = useRef(Date.now());
   const expected = steps[selected.length];
 
-  function finish(outcome: "PASSED" | "FAILED", finalMistakes = mistakes, selectedCount = selected.length) {
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalMistakes = mistakes,
+    selectedCount = selected.length,
+    finalTelemetry = telemetryEvents
+  ) {
     if (finished) return;
     setFinished(outcome);
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { selectedCount, mistakes: finalMistakes.length }
+    );
 
     window.setTimeout(() => {
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
@@ -219,7 +267,8 @@ function SequenceMission({
         movesUsed: selectedCount + finalMistakes.length,
         timeTaken,
         boostersUsed: usedHint ? ["SEQUENCE_HINT"] : [],
-        mistakes: finalMistakes
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
       });
     }, 1050);
   }
@@ -228,6 +277,10 @@ function SequenceMission({
     if (finished || selected.some((item) => item.id === step.id)) return;
 
     if (step.id !== expected?.id) {
+      const mistakeEvent = telemetryEvent("RISKY_ACTION_SELECTED", stage.topic, "MEDIUM", startedAt.current, {
+        selected: step.id,
+        expected: expected?.id
+      });
       const nextMistakes = [
         ...mistakes,
         {
@@ -236,15 +289,25 @@ function SequenceMission({
           expected: expected?.id
         }
       ];
+      const nextTelemetry = [...telemetryEvents, mistakeEvent];
+      setTelemetryEvents(nextTelemetry);
       setMistakes(nextMistakes);
 
-      if (nextMistakes.length >= 3) finish("FAILED", nextMistakes);
+      if (nextMistakes.length >= 3) finish("FAILED", nextMistakes, selected.length, nextTelemetry);
       return;
     }
 
     const nextSelected = [...selected, step];
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent("SECURE_ACTION_SELECTED", stage.topic, "LOW", startedAt.current, {
+        selected: step.id,
+        position: selected.length + 1
+      })
+    ];
+    setTelemetryEvents(nextTelemetry);
     setSelected(nextSelected);
-    if (nextSelected.length === steps.length) finish("PASSED", mistakes, nextSelected.length);
+    if (nextSelected.length === steps.length) finish("PASSED", mistakes, nextSelected.length, nextTelemetry);
   }
 
   return (
@@ -296,7 +359,13 @@ function SequenceMission({
         <button
           className="sequence-hint"
           disabled={!powerMovesUnlocked || usedHint || Boolean(finished)}
-          onClick={() => setUsedHint(true)}
+          onClick={() => {
+            setUsedHint(true);
+            setTelemetryEvents((current) => [
+              ...current,
+              telemetryEvent("HINT_USED", stage.topic, "LOW", startedAt.current, { expected: expected?.id })
+            ]);
+          }}
           type="button"
         >
           Reveal Next Step
@@ -320,4 +389,21 @@ function MissionFinale({ outcome }: { outcome: "PASSED" | "FAILED" }) {
 
 function shuffle<T>(items: T[]) {
   return [...items].sort(() => Math.random() - 0.5);
+}
+
+function telemetryEvent(
+  type: GameTelemetryEvent["type"],
+  topic: string,
+  severity: GameTelemetryEvent["severity"],
+  startedAt: number,
+  details: Record<string, unknown> = {}
+): GameTelemetryEvent {
+  return {
+    type,
+    topic,
+    behavior: inferGameBehaviorArea(topic),
+    severity,
+    timestampOffsetMs: Math.max(0, Date.now() - startedAt),
+    details
+  };
 }

@@ -137,7 +137,8 @@ export function GameLandingPage({
         movesUsed: result.movesUsed,
         timeTaken: result.timeTaken,
         boostersUsed: result.boostersUsed ?? [],
-        mistakes: result.mistakes
+        mistakes: result.mistakes,
+        telemetryEvents: result.telemetryEvents ?? []
       });
       const nextState = await refresh();
       const nextStage = getContinueStage(nextState.stages);
@@ -169,7 +170,16 @@ export function GameLandingPage({
         movesUsed: 0,
         timeTaken: 0,
         boostersUsed: [],
-        mistakes: [{ type: "PLAYER_EXITED_STAGE" }]
+        mistakes: [{ type: "PLAYER_EXITED_STAGE" }],
+        telemetryEvents: [
+          {
+            type: "MISSION_ABANDONED",
+            topic: activeSession.topic,
+            severity: "LOW",
+            timestampOffsetMs: 0,
+            details: { reason: "PLAYER_EXITED_STAGE" }
+          }
+        ]
       });
       setActiveSession(null);
       setActiveStage(null);

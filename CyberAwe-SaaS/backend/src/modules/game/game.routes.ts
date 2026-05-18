@@ -146,7 +146,11 @@ gameRouter.post("/session/complete", async (request, response, next) => {
         score: result.session.score,
         stars: result.session.stars,
         xpEarned: result.session.xpEarned,
-        chipsConsumed: result.session.chipsConsumed
+        chipsConsumed: result.session.chipsConsumed,
+        telemetryEvents:
+          typeof result.session.telemetryEvents === "object" && result.session.telemetryEvents !== null
+            ? "recorded"
+            : "none"
       }
     });
 

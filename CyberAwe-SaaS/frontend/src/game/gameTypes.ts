@@ -2,6 +2,33 @@ import { type GameStage } from "../lib/api";
 
 export type TileKind = "LOCK" | "MFA" | "SHIELD" | "KEY" | "WARN" | "EMAIL" | "MALWARE" | "DATA";
 export type GameMode = "MATCH3" | "TRIAGE" | "SEQUENCE";
+export type GameBehaviorArea =
+  | "credential_hygiene"
+  | "phishing_detection"
+  | "malware_handling"
+  | "data_protection"
+  | "incident_reporting"
+  | "access_control"
+  | "social_engineering";
+export type GameTelemetryEventType =
+  | "SECURE_ACTION_SELECTED"
+  | "RISKY_ACTION_SELECTED"
+  | "WARNING_IGNORED"
+  | "HINT_USED"
+  | "BOOSTER_USED"
+  | "OBJECTIVE_COMPLETED"
+  | "OBJECTIVE_FAILED"
+  | "MISTAKE_MADE"
+  | "MISSION_ABANDONED";
+
+export type GameTelemetryEvent = {
+  type: GameTelemetryEventType;
+  behavior?: GameBehaviorArea;
+  topic?: string;
+  severity?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  timestampOffsetMs?: number;
+  details?: Record<string, unknown>;
+};
 
 export type StageObjective = {
   tile: TileKind;
@@ -15,6 +42,7 @@ export type Match3Result = {
   timeTaken: number;
   boostersUsed?: string[];
   mistakes: Array<Record<string, unknown>>;
+  telemetryEvents?: GameTelemetryEvent[];
 };
 
 export type MissionConfig = {
@@ -77,6 +105,24 @@ export function getTilePool(stage: GameStage): TileKind[] {
   if (topic.includes("malware")) return ["MALWARE", "SHIELD", "KEY", "WARN", "LOCK"];
   if (topic.includes("data")) return ["DATA", "KEY", "SHIELD", "WARN", "LOCK"];
   return ["LOCK", "MFA", "SHIELD", "KEY", "WARN"];
+}
+
+export function inferGameBehaviorArea(topic: string): GameBehaviorArea {
+  const normalized = topic.toLowerCase();
+
+  if (normalized.includes("phish") || normalized.includes("email") || normalized.includes("inbox")) {
+    return "phishing_detection";
+  }
+  if (normalized.includes("credential") || normalized.includes("password") || normalized.includes("mfa")) {
+    return "credential_hygiene";
+  }
+  if (normalized.includes("malware") || normalized.includes("device")) return "malware_handling";
+  if (normalized.includes("data") || normalized.includes("privacy")) return "data_protection";
+  if (normalized.includes("incident") || normalized.includes("report")) return "incident_reporting";
+  if (normalized.includes("access") || normalized.includes("zero trust")) return "access_control";
+  if (normalized.includes("social") || normalized.includes("urgency")) return "social_engineering";
+
+  return "credential_hygiene";
 }
 
 export function getTriageScenarios(stage: GameStage): TriageScenario[] {
