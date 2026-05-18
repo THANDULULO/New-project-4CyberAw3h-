@@ -79,7 +79,7 @@ export function TrainingPage({
       <PageHeader
         eyebrow="Assigned Training"
         title="Training matched to your role and risk"
-        description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by the institution admin.`}
+        description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by your workspace team.`}
       />
 
       <section className="metric-grid">
@@ -170,7 +170,7 @@ export function TrainingPage({
             <div className="empty-state compact">
               <CheckCircle2 size={24} />
               <strong>All visible training is complete</strong>
-              <span>New assignments will appear here when your admin pushes more content.</span>
+                <span>New assignments will appear here when your workspace team assigns more content.</span>
             </div>
           )}
         </article>

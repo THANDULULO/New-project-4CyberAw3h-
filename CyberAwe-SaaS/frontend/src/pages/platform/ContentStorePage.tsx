@@ -74,7 +74,7 @@ export function ContentStorePage({ token }: { token: string }) {
     setModules((current) => [response.module, ...current]);
     setNotice(
       response.notificationCount
-        ? `Master CyberModStore module published and ${response.notificationCount} tenant admin reminder(s) queued.`
+        ? `Master CyberModStore module published and ${response.notificationCount} workspace manager reminder(s) queued.`
         : "Master CyberModStore module added for review."
     );
   }
@@ -91,9 +91,9 @@ export function ContentStorePage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Platform CyberModStore"
+        eyebrow="CyberModStore"
         title="Master content governance"
-        description="CyberAw3h platform admins add reviewed awareness content, source metadata, and approval status before institutions can extract modules."
+        description="CyberAw3h operations teams add reviewed awareness content, source metadata, and approval status before workspaces can extract modules."
       />
 
       <section className="metric-grid">

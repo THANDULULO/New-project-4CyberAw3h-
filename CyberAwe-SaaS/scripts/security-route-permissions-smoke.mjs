@@ -2,21 +2,21 @@ const apiBase = (process.env.CYBERAW3H_API_BASE ?? "http://localhost:4000/api").
 
 const accounts = {
   platformOwner: {
-    label: "Platform owner",
-    institutionId: "ump",
-    email: "owner@cyberaw3h.example",
+    label: "Operations owner",
+    institutionId: "cyberaw3h",
+    email: "owner@cyberaw3h.com",
     password: "CyberAw3hOwner!2026"
   },
   tenantAdmin: {
-    label: "Tenant admin",
+    label: "Institution management",
     institutionId: "ump",
-    email: "admin@ump.example.edu",
+    email: "admin@ump.ac.za",
     password: "CyberAw3hAdmin!2026"
   },
   learner: {
     label: "Learner",
     institutionId: "ump",
-    email: "student@ump.example.edu",
+    email: "student@ump.ac.za",
     password: "CyberAw3hStudent!2026"
   }
 };
@@ -24,14 +24,14 @@ const accounts = {
 const routeChecks = [
   {
     actor: "anonymous",
-    description: "anonymous users cannot access tenant analytics",
+    description: "anonymous users cannot access workspace analytics",
     method: "GET",
     path: "/analytics/dashboard",
     expectedStatus: 401
   },
   {
     actor: "anonymous",
-    description: "anonymous users cannot access platform institutions",
+    description: "anonymous users cannot access operations organizations",
     method: "GET",
     path: "/tenants",
     expectedStatus: 401
@@ -45,84 +45,84 @@ const routeChecks = [
   },
   {
     actor: "platformOwner",
-    description: "platform owners can read institutions",
+    description: "operations owners can read organizations",
     method: "GET",
     path: "/tenants",
     expectedStatus: 200
   },
   {
     actor: "platformOwner",
-    description: "platform owners can read platform audit log",
+    description: "operations owners can read operations audit log",
     method: "GET",
     path: "/tenants/platform/audit-log",
     expectedStatus: 200
   },
   {
     actor: "platformOwner",
-    description: "platform owners can read platform content",
+    description: "operations owners can read content governance",
     method: "GET",
     path: "/content/platform/modules",
     expectedStatus: 200
   },
   {
     actor: "platformOwner",
-    description: "platform owners can read tenant analytics",
+    description: "operations owners can read workspace analytics",
     method: "GET",
     path: "/analytics/dashboard",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read tenant analytics",
+    description: "workspace managers can read workspace analytics",
     method: "GET",
     path: "/analytics/dashboard",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read users",
+    description: "workspace managers can read users",
     method: "GET",
     path: "/users?page=1&pageSize=5",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read sessions",
+    description: "workspace managers can read sessions",
     method: "GET",
     path: "/sessions?page=1&pageSize=5",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read tenant audit log",
+    description: "workspace managers can read workspace audit log",
     method: "GET",
     path: "/audit?page=1&pageSize=5",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read tenant modules",
+    description: "workspace managers can read workspace modules",
     method: "GET",
     path: "/content/modules",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read CyberModStore modules",
+    description: "workspace managers can read CyberModStore modules",
     method: "GET",
     path: "/content/cybermodstore/modules",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins can read tenant settings",
+    description: "workspace managers can read workspace settings",
     method: "GET",
     path: "/tenants/current/settings",
     expectedStatus: 200
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins cannot read platform institutions",
+    description: "workspace managers cannot read operations organizations",
     method: "GET",
     path: "/tenants",
     expectedStatus: 403,
@@ -130,7 +130,7 @@ const routeChecks = [
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins cannot read platform audit log",
+    description: "workspace managers cannot read operations audit log",
     method: "GET",
     path: "/tenants/platform/audit-log",
     expectedStatus: 403,
@@ -138,7 +138,7 @@ const routeChecks = [
   },
   {
     actor: "tenantAdmin",
-    description: "tenant admins cannot read platform content library",
+    description: "workspace managers cannot read operations content library",
     method: "GET",
     path: "/content/platform/modules",
     expectedStatus: 403,
@@ -181,7 +181,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant analytics",
+    description: "learners cannot read workspace analytics",
     method: "GET",
     path: "/analytics/dashboard",
     expectedStatus: 403,
@@ -189,7 +189,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant users",
+    description: "learners cannot read workspace users",
     method: "GET",
     path: "/users",
     expectedStatus: 403,
@@ -197,7 +197,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant sessions",
+    description: "learners cannot read workspace sessions",
     method: "GET",
     path: "/sessions",
     expectedStatus: 403,
@@ -205,7 +205,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant audit log",
+    description: "learners cannot read workspace audit log",
     method: "GET",
     path: "/audit",
     expectedStatus: 403,
@@ -221,7 +221,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant modules",
+    description: "learners cannot read workspace modules",
     method: "GET",
     path: "/content/modules",
     expectedStatus: 403,
@@ -229,7 +229,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read campaign admin list",
+    description: "learners cannot read campaign management list",
     method: "GET",
     path: "/campaigns",
     expectedStatus: 403,
@@ -237,7 +237,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read tenant settings",
+    description: "learners cannot read workspace settings",
     method: "GET",
     path: "/tenants/current/settings",
     expectedStatus: 403,
@@ -245,7 +245,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read platform institutions",
+    description: "learners cannot read operations organizations",
     method: "GET",
     path: "/tenants",
     expectedStatus: 403,
@@ -253,7 +253,7 @@ const routeChecks = [
   },
   {
     actor: "learner",
-    description: "learners cannot read platform content",
+    description: "learners cannot read operations content",
     method: "GET",
     path: "/content/platform/modules",
     expectedStatus: 403,

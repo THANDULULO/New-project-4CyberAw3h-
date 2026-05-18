@@ -51,7 +51,7 @@ export function AdminSessionsPage({ token }: { token: string }) {
       <PageHeader
         eyebrow="Session Security"
         title="Signed-in devices and active sessions"
-        description="Tenant admins can review account access, identify stale sessions, and revoke active sessions without touching user accounts."
+        description="Workspace managers can review account access, identify stale sessions, and revoke active sessions without touching user accounts."
       />
 
       <section className="metric-grid">
@@ -66,7 +66,7 @@ export function AdminSessionsPage({ token }: { token: string }) {
       <article className="glass-panel wide-panel">
         <div className="panel-heading">
           <div>
-            <span className="kicker">Tenant Sessions</span>
+            <span className="kicker">Workspace Sessions</span>
             <h2>Recent access</h2>
           </div>
           <ShieldCheck size={22} />

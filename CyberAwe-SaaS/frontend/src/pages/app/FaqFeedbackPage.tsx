@@ -183,7 +183,7 @@ export function FaqFeedbackPage({ token }: { token: string }) {
             <div className="timeline-item">
               <HelpCircle size={16} />
               <strong>Support requests</strong>
-              <span>Used by admins to spot repeated learner friction.</span>
+              <span>Used by workspace teams to spot repeated learner friction.</span>
             </div>
           </div>
         </article>

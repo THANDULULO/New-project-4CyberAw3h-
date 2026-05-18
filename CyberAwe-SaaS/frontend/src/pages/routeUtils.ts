@@ -46,8 +46,8 @@ export function formatCategory(category: string) {
 
 export function formatRole(role: string) {
   const labels: Record<string, string> = {
-    PLATFORM_OWNER: "Platform Owner",
-    TENANT_ADMIN: "Institution Admin",
+    PLATFORM_OWNER: "Operations Owner",
+    TENANT_ADMIN: "Workspace Manager",
     DEPARTMENT_MANAGER: "Department Manager",
     CONTENT_AUTHOR: "Content Author",
     LEARNER: "Member",

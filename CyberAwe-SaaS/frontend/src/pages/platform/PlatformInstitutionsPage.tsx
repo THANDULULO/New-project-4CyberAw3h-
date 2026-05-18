@@ -44,13 +44,13 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     setInstitutions((current) => [response.institution, ...current]);
     setForm({ ...form, name: "", institutionId: "" });
     setAdminForm((current) => ({ ...current, tenantId: response.institution.id }));
-    setNotice("Institution created. Provision its first admin user next.");
+    setNotice("Organization created. Provision its first workspace manager next.");
   }
 
   async function submitAdmin(event: FormEvent) {
     event.preventDefault();
     if (!adminForm.tenantId) {
-      setNotice("Choose an institution before creating an admin.");
+      setNotice("Choose an organization before creating a workspace manager.");
       return;
     }
 
@@ -63,7 +63,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       password: "CyberAw3hAdmin!2026",
       departmentName: "Administration"
     });
-    setNotice(`${result.admin.displayName} can now sign in as the institution admin.`);
+    setNotice(`${result.admin.displayName} can now sign in as a workspace manager.`);
   }
 
   const totalUsers = institutions.reduce((total, institution) => total + institution.counts.users, 0);
@@ -75,13 +75,13 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Platform Institutions"
-        title="Institution registry"
-        description="Create and monitor customer institutions. Each institution ID is unique and is used at login."
+        eyebrow="Operations"
+        title="Organization registry"
+        description="Create and monitor customer organizations. Each workspace ID is unique and is used at sign-in."
       />
 
       <section className="metric-grid">
-        <MetricCard label="Institutions" value={`${institutions.length}`} icon={Building2} tone="cyan" />
+        <MetricCard label="Organizations" value={`${institutions.length}`} icon={Building2} tone="cyan" />
         <MetricCard label="Users" value={`${totalUsers}`} icon={UsersRound} tone="green" />
         <MetricCard label="Campaigns" value={`${totalCampaigns}`} icon={ShieldCheck} tone="blue" />
         <MetricCard label="Default Chips" value="5" icon={ShieldCheck} tone="violet" />
@@ -93,19 +93,19 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Create Institution</span>
+              <span className="kicker">Create Organization</span>
               <h2>Identity and defaults</h2>
             </div>
             <Plus size={22} />
           </div>
           <form className="form-stack" onSubmit={submit}>
             <input
-              placeholder="Institution name"
+              placeholder="Organization name"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
             />
             <input
-              placeholder="Unique institution ID, e.g. acme-u"
+              placeholder="Unique workspace ID, e.g. acme-u"
               value={form.institutionId}
               onChange={(event) =>
                 setForm({ ...form, institutionId: event.target.value.toLowerCase() })
@@ -129,7 +129,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               />
             </div>
             <button className="gradient-button" type="submit">
-              Create Institution
+              Create Organization
             </button>
           </form>
         </article>
@@ -137,7 +137,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">First Admin</span>
+              <span className="kicker">First Manager</span>
               <h2>Provision owner access</h2>
             </div>
             <KeyRound size={22} />
@@ -147,7 +147,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               value={adminForm.tenantId}
               onChange={(event) => setAdminForm({ ...adminForm, tenantId: event.target.value })}
             >
-              <option value="">Choose institution</option>
+              <option value="">Choose organization</option>
               {institutions.map((institution) => (
                 <option key={institution.id} value={institution.id}>
                   {institution.name} ({institution.institutionId})
@@ -155,12 +155,12 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               ))}
             </select>
             <input
-              placeholder="Admin display name"
+              placeholder="Manager display name"
               value={adminForm.displayName}
               onChange={(event) => setAdminForm({ ...adminForm, displayName: event.target.value })}
             />
             <input
-              placeholder="Admin email"
+              placeholder="Manager email"
               value={adminForm.email}
               onChange={(event) => setAdminForm({ ...adminForm, email: event.target.value })}
             />
@@ -175,7 +175,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })}
             />
             <button className="gradient-button" type="submit">
-              Create Admin
+              Create Manager
             </button>
           </form>
         </article>
@@ -184,7 +184,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
           <div className="panel-heading">
             <div>
               <span className="kicker">Registry</span>
-              <h2>Active institutions</h2>
+              <h2>Active organizations</h2>
             </div>
             <Building2 size={22} />
           </div>

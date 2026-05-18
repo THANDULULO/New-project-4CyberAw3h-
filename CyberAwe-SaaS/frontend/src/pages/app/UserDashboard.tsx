@@ -61,7 +61,7 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
       <PageHeader
         eyebrow={`${formatCategory(session.user.institutionCategory)} Workspace`}
         title={`Welcome back, ${session.user.displayName}`}
-        description="Your personal awareness space keeps training, game progress, simulations, and risk focus separate from admin tools."
+        description="Your personal awareness space keeps training, game progress, simulations, and risk focus separate from management tools."
       />
 
       <section className="metric-grid">
@@ -105,7 +105,7 @@ export function UserDashboard({ session, token }: { session: LoginResponse; toke
             <div>
               <span>Next training</span>
               <strong>{nextAssignment?.campaign.contentModule?.topic ?? "Queue clear"}</strong>
-              <p>{nextAssignment?.campaign.contentModule?.title ?? "Your admin has not assigned another module yet."}</p>
+              <p>{nextAssignment?.campaign.contentModule?.title ?? "Your workspace team has not assigned another module yet."}</p>
             </div>
             <div>
               <span>Simulation</span>

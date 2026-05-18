@@ -276,8 +276,6 @@ export function App() {
     return (
       <PublicLanding
         onNavigate={navigate}
-        theme={theme}
-        onToggleTheme={() => setTheme(toggleTheme)}
       />
     );
   }
@@ -287,8 +285,6 @@ export function App() {
       <LoginPage
         onLogin={handleSession}
         onNavigate={navigate}
-        theme={theme}
-        onToggleTheme={() => setTheme(toggleTheme)}
       />
     );
   }
@@ -305,15 +301,13 @@ export function App() {
         area={allowedArea}
         path={session.user.defaultRoute}
         session={session}
-        theme={theme}
         onNavigate={navigate}
         onLogout={logout}
-        onToggleTheme={toggleAndSaveTheme}
       >
         <PlaceholderView
           eyebrow="Protected Route"
           title="Redirected to your workspace"
-          description="CyberAw3h keeps admin, platform, and user areas separated so each person only sees the tools their role allows."
+          description="CyberAw3h keeps every workspace permission-aware so each person only sees the tools their account allows."
         />
       </RoleShell>
     );
@@ -337,17 +331,15 @@ export function App() {
         area="app"
         path={path.startsWith("/app") ? path : "/app/dashboard"}
         session={session}
-        theme={theme}
         onNavigate={navigate}
         onLogout={logout}
-        onToggleTheme={toggleAndSaveTheme}
       >
         <UserRoute
           path={path}
           session={session}
           onNavigate={navigate}
           theme={theme}
-          onToggleTheme={() => setTheme(toggleTheme)}
+          onToggleTheme={toggleAndSaveTheme}
         />
       </RoleShell>
     );
@@ -359,10 +351,8 @@ export function App() {
         area="platform"
         path={path.startsWith("/platform") ? path : "/platform/tenants"}
         session={session}
-        theme={theme}
         onNavigate={navigate}
         onLogout={logout}
-        onToggleTheme={() => setTheme(toggleTheme)}
       >
         <PlatformRoute path={path} token={session.accessToken} />
       </RoleShell>
@@ -374,14 +364,12 @@ export function App() {
       area="admin"
       path={path.startsWith("/admin") ? path : "/admin/analytics"}
       session={session}
-      theme={theme}
       onNavigate={navigate}
       onLogout={logout}
-      onToggleTheme={toggleAndSaveTheme}
     >
       <header className="workspace-header">
         <div>
-          <span className="kicker">{session.tenant.slug.toUpperCase()} Access</span>
+          <span className="kicker">{session.tenant.name} Management</span>
           <h1>{viewTitle(view)}</h1>
           <p>{viewSubtitle(view)}</p>
         </div>

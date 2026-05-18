@@ -9,7 +9,7 @@ import {
 
 const loginAttempt = {
   institutionId: "ump",
-  email: "admin@ump.example.edu",
+  email: "admin@ump.ac.za",
   sourceIp: "203.0.113.10"
 };
 

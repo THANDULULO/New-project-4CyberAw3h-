@@ -21,13 +21,13 @@ export function PlatformAuditPage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Platform Audit"
+        eyebrow="Operations Audit"
         title="Governance event stream"
-        description="Track institution creation, settings changes, content governance, and security-relevant platform events."
+        description="Track organization creation, settings changes, content governance, and security-relevant operations events."
       />
 
       <section className="metric-grid">
-        <MetricCard label="Institutions" value={`${summary.institutions}`} icon={Building2} tone="cyan" />
+        <MetricCard label="Organizations" value={`${summary.institutions}`} icon={Building2} tone="cyan" />
         <MetricCard label="Users" value={`${summary.users}`} icon={UsersRound} tone="green" />
         <MetricCard label="Audit Events" value={`${summary.auditEvents}`} icon={Activity} tone="blue" />
         <MetricCard label="Retention" value="Live" icon={FileText} tone="violet" />
@@ -39,14 +39,14 @@ export function PlatformAuditPage({ token }: { token: string }) {
         <div className="panel-heading">
           <div>
             <span className="kicker">Events</span>
-            <h2>Recent platform activity</h2>
+            <h2>Recent operations activity</h2>
           </div>
           <Activity size={22} />
         </div>
         <div className="module-list">
           {events.length === 0 ? (
             <p className="panel-copy">
-              No audit events yet. Institution creation and settings changes will appear here.
+              No audit events yet. Organization creation and settings changes will appear here.
             </p>
           ) : (
             events.map((event) => (

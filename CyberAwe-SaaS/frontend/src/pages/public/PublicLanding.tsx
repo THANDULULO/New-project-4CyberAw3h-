@@ -14,7 +14,6 @@ import {
   UserRoundCog,
   UsersRound
 } from "lucide-react";
-import { type Theme } from "../types";
 
 const heroImage =
   "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1600&q=80";
@@ -25,8 +24,6 @@ export function PublicLanding({
   onNavigate
 }: {
   onNavigate: (path: string) => void;
-  theme: Theme;
-  onToggleTheme: () => void;
 }) {
   return (
     <main className="marketing-page product-landing">
@@ -49,8 +46,8 @@ export function PublicLanding({
             <a href="#access">Access</a>
           </nav>
 
-          <button className="marketing-signin" type="button" onClick={() => onNavigate("/login?portal=institution")}>
-            Institution sign in
+          <button className="marketing-signin" type="button" onClick={() => onNavigate("/login")}>
+            Sign in
           </button>
         </div>
       </header>
@@ -70,11 +67,11 @@ export function PublicLanding({
           </p>
 
           <div className="hero-actions-row">
-            <button className="gradient-button" type="button" onClick={() => onNavigate("/login?portal=institution")}>
-              Enter institution ID
+            <button className="gradient-button" type="button" onClick={() => onNavigate("/login")}>
+              Enter workspace
             </button>
-            <button className="hero-secondary-button" type="button" onClick={() => onNavigate("/login?portal=user")}>
-              View user workspace
+            <button className="hero-secondary-button" type="button" onClick={() => onNavigate("/login")}>
+              Secure sign in
             </button>
           </div>
         </div>
@@ -110,8 +107,8 @@ export function PublicLanding({
           <span className="kicker">Security Modules</span>
           <h2>A complete awareness ecosystem</h2>
           <p>
-            The platform separates CyberAw3h ownership, institution administration, and member
-            workspaces while keeping every workflow connected to evidence and risk.
+            The platform keeps every role focused on the right work while connecting training,
+            simulations, content, and reporting to defensible risk evidence.
           </p>
         </div>
 
@@ -139,7 +136,7 @@ export function PublicLanding({
           <article className="showcase-card">
             <Store size={30} />
             <h3>CyberModStore</h3>
-            <p>Reviewed CyberAw3h content that institution admins can extract, tailor, and assign.</p>
+            <p>Reviewed CyberAw3h content that workspace managers can extract, tailor, and assign.</p>
           </article>
           <article className="showcase-card">
             <Brain size={30} />
@@ -148,8 +145,8 @@ export function PublicLanding({
           </article>
           <article className="showcase-card">
             <UserRoundCog size={30} />
-            <h3>Role-Aware Access</h3>
-            <p>CyberAw3h platform, institution admin, and member workspaces each get the right navigation.</p>
+            <h3>Guided Workspaces</h3>
+            <p>Each user lands in a focused workspace with the navigation and actions their account needs.</p>
           </article>
         </div>
       </section>
@@ -235,7 +232,7 @@ export function PublicLanding({
             <FileCheck2 size={30} />
             <h3>Evidence for leaders</h3>
             <p>
-              Institution admins get risk, completion, audit, and campaign reports they can export
+              Workspace leaders get risk, completion, audit, and campaign reports they can export
               for governance meetings and security-program reviews.
             </p>
           </article>
@@ -247,14 +244,14 @@ export function PublicLanding({
           <span className="kicker">Trust and Readiness</span>
           <h2>Enterprise expectations, startup speed</h2>
           <p>
-            CyberAw3h is structured for tenant isolation, role-based access, institution-specific
-            branding, auditable admin actions, and exportable evidence packs.
+            CyberAw3h is structured for workspace isolation, permission-based access, institution-specific
+            branding, auditable management actions, and exportable evidence packs.
           </p>
         </div>
         <div className="trust-grid">
-          <span>Multi-tenant architecture</span>
-          <span>Role-aware navigation</span>
-          <span>Institution ID login</span>
+          <span>Workspace isolation</span>
+          <span>Permission-aware navigation</span>
+          <span>Workspace ID sign-in</span>
           <span>Audit event trail</span>
           <span>CSV user import</span>
           <span>Executive reporting</span>
@@ -269,14 +266,8 @@ export function PublicLanding({
           <strong>CyberAw3h</strong>
         </div>
         <nav>
-          <button type="button" onClick={() => onNavigate("/login?portal=user")}>
-            User Access
-          </button>
-          <button type="button" onClick={() => onNavigate("/login?portal=institution")}>
-            Institution Admin Access
-          </button>
-          <button type="button" onClick={() => onNavigate("/login?portal=cyberaw3h")}>
-            Platform Access
+          <button type="button" onClick={() => onNavigate("/login")}>
+            Sign in
           </button>
         </nav>
         <div className="social-links" aria-label="CyberAw3h social links">

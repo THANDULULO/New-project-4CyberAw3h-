@@ -14,6 +14,8 @@ import { requirePermission } from "../security/authorization.js";
 
 export const tenantsRouter = Router();
 
+const operationsWorkspaceSlug = "cyberaw3h";
+
 const tenantSettingsSchema = z.object({
   name: z.string().min(2).max(140).optional(),
   productName: z.string().min(2).max(80).optional(),
@@ -56,7 +58,7 @@ tenantsRouter.get("/resolve/:institutionId", async (request, response, next) => 
     });
 
     if (!tenant) {
-      response.status(404).json({ message: "Institution ID not found." });
+      response.status(404).json({ message: "Workspace ID not found." });
       return;
     }
 
@@ -80,6 +82,11 @@ tenantsRouter.get(
   async (_request, response, next) => {
     try {
       const institutions = await prisma.tenant.findMany({
+        where: {
+          slug: {
+            not: operationsWorkspaceSlug
+          }
+        },
         orderBy: { createdAt: "desc" },
         include: {
           branding: true,
@@ -284,7 +291,7 @@ tenantsRouter.post(
       });
     } catch (error) {
       if (error instanceof ZodError) {
-        response.status(400).json({ message: "Invalid institution admin payload.", issues: error.issues });
+        response.status(400).json({ message: "Invalid workspace manager payload.", issues: error.issues });
         return;
       }
 
@@ -301,7 +308,13 @@ tenantsRouter.get(
     try {
       const [auditLogs, institutions, users, auditEventCount] = await Promise.all([
         listAuditEvents({ limit: 40 }),
-        prisma.tenant.count(),
+        prisma.tenant.count({
+          where: {
+            slug: {
+              not: operationsWorkspaceSlug
+            }
+          }
+        }),
         prisma.user.count(),
         countAuditEvents()
       ]);
@@ -424,7 +437,7 @@ tenantsRouter.get("/:institutionId/branding", async (request, response, next) =>
     });
 
     if (!tenant) {
-      response.status(404).json({ message: "Institution ID not found." });
+      response.status(404).json({ message: "Workspace ID not found." });
       return;
     }
 

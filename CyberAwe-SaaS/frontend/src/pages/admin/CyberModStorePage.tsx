@@ -23,7 +23,7 @@ export function CyberModStorePage({ token }: { token: string }) {
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [tailoringPrompt, setTailoringPrompt] = useState(
-    "Tailor this module for this institution using local examples, simple language, and a short scenario-based quiz."
+    "Tailor this module for this workspace using local examples, simple language, and a short scenario-based quiz."
   );
   const [quizPrompt, setQuizPrompt] = useState(
     "Create a scenario-based adaptive quiz draft that tests the highest-risk behaviors in this module."
@@ -77,8 +77,8 @@ export function CyberModStorePage({ token }: { token: string }) {
     await refresh();
     setNotice(
       result.alreadyExtracted
-        ? "This module already exists in your institution library."
-        : "Module extracted into the institution library as a draft."
+        ? "This module already exists in your workspace library."
+        : "Module extracted into the workspace library as a draft."
     );
   }
 
@@ -87,9 +87,9 @@ export function CyberModStorePage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Institution Content Library"
+        eyebrow="Workspace Content Library"
         title="Browse and extract approved content"
-        description="Institution admins can copy reviewed CyberAw3h modules into their own library before tailoring and assigning them."
+        description="Workspace managers can copy reviewed CyberAw3h modules into their own library before tailoring and assigning them."
       />
 
       <section className="metric-grid">
@@ -105,7 +105,7 @@ export function CyberModStorePage({ token }: { token: string }) {
         </article>
         <article className="metric-card violet">
           <Library size={24} />
-          <span>Institution library</span>
+          <span>Workspace library</span>
           <strong>{tenantModules.length}</strong>
         </article>
         <article className="metric-card blue">

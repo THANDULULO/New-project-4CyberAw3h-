@@ -294,7 +294,7 @@ complianceRouter.get(
         rows = [
           ["Institution Audit Pack"],
           ["Institution", tenant.name],
-          ["Institution ID", tenant.slug],
+          ["Workspace ID", tenant.slug],
           ["Workspace Name", tenant.branding?.productName ?? "CyberAw3h"],
           ["Generated At", new Date().toISOString()],
           [],

@@ -34,7 +34,7 @@ export const loginSchema = z
     password: z.string().min(8)
   })
   .refine((input) => input.tenantSlug || input.institutionId, {
-    message: "Institution ID is required.",
+    message: "Workspace ID is required.",
     path: ["institutionId"]
   });
 
@@ -44,7 +44,7 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
   const institutionId = (input.institutionId ?? input.tenantSlug)?.trim().toLowerCase();
 
   if (!institutionId) {
-    return { ok: false as const, reason: "Institution ID is required." };
+    return { ok: false as const, reason: "Workspace ID is required." };
   }
 
   const tenant = await prisma.tenant.findUnique({
@@ -53,7 +53,7 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
   });
 
   if (!tenant) {
-    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
+    return { ok: false as const, reason: "Invalid workspace ID, email, or password." };
   }
 
   const user = await prisma.user.findUnique({
@@ -67,13 +67,13 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
   });
 
   if (!user || user.status !== "ACTIVE" || !user.passwordHash) {
-    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
+    return { ok: false as const, reason: "Invalid workspace ID, email, or password." };
   }
 
   const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
 
   if (!passwordMatches) {
-    return { ok: false as const, reason: "Invalid institution ID, email, or password." };
+    return { ok: false as const, reason: "Invalid workspace ID, email, or password." };
   }
 
   const session = await createSession(user, context);
@@ -295,7 +295,7 @@ export function getExpiredRefreshTokenCookieOptions() {
 }
 
 export function getDefaultRoute(roles: Role[]) {
-  if (roles.includes(Role.PLATFORM_OWNER)) return "/platform";
+  if (roles.includes(Role.PLATFORM_OWNER)) return "/platform/tenants";
 
   const adminRoles: Role[] = [
     Role.TENANT_ADMIN,
@@ -305,10 +305,10 @@ export function getDefaultRoute(roles: Role[]) {
   ];
 
   if (roles.some((role) => adminRoles.includes(role))) {
-    return "/admin";
+    return "/admin/analytics";
   }
 
-  return "/app";
+  return "/app/dashboard";
 }
 
 async function createSession(user: AuthUser, context: SessionIssueContext) {

@@ -137,7 +137,7 @@ export function AdminRoute({
 export function viewTitle(view: View) {
   if (view === "people") return "Users & Departments";
   if (view === "assessment") return "Baseline Risk Scoring";
-  return "Administrative Overview";
+  return "Program Overview";
 }
 
 export function viewSubtitle(view: View) {
@@ -282,7 +282,7 @@ function DashboardView({
           <div className="panel-heading">
             <div>
               <span className="kicker">Action Queue</span>
-              <h2>Senior admin priorities</h2>
+              <h2>Management priorities</h2>
             </div>
             <SlidersHorizontal size={22} />
           </div>
@@ -626,7 +626,7 @@ function PeopleView({
             <option value="DEPARTMENT_MANAGER">Department Manager</option>
             <option value="CONTENT_AUTHOR">Content Author</option>
             <option value="AUDITOR">Auditor</option>
-            <option value="TENANT_ADMIN">Institution Admin</option>
+            <option value="TENANT_ADMIN">Workspace Manager</option>
           </select>
           <input
             placeholder="Temporary password"

@@ -121,7 +121,7 @@ export async function createUser({
     });
 
     if (!department) {
-      return { ok: false as const, status: 400, reason: "Department does not belong to this tenant." };
+      return { ok: false as const, status: 400, reason: "Department does not belong to this workspace." };
     }
   }
 

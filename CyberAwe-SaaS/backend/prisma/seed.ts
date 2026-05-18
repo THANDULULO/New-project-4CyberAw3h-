@@ -11,6 +11,46 @@ import {
 const prisma = new PrismaClient();
 
 async function main() {
+  const platformTenant = await prisma.tenant.upsert({
+    where: { slug: "cyberaw3h" },
+    update: {
+      name: "CyberAw3h",
+      domain: "cyberaw3h.com",
+      isPilot: false
+    },
+    create: {
+      name: "CyberAw3h",
+      slug: "cyberaw3h",
+      domain: "cyberaw3h.com",
+      isPilot: false,
+      branding: {
+        create: {
+          productName: "CyberAw3h",
+          logoUrl: "/cyberaw3h-mark.svg",
+          primaryColor: "#105c6e",
+          accentColor: "#f0b429"
+        }
+      }
+    }
+  });
+
+  await prisma.tenantBranding.upsert({
+    where: { tenantId: platformTenant.id },
+    update: {
+      productName: "CyberAw3h",
+      logoUrl: "/cyberaw3h-mark.svg",
+      primaryColor: "#105c6e",
+      accentColor: "#f0b429"
+    },
+    create: {
+      tenantId: platformTenant.id,
+      productName: "CyberAw3h",
+      logoUrl: "/cyberaw3h-mark.svg",
+      primaryColor: "#105c6e",
+      accentColor: "#f0b429"
+    }
+  });
+
   const tenant = await prisma.tenant.upsert({
     where: { slug: "ump" },
     update: {
@@ -57,18 +97,19 @@ async function main() {
     where: {
       tenantId_email: {
         tenantId: tenant.id,
-        email: "admin@ump.example.edu"
+        email: "admin@ump.ac.za"
       }
     },
     update: {
       passwordHash: adminPasswordHash,
       status: UserStatus.ACTIVE,
-      institutionCategory: InstitutionCategory.MANAGEMENT
+      institutionCategory: InstitutionCategory.MANAGEMENT,
+      displayName: "UMP Security Manager"
     },
     create: {
       tenantId: tenant.id,
-      email: "admin@ump.example.edu",
-      displayName: "UMP Pilot Admin",
+      email: "admin@ump.ac.za",
+      displayName: "UMP Security Manager",
       passwordHash: adminPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.MANAGEMENT
@@ -96,19 +137,20 @@ async function main() {
   const platformOwner = await prisma.user.upsert({
     where: {
       tenantId_email: {
-        tenantId: tenant.id,
-        email: "owner@cyberaw3h.example"
+        tenantId: platformTenant.id,
+        email: "owner@cyberaw3h.com"
       }
     },
     update: {
       passwordHash: ownerPasswordHash,
       status: UserStatus.ACTIVE,
-      institutionCategory: InstitutionCategory.EXECUTIVE
+      institutionCategory: InstitutionCategory.EXECUTIVE,
+      displayName: "CyberAw3h Operations Owner"
     },
     create: {
-      tenantId: tenant.id,
-      email: "owner@cyberaw3h.example",
-      displayName: "CyberAw3h Platform Owner",
+      tenantId: platformTenant.id,
+      email: "owner@cyberaw3h.com",
+      displayName: "CyberAw3h Operations Owner",
       passwordHash: ownerPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.EXECUTIVE
@@ -120,12 +162,12 @@ async function main() {
       userId_role_tenantId: {
         userId: platformOwner.id,
         role: Role.PLATFORM_OWNER,
-        tenantId: tenant.id
+        tenantId: platformTenant.id
       }
     },
     update: {},
     create: {
-      tenantId: tenant.id,
+      tenantId: platformTenant.id,
       userId: platformOwner.id,
       role: Role.PLATFORM_OWNER
     }
@@ -137,18 +179,19 @@ async function main() {
     where: {
       tenantId_email: {
         tenantId: tenant.id,
-        email: "student@ump.example.edu"
+        email: "student@ump.ac.za"
       }
     },
     update: {
       passwordHash: learnerPasswordHash,
       status: UserStatus.ACTIVE,
-      institutionCategory: InstitutionCategory.STUDENT
+      institutionCategory: InstitutionCategory.STUDENT,
+      displayName: "UMP Student"
     },
     create: {
       tenantId: tenant.id,
-      email: "student@ump.example.edu",
-      displayName: "UMP Student Pilot",
+      email: "student@ump.ac.za",
+      displayName: "UMP Student",
       passwordHash: learnerPasswordHash,
       status: UserStatus.ACTIVE,
       institutionCategory: InstitutionCategory.STUDENT
@@ -168,6 +211,26 @@ async function main() {
       tenantId: tenant.id,
       userId: learner.id,
       role: Role.LEARNER
+    }
+  });
+
+  await prisma.user.updateMany({
+    where: {
+      tenantId: tenant.id,
+      email: {
+        in: ["admin@ump.example.edu", "student@ump.example.edu", "owner@cyberaw3h.example"]
+      }
+    },
+    data: { status: UserStatus.DEACTIVATED }
+  });
+
+  await prisma.roleAssignment.deleteMany({
+    where: {
+      tenantId: tenant.id,
+      role: Role.PLATFORM_OWNER,
+      user: {
+        email: "owner@cyberaw3h.example"
+      }
     }
   });
 
@@ -496,10 +559,10 @@ async function main() {
     });
   }
 
-  console.log("Seeded CyberAw3h UMP pilot tenant.");
-  console.log("Login: admin@ump.example.edu / CyberAw3hAdmin!2026 / tenant slug: ump");
-  console.log("Learner: student@ump.example.edu / CyberAw3hStudent!2026 / tenant slug: ump");
-  console.log("Platform owner: owner@cyberaw3h.example / CyberAw3hOwner!2026 / tenant slug: ump");
+  console.log("Seeded CyberAw3h operations workspace and UMP institution.");
+  console.log("Management: admin@ump.ac.za / CyberAw3hAdmin!2026 / workspace ID: ump");
+  console.log("Learner: student@ump.ac.za / CyberAw3hStudent!2026 / workspace ID: ump");
+  console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
 }
 
 main()

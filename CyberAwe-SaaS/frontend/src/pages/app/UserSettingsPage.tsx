@@ -103,7 +103,7 @@ export function UserSettingsPage({
       <PageHeader
         eyebrow="Personal Settings"
         title="Tailor CyberAw3h to your needs"
-        description="These preferences affect the personal app experience without changing institution-wide admin settings."
+        description="These preferences affect the personal app experience without changing workspace-wide management settings."
       />
       <section className="settings-grid settings-featured">
         <article className="setting-item">

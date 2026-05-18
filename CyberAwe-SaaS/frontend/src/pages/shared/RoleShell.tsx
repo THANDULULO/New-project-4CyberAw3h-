@@ -10,13 +10,14 @@ import {
   HelpCircle,
   Home,
   LogOut,
-  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radar,
   Settings,
   ShieldCheck,
   Siren,
   Store,
-  Sun,
+  UserRound,
   UsersRound,
   X
 } from "lucide-react";
@@ -28,42 +29,45 @@ import {
   type NotificationRecord
 } from "../../lib/api";
 import { formatRole } from "../routeUtils";
-import { type NavItem, type ProtectedRouteArea, type Theme } from "../types";
+import { type NavItem, type ProtectedRouteArea } from "../types";
+
+type NavSection = {
+  title: string;
+  placement?: "main" | "utility" | "account";
+  items: NavItem[];
+};
 
 export function RoleShell({
   area,
   path,
   session,
-  theme,
   children,
   onNavigate,
-  onLogout,
-  onToggleTheme
+  onLogout
 }: {
   area: ProtectedRouteArea;
   path: string;
   session: LoginResponse;
-  theme: Theme;
   children: ReactNode;
   onNavigate: (path: string) => void;
   onLogout: () => void;
-  onToggleTheme: () => void;
 }) {
-  const navItems = getNavItems(area, session.user.permissions ?? []);
-  const tenantCode = session.tenant.slug.toUpperCase();
-  const isConsoleArea = area === "admin" || area === "platform";
-  const accessLabel =
-    area === "platform"
-      ? "CyberAw3h System"
-      : `${tenantCode} ${area === "admin" ? "Administration" : "Member"} Access`;
-  const railLabel = area === "platform" ? "System Console" : "Institution Console";
-  const roleLabel = session.user.roles.map(formatRole).join(", ");
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const navSections = getNavSections(area, session.user.permissions ?? []);
+  const mainSections = navSections.filter((section) => (section.placement ?? "main") === "main");
+  const utilitySections = navSections.filter((section) => section.placement === "utility");
+  const accountSections = navSections.filter((section) => section.placement === "account");
+  const navItems = navSections.flatMap((section) => section.items);
+  const activeItem = navItems.find((item) => isActivePath(path, item.path));
+  const workspaceLabels = getWorkspaceLabels(area, session.tenant.name);
   const tenantLogoUrl = session.tenant.branding?.logoUrl ?? null;
   const productName = session.tenant.branding?.productName ?? "CyberAw3h";
+  const roleLabel = session.user.roles.map(formatRole).join(", ");
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [notificationsMuted, setNotificationsMuted] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const unreadCount = notifications.filter((notification) => !notification.readAt).length;
+  const shellClass = `role-shell enterprise-shell ${area}-shell${railCollapsed ? " is-rail-collapsed" : ""}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -114,57 +118,71 @@ export function RoleShell({
   }
 
   return (
-    <main className={isConsoleArea ? "role-shell console-shell" : "role-shell app-shell"}>
-      {isConsoleArea ? (
-        <aside className="console-rail" aria-label={`${accessLabel} side navigation`}>
+    <main className={shellClass}>
+      <aside className="enterprise-rail" aria-label={`${workspaceLabels.accessLabel} navigation`}>
+        <div className="rail-brand-row">
           <button className="console-brand" type="button" onClick={() => onNavigate(defaultPathForArea(area))}>
             <span className="logo-box">
               <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
             </span>
             <div>
               <strong>{productName}</strong>
-              <small>{railLabel}</small>
+              <small>{workspaceLabels.railLabel}</small>
             </div>
           </button>
+          <button
+            className="rail-collapse-button"
+            type="button"
+            onClick={() => setRailCollapsed((current) => !current)}
+            title={railCollapsed ? "Expand navigation" : "Collapse navigation"}
+          >
+            {railCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+        </div>
 
-          <div className="console-context">
-            {tenantLogoUrl ? (
-              <img className="tenant-context-logo" alt={`${session.tenant.name} logo`} src={tenantLogoUrl} />
-            ) : null}
-            <span>{session.tenant.name}</span>
-            <strong>{accessLabel}</strong>
-          </div>
+        <div className="console-context">
+          {tenantLogoUrl ? (
+            <img className="tenant-context-logo" alt={`${session.tenant.name} logo`} src={tenantLogoUrl} />
+          ) : null}
+          <span>{session.tenant.name}</span>
+          <strong>{workspaceLabels.accessLabel}</strong>
+        </div>
 
-          <nav className="console-nav" aria-label={`${accessLabel} navigation`}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  className={isActivePath(path, item.path) ? "console-nav-link is-active" : "console-nav-link"}
-                  key={item.path}
-                  onClick={() => onNavigate(item.path)}
-                  type="button"
-                >
-                  <Icon size={18} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+        <nav className="enterprise-nav primary-nav" aria-label={`${workspaceLabels.accessLabel} primary navigation`}>
+          {mainSections.map((section) => (
+            <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+          ))}
+        </nav>
+
+        <div className="rail-spacer" />
+
+        {utilitySections.length ? (
+          <nav className="enterprise-nav utility-nav" aria-label="Workspace utilities">
+            {utilitySections.map((section) => (
+              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+            ))}
           </nav>
-        </aside>
-      ) : null}
+        ) : null}
+
+        <div className="rail-footer">
+          <nav className="enterprise-nav account-nav" aria-label="Account navigation">
+            {accountSections.map((section) => (
+              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+            ))}
+          </nav>
+          <button className="rail-signout-button" type="button" onClick={onLogout}>
+            <LogOut size={18} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
 
       <header className="app-topbar">
         <div className="app-topbar-inner">
-          <button className="app-brand" type="button" onClick={() => onNavigate(defaultPathForArea(area))}>
-            <span className="logo-box">
-              <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
-            </span>
-            <div>
-              <strong>{productName}</strong>
-              <small>{session.tenant.name}</small>
-            </div>
-          </button>
+          <div className="topbar-workspace-title">
+            <span>{workspaceLabels.accessLabel}</span>
+            <strong>{activeItem?.label ?? workspaceLabels.railLabel}</strong>
+          </div>
 
           {tenantLogoUrl ? (
             <div className="topbar-tenant-logo">
@@ -172,34 +190,7 @@ export function RoleShell({
             </div>
           ) : null}
 
-          {!isConsoleArea ? (
-            <nav className="app-nav" aria-label={`${accessLabel} navigation`}>
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                  className={isActivePath(path, item.path) ? "app-nav-link is-active" : "app-nav-link"}
-                    key={item.path}
-                    onClick={() => onNavigate(item.path)}
-                    type="button"
-                  >
-                    <Icon size={18} /> {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          ) : (
-            <div className="system-bar-label">
-              <ShieldCheck size={16} />
-              <span>{accessLabel}</span>
-            </div>
-          )}
-
           <div className="app-actions">
-            <div className="user-chip">
-              <ShieldCheck size={16} />
-              <span>{accessLabel}</span>
-            </div>
             <div className="notification-center">
               <button
                 className="notification-trigger"
@@ -266,19 +257,12 @@ export function RoleShell({
                 </div>
               ) : null}
             </div>
-            <button
-              className="theme-toggle compact-theme-toggle"
-              type="button"
-              onClick={onToggleTheme}
-              title="Switch light or dark theme"
-            >
-              {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
-              <span>{theme === "light" ? "Dark" : "Light"}</span>
-            </button>
-            <small>Signed in as</small>
-            <strong>{session.user.displayName}</strong>
+            <div className="topbar-user">
+              <ShieldCheck size={16} />
+              <span>{session.user.displayName}</span>
+            </div>
             <span className="screen-reader-only">{roleLabel}</span>
-            <button className="signout-button" type="button" onClick={onLogout}>
+            <button className="signout-button topbar-signout" type="button" onClick={onLogout}>
               <LogOut size={16} /> Sign out
             </button>
           </div>
@@ -287,8 +271,8 @@ export function RoleShell({
 
       <section className="workspace">{children}</section>
 
-      <nav className="mobile-bottom-nav" aria-label={`${accessLabel} mobile navigation`}>
-        {navItems.slice(0, 5).map((item) => {
+      <nav className="mobile-bottom-nav" aria-label={`${workspaceLabels.accessLabel} mobile navigation`}>
+        {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <button
@@ -307,6 +291,38 @@ export function RoleShell({
   );
 }
 
+function NavSectionBlock({
+  section,
+  path,
+  onNavigate
+}: {
+  section: NavSection;
+  path: string;
+  onNavigate: (path: string) => void;
+}) {
+  return (
+    <div className="nav-section">
+      <span className="nav-section-title">{section.title}</span>
+      <div className="nav-section-items">
+        {section.items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              className={isActivePath(path, item.path) ? "console-nav-link is-active" : "console-nav-link"}
+              key={item.path}
+              onClick={() => onNavigate(item.path)}
+              type="button"
+            >
+              <Icon size={18} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function isActivePath(path: string, itemPath: string) {
   return path === itemPath || (itemPath !== "/app/dashboard" && path.startsWith(`${itemPath}/`));
 }
@@ -318,9 +334,30 @@ function defaultPathForArea(area: ProtectedRouteArea) {
 }
 
 function settingsPathForArea(area: ProtectedRouteArea) {
+  if (area === "platform") return defaultPathForArea(area);
   if (area === "admin") return "/admin/settings";
-  if (area === "app") return "/app/settings";
-  return defaultPathForArea(area);
+  return "/app/settings";
+}
+
+function getWorkspaceLabels(area: ProtectedRouteArea, tenantName: string) {
+  if (area === "platform") {
+    return {
+      accessLabel: "CyberAw3h Operations",
+      railLabel: "Global Operations"
+    };
+  }
+
+  if (area === "admin") {
+    return {
+      accessLabel: `${tenantName} Management`,
+      railLabel: "Management Workspace"
+    };
+  }
+
+  return {
+    accessLabel: `${tenantName} Workspace`,
+    railLabel: "Security Workspace"
+  };
 }
 
 function formatNotificationType(type: string) {
@@ -331,39 +368,94 @@ function formatNotificationType(type: string) {
     .join(" ");
 }
 
-function getNavItems(area: ProtectedRouteArea, permissions: string[]): NavItem[] {
+function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSection[] {
   const canSee = (item: NavItem) => !item.requiredPermission || permissions.includes(item.requiredPermission);
+  const filterSection = (section: NavSection): NavSection => ({
+    ...section,
+    items: section.items.filter(canSee)
+  });
 
   if (area === "platform") {
     return [
-      { path: "/platform/tenants", label: "Institutions", icon: Building2, requiredPermission: "platform.tenants.read" },
-      { path: "/platform/content-store", label: "Master Store", icon: Store, requiredPermission: "platform.content.read" },
-      { path: "/platform/audit", label: "System Audit", icon: FileText, requiredPermission: "platform.audit.read" }
-    ].filter(canSee);
+      {
+        title: "Operations",
+        items: [
+          { path: "/platform/tenants", label: "Organizations", icon: Building2, requiredPermission: "platform.tenants.read" },
+          { path: "/platform/content-store", label: "Content Library", icon: Store, requiredPermission: "platform.content.read" }
+        ]
+      },
+      {
+        title: "Governance",
+        items: [
+          { path: "/platform/audit", label: "Audit Trail", icon: FileText, requiredPermission: "platform.audit.read" }
+        ]
+      }
+    ].map(filterSection).filter((section) => section.items.length > 0);
   }
 
   if (area === "admin") {
     return [
-      { path: "/admin/analytics", label: "Analytics", icon: BarChart3, requiredPermission: "analytics.read" },
-      { path: "/admin/users", label: "Users", icon: UsersRound, requiredPermission: "users.read" },
-      { path: "/admin/departments", label: "Departments", icon: Building2, requiredPermission: "users.read" },
-      { path: "/admin/cybermodstore", label: "Content Library", icon: Store, requiredPermission: "content.cybermodstore.read" },
-      { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap, requiredPermission: "campaigns.read" },
-      { path: "/admin/reports", label: "Reports", icon: FileText, requiredPermission: "compliance.reports.read" },
-      { path: "/admin/audit", label: "Audit", icon: ShieldCheck, requiredPermission: "audit.read" },
-      { path: "/admin/sessions", label: "Sessions", icon: ShieldCheck, requiredPermission: "sessions.read" },
-      { path: "/admin/settings", label: "Settings", icon: Settings, requiredPermission: "tenant.settings.read" }
-    ].filter(canSee);
+      {
+        title: "Overview",
+        items: [{ path: "/admin/analytics", label: "Overview", icon: BarChart3, requiredPermission: "analytics.read" }]
+      },
+      {
+        title: "People",
+        items: [
+          { path: "/admin/users", label: "People", icon: UsersRound, requiredPermission: "users.read" },
+          { path: "/admin/departments", label: "Departments", icon: Building2, requiredPermission: "users.read" }
+        ]
+      },
+      {
+        title: "Program",
+        items: [
+          { path: "/admin/cybermodstore", label: "Content Library", icon: Store, requiredPermission: "content.cybermodstore.read" },
+          { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap, requiredPermission: "campaigns.read" },
+          { path: "/admin/reports", label: "Reports", icon: FileText, requiredPermission: "compliance.reports.read" }
+        ]
+      },
+      {
+        title: "Governance",
+        placement: "utility" as const,
+        items: [
+          { path: "/admin/audit", label: "Audit Trail", icon: ShieldCheck, requiredPermission: "audit.read" },
+          { path: "/admin/sessions", label: "Sessions", icon: ShieldCheck, requiredPermission: "sessions.read" }
+        ]
+      },
+      {
+        title: "Account",
+        placement: "account" as const,
+        items: [{ path: "/admin/settings", label: "Settings", icon: Settings, requiredPermission: "tenant.settings.read" }]
+      }
+    ].map(filterSection).filter((section) => section.items.length > 0);
   }
 
   return [
-    { path: "/app/dashboard", label: "Dashboard", icon: Home },
-    { path: "/app/training", label: "Training", icon: GraduationCap },
-    { path: "/app/threat-pulse", label: "Threat Pulse", icon: Radar },
-    { path: "/app/game", label: "Cyber Game", icon: Gamepad2 },
-    { path: "/app/simulations", label: "Simulations", icon: Siren },
-    { path: "/app/profile", label: "Profile", icon: UsersRound },
-    { path: "/app/faq-feedback", label: "FAQ & Feedback", icon: HelpCircle },
-    { path: "/app/settings", label: "Settings", icon: Settings }
+    {
+      title: "Home",
+      items: [{ path: "/app/dashboard", label: "Overview", icon: Home }]
+    },
+    {
+      title: "Learning",
+      items: [
+        { path: "/app/training", label: "Training", icon: GraduationCap },
+        { path: "/app/threat-pulse", label: "Threat Pulse", icon: Radar },
+        { path: "/app/game", label: "Cyber Game", icon: Gamepad2 },
+        { path: "/app/simulations", label: "Simulations", icon: Siren }
+      ]
+    },
+    {
+      title: "Support",
+      placement: "utility" as const,
+      items: [{ path: "/app/faq-feedback", label: "Help & Feedback", icon: HelpCircle }]
+    },
+    {
+      title: "Account",
+      placement: "account" as const,
+      items: [
+        { path: "/app/profile", label: "Profile", icon: UserRound },
+        { path: "/app/settings", label: "Settings", icon: Settings }
+      ]
+    }
   ];
 }

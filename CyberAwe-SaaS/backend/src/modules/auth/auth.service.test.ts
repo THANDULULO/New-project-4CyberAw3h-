@@ -7,7 +7,7 @@ describe("loginSchema", () => {
   it("accepts seeded credentials shape", () => {
     const parsed = loginSchema.parse({
       tenantSlug: "ump",
-      email: "admin@ump.example.edu",
+      email: "admin@ump.ac.za",
       password: "CyberAw3hAdmin!2026"
     });
 
@@ -27,15 +27,15 @@ describe("loginSchema", () => {
 
 describe("getDefaultRoute", () => {
   it("routes platform owners to the platform console", () => {
-    assert.equal(getDefaultRoute([Role.PLATFORM_OWNER]), "/platform");
+    assert.equal(getDefaultRoute([Role.PLATFORM_OWNER]), "/platform/tenants");
   });
 
   it("routes tenant operators to admin", () => {
-    assert.equal(getDefaultRoute([Role.CONTENT_AUTHOR]), "/admin");
+    assert.equal(getDefaultRoute([Role.CONTENT_AUTHOR]), "/admin/analytics");
   });
 
   it("routes learners to the user app", () => {
-    assert.equal(getDefaultRoute([Role.LEARNER]), "/app");
+    assert.equal(getDefaultRoute([Role.LEARNER]), "/app/dashboard");
   });
 });
 

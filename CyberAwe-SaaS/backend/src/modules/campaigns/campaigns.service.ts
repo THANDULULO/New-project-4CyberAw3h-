@@ -146,7 +146,7 @@ export async function createCampaign(
     });
 
     if (!department) {
-      return { ok: false as const, status: 400, reason: "Audience department does not belong to this tenant." };
+      return { ok: false as const, status: 400, reason: "Audience department does not belong to this workspace." };
     }
   }
 

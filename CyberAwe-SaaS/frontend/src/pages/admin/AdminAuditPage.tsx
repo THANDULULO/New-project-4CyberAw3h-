@@ -36,9 +36,9 @@ export function AdminAuditPage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Tenant Audit"
+        eyebrow="Workspace Audit"
         title="Security event trail"
-        description="Review tenant-scoped access, administrative changes, exports, assessment submissions, and denied authorization events."
+        description="Review workspace-scoped access, management changes, exports, assessment submissions, and denied authorization events."
       />
 
       <section className="metric-grid">
@@ -58,13 +58,13 @@ export function AdminAuditPage({ token }: { token: string }) {
         <div className="panel-heading">
           <div>
             <span className="kicker">Immutable Events</span>
-            <h2>Recent tenant activity</h2>
+            <h2>Recent workspace activity</h2>
           </div>
           <Activity size={22} />
         </div>
         <div className="module-list">
           {events.length === 0 ? (
-            <p className="panel-copy">No audit events have been recorded for this tenant yet.</p>
+            <p className="panel-copy">No audit events have been recorded for this workspace yet.</p>
           ) : (
             events.map((event) => (
               <div className="content-module-row" key={event.id}>

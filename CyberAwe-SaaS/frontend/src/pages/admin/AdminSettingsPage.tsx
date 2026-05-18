@@ -80,9 +80,9 @@ export function AdminSettingsPage({ token }: { token: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="Institution Controls"
+        eyebrow="Workspace Controls"
         title="Identity, branding, and game policy"
-        description="These settings define how this institution appears after login and how Cyber Chips behave for its users."
+        description="These settings define how this workspace appears after login and how Cyber Chips behave for its users."
       />
 
       {notice ? <div className="notice">{notice}</div> : null}
@@ -91,14 +91,14 @@ export function AdminSettingsPage({ token }: { token: string }) {
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Institution Identity</span>
-              <h2>{settings?.slug.toUpperCase() ?? "Institution ID"}</h2>
+              <span className="kicker">Workspace Identity</span>
+              <h2>{settings?.slug.toUpperCase() ?? "Workspace ID"}</h2>
             </div>
             <Settings size={22} />
           </div>
           <form className="form-stack" onSubmit={submit}>
             <label>
-              Institution Name
+              Workspace Name
               <input
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
@@ -112,7 +112,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
               />
             </label>
             <label>
-              Institution Logo URL
+              Workspace Logo URL
               <input
                 placeholder="/institutions/ump-logo.png"
                 value={form.logoUrl}
@@ -194,7 +194,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
               <Bell size={22} />
               <div>
                 <strong>In-app notifications</strong>
-                <span>Show content, quiz, simulation, and platform content reminders in your admin workspace.</span>
+                <span>Show content, quiz, simulation, and CyberAw3h content reminders in your management workspace.</span>
               </div>
               <input
                 checked={preferences.notificationsInApp}
