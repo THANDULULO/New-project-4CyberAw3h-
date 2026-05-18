@@ -31,6 +31,7 @@ complianceRouter.get(
         assessmentResults,
         quizAttempts,
         gameSessions,
+        simulationEvents,
         recentResults
       ] =
         await Promise.all([
@@ -58,6 +59,11 @@ complianceRouter.get(
             orderBy: { completedAt: "desc" },
             take: 250
           }),
+          prisma.simulationEvent.findMany({
+            where: { tenantId },
+            orderBy: { createdAt: "desc" },
+            take: 250
+          }),
           prisma.assessmentResult.findMany({
             where: { tenantId },
             orderBy: { createdAt: "desc" },
@@ -79,7 +85,8 @@ complianceRouter.get(
         riskScores,
         assessmentResults,
         quizAttempts,
-        gameSessions
+        gameSessions,
+        simulationEvents
       });
       const averageRisk = riskProfile.overallRisk;
 
@@ -228,6 +235,10 @@ complianceRouter.get(
               where: { completedAt: { not: null } },
               orderBy: { completedAt: "desc" },
               take: 20
+            },
+            simulationEvents: {
+              orderBy: { createdAt: "desc" },
+              take: 20
             }
           }
         });
@@ -236,7 +247,8 @@ complianceRouter.get(
             riskScores: user.riskScores,
             assessmentResults: user.results,
             quizAttempts: user.quizAttempts,
-            gameSessions: user.gameSessions
+            gameSessions: user.gameSessions,
+            simulationEvents: user.simulationEvents
           });
 
           return profile.topics.map((risk) => ({

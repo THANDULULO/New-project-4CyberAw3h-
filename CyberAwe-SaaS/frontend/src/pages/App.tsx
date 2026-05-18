@@ -417,6 +417,7 @@ export function App() {
         analyticsInsights={analyticsInsights}
         token={session.accessToken}
         refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
+        onNavigate={navigate}
       />
     </RoleShell>
   );

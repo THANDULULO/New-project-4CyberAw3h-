@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -24,6 +24,7 @@ import {
 import {
   dismissNotification,
   getMyNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
   type LoginResponse,
   type NotificationRecord
@@ -68,7 +69,18 @@ export function RoleShell({
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [notificationsMuted, setNotificationsMuted] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notificationFilter, setNotificationFilter] = useState<"all" | "unread" | "urgent">("all");
   const unreadCount = notifications.filter((notification) => !notification.readAt).length;
+  const urgentCount = notifications.filter((notification) => isUrgentNotification(notification)).length;
+  const visibleNotifications = useMemo(
+    () =>
+      notifications.filter((notification) => {
+        if (notificationFilter === "unread") return !notification.readAt;
+        if (notificationFilter === "urgent") return isUrgentNotification(notification);
+        return true;
+      }),
+    [notificationFilter, notifications]
+  );
   const shellClass = `role-shell enterprise-shell ${area}-shell${railCollapsed ? " is-rail-collapsed" : ""}`;
 
   useEffect(() => {
@@ -117,6 +129,16 @@ export function RoleShell({
   function dismissNotificationItem(notificationId: string) {
     setNotifications((current) => current.filter((notification) => notification.id !== notificationId));
     dismissNotification(session.accessToken, notificationId).catch(() => undefined);
+  }
+
+  function markAllRead() {
+    setNotifications((current) =>
+      current.map((notification) => ({
+        ...notification,
+        readAt: notification.readAt ?? new Date().toISOString()
+      }))
+    );
+    markAllNotificationsRead(session.accessToken).catch(() => undefined);
   }
 
   return (
@@ -210,10 +232,48 @@ export function RoleShell({
                   <div className="notification-popover-header">
                     <div>
                       <strong>Notifications</strong>
-                      <span>{notificationsMuted ? "Off in settings" : `${unreadCount} unread`}</span>
+                      <span>
+                        {notificationsMuted
+                          ? "Off in settings"
+                          : `${unreadCount} unread / ${urgentCount} priority`}
+                      </span>
                     </div>
-                    <CheckCheck size={18} />
+                    <button
+                      className="notification-mark-all"
+                      disabled={unreadCount === 0}
+                      type="button"
+                      onClick={markAllRead}
+                      title="Mark all notifications as read"
+                    >
+                      <CheckCheck size={18} />
+                    </button>
                   </div>
+                  {!notificationsMuted && notifications.length > 0 ? (
+                    <div className="notification-filter-tabs" role="tablist" aria-label="Notification filters">
+                      {(["all", "unread", "urgent"] as const).map((filter) => (
+                        <button
+                          className={notificationFilter === filter ? "is-active" : ""}
+                          key={filter}
+                          type="button"
+                          onClick={() => setNotificationFilter(filter)}
+                        >
+                          {filter === "all" ? "All" : filter === "unread" ? "Unread" : "Priority"}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {area !== "platform" ? (
+                    <button
+                      className="notification-center-link"
+                      type="button"
+                      onClick={() => {
+                        setNotificationOpen(false);
+                        onNavigate(notificationsPathForArea(area));
+                      }}
+                    >
+                      Open Notification Center
+                    </button>
+                  ) : null}
                   {notificationsMuted ? (
                     <button
                       className="notification-empty"
@@ -227,12 +287,18 @@ export function RoleShell({
                     </button>
                   ) : notifications.length === 0 ? (
                     <p className="notification-empty">No active reminders.</p>
+                  ) : visibleNotifications.length === 0 ? (
+                    <p className="notification-empty">No notifications match this view.</p>
                   ) : (
                     <div className="notification-list">
-                      {notifications.slice(0, 8).map((notification) => (
+                      {visibleNotifications.slice(0, 8).map((notification) => (
                         <div className="notification-item" key={notification.id}>
                           <button
-                            className={notification.readAt ? "notification-card" : "notification-card is-unread"}
+                            className={[
+                              "notification-card",
+                              notification.readAt ? "" : "is-unread",
+                              isUrgentNotification(notification) ? "is-urgent" : ""
+                            ].filter(Boolean).join(" ")}
                             type="button"
                             onClick={() => openNotification(notification)}
                           >
@@ -295,6 +361,10 @@ export function RoleShell({
   );
 }
 
+function isUrgentNotification(notification: NotificationRecord) {
+  return ["QUIZ_DUE", "SIMULATION_DUE", "SYSTEM"].includes(notification.type);
+}
+
 function NavSectionBlock({
   section,
   path,
@@ -341,6 +411,11 @@ function settingsPathForArea(area: ProtectedRouteArea) {
   if (area === "platform") return defaultPathForArea(area);
   if (area === "admin") return "/admin/settings";
   return "/app/settings";
+}
+
+function notificationsPathForArea(area: ProtectedRouteArea) {
+  if (area === "admin") return "/admin/notifications";
+  return "/app/notifications";
 }
 
 function cleanUserDisplayName(displayName: string) {

@@ -238,3 +238,11 @@ Tenant admin and platform-owner areas remain protected and routed, but their ful
 - Added pagination metadata and bounded page sizes to users, audit events, sessions, and in-app notifications.
 - Added production readiness checks at `/health/ready` and `/api/health/ready` for database and throttle-store health.
 - Added scale indexes for tenant users, sessions, notifications, campaign assignments, and audit-event filters.
+
+## 2026-05-19 - Admin Operations Frontend Elevation
+
+- Upgraded the admin People workspace with executive metrics, search, department/risk filters, visible user-count context, and stronger empty states.
+- Upgraded Reports with a report-readiness cockpit and adaptive evidence counters backed by assessment, quiz, game, simulation, and stored-risk signals.
+- Expanded Campaign Builder with recipient previews, stronger assignment metrics, and simulation campaign assignment against approved simulation templates.
+- Added persistent simulation campaign creation that writes assigned attempts, queues user notifications, and records audit events.
+- Added a dedicated learner/admin Notification Center with filters, refresh, mark-all-read, dismiss actions, priority triage, loading states, and muted-state guidance.

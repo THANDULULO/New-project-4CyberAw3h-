@@ -270,6 +270,28 @@ export type SimulationTemplateRecord = {
   updatedAt: string;
 };
 
+export type SimulationCampaignAttempt = {
+  id: string;
+  tenantId: string;
+  userId: string;
+  templateId: string;
+  status: string;
+  assignedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  outcome: string | null;
+  riskDelta: number;
+  feedback: string | null;
+  template: SimulationTemplateRecord;
+  user: {
+    id: string;
+    displayName: string;
+    email: string;
+    institutionCategory: string;
+    department: Department | null;
+  };
+};
+
 export type CampaignAssignment = {
   id: string;
   assignedAt: string;
@@ -809,6 +831,12 @@ export function markNotificationRead(token: string, notificationId: string) {
   );
 }
 
+export function markAllNotificationsRead(token: string) {
+  return request<{ updatedCount: number }>("/notifications/me/read-all", token, {
+    method: "POST"
+  });
+}
+
 export function dismissNotification(token: string, notificationId: string) {
   return request<{ notification: NotificationRecord }>(
     `/notifications/${encodeURIComponent(notificationId)}/dismiss`,
@@ -1079,6 +1107,8 @@ export function getCampaignWorkspace(token: string) {
     contentModules: PlatformContentModule[];
     departments: Department[];
     audienceUsers: CampaignAudienceUser[];
+    simulationTemplates: SimulationTemplateRecord[];
+    simulationAttempts: SimulationCampaignAttempt[];
   }>("/campaigns", token);
 }
 
@@ -1097,6 +1127,28 @@ export function createCampaign(
   }
 ) {
   return request<{ campaign: Campaign; assignedUsers: number; notificationCount: number }>("/campaigns", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createSimulationCampaign(
+  token: string,
+  payload: {
+    name: string;
+    templateId: string;
+    dueDate?: string;
+    audienceDepartmentId?: string;
+    audienceRole?: string;
+    audienceCategory?: string;
+  }
+) {
+  return request<{
+    template: SimulationTemplateRecord;
+    assignedUsers: number;
+    attemptsCreated: number;
+    notificationCount: number;
+  }>("/campaigns/simulations", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });

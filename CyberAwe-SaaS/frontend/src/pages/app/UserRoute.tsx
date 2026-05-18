@@ -1,4 +1,5 @@
 import { type LoginResponse } from "../../lib/api";
+import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type Theme } from "../types";
 import { FaqFeedbackPage } from "./FaqFeedbackPage";
@@ -28,6 +29,9 @@ export function UserRoute({
     return <UserSettingsPage session={session} theme={theme} onToggleTheme={onToggleTheme} />;
   }
   if (path === "/app/faq-feedback") return <FaqFeedbackPage token={session.accessToken} />;
+  if (path === "/app/notifications") {
+    return <NotificationsCenterPage token={session.accessToken} onNavigate={onNavigate} />;
+  }
   if (path.startsWith("/app/training/") && path.endsWith("/quiz")) {
     const assignmentId = path.split("/")[3];
     return <QuizPage assignmentId={assignmentId} onNavigate={onNavigate} token={session.accessToken} />;

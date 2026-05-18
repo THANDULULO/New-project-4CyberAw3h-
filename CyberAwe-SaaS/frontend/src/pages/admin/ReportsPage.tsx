@@ -1,5 +1,15 @@
-import { useEffect, useState } from "react";
-import { BarChart3, Download, FileText, ShieldAlert, UsersRound } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BarChart3,
+  CheckCircle2,
+  Cpu,
+  Database,
+  Download,
+  FileText,
+  Gauge,
+  ShieldAlert,
+  UsersRound
+} from "lucide-react";
 import {
   type ComplianceReportsResponse,
   exportComplianceReport,
@@ -12,6 +22,33 @@ export function ReportsPage({ token }: { token: string }) {
   const [data, setData] = useState<ComplianceReportsResponse | null>(null);
   const [notice, setNotice] = useState("");
   const [exportingId, setExportingId] = useState("");
+  const evidenceEntries = useMemo(
+    () => Object.entries(data?.riskModel?.evidenceCounts ?? {}),
+    [data?.riskModel?.evidenceCounts]
+  );
+  const readyReports = data?.reports.filter((report) => report.status === "READY").length ?? 0;
+  const readinessItems = [
+    {
+      label: "Campaign evidence",
+      complete: (data?.summary.assignedTraining ?? 0) > 0,
+      detail: `${data?.summary.assignedTraining ?? 0} assigned item(s)`
+    },
+    {
+      label: "Risk model signals",
+      complete: (data?.riskModel?.signalCount ?? 0) > 0,
+      detail: `${data?.riskModel?.signalCount ?? 0} evidence signal(s)`
+    },
+    {
+      label: "Department coverage",
+      complete: (data?.summary.departments ?? 0) > 0,
+      detail: `${data?.summary.departments ?? 0} department(s)`
+    },
+    {
+      label: "Export packs",
+      complete: readyReports > 0,
+      detail: `${readyReports}/${data?.reports.length ?? 0} ready`
+    }
+  ];
 
   useEffect(() => {
     getComplianceReports(token)
@@ -84,6 +121,52 @@ export function ReportsPage({ token }: { token: string }) {
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
+              <span className="kicker">Executive Evidence Brief</span>
+              <h2>Report readiness cockpit</h2>
+            </div>
+            <Gauge size={22} />
+          </div>
+          <div className="readiness-check-grid">
+            {readinessItems.map((item) => (
+              <div className={item.complete ? "readiness-check is-complete" : "readiness-check"} key={item.label}>
+                <CheckCircle2 size={18} />
+                <span>{item.label}</span>
+                <strong>{item.detail}</strong>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Adaptive Evidence</span>
+              <h2>{data?.riskModel?.confidence ?? "No"} confidence</h2>
+            </div>
+            <Cpu size={22} />
+          </div>
+          <div className="evidence-list">
+            {evidenceEntries.length === 0 ? (
+              <p className="panel-copy">Evidence counters appear once adaptive signals exist.</p>
+            ) : (
+              evidenceEntries.map(([source, count]) => (
+                <div className="evidence-row" key={source}>
+                  <span>
+                    <Database size={14} />
+                    {formatEvidenceSource(source)}
+                  </span>
+                  <strong>{count}</strong>
+                </div>
+              ))
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
               <span className="kicker">Evidence Library</span>
               <h2>Available report packs</h2>
             </div>
@@ -111,6 +194,13 @@ export function ReportsPage({ token }: { token: string }) {
                 </div>
               </div>
             ))}
+            {data && data.reports.length === 0 ? (
+              <div className="empty-state compact">
+                <FileText size={24} />
+                <strong>No report packs yet</strong>
+                <span>Report packs appear as training, risk, and audit evidence is collected.</span>
+              </div>
+            ) : null}
           </div>
         </article>
 
@@ -197,4 +287,11 @@ export function ReportsPage({ token }: { token: string }) {
       </section>
     </>
   );
+}
+
+function formatEvidenceSource(source: string) {
+  return source
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }

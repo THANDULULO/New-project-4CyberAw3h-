@@ -266,6 +266,22 @@ export async function markNotificationRead(tenantId: string, userId: string, not
   });
 }
 
+export async function markAllNotificationsRead(tenantId: string, userId: string) {
+  const result = await prisma.notification.updateMany({
+    where: {
+      tenantId,
+      userId,
+      dismissedAt: null,
+      readAt: null
+    },
+    data: {
+      readAt: new Date()
+    }
+  });
+
+  return result.count;
+}
+
 export async function dismissNotification(tenantId: string, userId: string, notificationId: string) {
   const now = new Date();
 

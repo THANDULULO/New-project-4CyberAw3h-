@@ -4,6 +4,7 @@ import { paginationQuerySchema } from "../shared/pagination.js";
 import {
   dismissNotification,
   getMyNotifications,
+  markAllNotificationsRead,
   markNotificationRead
 } from "./notifications.service.js";
 
@@ -45,6 +46,21 @@ notificationsRouter.post("/:notificationId/read", async (request, response, next
     }
 
     response.json({ notification });
+  } catch (error) {
+    next(error);
+  }
+});
+
+notificationsRouter.post("/me/read-all", async (request, response, next) => {
+  try {
+    if (!request.auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const updatedCount = await markAllNotificationsRead(request.auth.tenantId, request.auth.userId);
+
+    response.json({ updatedCount });
   } catch (error) {
     next(error);
   }

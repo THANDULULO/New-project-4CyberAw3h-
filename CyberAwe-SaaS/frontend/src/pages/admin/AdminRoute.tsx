@@ -15,9 +15,11 @@ import {
   Cpu,
   Database,
   FileText,
+  Filter,
   Gauge,
   GraduationCap,
   Plus,
+  Search,
   Siren,
   SlidersHorizontal,
   UsersRound
@@ -37,6 +39,7 @@ import {
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
+import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
 import { AdminSettingsPage } from "./AdminSettingsPage";
@@ -52,6 +55,7 @@ const knownAdminRoutes = new Set([
   "/admin/departments",
   "/admin/cybermodstore",
   "/admin/campaigns",
+  "/admin/notifications",
   "/admin/settings",
   "/admin/reports",
   "/admin/audit",
@@ -70,7 +74,8 @@ export function AdminRoute({
   overallRisk,
   analyticsInsights,
   token,
-  refreshWorkspace
+  refreshWorkspace,
+  onNavigate
 }: {
   path: string;
   view: View;
@@ -84,6 +89,7 @@ export function AdminRoute({
   analyticsInsights: AdminAnalyticsInsights;
   token: string;
   refreshWorkspace: () => void;
+  onNavigate: (path: string) => void;
 }) {
   useEffect(() => {
     if (path === "/admin/users" || path === "/admin/departments") setView("people");
@@ -110,6 +116,10 @@ export function AdminRoute({
 
   if (path === "/admin/settings") {
     return <AdminSettingsPage token={token} />;
+  }
+
+  if (path === "/admin/notifications") {
+    return <NotificationsCenterPage token={token} onNavigate={onNavigate} />;
   }
 
   if (path === "/admin/reports") {
@@ -525,6 +535,41 @@ function PeopleView({
   const [isCreatingDepartment, setIsCreatingDepartment] = useState(false);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [peopleSearch, setPeopleSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [riskFilter, setRiskFilter] = useState("ALL");
+  const activeUsers = users.filter((user) => user.status === "ACTIVE").length;
+  const unassignedUsers = users.filter((user) => !user.department).length;
+  const highRiskUsers = users.filter((user) => (user.averageRisk ?? 0) >= 60).length;
+  const managerCount = users.filter((user) =>
+    user.roles.some((role) => ["TENANT_ADMIN", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR"].includes(role))
+  ).length;
+  const filteredUsers = useMemo(() => {
+    const query = peopleSearch.trim().toLowerCase();
+
+    return users.filter((user) => {
+      const matchesSearch =
+        !query ||
+        user.displayName.toLowerCase().includes(query) ||
+        user.email.toLowerCase().includes(query) ||
+        user.roles.some((role) => formatRole(role).toLowerCase().includes(query));
+      const matchesDepartment =
+        departmentFilter === "ALL" ||
+        (departmentFilter === "UNASSIGNED" ? !user.department : user.department?.id === departmentFilter);
+      const risk = user.averageRisk;
+      const matchesRisk =
+        riskFilter === "ALL" ||
+        (riskFilter === "HIGH" && risk !== null && risk >= 60) ||
+        (riskFilter === "MEDIUM" && risk !== null && risk >= 30 && risk < 60) ||
+        (riskFilter === "LOW" && risk !== null && risk < 30) ||
+        (riskFilter === "NONE" && risk === null);
+
+      return matchesSearch && matchesDepartment && matchesRisk;
+    });
+  }, [departmentFilter, peopleSearch, riskFilter, users]);
+  const departmentCoverage = departments.length
+    ? Math.round(((users.length - unassignedUsers) / Math.max(users.length, 1)) * 100)
+    : 0;
 
   async function addDepartment(event: FormEvent) {
     event.preventDefault();
@@ -599,7 +644,15 @@ function PeopleView({
   }
 
   return (
-    <section className="content-grid">
+    <>
+      <section className="metric-grid">
+        <MetricCard label="Active People" value={activeUsers.toString()} icon={UsersRound} tone="cyan" />
+        <MetricCard label="Managers" value={managerCount.toString()} icon={SlidersHorizontal} tone="green" />
+        <MetricCard label="High Risk" value={highRiskUsers.toString()} icon={Siren} tone="violet" />
+        <MetricCard label="Dept Coverage" value={`${departmentCoverage}%`} icon={Building2} tone="blue" />
+      </section>
+
+      <section className="content-grid">
       <article className="glass-panel">
         <div className="panel-heading">
           <div>
@@ -629,10 +682,10 @@ function PeopleView({
             <div key={department.id}>
               <strong>{department.name}</strong>
               <span>{department._count?.users ?? 0} users</span>
-            </div>
-          ))}
-        </div>
-      </article>
+          </div>
+        ))}
+      </div>
+    </article>
 
       <article className="glass-panel wide-panel">
         <div className="panel-heading">
@@ -707,8 +760,50 @@ function PeopleView({
         </form>
         {message ? <div className="notice">{message}</div> : null}
 
-        <div className="user-table">
-          {users.map((user) => (
+        <div className="people-command-bar">
+          <label>
+            <Search size={16} />
+            <input
+              placeholder="Search name, email, or role"
+              value={peopleSearch}
+              onChange={(event) => setPeopleSearch(event.target.value)}
+            />
+          </label>
+          <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
+            <option value="ALL">All departments</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name}
+              </option>
+            ))}
+          </select>
+          <select value={riskFilter} onChange={(event) => setRiskFilter(event.target.value)}>
+            <option value="ALL">All risk levels</option>
+            <option value="HIGH">High risk</option>
+            <option value="MEDIUM">Medium risk</option>
+            <option value="LOW">Low risk</option>
+            <option value="NONE">No score</option>
+          </select>
+        </div>
+
+        <div className="people-insight-strip">
+          <div>
+            <Filter size={16} />
+            <span>{filteredUsers.length} visible</span>
+          </div>
+          <div>
+            <Building2 size={16} />
+            <span>{unassignedUsers} unassigned</span>
+          </div>
+          <div>
+            <Siren size={16} />
+            <span>{highRiskUsers} need follow-up</span>
+          </div>
+        </div>
+
+        <div className="user-table enterprise-user-table">
+          {filteredUsers.map((user) => (
             <div className="user-row" key={user.id}>
               <div>
                 <strong>{user.displayName}</strong>
@@ -717,9 +812,16 @@ function PeopleView({
               <span>{user.department?.name ?? "Unassigned"}</span>
               <span>{user.institutionCategory.replace("_", " ")}</span>
               <span>{user.roles.map(formatRole).join(", ")}</span>
-              <strong>{user.averageRisk ?? "No risk"}</strong>
+              <strong className={riskTone(user.averageRisk)}>{user.averageRisk ?? "No risk"}</strong>
             </div>
           ))}
+          {filteredUsers.length === 0 ? (
+            <div className="empty-state compact">
+              <UsersRound size={24} />
+              <strong>No people match this view</strong>
+              <span>Adjust the search or filters to broaden the identity list.</span>
+            </div>
+          ) : null}
         </div>
       </article>
 
@@ -761,6 +863,7 @@ function PeopleView({
         ) : null}
       </article>
     </section>
+    </>
   );
 }
 
@@ -790,6 +893,13 @@ function parseUserImportCsv(csv: string): UserImportRow[] {
       password: row.password || "CyberAw3hUser!2026"
     };
   });
+}
+
+function riskTone(score: number | null) {
+  if (score === null) return "risk-score-muted";
+  if (score >= 60) return "risk-score-high";
+  if (score >= 30) return "risk-score-medium";
+  return "risk-score-low";
 }
 
 function AssessmentView({
