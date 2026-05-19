@@ -602,8 +602,11 @@ export type ComplianceReportsResponse = {
 
 export type ComplianceReportExport = {
   fileName: string;
-  content: string;
+  content: Blob;
+  mimeType: string;
 };
+
+export type ExportFormat = "csv" | "pdf" | "xlsx";
 
 export type FaqEntry = {
   id: string;
@@ -707,7 +710,7 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   return response.json() as Promise<T>;
 }
 
-async function requestText(path: string, token?: string, options: RequestInit = {}) {
+async function requestFile(path: string, token?: string, options: RequestInit = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
@@ -724,11 +727,12 @@ async function requestText(path: string, token?: string, options: RequestInit = 
   }
 
   const disposition = response.headers.get("Content-Disposition") ?? "";
-  const fileName = disposition.match(/filename="(?<fileName>[^"]+)"/)?.groups?.fileName ?? "cyberaw3h-report.csv";
+  const fileName = disposition.match(/filename="(?<fileName>[^"]+)"/)?.groups?.fileName ?? "cyberaw3h-export";
 
   return {
     fileName,
-    content: await response.text()
+    mimeType: response.headers.get("Content-Type") ?? "application/octet-stream",
+    content: await response.blob()
   };
 }
 
@@ -849,8 +853,8 @@ export function getAuditLog(token: string, pagination: { page?: number; pageSize
   );
 }
 
-export function exportAuditLog(token: string) {
-  return requestText("/audit/export?limit=500", token);
+export function exportAuditLog(token: string, format: ExportFormat = "csv") {
+  return requestFile(`/audit/export/${format}?limit=500`, token);
 }
 
 export function getInstitutionSettings(token: string) {
@@ -1003,8 +1007,8 @@ export function getComplianceReports(token: string) {
   return request<ComplianceReportsResponse>("/compliance/reports", token);
 }
 
-export function exportComplianceReport(token: string, reportId: string) {
-  return requestText(`/compliance/reports/${encodeURIComponent(reportId)}/export`, token);
+export function exportComplianceReport(token: string, reportId: string, format: ExportFormat = "csv") {
+  return requestFile(`/compliance/reports/${encodeURIComponent(reportId)}/export/${format}`, token);
 }
 
 export function getAdaptiveFeed(token: string) {
