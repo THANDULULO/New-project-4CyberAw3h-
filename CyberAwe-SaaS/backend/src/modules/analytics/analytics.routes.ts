@@ -616,7 +616,7 @@ function buildPhishingSignals(events: Array<{ action: string }>) {
   return Array.from(counts.entries()).map(([action, count]) => ({ action, count }));
 }
 
-function buildBehavioralRiskForecast({
+export function buildBehavioralRiskForecast({
   averageRisk,
   projectedRiskIn30Days,
   completionRate,
@@ -665,7 +665,7 @@ function buildBehavioralRiskForecast({
   };
 }
 
-function buildAdaptiveLearningPlan({
+export function buildAdaptiveLearningPlan({
   highestRisk,
   riskTopics,
   recommendedModules,
@@ -752,7 +752,7 @@ function buildAdaptiveLearningPlan({
   };
 }
 
-function buildAudioBriefing({
+export function buildAudioBriefing({
   displayName,
   highestRisk,
   overallRisk,

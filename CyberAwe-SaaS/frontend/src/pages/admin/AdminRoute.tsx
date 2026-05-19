@@ -195,6 +195,10 @@ function DashboardView({
   const topInstitutionRisks = analyticsInsights.topRiskTopics?.length
     ? analyticsInsights.topRiskTopics
     : topRisks;
+  const behavioralForecast = analyticsInsights.behavioralRiskForecast;
+  const forecastDrivers = behavioralForecast?.drivers.length
+    ? behavioralForecast.drivers
+    : ["No predictive drivers yet. Run baseline assessments and simulations to start modelling."];
   const maxDistribution = Math.max(1, ...analyticsInsights.riskDistribution.map((bucket) => bucket.count));
   const maxTrend = Math.max(
     1,
@@ -263,37 +267,35 @@ function DashboardView({
       </section>
 
       <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel predictive-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Predictive Behavioural Analytics</span>
-              <h2>{formatForecastTrend(analyticsInsights.behavioralRiskForecast?.trend)}</h2>
+              <h2>{formatForecastTrend(behavioralForecast?.trend)}</h2>
             </div>
+            <span className={`status-pill ${forecastTrendTone(behavioralForecast?.trend)}`}>
+              {behavioralForecast?.trend ?? "Collecting"}
+            </span>
             <Activity size={22} />
           </div>
           <div className="forecast-grid">
             <div>
               <span>Confidence</span>
-              <strong>{analyticsInsights.behavioralRiskForecast?.confidence ?? "none"}</strong>
+              <strong>{formatForecastConfidence(behavioralForecast?.confidence)}</strong>
             </div>
             <div>
               <span>Risk delta</span>
-              <strong>
-                {analyticsInsights.behavioralRiskForecast?.riskDelta === null ||
-                analyticsInsights.behavioralRiskForecast?.riskDelta === undefined
-                  ? "No baseline"
-                  : `${analyticsInsights.behavioralRiskForecast.riskDelta > 0 ? "+" : ""}${analyticsInsights.behavioralRiskForecast.riskDelta}`}
+              <strong className={forecastDeltaTone(behavioralForecast?.riskDelta)}>
+                {formatForecastDelta(behavioralForecast?.riskDelta)}
               </strong>
             </div>
-            <div>
+            <div className="predictive-intervention-card">
               <span>Intervention</span>
-              <strong>{analyticsInsights.behavioralRiskForecast?.intervention ?? "Collect baseline signals"}</strong>
+              <p>{behavioralForecast?.intervention ?? "Collect baseline signals before forecasting learner risk."}</p>
             </div>
           </div>
           <div className="admin-action-list">
-            {(analyticsInsights.behavioralRiskForecast?.drivers.length
-              ? analyticsInsights.behavioralRiskForecast.drivers
-              : ["No predictive drivers yet. Run baseline assessments and simulations to start modelling."]).map((driver) => (
+            {forecastDrivers.map((driver) => (
               <div className="admin-action-row" key={driver}>
                 <strong>DRIVER</strong>
                 <div>
@@ -638,6 +640,30 @@ function formatForecastTrend(trend: NonNullable<AdminAnalyticsInsights["behavior
   if (trend === "IMPROVING") return "Risk trending down";
   if (trend === "STABLE") return "Risk holding steady";
   return "More signals needed";
+}
+
+function forecastTrendTone(trend: NonNullable<AdminAnalyticsInsights["behavioralRiskForecast"]>["trend"] | undefined) {
+  if (trend === "RISING") return "danger";
+  if (trend === "IMPROVING") return "success";
+  if (trend === "STABLE") return "warning";
+  return "";
+}
+
+function formatForecastConfidence(
+  confidence: NonNullable<AdminAnalyticsInsights["behavioralRiskForecast"]>["confidence"] | undefined
+) {
+  if (!confidence) return "None";
+  return confidence.charAt(0).toUpperCase() + confidence.slice(1);
+}
+
+function formatForecastDelta(delta: number | null | undefined) {
+  if (delta === null || delta === undefined) return "No baseline";
+  return formatRiskDelta(delta);
+}
+
+function forecastDeltaTone(delta: number | null | undefined) {
+  if (delta === null || delta === undefined) return "";
+  return riskDeltaTone(delta);
 }
 
 function AdaptiveEnginePanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {

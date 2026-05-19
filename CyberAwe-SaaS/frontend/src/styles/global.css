@@ -2921,6 +2921,7 @@ textarea {
 }
 
 .gradient-button:disabled {
+  cursor: not-allowed;
   filter: grayscale(0.35);
   opacity: 0.55;
 }
@@ -4616,6 +4617,38 @@ body[data-theme="light"] .notification-dismiss {
   font-size: 1.45rem;
 }
 
+.predictive-panel .panel-heading {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.predictive-panel .status-pill {
+  white-space: nowrap;
+}
+
+.predictive-intervention-card {
+  grid-column: span 2;
+}
+
+.predictive-intervention-card p {
+  color: #b0b8d3;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.forecast-grid strong.success {
+  color: #00ff9c;
+}
+
+.forecast-grid strong.warning {
+  color: #f0b429;
+}
+
+.forecast-grid strong.danger {
+  color: #ffb4ab;
+}
+
 .engine-summary,
 .evidence-list,
 .audience-preview {
@@ -4982,8 +5015,21 @@ body[data-theme="light"] .forecast-grid span,
 body[data-theme="light"] .report-summary-list span,
 body[data-theme="light"] .distribution-row span,
 body[data-theme="light"] .distribution-row strong,
-body[data-theme="light"] .admin-action-row p {
+body[data-theme="light"] .admin-action-row p,
+body[data-theme="light"] .predictive-intervention-card p {
   color: #6b7280;
+}
+
+body[data-theme="light"] .forecast-grid strong.success {
+  color: #047857;
+}
+
+body[data-theme="light"] .forecast-grid strong.warning {
+  color: #b45309;
+}
+
+body[data-theme="light"] .forecast-grid strong.danger {
+  color: #b91c1c;
 }
 
 body[data-theme="light"] .forecast-grid div,
@@ -5660,6 +5706,10 @@ body[data-theme="light"] .game-department-row span {
   .enterprise-shell .game-intel-layout,
   .enterprise-shell .glass-panel > .briefing-grid {
     grid-template-columns: 1fr;
+  }
+
+  .predictive-intervention-card {
+    grid-column: span 1;
   }
 
   .panel-heading {
