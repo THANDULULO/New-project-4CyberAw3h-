@@ -263,6 +263,49 @@ function DashboardView({
       </section>
 
       <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Predictive Behavioural Analytics</span>
+              <h2>{formatForecastTrend(analyticsInsights.behavioralRiskForecast?.trend)}</h2>
+            </div>
+            <Activity size={22} />
+          </div>
+          <div className="forecast-grid">
+            <div>
+              <span>Confidence</span>
+              <strong>{analyticsInsights.behavioralRiskForecast?.confidence ?? "none"}</strong>
+            </div>
+            <div>
+              <span>Risk delta</span>
+              <strong>
+                {analyticsInsights.behavioralRiskForecast?.riskDelta === null ||
+                analyticsInsights.behavioralRiskForecast?.riskDelta === undefined
+                  ? "No baseline"
+                  : `${analyticsInsights.behavioralRiskForecast.riskDelta > 0 ? "+" : ""}${analyticsInsights.behavioralRiskForecast.riskDelta}`}
+              </strong>
+            </div>
+            <div>
+              <span>Intervention</span>
+              <strong>{analyticsInsights.behavioralRiskForecast?.intervention ?? "Collect baseline signals"}</strong>
+            </div>
+          </div>
+          <div className="admin-action-list">
+            {(analyticsInsights.behavioralRiskForecast?.drivers.length
+              ? analyticsInsights.behavioralRiskForecast.drivers
+              : ["No predictive drivers yet. Run baseline assessments and simulations to start modelling."]).map((driver) => (
+              <div className="admin-action-row" key={driver}>
+                <strong>DRIVER</strong>
+                <div>
+                  <span>{driver}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -588,6 +631,13 @@ function GameBehaviorPanel({ analyticsInsights }: { analyticsInsights: AdminAnal
       )}
     </article>
   );
+}
+
+function formatForecastTrend(trend: NonNullable<AdminAnalyticsInsights["behavioralRiskForecast"]>["trend"] | undefined) {
+  if (trend === "RISING") return "Risk likely to rise";
+  if (trend === "IMPROVING") return "Risk trending down";
+  if (trend === "STABLE") return "Risk holding steady";
+  return "More signals needed";
 }
 
 function AdaptiveEnginePanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {
