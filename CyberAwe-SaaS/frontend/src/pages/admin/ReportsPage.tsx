@@ -12,16 +12,20 @@ import {
 } from "lucide-react";
 import {
   type ComplianceReportsResponse,
+  type ExportFormat,
   exportComplianceReport,
   getComplianceReports
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
+const exportFormats: ExportFormat[] = ["csv", "pdf", "xlsx"];
+
 export function ReportsPage({ token }: { token: string }) {
   const [data, setData] = useState<ComplianceReportsResponse | null>(null);
   const [notice, setNotice] = useState("");
   const [exportingId, setExportingId] = useState("");
+  const [reportFormats, setReportFormats] = useState<Record<string, ExportFormat>>({});
   const evidenceEntries = useMemo(
     () => Object.entries(data?.riskModel?.evidenceCounts ?? {}),
     [data?.riskModel?.evidenceCounts]
@@ -56,13 +60,19 @@ export function ReportsPage({ token }: { token: string }) {
       .catch((error: Error) => setNotice(error.message));
   }, [token]);
 
+  function selectedReportFormat(reportId: string) {
+    return reportFormats[reportId] ?? "csv";
+  }
+
   async function downloadReport(reportId: string) {
-    setExportingId(reportId);
+    const format = selectedReportFormat(reportId);
+    const exportKey = `${reportId}-${format}`;
+    setExportingId(exportKey);
     setNotice("");
 
     try {
-      const report = await exportComplianceReport(token, reportId);
-      const blob = new Blob([report.content], { type: "text/csv;charset=utf-8" });
+      const report = await exportComplianceReport(token, reportId, format);
+      const blob = report.content;
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
 
@@ -182,15 +192,34 @@ export function ReportsPage({ token }: { token: string }) {
                 </div>
                 <div className="content-module-meta">
                   <strong>{report.status.replace(/_/g, " ")}</strong>
-                  <button
-                    className="secondary-action"
-                    disabled={exportingId === report.id}
-                    onClick={() => void downloadReport(report.id)}
-                    type="button"
-                  >
-                    <Download size={16} />
-                    {exportingId === report.id ? "Exporting" : "Export CSV"}
-                  </button>
+                  <div className="export-format-control">
+                    <select
+                      aria-label={`${report.title} export format`}
+                      disabled={exportingId.startsWith(`${report.id}-`)}
+                      onChange={(event) =>
+                        setReportFormats((current) => ({
+                          ...current,
+                          [report.id]: event.target.value as ExportFormat
+                        }))
+                      }
+                      value={selectedReportFormat(report.id)}
+                    >
+                      {exportFormats.map((format) => (
+                        <option key={format} value={format}>
+                          {format.toUpperCase()}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="secondary-action"
+                      disabled={exportingId.startsWith(`${report.id}-`)}
+                      onClick={() => void downloadReport(report.id)}
+                      type="button"
+                    >
+                      <Download size={16} />
+                      {exportingId.startsWith(`${report.id}-`) ? "Exporting" : "Export"}
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
