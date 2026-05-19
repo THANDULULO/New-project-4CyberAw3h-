@@ -2,6 +2,13 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-19 - Game Behavior Analytics for Admin Risk Intelligence
+
+- Added admin-facing game analytics to the tenant analytics payload so completed missions are summarized by behavior area, topic, department, and learner.
+- Connected persisted game telemetry and game risk signals into management dashboards instead of leaving game behavior visible only inside learner gameplay.
+- Added an enterprise dashboard panel for game-derived behavioral risk, including pass rate, average stars, telemetry events, risk deltas, learner follow-up signals, and department posture.
+- Kept the game mechanics unchanged while establishing the operational reporting surface needed before deeper game balancing work.
+
 ## 2026-05-18 - Adaptive Simulation Persistence and Enterprise Landing Polish
 
 - Added persistent simulation templates, attempts, and events so learner simulation behavior is auditable and can feed the adaptive risk engine directly.

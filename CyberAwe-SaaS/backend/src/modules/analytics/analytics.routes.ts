@@ -124,6 +124,22 @@ analyticsRouter.get(
         }),
         prisma.gameSession.findMany({
           where: { tenantId, completedAt: { not: null }, ...userRelationWhere },
+          include: {
+            user: {
+              select: {
+                id: true,
+                displayName: true,
+                email: true,
+                departmentId: true,
+                department: {
+                  select: {
+                    id: true,
+                    name: true
+                  }
+                }
+              }
+            }
+          },
           orderBy: { completedAt: "desc" },
           take: 250
         }),
@@ -256,6 +272,7 @@ analyticsRouter.get(
           categoryRisk: buildCategoryRisk(userRiskProfiles),
           trainingTrend: buildTrainingTrend(campaignAssignments),
           phishingSignals: buildPhishingSignals(latestSimulationSignals),
+          gameBehavior: buildGameBehaviorAnalytics(gameSessions),
           contentEffectiveness: campaigns.slice(0, 6).map((campaign) => {
             const completed = campaign.assignments.filter((assignment) => assignment.completedAt).length;
             return {
@@ -571,6 +588,269 @@ function buildPhishingSignals(events: Array<{ action: string }>) {
   return Array.from(counts.entries()).map(([action, count]) => ({ action, count }));
 }
 
+type GameAnalyticsSession = {
+  id: string;
+  userId: string;
+  topic: string;
+  outcome: string;
+  score: number;
+  stars: number;
+  mistakes?: unknown;
+  riskSignals?: unknown;
+  telemetryEvents?: unknown;
+  completedAt?: Date | string | null;
+  user?: {
+    id: string;
+    displayName: string;
+    email: string;
+    departmentId: string | null;
+    department: {
+      id: string;
+      name: string;
+    } | null;
+  } | null;
+};
+
+type GameRiskSignalItem = {
+  topic: string | null;
+  delta: number;
+  reason: string | null;
+  behavior: string | null;
+};
+
+type GameBehaviorSummaryItem = {
+  behavior: string;
+  events: number;
+  riskDelta: number;
+};
+
+function buildGameBehaviorAnalytics(gameSessions: GameAnalyticsSession[]) {
+  const summary = {
+    sessions: gameSessions.length,
+    passed: 0,
+    failed: 0,
+    abandoned: 0,
+    passRate: 0,
+    averageStars: 0,
+    telemetryEvents: 0,
+    riskSignals: 0
+  };
+  const behaviorStats = new Map<
+    string,
+    { behavior: string; label: string; events: number; riskDelta: number; sessions: Set<string> }
+  >();
+  const topicStats = new Map<
+    string,
+    {
+      topic: string;
+      sessions: number;
+      passed: number;
+      starTotal: number;
+      starCount: number;
+      riskDelta: number;
+      reasons: Map<string, number>;
+    }
+  >();
+  const departmentStats = new Map<
+    string,
+    {
+      departmentId: string | null;
+      department: string;
+      users: Set<string>;
+      sessions: number;
+      passed: number;
+      starTotal: number;
+      starCount: number;
+      riskDelta: number;
+    }
+  >();
+  const learnerStats = new Map<
+    string,
+    {
+      userId: string;
+      displayName: string;
+      email: string;
+      department: string | null;
+      sessions: number;
+      passed: number;
+      starTotal: number;
+      starCount: number;
+      riskDelta: number;
+      topics: Map<string, number>;
+      lastPlayedAt: Date | null;
+    }
+  >();
+
+  for (const session of gameSessions) {
+    const outcome = session.outcome.toUpperCase();
+    const passed = outcome === "PASSED";
+    const stars = Number.isFinite(session.stars) ? session.stars : 0;
+    const completedAt = coerceAnalyticsDate(session.completedAt);
+    const riskSignals = extractGameRiskSignalItems(session.riskSignals);
+    const behaviorSummary = extractGameBehaviorSummary(session.telemetryEvents);
+    const telemetryEvents = extractGameTelemetryEvents(session.telemetryEvents);
+    const sessionRiskDelta = riskSignals.reduce((total, signal) => total + signal.delta, 0);
+    const strongestReason = strongestGameReason(riskSignals);
+    const topic = session.topic.trim() || "General Awareness";
+    const departmentId = session.user?.department?.id ?? session.user?.departmentId ?? null;
+    const department = session.user?.department?.name ?? "Unassigned";
+    const learnerName = session.user?.displayName?.trim() || "Unassigned learner";
+    const learnerEmail = session.user?.email ?? "";
+
+    if (passed) summary.passed += 1;
+    else if (outcome === "FAILED") summary.failed += 1;
+    else if (outcome === "ABANDONED") summary.abandoned += 1;
+
+    summary.telemetryEvents += telemetryEvents.length;
+    summary.riskSignals += riskSignals.length;
+
+    const behaviorItems =
+      behaviorSummary.length > 0
+        ? behaviorSummary
+        : [
+            {
+              behavior: riskSignals[0]?.behavior ?? inferGameBehavior(topic),
+              events: telemetryEvents.length || riskSignals.length || 1,
+              riskDelta: sessionRiskDelta
+            }
+          ];
+
+    for (const item of behaviorItems) {
+      const key = item.behavior;
+      const current = behaviorStats.get(key) ?? {
+        behavior: key,
+        label: formatGameBehaviorLabel(key),
+        events: 0,
+        riskDelta: 0,
+        sessions: new Set<string>()
+      };
+
+      current.events += item.events;
+      current.riskDelta += item.riskDelta;
+      current.sessions.add(session.id);
+      behaviorStats.set(key, current);
+    }
+
+    const topicCurrent = topicStats.get(topic) ?? {
+      topic,
+      sessions: 0,
+      passed: 0,
+      starTotal: 0,
+      starCount: 0,
+      riskDelta: 0,
+      reasons: new Map<string, number>()
+    };
+    topicCurrent.sessions += 1;
+    topicCurrent.passed += passed ? 1 : 0;
+    topicCurrent.starTotal += stars;
+    topicCurrent.starCount += 1;
+    topicCurrent.riskDelta += sessionRiskDelta;
+    if (strongestReason) {
+      topicCurrent.reasons.set(strongestReason, (topicCurrent.reasons.get(strongestReason) ?? 0) + 1);
+    }
+    topicStats.set(topic, topicCurrent);
+
+    const departmentKey = departmentId ?? "unassigned";
+    const departmentCurrent = departmentStats.get(departmentKey) ?? {
+      departmentId,
+      department,
+      users: new Set<string>(),
+      sessions: 0,
+      passed: 0,
+      starTotal: 0,
+      starCount: 0,
+      riskDelta: 0
+    };
+    departmentCurrent.users.add(session.userId);
+    departmentCurrent.sessions += 1;
+    departmentCurrent.passed += passed ? 1 : 0;
+    departmentCurrent.starTotal += stars;
+    departmentCurrent.starCount += 1;
+    departmentCurrent.riskDelta += sessionRiskDelta;
+    departmentStats.set(departmentKey, departmentCurrent);
+
+    const learnerCurrent = learnerStats.get(session.userId) ?? {
+      userId: session.userId,
+      displayName: learnerName,
+      email: learnerEmail,
+      department: departmentId ? department : null,
+      sessions: 0,
+      passed: 0,
+      starTotal: 0,
+      starCount: 0,
+      riskDelta: 0,
+      topics: new Map<string, number>(),
+      lastPlayedAt: null
+    };
+    learnerCurrent.sessions += 1;
+    learnerCurrent.passed += passed ? 1 : 0;
+    learnerCurrent.starTotal += stars;
+    learnerCurrent.starCount += 1;
+    learnerCurrent.riskDelta += sessionRiskDelta;
+    learnerCurrent.topics.set(topic, (learnerCurrent.topics.get(topic) ?? 0) + Math.max(1, Math.abs(sessionRiskDelta)));
+    learnerCurrent.lastPlayedAt =
+      completedAt && (!learnerCurrent.lastPlayedAt || completedAt > learnerCurrent.lastPlayedAt)
+        ? completedAt
+        : learnerCurrent.lastPlayedAt;
+    learnerStats.set(session.userId, learnerCurrent);
+  }
+
+  summary.passRate = summary.sessions === 0 ? 0 : Math.round((summary.passed / summary.sessions) * 100);
+  summary.averageStars = averageDecimal(gameSessions.map((session) => session.stars));
+
+  return {
+    summary,
+    behaviorAreas: Array.from(behaviorStats.values())
+      .map((item) => ({
+        behavior: item.behavior,
+        label: item.label,
+        events: item.events,
+        riskDelta: Math.round(item.riskDelta),
+        sessions: item.sessions.size
+      }))
+      .sort((left, right) => right.riskDelta - left.riskDelta || right.events - left.events)
+      .slice(0, 7),
+    topicRisk: Array.from(topicStats.values())
+      .map((item) => ({
+        topic: item.topic,
+        sessions: item.sessions,
+        passRate: item.sessions === 0 ? 0 : Math.round((item.passed / item.sessions) * 100),
+        averageStars: item.starCount === 0 ? 0 : Number((item.starTotal / item.starCount).toFixed(1)),
+        riskDelta: Math.round(item.riskDelta),
+        topReason: topGameReason(item.reasons)
+      }))
+      .sort((left, right) => right.riskDelta - left.riskDelta || right.sessions - left.sessions)
+      .slice(0, 6),
+    departmentSignals: Array.from(departmentStats.values())
+      .map((item) => ({
+        departmentId: item.departmentId,
+        department: item.department,
+        users: item.users.size,
+        sessions: item.sessions,
+        passRate: item.sessions === 0 ? 0 : Math.round((item.passed / item.sessions) * 100),
+        averageStars: item.starCount === 0 ? 0 : Number((item.starTotal / item.starCount).toFixed(1)),
+        riskDelta: Math.round(item.riskDelta)
+      }))
+      .sort((left, right) => right.riskDelta - left.riskDelta || right.sessions - left.sessions)
+      .slice(0, 6),
+    learnerSignals: Array.from(learnerStats.values())
+      .map((item) => ({
+        userId: item.userId,
+        displayName: item.displayName,
+        email: item.email,
+        department: item.department,
+        sessions: item.sessions,
+        passRate: item.sessions === 0 ? 0 : Math.round((item.passed / item.sessions) * 100),
+        averageStars: item.starCount === 0 ? 0 : Number((item.starTotal / item.starCount).toFixed(1)),
+        riskDelta: Math.round(item.riskDelta),
+        topTopic: topGameTopic(item.topics),
+        lastPlayedAt: item.lastPlayedAt?.toISOString() ?? null
+      }))
+      .sort((left, right) => right.riskDelta - left.riskDelta || right.sessions - left.sessions)
+      .slice(0, 8)
+  };
+}
+
 function countOpenComplianceItems({
   campaigns,
   highRiskUsers
@@ -654,4 +934,120 @@ function buildRecommendedActions({
   }
 
   return actions.slice(0, 5);
+}
+
+function extractGameTelemetryEvents(value: unknown) {
+  const record = asAnalyticsRecord(value);
+  const events = Array.isArray(record.events) ? record.events : [];
+
+  return events;
+}
+
+function extractGameBehaviorSummary(value: unknown): GameBehaviorSummaryItem[] {
+  const record = asAnalyticsRecord(value);
+  const items = Array.isArray(record.behaviorSummary) ? record.behaviorSummary : [];
+
+  return items
+    .map((item) => {
+      const recordItem = asAnalyticsRecord(item);
+      const behavior = stringValue(recordItem.behavior);
+      const events = numberValue(recordItem.events);
+      const riskDelta = numberValue(recordItem.riskDelta);
+
+      if (!behavior) return null;
+
+      return {
+        behavior,
+        events: Math.max(0, Math.round(events ?? 0)),
+        riskDelta: riskDelta ?? 0
+      };
+    })
+    .filter((item): item is GameBehaviorSummaryItem => Boolean(item));
+}
+
+function extractGameRiskSignalItems(value: unknown): GameRiskSignalItem[] {
+  const record = asAnalyticsRecord(value);
+  const items = Array.isArray(record.items) ? record.items : Array.isArray(value) ? value : [];
+
+  return items
+    .map((item) => {
+      const signal = asAnalyticsRecord(item);
+      const delta = numberValue(signal.delta);
+
+      if (delta === null) return null;
+
+      return {
+        topic: stringValue(signal.topic),
+        delta,
+        reason: stringValue(signal.reason),
+        behavior: stringValue(signal.behavior)
+      };
+    })
+    .filter((signal): signal is GameRiskSignalItem => Boolean(signal));
+}
+
+function strongestGameReason(signals: GameRiskSignalItem[]) {
+  return [...signals].sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta))[0]?.reason ?? null;
+}
+
+function topGameReason(reasons: Map<string, number>) {
+  return [...reasons.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
+}
+
+function topGameTopic(topics: Map<string, number>) {
+  return [...topics.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
+}
+
+function inferGameBehavior(topic: string) {
+  const normalized = topic.toLowerCase();
+
+  if (normalized.includes("phish") || normalized.includes("email") || normalized.includes("inbox")) {
+    return "phishing_detection";
+  }
+  if (normalized.includes("credential") || normalized.includes("password") || normalized.includes("mfa")) {
+    return "credential_hygiene";
+  }
+  if (normalized.includes("malware") || normalized.includes("device")) return "malware_handling";
+  if (normalized.includes("data") || normalized.includes("privacy")) return "data_protection";
+  if (normalized.includes("incident") || normalized.includes("report")) return "incident_reporting";
+  if (normalized.includes("access") || normalized.includes("zero trust")) return "access_control";
+  if (normalized.includes("social") || normalized.includes("urgency")) return "social_engineering";
+
+  return "credential_hygiene";
+}
+
+function formatGameBehaviorLabel(value: string) {
+  return value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function averageDecimal(values: number[]) {
+  const usableValues = values.filter((value) => Number.isFinite(value));
+  if (usableValues.length === 0) return 0;
+
+  return Number((usableValues.reduce((total, value) => total + value, 0) / usableValues.length).toFixed(1));
+}
+
+function coerceAnalyticsDate(value: Date | string | null | undefined) {
+  if (value instanceof Date) return value;
+  if (typeof value !== "string") return null;
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function asAnalyticsRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+function numberValue(value: unknown) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value;
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
 }

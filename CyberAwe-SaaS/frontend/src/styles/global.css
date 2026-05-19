@@ -952,7 +952,7 @@ textarea {
 .content-grid {
   display: grid;
   gap: 18px;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .stack-section {
@@ -2419,7 +2419,7 @@ textarea {
   border-radius: 8px;
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(0, 1fr) 210px;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 170px);
   padding: 16px;
 }
 
@@ -4548,10 +4548,10 @@ body[data-theme="light"] .notification-dismiss {
 }
 
 .executive-summary {
-  align-items: center;
+  align-items: stretch;
   display: grid;
   gap: 22px;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 1fr;
 }
 
 .readiness-ring {
@@ -4564,6 +4564,7 @@ body[data-theme="light"] .notification-dismiss {
   display: grid;
   height: 170px;
   justify-items: center;
+  justify-self: center;
   place-content: center;
   width: 170px;
 }
@@ -4586,7 +4587,7 @@ body[data-theme="light"] .notification-dismiss {
 .report-summary-list {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 }
 
 .forecast-grid div,
@@ -4635,6 +4636,12 @@ body[data-theme="light"] .notification-dismiss {
   padding: 14px;
 }
 
+.engine-summary div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
 .engine-summary span,
 .audience-preview span,
 .evidence-row span {
@@ -4661,6 +4668,142 @@ body[data-theme="light"] .notification-dismiss {
   align-items: center;
   display: flex;
   gap: 8px;
+}
+
+.game-intel-panel {
+  grid-column: 1 / -1;
+}
+
+.game-summary-strip {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+
+.game-summary-strip div,
+.game-behavior-row,
+.game-topic-row,
+.game-learner-row,
+.game-department-row {
+  background: rgba(22, 27, 41, 0.72);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  min-width: 0;
+  padding: 14px;
+}
+
+.game-summary-strip span,
+.game-column-heading span {
+  color: #869399;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.game-summary-strip strong {
+  color: #dee2f5;
+  display: block;
+  font-size: 1.55rem;
+  margin-top: 6px;
+}
+
+.game-intel-layout {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+.game-intel-column {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.game-department-column {
+  grid-column: 1 / -1;
+}
+
+.game-column-heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.game-column-heading small {
+  color: #869399;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.game-behavior-row,
+.game-topic-row,
+.game-learner-row,
+.game-department-row {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+}
+
+.game-behavior-row {
+  grid-template-columns: minmax(140px, 1fr) minmax(90px, 160px) auto;
+}
+
+.game-topic-row,
+.game-learner-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.game-department-row {
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 1fr) auto;
+}
+
+.game-behavior-row > div:first-child,
+.game-topic-row > div:first-child,
+.game-learner-row > div:first-child,
+.game-department-row > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.game-behavior-row strong,
+.game-topic-row strong,
+.game-learner-row strong,
+.game-department-row strong {
+  color: #dee2f5;
+}
+
+.game-behavior-row span,
+.game-topic-row span,
+.game-topic-row p,
+.game-learner-row span,
+.game-learner-row p,
+.game-department-row span {
+  color: #869399;
+  font-size: 0.82rem;
+  margin: 4px 0 0;
+}
+
+.game-behavior-meter,
+.game-department-row > div:nth-child(2) {
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.1);
+  border-radius: 999px;
+  height: 12px;
+  overflow: hidden;
+}
+
+.game-behavior-meter i,
+.game-department-row > div:nth-child(2) i {
+  background: linear-gradient(90deg, #00cfff, #00ff9c);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
 }
 
 .audience-preview p {
@@ -5371,6 +5514,11 @@ body[data-theme="light"] .report-summary-list div,
 body[data-theme="light"] .admin-action-row,
 body[data-theme="light"] .engine-summary div,
 body[data-theme="light"] .evidence-row,
+body[data-theme="light"] .game-summary-strip div,
+body[data-theme="light"] .game-behavior-row,
+body[data-theme="light"] .game-topic-row,
+body[data-theme="light"] .game-learner-row,
+body[data-theme="light"] .game-department-row,
 body[data-theme="light"] .audience-preview,
 body[data-theme="light"] .timeline-item,
 body[data-theme="light"] .task-row,
@@ -5383,10 +5531,43 @@ body[data-theme="light"] .scenario-row {
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
 }
 
+body[data-theme="light"] .game-behavior-meter,
+body[data-theme="light"] .game-department-row > div:nth-child(2) {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+body[data-theme="light"] .game-summary-strip strong,
+body[data-theme="light"] .game-behavior-row strong,
+body[data-theme="light"] .game-topic-row strong,
+body[data-theme="light"] .game-learner-row strong,
+body[data-theme="light"] .game-department-row strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .game-summary-strip span,
+body[data-theme="light"] .game-column-heading span {
+  color: #2563eb;
+}
+
+body[data-theme="light"] .game-column-heading small,
+body[data-theme="light"] .game-behavior-row span,
+body[data-theme="light"] .game-topic-row span,
+body[data-theme="light"] .game-topic-row p,
+body[data-theme="light"] .game-learner-row span,
+body[data-theme="light"] .game-learner-row p,
+body[data-theme="light"] .game-department-row span {
+  color: #64748b;
+}
+
 .content-module-row,
 .user-row,
 .risk-item,
 .heat-row,
+.game-behavior-row,
+.game-topic-row,
+.game-learner-row,
+.game-department-row,
 .timeline-item,
 .task-row,
 .setting-item,
@@ -5475,6 +5656,8 @@ body[data-theme="light"] .scenario-row {
   .enterprise-shell .report-summary-list,
   .enterprise-shell .engine-summary,
   .enterprise-shell .briefing-grid,
+  .enterprise-shell .game-summary-strip,
+  .enterprise-shell .game-intel-layout,
   .enterprise-shell .glass-panel > .briefing-grid {
     grid-template-columns: 1fr;
   }
@@ -5524,6 +5707,10 @@ body[data-theme="light"] .scenario-row {
   .department-list div,
   .setting-item,
   .evidence-row,
+  .game-behavior-row,
+  .game-topic-row,
+  .game-learner-row,
+  .game-department-row,
   .admin-action-row {
     grid-template-columns: 1fr;
   }

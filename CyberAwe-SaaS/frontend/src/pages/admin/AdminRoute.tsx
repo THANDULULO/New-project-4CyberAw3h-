@@ -17,6 +17,7 @@ import {
   FileText,
   Filter,
   Gauge,
+  Gamepad2,
   GraduationCap,
   Plus,
   Search,
@@ -258,6 +259,10 @@ function DashboardView({
       </section>
 
       <section className="content-grid stack-section">
+        <GameBehaviorPanel analyticsInsights={analyticsInsights} />
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -449,6 +454,142 @@ function DashboardView({
   );
 }
 
+function GameBehaviorPanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {
+  const gameBehavior = analyticsInsights.gameBehavior;
+  const summary = gameBehavior.summary;
+  const maxBehaviorEvents = Math.max(1, ...gameBehavior.behaviorAreas.map((area) => area.events));
+  const maxDepartmentSessions = Math.max(1, ...gameBehavior.departmentSignals.map((department) => department.sessions));
+  const hasSignals = summary.sessions > 0;
+
+  return (
+    <article className="glass-panel game-intel-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">Game Behavior Intelligence</span>
+          <h2>Mission telemetry feeding adaptive risk</h2>
+        </div>
+        <Gamepad2 size={22} />
+      </div>
+
+      <div className="game-summary-strip">
+        <div>
+          <span>Missions played</span>
+          <strong>{summary.sessions}</strong>
+        </div>
+        <div>
+          <span>Pass rate</span>
+          <strong>{summary.passRate}%</strong>
+        </div>
+        <div>
+          <span>Avg stars</span>
+          <strong>{summary.averageStars}</strong>
+        </div>
+        <div>
+          <span>Behavior signals</span>
+          <strong>{summary.riskSignals}</strong>
+        </div>
+      </div>
+
+      {hasSignals ? (
+        <div className="game-intel-layout">
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Behavior areas</span>
+              <small>{summary.telemetryEvents} telemetry events</small>
+            </div>
+            {gameBehavior.behaviorAreas.map((area) => (
+              <div className="game-behavior-row" key={area.behavior}>
+                <div>
+                  <strong>{area.label}</strong>
+                  <span>{area.sessions} mission(s) / {area.events} event(s)</span>
+                </div>
+                <div className="game-behavior-meter">
+                  <i style={{ width: `${Math.max(8, (area.events / maxBehaviorEvents) * 100)}%` }} />
+                </div>
+                <span className={`status-pill ${riskDeltaTone(area.riskDelta)}`}>
+                  {formatRiskDelta(area.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Risk topics</span>
+              <small>Where game behavior changes scores</small>
+            </div>
+            {gameBehavior.topicRisk.map((topic) => (
+              <div className="game-topic-row" key={topic.topic}>
+                <div>
+                  <strong>{topic.topic}</strong>
+                  <span>{topic.sessions} mission(s) / {topic.passRate}% pass / {topic.averageStars} avg stars</span>
+                  {topic.topReason ? <p>{topic.topReason}</p> : null}
+                </div>
+                <span className={`status-pill ${riskDeltaTone(topic.riskDelta)}`}>
+                  {formatRiskDelta(topic.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Learner signals</span>
+              <small>Players needing follow-up</small>
+            </div>
+            {gameBehavior.learnerSignals.map((learner) => (
+              <div className="game-learner-row" key={learner.userId}>
+                <div>
+                  <strong>{learner.displayName}</strong>
+                  <span>{learner.department ?? "Unassigned"} / {learner.sessions} mission(s)</span>
+                  <p>
+                    {learner.topTopic ?? "General Awareness"} / {learner.passRate}% pass
+                    {learner.lastPlayedAt ? ` / ${formatPlayedAt(learner.lastPlayedAt)}` : ""}
+                  </p>
+                </div>
+                <span className={`status-pill ${riskDeltaTone(learner.riskDelta)}`}>
+                  {formatRiskDelta(learner.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column game-department-column">
+            <div className="game-column-heading">
+              <span>Department game posture</span>
+              <small>Game behavior by operating unit</small>
+            </div>
+            {gameBehavior.departmentSignals.map((department) => (
+              <div className="game-department-row" key={department.departmentId ?? department.department}>
+                <div>
+                  <strong>{department.department}</strong>
+                  <span>
+                    {department.users} player(s) / {department.passRate}% pass / {department.averageStars} stars
+                  </span>
+                </div>
+                <div>
+                  <i style={{ width: `${Math.max(8, (department.sessions / maxDepartmentSessions) * 100)}%` }} />
+                </div>
+                <span className={`status-pill ${riskDeltaTone(department.riskDelta)}`}>
+                  {formatRiskDelta(department.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="empty-state compact">
+          <Gamepad2 size={24} />
+          <strong>No completed game telemetry yet</strong>
+          <span>
+            Once learners complete missions, this panel will show behavior risk by topic, department, and learner.
+          </span>
+        </div>
+      )}
+    </article>
+  );
+}
+
 function AdaptiveEnginePanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {
   const riskEvidence = analyticsInsights.riskEvidence ?? {
     assessment: 0,
@@ -504,6 +645,25 @@ function formatEvidenceSource(source: string) {
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+function riskDeltaTone(delta: number) {
+  if (delta > 4) return "danger";
+  if (delta > 0) return "warning";
+  if (delta < 0) return "success";
+  return "";
+}
+
+function formatRiskDelta(delta: number) {
+  if (delta > 0) return `+${delta}`;
+  return `${delta}`;
+}
+
+function formatPlayedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "recently";
+
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function PeopleView({

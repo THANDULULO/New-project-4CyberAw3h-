@@ -100,6 +100,54 @@ export type AdminAnalyticsInsights = {
     action: string;
     count: number;
   }>;
+  gameBehavior: {
+    summary: {
+      sessions: number;
+      passed: number;
+      failed: number;
+      abandoned: number;
+      passRate: number;
+      averageStars: number;
+      telemetryEvents: number;
+      riskSignals: number;
+    };
+    behaviorAreas: Array<{
+      behavior: string;
+      label: string;
+      events: number;
+      riskDelta: number;
+      sessions: number;
+    }>;
+    topicRisk: Array<{
+      topic: string;
+      sessions: number;
+      passRate: number;
+      averageStars: number;
+      riskDelta: number;
+      topReason: string | null;
+    }>;
+    departmentSignals: Array<{
+      departmentId: string | null;
+      department: string;
+      users: number;
+      sessions: number;
+      passRate: number;
+      averageStars: number;
+      riskDelta: number;
+    }>;
+    learnerSignals: Array<{
+      userId: string;
+      displayName: string;
+      email: string;
+      department: string | null;
+      sessions: number;
+      passRate: number;
+      averageStars: number;
+      riskDelta: number;
+      topTopic: string | null;
+      lastPlayedAt: string | null;
+    }>;
+  };
   contentEffectiveness: Array<{
     campaignId: string;
     campaign: string;
