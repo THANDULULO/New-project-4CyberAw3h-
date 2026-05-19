@@ -208,6 +208,23 @@ analyticsRouter.get(
           reportResponseRate * 0.15 +
           engagementScore * 0.15
       );
+      const projectedRiskIn30Days =
+        tenantRiskProfile.signalCount === 0
+          ? null
+          : Math.max(
+              0,
+              Math.min(100, Math.round(averageRisk - completionRate * 0.08 + highRiskUsers.length * 0.7))
+            );
+      const behavioralRiskForecast = buildBehavioralRiskForecast({
+        averageRisk,
+        projectedRiskIn30Days,
+        completionRate,
+        highRiskUsers: highRiskUsers.length,
+        reportResponseRate,
+        engagementScore,
+        riskSignalCount: tenantRiskProfile.signalCount,
+        topRisk: tenantRiskProfile.highestRisk?.topic ?? null
+      });
 
       response.json({
         tenant: request.tenant,
@@ -228,13 +245,8 @@ analyticsRouter.get(
           riskSignalCount: tenantRiskProfile.signalCount,
           topRiskTopics: tenantRiskProfile.topics.slice(0, 6),
           readinessScore,
-          projectedRiskIn30Days:
-            tenantRiskProfile.signalCount === 0
-              ? null
-              : Math.max(
-                  0,
-                  Math.min(100, Math.round(averageRisk - completionRate * 0.08 + highRiskUsers.length * 0.7))
-                ),
+          projectedRiskIn30Days,
+          behavioralRiskForecast,
           reportResponseRate,
           engagementScore,
           riskDistribution: buildRiskDistribution(userRiskProfiles.map((profile) => profile.averageRisk)),
@@ -448,6 +460,20 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
             topic: "Phishing Awareness"
           }
     ];
+    const learningPlan = buildAdaptiveLearningPlan({
+      highestRisk,
+      riskTopics: riskProfile.topics,
+      recommendedModules,
+      openAssignments,
+      latestFailedGame
+    });
+    const audioBriefing = buildAudioBriefing({
+      displayName: user.displayName,
+      highestRisk,
+      overallRisk,
+      learningPlan,
+      simulationDifficulty: phishingIsHighestRisk ? "hard" : "adaptive"
+    });
 
     response.json({
       profile: {
@@ -467,6 +493,8 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       },
       recommendations,
       recommendedModules,
+      learningPlan,
+      audioBriefing,
       threatFeed: buildThreatFeed(highestRisk?.topic),
       gamePlan: {
         topic: practiceTopic,
@@ -586,6 +614,171 @@ function buildPhishingSignals(events: Array<{ action: string }>) {
   });
 
   return Array.from(counts.entries()).map(([action, count]) => ({ action, count }));
+}
+
+function buildBehavioralRiskForecast({
+  averageRisk,
+  projectedRiskIn30Days,
+  completionRate,
+  highRiskUsers,
+  reportResponseRate,
+  engagementScore,
+  riskSignalCount,
+  topRisk
+}: {
+  averageRisk: number;
+  projectedRiskIn30Days: number | null;
+  completionRate: number;
+  highRiskUsers: number;
+  reportResponseRate: number;
+  engagementScore: number;
+  riskSignalCount: number;
+  topRisk: string | null;
+}) {
+  const riskDelta = projectedRiskIn30Days === null ? null : projectedRiskIn30Days - averageRisk;
+  const trend =
+    riskDelta === null ? "INSUFFICIENT_DATA" : riskDelta >= 5 ? "RISING" : riskDelta <= -5 ? "IMPROVING" : "STABLE";
+  const confidence = riskSignalCount >= 25 ? "high" : riskSignalCount >= 8 ? "medium" : riskSignalCount > 0 ? "low" : "none";
+  const drivers: string[] = [];
+
+  if (highRiskUsers > 0) drivers.push(`${highRiskUsers} high-risk user(s) need targeted remediation`);
+  if (completionRate < 70) drivers.push(`training completion is ${completionRate}%`);
+  if (reportResponseRate > 0 && reportResponseRate < 60) drivers.push(`simulation reporting response is ${reportResponseRate}%`);
+  if (engagementScore < 45) drivers.push(`behavioural engagement is ${engagementScore}%`);
+  if (topRisk) drivers.push(`${topRisk} is the dominant risk topic`);
+
+  const intervention =
+    trend === "RISING"
+      ? "Escalate targeted campaigns and manager nudges this week."
+      : trend === "IMPROVING"
+        ? "Keep the current cadence and monitor for risk regression."
+        : riskSignalCount === 0
+          ? "Run baseline assessments and simulations to establish the first predictive signal set."
+          : "Maintain weekly microlearning and refresh simulations for the top risk topic.";
+
+  return {
+    trend,
+    confidence,
+    riskDelta,
+    drivers: drivers.slice(0, 4),
+    intervention
+  };
+}
+
+function buildAdaptiveLearningPlan({
+  highestRisk,
+  riskTopics,
+  recommendedModules,
+  openAssignments,
+  latestFailedGame
+}: {
+  highestRisk: { topic: string; score: number } | null;
+  riskTopics: Array<{ topic: string; score: number; sources?: string[]; signalCount?: number }>;
+  recommendedModules: Array<{ id: string; title: string; topic: string; estimatedMinutes: number | null }>;
+  openAssignments: Array<{ id: string; campaign: { name: string; dueDate: Date | null } }>;
+  latestFailedGame: { topic: string } | undefined;
+}) {
+  const focusTopic = highestRisk?.topic ?? riskTopics[0]?.topic ?? "Baseline Awareness";
+  const module = recommendedModules[0];
+  const assignment = openAssignments[0];
+  const steps = [
+    {
+      id: "listen-briefing",
+      mode: "audio",
+      title: `Listen to the ${focusTopic} briefing`,
+      reason: "A short audio primer helps you start the learning path before a quiz or simulation.",
+      estimatedMinutes: 2,
+      topic: focusTopic,
+      priority: "high"
+    },
+    module
+      ? {
+          id: `module-${module.id}`,
+          mode: "microlearning",
+          title: module.title,
+          reason: `Recommended because it matches your ${focusTopic.toLowerCase()} risk signal.`,
+          estimatedMinutes: module.estimatedMinutes ?? 8,
+          topic: module.topic,
+          priority: highestRisk && highestRisk.score >= 60 ? "high" : "medium"
+        }
+      : {
+          id: "baseline-module",
+          mode: "assessment",
+          title: "Complete the baseline assessment",
+          reason: "The adaptive engine needs an initial score before it can rank your learning path.",
+          estimatedMinutes: 5,
+          topic: focusTopic,
+          priority: "high"
+        },
+    assignment
+      ? {
+          id: `assignment-${assignment.id}`,
+          mode: "quiz",
+          title: `Complete ${assignment.campaign.name}`,
+          reason: assignment.campaign.dueDate
+            ? `This assigned campaign is due ${assignment.campaign.dueDate.toLocaleDateString("en")}.`
+            : "Open assigned training should be completed before optional practice.",
+          estimatedMinutes: 6,
+          topic: focusTopic,
+          priority: "high"
+        }
+      : {
+          id: "simulation-practice",
+          mode: "simulation",
+          title: `Run a ${focusTopic} simulation check`,
+          reason: "Simulation behavior adds a fresh signal to your risk model.",
+          estimatedMinutes: 4,
+          topic: focusTopic,
+          priority: "medium"
+        },
+    {
+      id: "game-reinforcement",
+      mode: "game",
+      title: latestFailedGame ? `Replay ${latestFailedGame.topic}` : `Practice ${focusTopic} in the game`,
+      reason: latestFailedGame
+        ? "A failed game mission should be replayed while the lesson is still fresh."
+        : "Game performance reinforces behavior and updates your model.",
+      estimatedMinutes: 5,
+      topic: latestFailedGame?.topic ?? focusTopic,
+      priority: latestFailedGame ? "high" : "low"
+    }
+  ];
+
+  return {
+    model: "adaptive-learning-recommender-v1",
+    focusTopic,
+    riskScore: highestRisk?.score ?? null,
+    steps
+  };
+}
+
+function buildAudioBriefing({
+  displayName,
+  highestRisk,
+  overallRisk,
+  learningPlan,
+  simulationDifficulty
+}: {
+  displayName: string;
+  highestRisk: { topic: string; score: number } | null;
+  overallRisk: number | null;
+  learningPlan: { focusTopic: string; steps: Array<{ title: string }> };
+  simulationDifficulty: string;
+}) {
+  const riskSentence = highestRisk
+    ? `Your strongest signal today is ${highestRisk.topic}, with a score of ${highestRisk.score} out of 100.`
+    : "You do not have enough behavior signals yet, so your first goal is to complete the baseline assessment.";
+  const overallSentence =
+    overallRisk === null ? "Your overall risk score is not available yet." : `Your overall risk is ${overallRisk} out of 100.`;
+  const nextSteps = learningPlan.steps.slice(0, 3).map((step, index) => `${index + 1}. ${step.title}`).join(" ");
+
+  return {
+    title: `${learningPlan.focusTopic} audio briefing`,
+    voice: "browser-speech-synthesis",
+    durationSeconds: Math.max(35, 18 + learningPlan.steps.length * 8),
+    transcript: `Hi ${displayName}. ${riskSentence} ${overallSentence} Your recommended learning path is: ${nextSteps}. Your next simulation difficulty is ${simulationDifficulty}.`,
+    checkpoints: learningPlan.steps.slice(0, 3).map((step) => step.title)
+  };
 }
 
 type GameAnalyticsSession = {

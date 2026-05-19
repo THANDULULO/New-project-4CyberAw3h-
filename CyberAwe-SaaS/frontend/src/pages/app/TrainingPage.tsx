@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  Brain,
   CalendarClock,
   CheckCircle2,
   GraduationCap,
   ListChecks,
-  Target
+  Target,
+  Volume2
 } from "lucide-react";
 import {
+  type AdaptiveFeed,
   type LoginResponse,
   type TrainingAssignment,
+  getAdaptiveFeed,
   getMyTrainingAssignments
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
@@ -28,6 +32,7 @@ export function TrainingPage({
   onNavigate: (path: string) => void;
 }) {
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
+  const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
   const [filter, setFilter] = useState<TrainingFilter>("all");
   const [notice, setNotice] = useState("");
 
@@ -66,8 +71,24 @@ export function TrainingPage({
   }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
 
   async function refresh() {
-    const response = await getMyTrainingAssignments(token);
-    setAssignments(response.assignments);
+    const [trainingResponse, feedResponse] = await Promise.all([
+      getMyTrainingAssignments(token),
+      getAdaptiveFeed(token)
+    ]);
+    setAssignments(trainingResponse.assignments);
+    setFeed(feedResponse);
+  }
+
+  function playTrainingBriefing() {
+    if (!feed?.audioBriefing || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setNotice("Audio briefing is not available in this browser.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
   }
 
   useEffect(() => {
@@ -173,6 +194,49 @@ export function TrainingPage({
                 <span>New assignments will appear here when your workspace team assigns more content.</span>
             </div>
           )}
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">AI-Driven Recommendations</span>
+              <h2>{feed?.learningPlan?.focusTopic ?? "Personalized learning path"}</h2>
+            </div>
+            <Brain size={22} />
+          </div>
+          <div className="timeline-list horizontal">
+            {(feed?.learningPlan?.steps ?? []).map((step) => (
+              <div className="timeline-item" key={step.id}>
+                <strong>{step.title}</strong>
+                <span>{step.mode} / {step.estimatedMinutes} min / {step.priority}</span>
+              </div>
+            ))}
+            {!feed?.learningPlan ? (
+              <div className="timeline-item">
+                <strong>Adaptive path loading</strong>
+                <span>CyberAw3h ranks your next modules from risk, quiz, game, and simulation signals.</span>
+              </div>
+            ) : null}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Audio Training</span>
+              <h2>{feed?.audioBriefing?.title ?? "Voice-assisted briefing"}</h2>
+            </div>
+            <Volume2 size={22} />
+          </div>
+          <p className="panel-copy">
+            {feed?.audioBriefing?.transcript ??
+              "A short spoken briefing will be generated from your adaptive learning path."}
+          </p>
+          <button className="gradient-button" onClick={playTrainingBriefing} type="button">
+            Play Voice Briefing
+          </button>
         </article>
       </section>
 

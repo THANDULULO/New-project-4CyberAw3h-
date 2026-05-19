@@ -69,6 +69,13 @@ export type AdminAnalyticsInsights = {
   topRiskTopics?: RiskScore[];
   readinessScore: number;
   projectedRiskIn30Days: number | null;
+  behavioralRiskForecast?: {
+    trend: "INSUFFICIENT_DATA" | "RISING" | "IMPROVING" | "STABLE";
+    confidence: string;
+    riskDelta: number | null;
+    drivers: string[];
+    intervention: string;
+  };
   reportResponseRate: number;
   engagementScore: number;
   riskDistribution: Array<{
@@ -272,6 +279,27 @@ export type AdaptiveFeed = {
   };
   recommendations: AdaptiveRecommendation[];
   recommendedModules: PlatformContentModule[];
+  learningPlan?: {
+    model: string;
+    focusTopic: string;
+    riskScore: number | null;
+    steps: Array<{
+      id: string;
+      mode: string;
+      title: string;
+      reason: string;
+      estimatedMinutes: number;
+      topic: string;
+      priority: string;
+    }>;
+  };
+  audioBriefing?: {
+    title: string;
+    voice: string;
+    durationSeconds: number;
+    transcript: string;
+    checkpoints: string[];
+  };
   threatFeed: ThreatFeedItem[];
   gamePlan: {
     topic: string;
