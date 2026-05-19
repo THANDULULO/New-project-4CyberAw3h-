@@ -2,6 +2,14 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-19 - Contributor Integration, Container Wiring, and Adaptive Briefings
+
+- Integrated contributor commits for Docker image scaffolding, learner adaptive learning plans, browser-read audio briefings, and admin predictive behavioural forecasting.
+- Wired backend and frontend services into Docker Compose under an explicit `app` profile so normal local setup still starts only PostgreSQL and Redis.
+- Changed container database seeding to be opt-in instead of automatic on every backend container start.
+- Clarified learner audio copy so it accurately describes browser-read adaptive briefings rather than overstating a full AI voice generation system.
+- Updated setup documentation with current seeded login details and full-stack Docker instructions.
+
 ## 2026-05-19 - Game Behavior Analytics for Admin Risk Intelligence
 
 - Added admin-facing game analytics to the tenant analytics payload so completed missions are summarized by behavior area, topic, department, and learner.

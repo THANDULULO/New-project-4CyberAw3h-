@@ -1,9 +1,11 @@
 #!/bin/sh
 set -e
 
-npx prisma migrate deploy
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+  npx prisma migrate deploy
+fi
 
-if [ "${SEED_DATABASE:-true}" = "true" ]; then
+if [ "${SEED_DATABASE:-false}" = "true" ]; then
   npm run db:seed
 fi
 
