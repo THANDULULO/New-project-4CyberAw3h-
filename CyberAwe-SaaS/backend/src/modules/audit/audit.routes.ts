@@ -1,10 +1,12 @@
 import { Router } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { z, ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
 import { paginationQuerySchema } from "../shared/pagination.js";
 import { requirePermission, hasRole } from "../security/authorization.js";
-import { auditEventsToCsv, listAuditEvents, listAuditEventsPage } from "./audit.service.js";
+import { auditEventsToRows, listAuditEvents, listAuditEventsPage } from "./audit.service.js";
 import { Role } from "@prisma/client";
+import { parseExportFormat, sendTabularExport } from "../shared/exportFormats.js";
 
 export const auditRouter = Router();
 
@@ -18,6 +20,9 @@ const auditQuerySchema = z.object({
   to: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   ...paginationQuerySchema.shape
+});
+const exportParamSchema = z.object({
+  format: z.enum(["csv", "pdf", "xlsx"]).optional()
 });
 
 auditRouter.use(requireAuth);
@@ -56,7 +61,10 @@ auditRouter.get("/", requirePermission("audit.read"), async (request, response, 
   }
 });
 
-auditRouter.get("/export", requirePermission("audit.export"), async (request, response, next) => {
+auditRouter.get("/export", requirePermission("audit.export"), exportAuditEvents);
+auditRouter.get("/export/:format", requirePermission("audit.export"), exportAuditEvents);
+
+async function exportAuditEvents(request: Request, response: Response, next: NextFunction) {
   try {
     const auth = request.auth;
 
@@ -66,6 +74,8 @@ auditRouter.get("/export", requirePermission("audit.export"), async (request, re
     }
 
     const query = auditQuerySchema.parse(request.query);
+    const params = exportParamSchema.parse(request.params);
+    const format = parseExportFormat(params.format ?? request.query.format);
     const tenantId = hasRole(auth, Role.PLATFORM_OWNER) ? query.tenantId : auth.tenantId;
     const events = await listAuditEvents({
       tenantId,
@@ -77,10 +87,17 @@ auditRouter.get("/export", requirePermission("audit.export"), async (request, re
       to: query.to ? new Date(query.to) : undefined,
       limit: query.limit ?? query.pageSize
     });
+    const rows = auditEventsToRows(events);
 
-    response.setHeader("Content-Type", "text/csv; charset=utf-8");
-    response.setHeader("Content-Disposition", `attachment; filename="cyberaw3h-audit-events.csv"`);
-    response.send(auditEventsToCsv(events));
+    await sendTabularExport(
+      response,
+      {
+        title: "CyberAw3h Audit Events",
+        fileBaseName: "cyberaw3h-audit-events",
+        rows
+      },
+      format
+    );
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid audit export query.", issues: error.issues });
@@ -89,4 +106,4 @@ auditRouter.get("/export", requirePermission("audit.export"), async (request, re
 
     next(error);
   }
-});
+}

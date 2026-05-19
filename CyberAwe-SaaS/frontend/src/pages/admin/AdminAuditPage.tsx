@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Activity, Download, Fingerprint, ShieldCheck } from "lucide-react";
-import { exportAuditLog, getAuditLog, type PaginationMeta, type PlatformAuditEvent } from "../../lib/api";
+import { exportAuditLog, getAuditLog, type ExportFormat, type PaginationMeta, type PlatformAuditEvent } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
@@ -9,7 +9,7 @@ export function AdminAuditPage({ token }: { token: string }) {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | "">("");
 
   useEffect(() => {
     getAuditLog(token, { page, pageSize: 50 })
@@ -20,13 +20,13 @@ export function AdminAuditPage({ token }: { token: string }) {
       .catch((error: Error) => setNotice(error.message));
   }, [page, token]);
 
-  async function downloadAudit() {
+  async function downloadAudit(format: ExportFormat) {
     setNotice("");
-    setIsExporting(true);
+    setExportingFormat(format);
 
     try {
-      const file = await exportAuditLog(token);
-      const blob = new Blob([file.content], { type: "text/csv;charset=utf-8" });
+      const file = await exportAuditLog(token, format);
+      const blob = file.content;
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -37,7 +37,7 @@ export function AdminAuditPage({ token }: { token: string }) {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to export audit events right now.");
     } finally {
-      setIsExporting(false);
+      setExportingFormat("");
     }
   }
 
@@ -56,17 +56,20 @@ export function AdminAuditPage({ token }: { token: string }) {
         <MetricCard label="Events" value={(pagination?.total ?? events.length).toString()} icon={Activity} tone="cyan" />
         <MetricCard label="Denied" value={denied.toString()} icon={ShieldCheck} tone="violet" />
         <MetricCard label="Failed" value={failed.toString()} icon={Fingerprint} tone="blue" />
-        <button
-          aria-busy={isExporting}
-          className="metric-card metric-button"
-          disabled={isExporting}
-          onClick={downloadAudit}
-          type="button"
-        >
-          <Download size={20} />
-          <span>Export</span>
-          <strong>{isExporting ? "Preparing" : "CSV"}</strong>
-        </button>
+        {(["csv", "pdf", "xlsx"] as ExportFormat[]).map((format) => (
+          <button
+            aria-busy={exportingFormat === format}
+            className="metric-card metric-button"
+            disabled={exportingFormat === format}
+            key={format}
+            onClick={() => void downloadAudit(format)}
+            type="button"
+          >
+            <Download size={20} />
+            <span>Export</span>
+            <strong>{exportingFormat === format ? "Preparing" : format.toUpperCase()}</strong>
+          </button>
+        ))}
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
