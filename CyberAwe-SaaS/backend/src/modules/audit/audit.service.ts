@@ -250,7 +250,11 @@ export async function countAuditEventsByTenant(tenantIds: string[]) {
 }
 
 export function auditEventsToCsv(events: AuditEvent[]) {
-  const rows = [
+  return rowsToCsv(auditEventsToRows(events));
+}
+
+export function auditEventsToRows(events: AuditEvent[]) {
+  return [
     [
       "Event ID",
       "Created At",
@@ -290,7 +294,9 @@ export function auditEventsToCsv(events: AuditEvent[]) {
       JSON.stringify(event.metadata ?? {})
     ])
   ];
+}
 
+function rowsToCsv(rows: string[][]) {
   return rows
     .map((row) =>
       row

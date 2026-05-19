@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   type ComplianceReportsResponse,
+  type ExportFormat,
   exportComplianceReport,
   getComplianceReports
 } from "../../lib/api";
@@ -56,13 +57,14 @@ export function ReportsPage({ token }: { token: string }) {
       .catch((error: Error) => setNotice(error.message));
   }, [token]);
 
-  async function downloadReport(reportId: string) {
-    setExportingId(reportId);
+  async function downloadReport(reportId: string, format: ExportFormat) {
+    const exportKey = `${reportId}-${format}`;
+    setExportingId(exportKey);
     setNotice("");
 
     try {
-      const report = await exportComplianceReport(token, reportId);
-      const blob = new Blob([report.content], { type: "text/csv;charset=utf-8" });
+      const report = await exportComplianceReport(token, reportId, format);
+      const blob = report.content;
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
 
@@ -182,15 +184,23 @@ export function ReportsPage({ token }: { token: string }) {
                 </div>
                 <div className="content-module-meta">
                   <strong>{report.status.replace(/_/g, " ")}</strong>
-                  <button
-                    className="secondary-action"
-                    disabled={exportingId === report.id}
-                    onClick={() => void downloadReport(report.id)}
-                    type="button"
-                  >
-                    <Download size={16} />
-                    {exportingId === report.id ? "Exporting" : "Export CSV"}
-                  </button>
+                  <div className="section-toolbar compact">
+                    {(["csv", "pdf", "xlsx"] as ExportFormat[]).map((format) => {
+                      const exportKey = `${report.id}-${format}`;
+                      return (
+                        <button
+                          className="secondary-action"
+                          disabled={exportingId === exportKey}
+                          key={format}
+                          onClick={() => void downloadReport(report.id, format)}
+                          type="button"
+                        >
+                          <Download size={16} />
+                          {exportingId === exportKey ? "Exporting" : format.toUpperCase()}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ))}
