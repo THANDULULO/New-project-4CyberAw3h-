@@ -32,6 +32,12 @@ CyberAwe-SaaS/
 
 ## Getting Started
 
+Prerequisites:
+
+- Node.js `20.19+` or `22.12+`
+- npm `10+`
+- Docker Desktop
+
 Open this folder in VS Code:
 
 ```powershell
