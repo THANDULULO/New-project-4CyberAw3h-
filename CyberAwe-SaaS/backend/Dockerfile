@@ -14,7 +14,7 @@ COPY backend backend
 
 WORKDIR /app/backend
 
-RUN npm run db:generate && npm run build
+RUN sed -i 's/\r$//' docker-entrypoint.sh && npm run db:generate && npm run build
 
 EXPOSE 4000
 

@@ -161,14 +161,14 @@ export function UserDashboard({
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Voice Coach</span>
+              <span className="kicker">Audio Briefing</span>
               <h2>{feed?.audioBriefing?.title ?? "Audio briefing"}</h2>
             </div>
             <Volume2 size={22} />
           </div>
           <p className="panel-copy">
             {feed?.audioBriefing?.transcript ??
-              "Your audio coach will summarize the next best learning actions once the adaptive feed loads."}
+              "CyberAw3h can read a short browser-based briefing once your adaptive feed loads."}
           </p>
           <button className="gradient-button" onClick={playAudioBriefing} type="button">
             Play Audio Briefing
@@ -214,7 +214,7 @@ export function UserDashboard({
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">AI Learning Plan</span>
+              <span className="kicker">Adaptive Learning Plan</span>
               <h2>{learningPlan?.focusTopic ?? "Adaptive path"}</h2>
             </div>
             <Brain size={22} />
