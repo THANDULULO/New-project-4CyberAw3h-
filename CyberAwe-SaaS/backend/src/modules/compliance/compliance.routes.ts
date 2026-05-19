@@ -1,9 +1,11 @@
 import { Router } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { countAuditEvents, writeAuditLog } from "../audit/audit.service.js";
 import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 import { requirePermission } from "../security/authorization.js";
+import { isUnsupportedExportFormatError, parseExportFormat, sendTabularExport } from "../shared/exportFormats.js";
 
 export const complianceRouter = Router();
 
@@ -138,34 +140,37 @@ complianceRouter.get(
   }
 );
 
-complianceRouter.get(
-  "/reports/:reportId/export",
-  requirePermission("compliance.reports.export"),
-  async (request, response, next) => {
-    try {
-      const tenantId = request.auth?.tenantId;
+complianceRouter.get("/reports/:reportId/export", requirePermission("compliance.reports.export"), exportComplianceReport);
+complianceRouter.get("/reports/:reportId/export/:format", requirePermission("compliance.reports.export"), exportComplianceReport);
 
-      if (!tenantId) {
-        response.status(401).json({ message: "Authentication required." });
-        return;
-      }
+async function exportComplianceReport(request: Request, response: Response, next: NextFunction) {
+  try {
+    const tenantId = request.auth?.tenantId;
 
-      const reportId = request.params.reportId;
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        include: { branding: true }
-      });
+    if (!tenantId) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
 
-      if (!tenant) {
-        response.status(404).json({ message: "Institution not found." });
-        return;
-      }
+    const reportId = request.params.reportId;
+    const format = parseExportFormat(request.params.format ?? request.query.format);
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { branding: true }
+    });
 
-      let fileName = `${tenant.slug}-${reportId}.csv`;
+    if (!tenant) {
+      response.status(404).json({ message: "Institution not found." });
+      return;
+    }
+
+      let fileBaseName = `${tenant.slug}-${reportId}`;
+      let title = reportId;
       let rows: string[][] = [];
 
       if (reportId === "campaign-completion") {
-        fileName = `${tenant.slug}-campaign-completion.csv`;
+        fileBaseName = `${tenant.slug}-campaign-completion`;
+        title = "Campaign Completion Evidence";
         const assignments = await prisma.campaignAssignment.findMany({
           where: { tenantId },
           orderBy: { assignedAt: "desc" },
@@ -215,7 +220,8 @@ complianceRouter.get(
           ])
         ];
       } else if (reportId === "risk-register") {
-        fileName = `${tenant.slug}-human-risk-register.csv`;
+        fileBaseName = `${tenant.slug}-human-risk-register`;
+        title = "Human Risk Register";
         const users = await prisma.user.findMany({
           where: { tenantId },
           orderBy: { displayName: "asc" },
@@ -291,7 +297,8 @@ complianceRouter.get(
           ])
         ];
       } else if (reportId === "audit-pack") {
-        fileName = `${tenant.slug}-institution-audit-pack.csv`;
+        fileBaseName = `${tenant.slug}-institution-audit-pack`;
+        title = "Institution Audit Pack";
         const [users, departments, campaigns, assignments, completedAssignments, modules, auditLogs] =
           await Promise.all([
             prisma.user.count({ where: { tenantId } }),
@@ -340,28 +347,18 @@ complianceRouter.get(
         targetType: "ComplianceReport",
         targetId: reportId,
         metadata: {
-          fileName
+          fileName: `${fileBaseName}.${format}`,
+          format
         }
       });
 
-      response.setHeader("Content-Type", "text/csv; charset=utf-8");
-      response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-      response.send(toCsv(rows));
-    } catch (error) {
-      next(error);
+    await sendTabularExport(response, { title, fileBaseName, rows }, format);
+  } catch (error) {
+    if (isUnsupportedExportFormatError(error)) {
+      response.status(400).json({ message: error.message });
+      return;
     }
-  }
-);
 
-function toCsv(rows: string[][]) {
-  return rows
-    .map((row) =>
-      row
-        .map((value) => {
-          const escaped = value.replace(/"/g, '""');
-          return /[",\n\r]/.test(escaped) ? `"${escaped}"` : escaped;
-        })
-        .join(",")
-    )
-    .join("\n");
+    next(error);
+  }
 }

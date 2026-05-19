@@ -941,6 +941,28 @@ textarea {
   text-align: left;
 }
 
+.export-control-card {
+  align-content: start;
+}
+
+.export-format-control {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.export-format-control select {
+  flex: 1 1 94px;
+  min-height: 38px;
+}
+
+.export-format-control .secondary-action {
+  flex: 1 1 116px;
+  min-height: 38px;
+}
+
 .metric-card.green svg {
   color: #00ff9c;
 }
