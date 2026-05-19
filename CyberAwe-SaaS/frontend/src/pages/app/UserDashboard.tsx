@@ -66,6 +66,7 @@ export function UserDashboard({
   const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
   const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
   const firstName = getPersonalGreetingName(session.user.displayName);
+  const audioBriefingReady = Boolean(feed?.audioBriefing);
 
   function playAudioBriefing() {
     if (!feed?.audioBriefing || typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -170,8 +171,13 @@ export function UserDashboard({
             {feed?.audioBriefing?.transcript ??
               "CyberAw3h can read a short browser-based briefing once your adaptive feed loads."}
           </p>
-          <button className="gradient-button" onClick={playAudioBriefing} type="button">
-            Play Audio Briefing
+          <button
+            className="gradient-button"
+            disabled={!audioBriefingReady}
+            onClick={playAudioBriefing}
+            type="button"
+          >
+            {audioBriefingReady ? "Play Audio Briefing" : "Briefing Loading"}
           </button>
         </article>
       </section>

@@ -37,9 +37,10 @@ npm run smoke:production
 
 | Persona | Institution ID | Email | Password | Expected Route |
 | --- | --- | --- | --- | --- |
-| CyberAw3h platform owner | `ump` | `owner@cyberaw3h.example` | `CyberAw3hOwner!2026` | `/platform` |
-| Institution admin | `ump` | `admin@ump.example.edu` | `CyberAw3hAdmin!2026` | `/admin` |
-| Learner | `ump` | `student@ump.example.edu` | `CyberAw3hStudent!2026` | `/app` |
+| CyberAw3h platform owner | `cyberaw3h` | `owner@cyberaw3h.com` | `CyberAw3hOwner!2026` | `/platform/tenants` |
+| Institution admin | `ump` | `admin@ump.ac.za` | `CyberAw3hAdmin!2026` | `/admin/analytics` |
+| Learner | `ump` | `student@ump.ac.za` | `CyberAw3hStudent!2026` | `/app/dashboard` |
+| Adaptive learner personas | `ump` | `amina.nkosi@ump.ac.za`, `kabelo.mokoena@ump.ac.za`, `lerato.dlamini@ump.ac.za`, `sipho.maseko@ump.ac.za` | `CyberAw3hUser!2026` | `/app/dashboard` |
 
 ## Production Validation Path
 
@@ -47,7 +48,7 @@ npm run smoke:production
 
 Goal: prove CyberAw3h is a SaaS operator platform, not a single-institution deployment.
 
-1. Sign in as `owner@cyberaw3h.example`.
+1. Sign in as `owner@cyberaw3h.com`.
 2. Open `/platform/institutions`.
 3. Confirm the UMP pilot institution appears with users, departments, campaigns, modules, and audit counts.
 4. Open `/platform/content-store`.
@@ -61,7 +62,7 @@ Pass signal: platform owner can see multi-tenant operations without learner/admi
 
 Goal: prove an institution can operate its own awareness program.
 
-1. Sign in as `admin@ump.example.edu`.
+1. Sign in as `admin@ump.ac.za`.
 2. Open `/admin/cybermodstore`.
 3. Extract a published module into the institution library if one is not already extracted.
 4. Open `/admin/campaigns`.
@@ -77,7 +78,7 @@ Pass signal: the institution admin can move from content to campaign to complian
 
 Goal: prove the product has a real learner experience that generates adaptive evidence.
 
-1. Sign in as `student@ump.example.edu`.
+1. Sign in as `student@ump.ac.za`.
 2. Open `/app/dashboard`.
 3. Confirm adaptive recommendations, Cyber Chips, XP, and personal risk appear.
 4. Open `/app/training`.
