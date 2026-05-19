@@ -10,7 +10,8 @@ import {
   Radar,
   ShieldAlert,
   Target,
-  Trophy
+  Trophy,
+  Volume2
 } from "lucide-react";
 import {
   type AdaptiveFeed,
@@ -61,9 +62,23 @@ export function UserDashboard({
     ? Math.round((completedAssignments / assignments.length) * 100)
     : 0;
   const recommendations = feed?.recommendations ?? [];
+  const learningPlan = feed?.learningPlan;
   const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
   const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
   const firstName = getPersonalGreetingName(session.user.displayName);
+
+  function playAudioBriefing() {
+    if (!feed?.audioBriefing || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setNotice("Audio briefing is not available in this browser.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
+    utterance.rate = 0.95;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+  }
 
   return (
     <>
@@ -146,25 +161,18 @@ export function UserDashboard({
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Today</span>
-              <h2>Operating window</h2>
+              <span className="kicker">Voice Coach</span>
+              <h2>{feed?.audioBriefing?.title ?? "Audio briefing"}</h2>
             </div>
-            <Clock size={22} />
+            <Volume2 size={22} />
           </div>
-          <div className="timeline-list">
-            <div className="timeline-item">
-              <strong>{feed?.gamePlan.stageTitle ?? "Practice stage"}</strong>
-              <span><Gamepad2 size={14} /> {feed?.gamePlan.topic ?? "Password Security"}</span>
-            </div>
-            <div className="timeline-item">
-              <strong>{nextAssignment ? "Training open" : "No open training"}</strong>
-              <span><BookOpen size={14} /> {nextAssignment?.campaign.dueDate ? new Date(nextAssignment.campaign.dueDate).toLocaleDateString() : "No due date"}</span>
-            </div>
-            <div className="timeline-item">
-              <strong>{feed?.simulationPlan.topic ?? "Phishing Awareness"}</strong>
-              <span><MailWarning size={14} /> Simulation focus</span>
-            </div>
-          </div>
+          <p className="panel-copy">
+            {feed?.audioBriefing?.transcript ??
+              "Your audio coach will summarize the next best learning actions once the adaptive feed loads."}
+          </p>
+          <button className="gradient-button" onClick={playAudioBriefing} type="button">
+            Play Audio Briefing
+          </button>
         </article>
       </section>
 
@@ -200,6 +208,56 @@ export function UserDashboard({
                 </div>
               </div>
             ))}
+          </div>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">AI Learning Plan</span>
+              <h2>{learningPlan?.focusTopic ?? "Adaptive path"}</h2>
+            </div>
+            <Brain size={22} />
+          </div>
+          <div className="timeline-list">
+            {(learningPlan?.steps ?? []).slice(0, 4).map((step) => (
+              <div className="timeline-item" key={step.id}>
+                <strong>{step.title}</strong>
+                <span>{step.mode} / {step.estimatedMinutes} min / {step.priority}</span>
+              </div>
+            ))}
+            {!learningPlan ? (
+              <div className="timeline-item">
+                <strong>Learning plan loading</strong>
+                <span>Recommendations adapt after assessment, quiz, game, or simulation signals.</span>
+              </div>
+            ) : null}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Today</span>
+              <h2>Operating window</h2>
+            </div>
+            <Clock size={22} />
+          </div>
+          <div className="timeline-list">
+            <div className="timeline-item">
+              <strong>{feed?.gamePlan.stageTitle ?? "Practice stage"}</strong>
+              <span><Gamepad2 size={14} /> {feed?.gamePlan.topic ?? "Password Security"}</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{nextAssignment ? "Training open" : "No open training"}</strong>
+              <span><BookOpen size={14} /> {nextAssignment?.campaign.dueDate ? new Date(nextAssignment.campaign.dueDate).toLocaleDateString() : "No due date"}</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{feed?.simulationPlan.topic ?? "Phishing Awareness"}</strong>
+              <span><MailWarning size={14} /> Simulation focus</span>
+            </div>
           </div>
         </article>
 
