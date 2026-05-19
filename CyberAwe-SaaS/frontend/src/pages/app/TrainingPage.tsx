@@ -69,6 +69,7 @@ export function TrainingPage({
     if (filter === "priority") return priorityAssignment ? [priorityAssignment] : [];
     return assignments;
   }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
+  const audioBriefingReady = Boolean(feed?.audioBriefing);
 
   async function refresh() {
     const [trainingResponse, feedResponse] = await Promise.all([
@@ -234,8 +235,13 @@ export function TrainingPage({
             {feed?.audioBriefing?.transcript ??
               "A short spoken briefing will be read from your adaptive learning path when available."}
           </p>
-          <button className="gradient-button" onClick={playTrainingBriefing} type="button">
-            Play Voice Briefing
+          <button
+            className="gradient-button"
+            disabled={!audioBriefingReady}
+            onClick={playTrainingBriefing}
+            type="button"
+          >
+            {audioBriefingReady ? "Play Voice Briefing" : "Briefing Loading"}
           </button>
         </article>
       </section>
