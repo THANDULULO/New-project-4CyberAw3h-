@@ -72,12 +72,22 @@ Run frontend and backend together:
 npm run dev
 ```
 
+Optional full container stack:
+
+```powershell
+docker compose --profile app up --build -d
+docker compose exec backend npm run db:seed
+```
+
+The full container stack serves the app at `http://localhost:8080` and the API at `http://localhost:4000`. Database seeding is intentionally manual so staging and production-like environments do not reseed themselves on every container start.
+
 ## Development URLs
 
 - Frontend: `http://localhost:5173`
 - Backend API: `http://localhost:4000`
 - Health check: `http://localhost:4000/health`
 - Readiness check: `http://localhost:4000/api/health/ready`
+- Full Docker frontend: `http://localhost:8080`
 
 ## Production Safety
 
@@ -114,9 +124,15 @@ npm run smoke:security
 
 After running migrations and seeds, use:
 
-- Tenant slug: `ump`
-- Email: `admin@ump.example.edu`
+- Workspace ID: `ump`
+- Email: `admin@ump.ac.za`
 - Password: `CyberAw3hAdmin!2026`
+
+Additional seeded accounts:
+
+- Learner: `ump` / `student@ump.ac.za` / `CyberAw3hStudent!2026`
+- Tenant admin: `ump` / `admin@ump.ac.za` / `CyberAw3hAdmin!2026`
+- Platform owner: `cyberaw3h` / `owner@cyberaw3h.com` / `CyberAw3hOwner!2026`
 
 ## First Implementation Milestones
 

@@ -201,7 +201,7 @@ export function TrainingPage({
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">AI-Driven Recommendations</span>
+              <span className="kicker">Adaptive Recommendations</span>
               <h2>{feed?.learningPlan?.focusTopic ?? "Personalized learning path"}</h2>
             </div>
             <Brain size={22} />
@@ -225,14 +225,14 @@ export function TrainingPage({
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Audio Training</span>
-              <h2>{feed?.audioBriefing?.title ?? "Voice-assisted briefing"}</h2>
+              <span className="kicker">Browser Audio</span>
+              <h2>{feed?.audioBriefing?.title ?? "Spoken briefing"}</h2>
             </div>
             <Volume2 size={22} />
           </div>
           <p className="panel-copy">
             {feed?.audioBriefing?.transcript ??
-              "A short spoken briefing will be generated from your adaptive learning path."}
+              "A short spoken briefing will be read from your adaptive learning path when available."}
           </p>
           <button className="gradient-button" onClick={playTrainingBriefing} type="button">
             Play Voice Briefing
