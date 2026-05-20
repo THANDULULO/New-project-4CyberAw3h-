@@ -26,6 +26,7 @@ describe("createEnv", () => {
 
     assert.equal(env.isProduction, true);
     assert.equal(env.authThrottleStore, "redis");
+    assert.equal(env.aiProvider, "local-rules");
   });
 
   it("requires DATABASE_URL in production", () => {
@@ -58,5 +59,31 @@ describe("createEnv", () => {
     );
 
     assert.throws(() => createEnv({ ...validProductionEnv, REDIS_URL: "" }), /REDIS_URL is required/);
+  });
+
+  it("requires a server-side API key when an external AI provider is enabled", () => {
+    assert.throws(
+      () => createEnv({ ...validProductionEnv, AI_PROVIDER: "external" }),
+      /AI_PROVIDER_API_KEY is required/
+    );
+
+    assert.throws(
+      () =>
+        createEnv({
+          ...validProductionEnv,
+          AI_PROVIDER: "external",
+          AI_PROVIDER_API_KEY: "replace-with-provider-api-key"
+        }),
+      /must not use the example value/
+    );
+
+    const env = createEnv({
+      ...validProductionEnv,
+      AI_PROVIDER: "external",
+      AI_PROVIDER_API_KEY: "external-provider-secret-with-32-plus-characters"
+    });
+
+    assert.equal(env.aiProvider, "external");
+    assert.equal(env.hasAiProviderApiKey, true);
   });
 });

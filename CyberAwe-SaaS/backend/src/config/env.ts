@@ -5,6 +5,7 @@ dotenv.config();
 
 const defaultJwtSecret = "development-secret-change-before-production";
 const exampleJwtSecret = "replace-with-a-long-random-secret";
+const exampleApiKey = "replace-with-provider-api-key";
 
 function emptyStringToUndefined(value: unknown) {
   return typeof value === "string" && value.trim().length === 0 ? undefined : value;
@@ -21,7 +22,11 @@ const envSchema = z.object({
   AUTH_THROTTLE_STORE: z.enum(["memory", "redis"]).default("memory"),
   JWT_SECRET: z.string().min(16).default(defaultJwtSecret),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(3600).default(900),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30)
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  REQUEST_BODY_LIMIT: z.string().regex(/^\d+(b|kb|mb)$/i).default("100kb"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  AI_PROVIDER: z.enum(["local-rules", "external"]).default("local-rules"),
+  AI_PROVIDER_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional())
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -63,6 +68,16 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     issues.push("REDIS_URL is required when production auth throttling uses Redis.");
   }
 
+  if (parsed.AI_PROVIDER === "external") {
+    if (!hasExplicitValue(raw, "AI_PROVIDER_API_KEY")) {
+      issues.push("AI_PROVIDER_API_KEY is required when AI_PROVIDER=external.");
+    } else if (parsed.AI_PROVIDER_API_KEY === exampleApiKey) {
+      issues.push("AI_PROVIDER_API_KEY must not use the example value in production.");
+    } else if ((parsed.AI_PROVIDER_API_KEY?.length ?? 0) < 32) {
+      issues.push("AI_PROVIDER_API_KEY must be at least 32 characters in production.");
+    }
+  }
+
   if (issues.length > 0) {
     throw new Error(`Production configuration invalid:\n- ${issues.join("\n- ")}`);
   }
@@ -82,6 +97,10 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     jwtSecret: parsed.JWT_SECRET,
     accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlDays: parsed.REFRESH_TOKEN_TTL_DAYS,
+    requestBodyLimit: parsed.REQUEST_BODY_LIMIT,
+    trustProxyHops: parsed.TRUST_PROXY_HOPS,
+    aiProvider: parsed.AI_PROVIDER,
+    hasAiProviderApiKey: Boolean(parsed.AI_PROVIDER_API_KEY),
     isProduction: parsed.NODE_ENV === "production"
   };
 }

@@ -32,9 +32,14 @@ AUTH_THROTTLE_STORE=redis
 REDIS_URL=redis://... or rediss://...
 ACCESS_TOKEN_TTL_SECONDS=900
 REFRESH_TOKEN_TTL_DAYS=30
+REQUEST_BODY_LIMIT=100kb
+TRUST_PROXY_HOPS=1
+AI_PROVIDER=local-rules
+# Only when AI_PROVIDER=external:
+# AI_PROVIDER_API_KEY=<server-side provider key, at least 32 characters>
 ```
 
-The backend refuses to boot in production if the database URL is missing, the frontend URL is not HTTPS, the JWT secret is weak/default, or auth throttling is not backed by Redis.
+The backend refuses to boot in production if the database URL is missing, the frontend URL is not HTTPS, the JWT secret is weak/default, auth throttling is not backed by Redis, or `AI_PROVIDER=external` is configured without a strong server-side provider key.
 
 ## 3. Recommended Cloud Architecture
 

@@ -1,12 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
 import { writeAuditLog } from "../modules/audit/audit.service.js";
 import { incrementThrottleBucket, resetThrottleStoreForTests } from "../modules/security/throttleStore.js";
+import { getClientIp } from "./clientIp.js";
 
 type RateLimitOptions = {
   name: string;
   windowMs: number;
   maxRequests: number;
   keyGenerator?: (request: Request) => string;
+  audit?: boolean;
+  auditAction?: string;
+  message?: string;
+  reason?: string;
 };
 
 export function createRateLimiter(options: RateLimitOptions) {
@@ -19,23 +24,25 @@ export function createRateLimiter(options: RateLimitOptions) {
       const retryAfterSeconds = Math.max(1, Math.ceil((activeBucket.resetAt - now) / 1000));
       response.setHeader("Retry-After", retryAfterSeconds.toString());
 
-      await writeAuditLog({
-        request,
-        action: "AUTH_RATE_LIMITED",
-        targetType: "RateLimitBucket",
-        targetId: options.name,
-        outcome: "DENIED",
-        reason: "Too many authentication requests.",
-        metadata: {
-          limiter: options.name,
-          retryAfterSeconds,
-          path: request.originalUrl,
-          method: request.method
-        }
-      });
+      if (options.audit !== false) {
+        await writeAuditLog({
+          request,
+          action: options.auditAction ?? "API_RATE_LIMITED",
+          targetType: "RateLimitBucket",
+          targetId: options.name,
+          outcome: "DENIED",
+          reason: options.reason ?? "Too many API requests.",
+          metadata: {
+            limiter: options.name,
+            retryAfterSeconds,
+            path: request.originalUrl,
+            method: request.method
+          }
+        });
+      }
 
       response.status(429).json({
-        message: "Too many authentication requests. Please wait before trying again.",
+        message: options.message ?? "Too many API requests. Please wait before trying again.",
         retryAfterSeconds
       });
       return;
@@ -47,8 +54,4 @@ export function createRateLimiter(options: RateLimitOptions) {
 
 export function resetRateLimitersForTests() {
   resetThrottleStoreForTests();
-}
-
-function getClientIp(request: Request) {
-  return request.header("x-forwarded-for")?.split(",")[0]?.trim() || request.ip || "unknown";
 }
