@@ -1,5 +1,21 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { Bot, CheckCircle2, Download, Filter, Library, Pencil, Search, Store } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  Clock3,
+  Download,
+  Eye,
+  FileCheck2,
+  Filter,
+  Library,
+  Pencil,
+  Rocket,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  Target
+} from "lucide-react";
 import {
   type AiDraft,
   type CyberModStoreModule,
@@ -16,15 +32,38 @@ import {
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
-export function CyberModStorePage({ token }: { token: string }) {
+export const CAMPAIGN_SELECTED_MODULE_KEY = "cyberaw3h-campaign-selected-module";
+
+const audienceLabels: Record<string, string> = {
+  STUDENT: "Students",
+  LECTURER: "Lecturers",
+  ADMIN_STAFF: "Admin staff",
+  IT_STAFF: "IT teams",
+  MANAGEMENT: "Management",
+  EXECUTIVE: "Executives",
+  EXTERNAL_AUDITOR: "Auditors"
+};
+
+export function CyberModStorePage({
+  token,
+  onNavigate
+}: {
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [storeModules, setStoreModules] = useState<CyberModStoreModule[]>([]);
   const [tenantModules, setTenantModules] = useState<PlatformContentModule[]>([]);
   const [aiDrafts, setAiDrafts] = useState<AiDraft[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState("");
+  const [previewModuleId, setPreviewModuleId] = useState("");
   const [topicFilter, setTopicFilter] = useState("ALL");
+  const [contentTypeFilter, setContentTypeFilter] = useState("ALL");
+  const [difficultyFilter, setDifficultyFilter] = useState("ALL");
+  const [audienceFilter, setAudienceFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
+  const [assigningModuleId, setAssigningModuleId] = useState<string | null>(null);
   const [isTailoringDrafting, setIsTailoringDrafting] = useState(false);
   const [isQuizDrafting, setIsQuizDrafting] = useState(false);
   const [isSimulationDrafting, setIsSimulationDrafting] = useState(false);
@@ -47,21 +86,57 @@ export function CyberModStorePage({ token }: { token: string }) {
     () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.topic))).sort()],
     [storeModules]
   );
+  const contentTypes = useMemo(
+    () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.contentType))).sort()],
+    [storeModules]
+  );
+  const difficulties = useMemo(
+    () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.difficulty))).sort()],
+    [storeModules]
+  );
+  const audiences = useMemo(
+    () => [
+      "ALL",
+      ...Array.from(new Set(storeModules.flatMap((module) => module.targetCategories))).sort()
+    ],
+    [storeModules]
+  );
 
   const filteredModules = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return storeModules.filter((module) => {
       const matchesTopic = topicFilter === "ALL" || module.topic === topicFilter;
+      const matchesType = contentTypeFilter === "ALL" || module.contentType === contentTypeFilter;
+      const matchesDifficulty = difficultyFilter === "ALL" || module.difficulty === difficultyFilter;
+      const matchesAudience =
+        audienceFilter === "ALL" || module.targetCategories.includes(audienceFilter);
       const matchesSearch =
         !query ||
         module.title.toLowerCase().includes(query) ||
         module.topic.toLowerCase().includes(query) ||
+        module.summary?.toLowerCase().includes(query) ||
         module.riskTags.some((tag) => tag.toLowerCase().includes(query));
 
-      return matchesTopic && matchesSearch;
+      return matchesTopic && matchesType && matchesDifficulty && matchesAudience && matchesSearch;
     });
-  }, [search, storeModules, topicFilter]);
+  }, [audienceFilter, contentTypeFilter, difficultyFilter, search, storeModules, topicFilter]);
+
+  const featuredModule =
+    storeModules.find((module) => module.topic.toLowerCase().includes("phishing")) ??
+    storeModules[0] ??
+    null;
+  const previewModule =
+    storeModules.find((module) => module.id === previewModuleId) ??
+    featuredModule ??
+    filteredModules[0] ??
+    null;
+  const selectedModule =
+    tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
+  const extractedCount = storeModules.filter((module) => module.isExtracted).length;
+  const recommendedModules = storeModules
+    .filter((module) => !module.isExtracted)
+    .slice(0, 4);
 
   async function refresh() {
     const [storeResponse, tenantResponse, draftsResponse] = await Promise.all([
@@ -77,6 +152,10 @@ export function CyberModStorePage({ token }: { token: string }) {
     if (!selectedModuleId && tenantResponse.modules.length > 0) {
       setSelectedModuleId(tenantResponse.modules[0].id);
     }
+
+    if (!previewModuleId && storeResponse.modules.length > 0) {
+      setPreviewModuleId(storeResponse.modules[0].id);
+    }
   }
 
   useEffect(() => {
@@ -90,15 +169,34 @@ export function CyberModStorePage({ token }: { token: string }) {
     try {
       const result = await extractCyberModStoreModule(token, moduleId);
       await refresh();
+      setSelectedModuleId(result.module.id);
       setNotice(
         result.alreadyExtracted
           ? "This module already exists in your workspace library."
           : "Module extracted into the workspace library as a draft."
       );
+      return result.module;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to extract this module right now.");
+      return null;
     } finally {
       setExtractingModuleId(null);
+    }
+  }
+
+  async function assignFromStore(module: CyberModStoreModule) {
+    setNotice("");
+    setAssigningModuleId(module.id);
+
+    try {
+      const tenantModuleId = module.tenantModuleId ?? (await extract(module.id))?.id;
+
+      if (!tenantModuleId) return;
+
+      window.sessionStorage.setItem(CAMPAIGN_SELECTED_MODULE_KEY, tenantModuleId);
+      onNavigate("/admin/campaigns");
+    } finally {
+      setAssigningModuleId(null);
     }
   }
 
@@ -127,30 +225,28 @@ export function CyberModStorePage({ token }: { token: string }) {
     }
   }
 
-  const selectedModule = tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
-
   return (
     <>
       <PageHeader
-        eyebrow="Workspace Content Library"
-        title="Browse and extract approved content"
-        description="Workspace managers can copy reviewed CyberAw3h modules into their own library before tailoring and assigning them."
+        eyebrow="CyberModStore"
+        title="Curate, tailor, and assign awareness content"
+        description="Browse reviewed platform modules, preview their training value, extract them into your workspace, and launch campaigns from the same flow."
       />
 
       <section className="metric-grid">
         <article className="metric-card cyan">
           <Store size={24} />
-          <span>Available modules</span>
+          <span>Store inventory</span>
           <strong>{storeModules.length}</strong>
         </article>
         <article className="metric-card green">
           <Download size={24} />
           <span>Extracted</span>
-          <strong>{storeModules.filter((module) => module.isExtracted).length}</strong>
+          <strong>{extractedCount}</strong>
         </article>
         <article className="metric-card violet">
           <Library size={24} />
-          <span>Workspace library</span>
+          <span>Workspace drafts</span>
           <strong>{tenantModules.length}</strong>
         </article>
         <article className="metric-card blue">
@@ -162,20 +258,49 @@ export function CyberModStorePage({ token }: { token: string }) {
 
       {notice ? <div className="notice">{notice}</div> : null}
 
-      <section className="content-grid">
-        <article className="glass-panel wide-panel">
+      <section className="modstore-hero-panel">
+        <div className="modstore-hero-copy">
+          <span className="kicker">Featured Content</span>
+          <h2>{featuredModule?.title ?? "CyberAw3h reviewed awareness modules"}</h2>
+          <p>
+            {featuredModule?.summary ??
+              "Content cards combine topic, difficulty, estimated duration, audience fit, and evidence value so managers can decide quickly."}
+          </p>
+          <div className="modstore-hero-actions">
+            {featuredModule ? (
+              <>
+                <button type="button" onClick={() => setPreviewModuleId(featuredModule.id)}>
+                  <Eye size={16} />
+                  View details
+                </button>
+                <button type="button" onClick={() => void assignFromStore(featuredModule)}>
+                  <Rocket size={16} />
+                  {featuredModule.isExtracted ? "Assign campaign" : "Extract and assign"}
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
+        <div className="modstore-featured-cover">
+          <ModuleCover module={featuredModule} size="large" />
+        </div>
+      </section>
+
+      <section className="modstore-workbench">
+        <article className="glass-panel wide-panel modstore-market-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Master Store</span>
-              <h2>Approved modules</h2>
+              <span className="kicker">Marketplace</span>
+              <h2>Reviewed modules and assessments</h2>
             </div>
             <Store size={22} />
           </div>
-          <div className="toolbar-row">
+
+          <div className="modstore-filter-bar">
             <label>
               <Search size={16} />
               <input
-                placeholder="Search topic, title, or tag"
+                placeholder="Search title, topic, summary, or tag"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -187,40 +312,119 @@ export function CyberModStorePage({ token }: { token: string }) {
                 </option>
               ))}
             </select>
+            <select
+              value={contentTypeFilter}
+              onChange={(event) => setContentTypeFilter(event.target.value)}
+            >
+              {contentTypes.map((type) => (
+                <option key={type} value={type}>
+                  {type === "ALL" ? "All content types" : formatLabel(type)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={difficultyFilter}
+              onChange={(event) => setDifficultyFilter(event.target.value)}
+            >
+              {difficulties.map((difficulty) => (
+                <option key={difficulty} value={difficulty}>
+                  {difficulty === "ALL" ? "All difficulty levels" : formatLabel(difficulty)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={audienceFilter}
+              onChange={(event) => setAudienceFilter(event.target.value)}
+            >
+              {audiences.map((audience) => (
+                <option key={audience} value={audience}>
+                  {audience === "ALL" ? "All audiences" : formatAudience(audience)}
+                </option>
+              ))}
+            </select>
           </div>
-          <div className="module-list">
+
+          <div className="modstore-card-grid">
             {filteredModules.length === 0 ? (
-              <p className="panel-copy">No approved modules match this filter yet.</p>
+              <div className="empty-state compact">
+                <Search size={24} />
+                <strong>No matching content</strong>
+                <span>Adjust the filters to see more reviewed modules.</span>
+              </div>
             ) : (
               filteredModules.map((module) => (
-                <StoreModuleRow
+                <StoreModuleCard
+                  isAssigning={assigningModuleId === module.id}
                   isExtracting={extractingModuleId === module.id}
+                  isSelected={previewModule?.id === module.id}
                   key={module.id}
                   module={module}
+                  onAssign={assignFromStore}
                   onExtract={extract}
+                  onPreview={setPreviewModuleId}
                 />
               ))
             )}
           </div>
         </article>
 
+        <aside className="glass-panel modstore-preview-panel">
+          <ModulePreview
+            isAssigning={previewModule ? assigningModuleId === previewModule.id : false}
+            isExtracting={previewModule ? extractingModuleId === previewModule.id : false}
+            module={previewModule}
+            onAssign={assignFromStore}
+            onExtract={extract}
+          />
+        </aside>
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
+              <span className="kicker">Recommended Next</span>
+              <h2>Content gaps to consider</h2>
+            </div>
+            <Sparkles size={22} />
+          </div>
+          <div className="modstore-recommendation-list">
+            {recommendedModules.length === 0 ? (
+              <p className="panel-copy">Your workspace has extracted all available store modules.</p>
+            ) : (
+              recommendedModules.map((module) => (
+                <button key={module.id} type="button" onClick={() => setPreviewModuleId(module.id)}>
+                  <ModuleCover module={module} size="small" />
+                  <span>{module.topic}</span>
+                  <strong>{module.title}</strong>
+                </button>
+              ))
+            )}
+          </div>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
               <span className="kicker">Workspace Library</span>
-              <h2>Extracted drafts</h2>
+              <h2>Extracted drafts and live modules</h2>
             </div>
             <Library size={22} />
           </div>
-          <div className="risk-list">
+          <div className="modstore-library-grid">
             {tenantModules.length === 0 ? (
               <p className="panel-copy">Extracted modules will appear here as workspace-owned drafts.</p>
             ) : (
-              tenantModules.slice(0, 6).map((module) => (
-                <div className="risk-item" key={module.id}>
-                  <span>{module.title}</span>
-                  <strong>{module.status}</strong>
-                </div>
+              tenantModules.slice(0, 8).map((module) => (
+                <button
+                  key={module.id}
+                  type="button"
+                  onClick={() => setSelectedModuleId(module.id)}
+                  className={selectedModule?.id === module.id ? "is-selected" : ""}
+                >
+                  <strong>{module.title}</strong>
+                  <span>{module.topic} / {formatLabel(module.status)}</span>
+                </button>
               ))
             )}
           </div>
@@ -421,6 +625,172 @@ export function CyberModStorePage({ token }: { token: string }) {
   );
 }
 
+function ModulePreview({
+  module,
+  isExtracting,
+  isAssigning,
+  onExtract,
+  onAssign
+}: {
+  module: CyberModStoreModule | null;
+  isExtracting: boolean;
+  isAssigning: boolean;
+  onExtract: (moduleId: string) => Promise<PlatformContentModule | null>;
+  onAssign: (module: CyberModStoreModule) => Promise<void>;
+}) {
+  if (!module) {
+    return (
+      <div className="empty-state compact">
+        <Store size={24} />
+        <strong>No content selected</strong>
+        <span>Select a module to preview its audience fit and evidence value.</span>
+      </div>
+    );
+  }
+
+  const source = getModuleSource(module);
+
+  return (
+    <div className="modstore-preview">
+      <ModuleCover module={module} size="preview" />
+      <div>
+        <span className="kicker">Module Preview</span>
+        <h2>{module.title}</h2>
+        <p>{module.summary}</p>
+      </div>
+      <div className="modstore-preview-metrics">
+        <div>
+          <Clock3 size={16} />
+          <strong>{module.estimatedMinutes ?? 10} min</strong>
+          <span>Duration</span>
+        </div>
+        <div>
+          <Target size={16} />
+          <strong>{formatLabel(module.difficulty)}</strong>
+          <span>Difficulty</span>
+        </div>
+        <div>
+          <ShieldCheck size={16} />
+          <strong>{source}</strong>
+          <span>Source</span>
+        </div>
+      </div>
+      <div className="modstore-tag-cloud">
+        {module.riskTags.filter((tag) => !tag.startsWith("source:")).slice(0, 6).map((tag) => (
+          <span key={tag}>{formatLabel(tag)}</span>
+        ))}
+      </div>
+      <div className="modstore-audience-list">
+        <strong>Audience fit</strong>
+        <span>{module.targetCategories.map(formatAudience).join(", ") || "All users"}</span>
+      </div>
+      <div className="modstore-preview-actions">
+        <button
+          className={module.isExtracted ? "secondary-action is-complete" : "secondary-action"}
+          aria-busy={isExtracting}
+          disabled={module.isExtracted || isExtracting}
+          onClick={() => void onExtract(module.id)}
+          type="button"
+        >
+          {module.isExtracted ? <CheckCircle2 size={16} /> : <Download size={16} />}
+          {isExtracting ? "Extracting..." : module.isExtracted ? "In Library" : "Extract"}
+        </button>
+        <button
+          aria-busy={isAssigning}
+          className="gradient-button"
+          disabled={isAssigning}
+          onClick={() => void onAssign(module)}
+          type="button"
+        >
+          <Rocket size={16} />
+          {isAssigning ? "Preparing..." : module.isExtracted ? "Assign Campaign" : "Extract and Assign"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StoreModuleCard({
+  module,
+  isSelected,
+  isExtracting,
+  isAssigning,
+  onPreview,
+  onExtract,
+  onAssign
+}: {
+  module: CyberModStoreModule;
+  isSelected: boolean;
+  isExtracting: boolean;
+  isAssigning: boolean;
+  onPreview: (moduleId: string) => void;
+  onExtract: (moduleId: string) => Promise<PlatformContentModule | null>;
+  onAssign: (module: CyberModStoreModule) => Promise<void>;
+}) {
+  return (
+    <article className={isSelected ? "modstore-card is-selected" : "modstore-card"}>
+      <button className="modstore-card-preview" type="button" onClick={() => onPreview(module.id)}>
+        <ModuleCover module={module} size="card" />
+      </button>
+      <div className="modstore-card-body">
+        <div className="modstore-card-title">
+          <span>{formatLabel(module.contentType)}</span>
+          {module.isExtracted ? <strong>Extracted</strong> : null}
+        </div>
+        <h3>{module.title}</h3>
+        <p>{module.summary}</p>
+        <div className="modstore-card-meta">
+          <span>{module.topic}</span>
+          <span>{formatLabel(module.difficulty)}</span>
+          <span>{module.estimatedMinutes ?? 10} min</span>
+        </div>
+      </div>
+      <div className="modstore-card-actions">
+        <button type="button" onClick={() => onPreview(module.id)}>
+          <Eye size={15} />
+          Preview
+        </button>
+        <button
+          disabled={module.isExtracted || isExtracting}
+          type="button"
+          onClick={() => void onExtract(module.id)}
+        >
+          {module.isExtracted ? <CheckCircle2 size={15} /> : <Download size={15} />}
+          {isExtracting ? "Extracting" : module.isExtracted ? "Library" : "Extract"}
+        </button>
+        <button disabled={isAssigning} type="button" onClick={() => void onAssign(module)}>
+          <Rocket size={15} />
+          {isAssigning ? "Preparing" : "Assign"}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function ModuleCover({
+  module,
+  size
+}: {
+  module: CyberModStoreModule | PlatformContentModule | null;
+  size: "small" | "card" | "preview" | "large";
+}) {
+  const topic = module?.topic ?? "CyberAw3h";
+  const tone = getCoverTone(topic);
+
+  return (
+    <div className={`module-cover ${tone} is-${size}`}>
+      <div className="module-cover-grid" aria-hidden="true" />
+      <div className="module-cover-mark">
+        <FileCheck2 size={size === "small" ? 16 : 24} />
+      </div>
+      <div className="module-cover-copy">
+        <span>{formatLabel(module?.contentType ?? "Training Module")}</span>
+        <strong>{topic}</strong>
+      </div>
+    </div>
+  );
+}
+
 function TenantTailoringPanel({
   module,
   modules,
@@ -544,42 +914,31 @@ function moduleToForm(module?: PlatformContentModule) {
   };
 }
 
-function StoreModuleRow({
-  module,
-  isExtracting,
-  onExtract
-}: {
-  module: CyberModStoreModule;
-  isExtracting: boolean;
-  onExtract: (moduleId: string) => Promise<void>;
-}) {
-  const sourceTag = module.riskTags.find((tag) => tag.startsWith("source:"));
-  const source = sourceTag?.replace("source:", "") ?? "Reviewed source";
-
+function getModuleSource(module: CyberModStoreModule) {
   return (
-    <div className="content-module-row">
-      <div>
-        <strong>{module.title}</strong>
-        <span>
-          {module.topic} / {module.difficulty} / {source}
-        </span>
-        <p>{module.summary}</p>
-      </div>
-      <div className="content-module-meta">
-        <span>{module.contentType.replace("_", " ")}</span>
-        <span>{module.estimatedMinutes ?? "-"} min</span>
-        <span>{module.targetCategories.map((category) => category.replace("_", " ")).join(", ")}</span>
-        <button
-          className={module.isExtracted ? "secondary-action is-complete" : "secondary-action"}
-          aria-busy={isExtracting}
-          disabled={module.isExtracted || isExtracting}
-          onClick={() => onExtract(module.id)}
-          type="button"
-        >
-          {module.isExtracted ? <CheckCircle2 size={16} /> : <Download size={16} />}
-          {isExtracting ? "Extracting..." : module.isExtracted ? "Extracted" : "Extract"}
-        </button>
-      </div>
-    </div>
+    module.riskTags.find((tag) => tag.startsWith("source:"))?.replace("source:", "") ??
+    "Reviewed"
   );
+}
+
+function formatAudience(value: string) {
+  return audienceLabels[value] ?? formatLabel(value);
+}
+
+function formatLabel(value: string) {
+  return value
+    .replace(/^source:/, "")
+    .split(/[_-]/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function getCoverTone(topic: string) {
+  const normalized = topic.toLowerCase();
+  if (normalized.includes("phishing") || normalized.includes("social")) return "tone-amber";
+  if (normalized.includes("password") || normalized.includes("credential")) return "tone-cyan";
+  if (normalized.includes("data") || normalized.includes("privacy")) return "tone-emerald";
+  if (normalized.includes("malware") || normalized.includes("ransom")) return "tone-rose";
+  return "tone-indigo";
 }

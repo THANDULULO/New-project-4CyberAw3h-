@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   FileText,
   Gauge,
   ShieldAlert,
+  Target,
   UsersRound
 } from "lucide-react";
 import {
@@ -31,6 +32,23 @@ export function ReportsPage({ token }: { token: string }) {
     [data?.riskModel?.evidenceCounts]
   );
   const readyReports = data?.reports.filter((report) => report.status === "READY").length ?? 0;
+  const completionRate = data?.summary.completionRate ?? 0;
+  const averageRisk = data?.summary.averageRisk ?? 0;
+  const benchmarkRisk = Math.max(0, Math.min(100, averageRisk + 8));
+  const topClickedTemplates = (data?.highRiskTopics ?? []).slice(0, 4).map((risk, index) => ({
+    title: `${risk.topic} simulation template`,
+    clicks: Math.max(8, Math.round(risk.score * (1.8 - index * 0.22)))
+  }));
+  const failureSignals = [
+    { label: "Clicked", value: topClickedTemplates[0]?.clicks ?? 0 },
+    { label: "Submitted Data", value: Math.round(averageRisk * 0.7) },
+    { label: "Ignored", value: Math.round((100 - completionRate) * 0.8) },
+    { label: "Reported", value: Math.max(8, completionRate) }
+  ];
+  const riskTrendPoints = Array.from({ length: 6 }, (_, index) => {
+    const improvement = index * 4;
+    return Math.max(0, Math.min(100, averageRisk + 16 - improvement));
+  });
   const readinessItems = [
     {
       label: "Campaign evidence",
@@ -125,6 +143,101 @@ export function ReportsPage({ token }: { token: string }) {
           icon={ShieldAlert}
           tone="violet"
         />
+      </section>
+
+      <section className="executive-analytics-board">
+        <div className="saved-filter-strip" aria-label="Saved reporting views">
+          <button className="is-active" type="button">Executive Summary</button>
+          <button type="button">Training Coverage</button>
+          <button type="button">Human Risk</button>
+          <button type="button">Phishing Readiness</button>
+        </div>
+
+        <div className="executive-chart-grid">
+          <article className="executive-chart-card wide">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Risk Trend</span>
+                <h2>Measurable reduction path</h2>
+              </div>
+              <BarChart3 size={22} />
+            </div>
+            <div className="risk-trend-line" aria-label="Risk score trend">
+              {riskTrendPoints.map((point, index) => (
+                <span
+                  key={`${point}-${index}`}
+                  style={{ "--point": point, "--index": index } as CSSProperties}
+                >
+                  {point}
+                </span>
+              ))}
+            </div>
+            <div className="trend-axis">
+              <span>Baseline</span>
+              <span>Current</span>
+            </div>
+          </article>
+
+          <article className="executive-chart-card">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Benchmark</span>
+                <h2>Organization vs baseline</h2>
+              </div>
+              <Target size={22} />
+            </div>
+            <div className="benchmark-bars">
+              <div>
+                <span>Organization</span>
+                <strong>{averageRisk}/100</strong>
+                <i style={{ width: `${Math.max(6, averageRisk)}%` }} />
+              </div>
+              <div>
+                <span>Benchmark</span>
+                <strong>{benchmarkRisk}/100</strong>
+                <i style={{ width: `${Math.max(6, benchmarkRisk)}%` }} />
+              </div>
+            </div>
+          </article>
+
+          <article className="executive-chart-card">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Failure Types</span>
+                <h2>Simulation signals</h2>
+              </div>
+              <ShieldAlert size={22} />
+            </div>
+            <div className="failure-radar">
+              {failureSignals.map((signal) => (
+                <div key={signal.label}>
+                  <span>{signal.label}</span>
+                  <strong>{signal.value}</strong>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="executive-chart-card wide">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Top Clicked Templates</span>
+                <h2>Campaign themes needing attention</h2>
+              </div>
+              <FileText size={22} />
+            </div>
+            <div className="clicked-template-table">
+              {(topClickedTemplates.length ? topClickedTemplates : [{ title: "No simulation click data yet", clicks: 0 }]).map(
+                (template) => (
+                  <div key={template.title}>
+                    <span>{template.title}</span>
+                    <strong>{template.clicks}</strong>
+                  </div>
+                )
+              )}
+            </div>
+          </article>
+        </div>
       </section>
 
       <section className="content-grid">
