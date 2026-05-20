@@ -2,6 +2,12 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-20 - Living Implementation Checklist
+
+- Added `docs/implementation-checklist.md` as the source of truth for agreed implementation work, open production tasks, SSO decisions, game roadmap items, import testing, and final release review.
+- Captured the Microsoft Entra ID / Azure AD SSO decision: CyberAw3h should not store Microsoft passwords, and SSO-backed users must be forced to re-authenticate when Microsoft invalidates their session after password reset or access changes.
+- Linked the checklist from the README so future work can be checked before final release.
+
 ## 2026-05-20 - Normalized Game Learning Telemetry
 
 - Added `GameTelemetryEvent` as a queryable, indexed evidence table for gameplay behavior instead of relying only on session-level JSON summaries.
