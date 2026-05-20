@@ -116,7 +116,7 @@ export function AdminRoute({
   }
 
   if (path === "/admin/cybermodstore") {
-    return <CyberModStorePage token={token} />;
+    return <CyberModStorePage token={token} onNavigate={onNavigate} />;
   }
 
   if (path === "/admin/campaigns") {
