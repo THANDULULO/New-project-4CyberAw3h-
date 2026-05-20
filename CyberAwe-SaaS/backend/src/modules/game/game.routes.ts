@@ -127,7 +127,10 @@ gameRouter.post("/session/complete", async (request, response, next) => {
     });
 
     if (!result.ok) {
-      response.status(result.status).json({ message: result.reason });
+      response.status(result.status).json({
+        message: result.reason,
+        issues: "issues" in result ? result.issues : undefined
+      });
       return;
     }
 
@@ -157,6 +160,7 @@ gameRouter.post("/session/complete", async (request, response, next) => {
     response.json({
       session: result.session,
       chipState: result.chipState,
+      feedback: result.feedback,
       alreadyCompleted: result.alreadyCompleted
     });
   } catch (error) {
