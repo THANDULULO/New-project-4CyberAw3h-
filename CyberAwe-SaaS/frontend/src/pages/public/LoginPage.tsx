@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Building2, CheckCircle2, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Building2, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { type LoginResponse, login, resolveInstitution } from "../../lib/api";
 
 type TenantBranding = NonNullable<LoginResponse["tenant"]["branding"]>;
@@ -16,6 +16,7 @@ export function LoginPage({
   const [institutionBranding, setInstitutionBranding] = useState<TenantBranding | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -138,13 +139,24 @@ export function LoginPage({
           </label>
           <label>
             Password
-            <input
-              autoComplete="current-password"
-              placeholder="Your password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <span className="password-input-shell">
+              <input
+                autoComplete="current-password"
+                placeholder="Your password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <button
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="password-toggle"
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </span>
           </label>
 
           {error ? <div className="notice error">{error}</div> : null}
