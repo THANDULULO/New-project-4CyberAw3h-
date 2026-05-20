@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, test, build, smoke
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: cyberawe
+          POSTGRES_USER: cyberawe
+          POSTGRES_PASSWORD: cyberawe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cyberawe -d cyberawe"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      API_PORT: 4000
+      DATABASE_URL: postgresql://cyberawe:cyberawe@localhost:5432/cyberawe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate --workspace backend
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Validate production configuration
+        env:
+          NODE_ENV: production
+          AUTH_THROTTLE_STORE: redis
+          FRONTEND_URL: https://app.cyberaw3h.example
+          JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
+          REDIS_URL: redis://localhost:6379
+        run: npm run config:check
+
+      - name: Apply database migrations and seed data
+        run: |
+          cd backend
+          npx prisma migrate deploy
+          npm run db:seed
+
+      - name: Start production API
+        env:
+          NODE_ENV: production
+          AUTH_THROTTLE_STORE: redis
+          FRONTEND_URL: https://app.cyberaw3h.example
+          JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
+          REDIS_URL: redis://localhost:6379
+        run: |
+          npm run start --workspace backend > backend-ci.log 2>&1 &
+          echo $! > backend-ci.pid
+
+      - name: Wait for readiness
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:4000/api/health/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat backend-ci.log
+          exit 1
+
+      - name: Production smoke validation
+        env:
+          CYBERAW3H_API_BASE: http://localhost:4000/api
+        run: npm run smoke:production
+
+      - name: Security route permission smoke validation
+        env:
+          CYBERAW3H_API_BASE: http://localhost:4000/api
+        run: npm run smoke:security
+
+      - name: Backend log on failure
+        if: failure()
+        run: cat backend-ci.log || true
