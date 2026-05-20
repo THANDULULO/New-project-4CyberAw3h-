@@ -10,6 +10,7 @@ The contract is implemented in:
 
 - `backend/src/modules/game/gameLearningContract.ts`
 - `frontend/src/game/gameTypes.ts`
+- `backend/prisma/schema.prisma` through `GameSession` and `GameTelemetryEvent`
 
 ## Behavior Areas
 
@@ -29,6 +30,11 @@ The stage topic is the primary mapping source. A game mode may pass a behavior e
 
 The game may submit up to 150 telemetry events when completing a session:
 
+- `TILE_MATCHED`
+- `RISK_TILE_CLICKED`
+- `LEVEL_RETRIED`
+- `SECURE_CHOICE_SELECTED`
+- `RISKY_CHOICE_SELECTED`
 - `SECURE_ACTION_SELECTED`
 - `RISKY_ACTION_SELECTED`
 - `WARNING_IGNORED`
@@ -47,6 +53,17 @@ Each event includes:
 - `severity`: `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`
 - `timestampOffsetMs`
 - `details`
+
+`SECURE_ACTION_SELECTED` and `RISKY_ACTION_SELECTED` remain supported for backward compatibility, but new game modes should prefer `SECURE_CHOICE_SELECTED` and `RISKY_CHOICE_SELECTED`.
+
+## Persistence
+
+The backend stores two layers of evidence:
+
+- `GameSession.telemetryEvents`: the session-level summary used for backward compatibility and quick inspection.
+- `GameTelemetryEvent`: normalized event rows with tenant, user, session, stage, behavior, topic, event type, severity, timestamp offset, risk delta, reason, and details.
+
+The normalized rows are the durable analytics source for admin reporting, department behavior rollups, future export jobs, and higher-scale game intelligence.
 
 ## Scoring Rules
 
@@ -75,6 +92,7 @@ The adaptive engine reads persisted game `riskSignals` when available and adjust
 - Rewards remain server-owned.
 - A session can only be completed once.
 - The backend validates telemetry shape and limits event volume.
+- The backend persists normalized telemetry rows for queryable evidence.
 - Risk impact is capped and explainable.
 - Admin reports should describe behavior areas, not raw internal event noise.
 - Future game modes must use the same telemetry contract before they affect adaptive recommendations.

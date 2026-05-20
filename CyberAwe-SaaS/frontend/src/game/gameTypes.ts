@@ -11,6 +11,11 @@ export type GameBehaviorArea =
   | "access_control"
   | "social_engineering";
 export type GameTelemetryEventType =
+  | "TILE_MATCHED"
+  | "RISK_TILE_CLICKED"
+  | "LEVEL_RETRIED"
+  | "SECURE_CHOICE_SELECTED"
+  | "RISKY_CHOICE_SELECTED"
   | "SECURE_ACTION_SELECTED"
   | "RISKY_ACTION_SELECTED"
   | "WARNING_IGNORED"

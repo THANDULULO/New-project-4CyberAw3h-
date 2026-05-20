@@ -284,8 +284,17 @@ class CyberMatch3Scene extends Phaser.Scene {
 
   private onTileClick(row: number, col: number) {
     if (this.busy || this.ended) return;
+    const clickedKind = this.grid[row]?.[col]?.kind;
 
     if (!this.selected) {
+      if (clickedKind === "WARN") {
+        this.recordTelemetry("RISK_TILE_CLICKED", "LOW", {
+          tile: clickedKind,
+          row,
+          col,
+          intent: "selected_for_swap"
+        });
+      }
       this.selected = { row, col };
       this.highlight(row, col, true);
       return;
@@ -337,7 +346,7 @@ class CyberMatch3Scene extends Phaser.Scene {
     }
 
     this.movesLeft--;
-    this.recordTelemetry("SECURE_ACTION_SELECTED", "LOW", {
+    this.recordTelemetry("SECURE_CHOICE_SELECTED", "LOW", {
       type: "VALID_MATCH_SWAP",
       from: { row: rowA, col: colA },
       to: { row: rowB, col: colB }
@@ -426,6 +435,10 @@ class CyberMatch3Scene extends Phaser.Scene {
       if (matches.length === 0) break;
 
       this.matchedTiles += matches.length;
+      this.recordTelemetry("TILE_MATCHED", "LOW", {
+        matchedTiles: matches.length,
+        byTile: countMatchesByTile(matches)
+      });
 
       for (const match of matches) {
         this.progress[match.kind] = (this.progress[match.kind] ?? 0) + 1;
@@ -684,6 +697,13 @@ class CyberMatch3Scene extends Phaser.Scene {
       details
     };
   }
+}
+
+function countMatchesByTile(matches: Array<{ kind: TileKind }>) {
+  return matches.reduce<Record<string, number>>((counts, match) => {
+    counts[match.kind] = (counts[match.kind] ?? 0) + 1;
+    return counts;
+  }, {});
 }
 
 export function Match3PhaserGame({

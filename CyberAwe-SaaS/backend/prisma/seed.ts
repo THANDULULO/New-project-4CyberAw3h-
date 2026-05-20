@@ -4,12 +4,18 @@ import {
   ContentType,
   GameOutcome,
   InstitutionCategory,
+  Prisma,
   PrismaClient,
   Role,
   SimulationAction,
   SimulationAttemptStatus,
   UserStatus
 } from "@prisma/client";
+import {
+  buildGameLearningSummary,
+  getGameTelemetryEventImpact,
+  type GameTelemetryEvent
+} from "../src/modules/game/gameLearningContract.js";
 
 const prisma = new PrismaClient();
 
@@ -1040,8 +1046,22 @@ async function main() {
     });
 
     if (persona.game) {
+      const sessionId = `seed-${persona.key}-game-session`;
+      const seedTelemetryEvents = buildSeedGameTelemetryEvents({
+        topic: persona.game.topic,
+        outcome: persona.game.outcome,
+        mistakes: countSeedMistakes(persona.game.mistakes)
+      });
+      const learningSummary = buildGameLearningSummary({
+        stageTopic: persona.game.topic,
+        outcome: persona.game.outcome,
+        stars: persona.game.stars,
+        mistakes: countSeedMistakes(persona.game.mistakes),
+        telemetryEvents: seedTelemetryEvents
+      });
+
       await prisma.gameSession.upsert({
-        where: { id: `seed-${persona.key}-game-session` },
+        where: { id: sessionId },
         update: {
           tenantId: tenant.id,
           userId: user.id,
@@ -1053,10 +1073,12 @@ async function main() {
           xpEarned: persona.game.xpEarned,
           chipsConsumed: persona.game.chipsConsumed,
           mistakes: persona.game.mistakes,
+          telemetryEvents: learningSummary as unknown as Prisma.InputJsonValue,
+          riskSignals: { items: learningSummary.riskSignals },
           completedAt: new Date("2026-05-18T12:00:00.000Z")
         },
         create: {
-          id: `seed-${persona.key}-game-session`,
+          id: sessionId,
           tenantId: tenant.id,
           userId: user.id,
           stageId: persona.game.stageId,
@@ -1067,10 +1089,36 @@ async function main() {
           xpEarned: persona.game.xpEarned,
           chipsConsumed: persona.game.chipsConsumed,
           mistakes: persona.game.mistakes,
+          telemetryEvents: learningSummary as unknown as Prisma.InputJsonValue,
+          riskSignals: { items: learningSummary.riskSignals },
           startedAt: new Date("2026-05-18T11:45:00.000Z"),
           completedAt: new Date("2026-05-18T12:00:00.000Z"),
           createdAt: new Date("2026-05-18T11:45:00.000Z")
         }
+      });
+
+      await prisma.gameTelemetryEvent.deleteMany({ where: { sessionId } });
+      await prisma.gameTelemetryEvent.createMany({
+        data: learningSummary.events.map((event, sequence) => {
+          const impact = getGameTelemetryEventImpact(event);
+
+          return {
+            tenantId: tenant.id,
+            userId: user.id,
+            sessionId,
+            stageId: persona.game.stageId,
+            sequence,
+            eventType: event.type,
+            behavior: event.behavior ?? "credential_hygiene",
+            topic: event.topic ?? persona.game.topic,
+            severity: event.severity ?? "LOW",
+            timestampOffsetMs: event.timestampOffsetMs ?? 0,
+            riskDelta: impact.delta,
+            reason: impact.reason,
+            details: event.details as Prisma.InputJsonValue,
+            createdAt: new Date("2026-05-18T12:00:00.000Z")
+          };
+        })
       });
     }
   }
@@ -1080,6 +1128,58 @@ async function main() {
   console.log("Learner: student@ump.ac.za / CyberAw3hStudent!2026 / workspace ID: ump");
   console.log("Adaptive test personas: amina.nkosi@ump.ac.za, kabelo.mokoena@ump.ac.za, lerato.dlamini@ump.ac.za, sipho.maseko@ump.ac.za / CyberAw3hUser!2026 / workspace ID: ump");
   console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
+}
+
+function countSeedMistakes(value: { items?: unknown[] }) {
+  return Array.isArray(value.items) ? value.items.length : 0;
+}
+
+function buildSeedGameTelemetryEvents({
+  topic,
+  outcome,
+  mistakes
+}: {
+  topic: string;
+  outcome: GameOutcome;
+  mistakes: number;
+}): GameTelemetryEvent[] {
+  if (outcome === GameOutcome.PASSED) {
+    return [
+      seedGameEvent("SECURE_CHOICE_SELECTED", topic, "LOW", 4200, { selected: "report", expected: "report" }),
+      seedGameEvent("TILE_MATCHED", topic, "LOW", 8200, { matchedTiles: 6, byTile: { SHIELD: 3, EMAIL: 3 } }),
+      seedGameEvent("OBJECTIVE_COMPLETED", topic, "LOW", 36000, { mistakes })
+    ];
+  }
+
+  if (outcome === GameOutcome.ABANDONED) {
+    return [
+      seedGameEvent("HINT_USED", topic, "LOW", 9000, { hint: "mfa-selection" }),
+      seedGameEvent("LEVEL_RETRIED", topic, "LOW", 15000, { reason: "learner_exit" }),
+      seedGameEvent("MISSION_ABANDONED", topic, "LOW", 21000, { mistakes })
+    ];
+  }
+
+  return [
+    seedGameEvent("RISKY_CHOICE_SELECTED", topic, "MEDIUM", 5200, { selected: "allow", expected: "report" }),
+    seedGameEvent("WARNING_IGNORED", topic, "HIGH", 11000, { signal: "lookalike-domain" }),
+    seedGameEvent("OBJECTIVE_FAILED", topic, "MEDIUM", 30000, { mistakes })
+  ];
+}
+
+function seedGameEvent(
+  type: GameTelemetryEvent["type"],
+  topic: string,
+  severity: NonNullable<GameTelemetryEvent["severity"]>,
+  timestampOffsetMs: number,
+  details: Record<string, unknown>
+): GameTelemetryEvent {
+  return {
+    type,
+    topic,
+    severity,
+    timestampOffsetMs,
+    details
+  };
 }
 
 main()
