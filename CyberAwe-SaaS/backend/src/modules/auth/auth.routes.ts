@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
 import { ZodError } from "zod";
+import { getClientIp } from "../../middleware/clientIp.js";
 import { createRateLimiter } from "../../middleware/rateLimit.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import {
@@ -24,21 +25,30 @@ const loginRateLimiter = createRateLimiter({
   name: "auth-login",
   windowMs: 60 * 1000,
   maxRequests: 20,
-  keyGenerator: (request) => getClientIp(request)
+  keyGenerator: (request) => getClientIp(request),
+  auditAction: "AUTH_RATE_LIMITED",
+  reason: "Too many authentication requests.",
+  message: "Too many authentication requests. Please wait before trying again."
 });
 
 const refreshRateLimiter = createRateLimiter({
   name: "auth-refresh",
   windowMs: 60 * 1000,
   maxRequests: 60,
-  keyGenerator: (request) => getClientIp(request)
+  keyGenerator: (request) => getClientIp(request),
+  auditAction: "AUTH_RATE_LIMITED",
+  reason: "Too many authentication requests.",
+  message: "Too many authentication requests. Please wait before trying again."
 });
 
 const logoutRateLimiter = createRateLimiter({
   name: "auth-logout",
   windowMs: 60 * 1000,
   maxRequests: 60,
-  keyGenerator: (request) => getClientIp(request)
+  keyGenerator: (request) => getClientIp(request),
+  auditAction: "AUTH_RATE_LIMITED",
+  reason: "Too many authentication requests.",
+  message: "Too many authentication requests. Please wait before trying again."
 });
 
 authRouter.post("/login", loginRateLimiter, async (request, response, next) => {
@@ -257,8 +267,4 @@ function getRequestIssueContext(request: Request) {
     sourceIp: getClientIp(request),
     userAgent: request.header("user-agent") ?? null
   };
-}
-
-function getClientIp(request: Request) {
-  return request.header("x-forwarded-for")?.split(",")[0]?.trim() || request.ip || request.socket.remoteAddress || "unknown";
 }

@@ -1,13 +1,11 @@
 import { useState } from "react";
 import {
   ArrowUpRight,
-  BarChart3,
   Brain,
   ChevronDown,
   FileCheck2,
   Gamepad2,
   GraduationCap,
-  LockKeyhole,
   Mail,
   MessageCircle,
   Shield,
@@ -17,9 +15,8 @@ import {
   UserRoundCog,
   UsersRound
 } from "lucide-react";
+import { PlatformConstellation } from "./PlatformConstellation";
 
-const heroImage =
-  "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1600&q=80";
 const riskImage =
   "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80";
 
@@ -57,11 +54,11 @@ const marketingMenus = [
     label: "Solutions",
     columns: [
       {
-        title: "For Institutions",
+        title: "For Organizations",
         links: [
+          { label: "Employees", target: "#about" },
           { label: "Students", target: "#about" },
-          { label: "Lecturers", target: "#about" },
-          { label: "Admin staff", target: "#about" },
+          { label: "Managers", target: "#about" },
           { label: "IT teams", target: "#about" }
         ]
       },
@@ -235,11 +232,11 @@ export function PublicLanding({
             Cybersecurity Platform Live
           </span>
           <h1>
-            Your institution's <strong>human firewall</strong>
+            Your organization's <strong>human firewall</strong>
           </h1>
           <p>
             CyberAw3h turns training, phishing simulations, game behavior, CyberModStore
-            content, and reporting evidence into one adaptive cybersecurity awareness platform.
+            content, and reporting evidence into one adaptive human-risk platform.
           </p>
 
           <div className="hero-actions-row">
@@ -253,28 +250,7 @@ export function PublicLanding({
         </div>
 
         <div className="product-visual-shell">
-          <div className="product-visual">
-            <img alt="Cybersecurity dashboard with network monitoring" src={heroImage} />
-            <div className="product-visual-overlay" />
-            <div className="product-visual-content">
-              <span className="hero-visual-badge">
-                <LockKeyhole size={16} />
-                Real-time awareness defense
-              </span>
-              <h2>Secure people. Strengthen behavior.</h2>
-              <p>
-                Every quiz, simulation, Cyber Chips game stage, and campaign becomes measurable
-                evidence for institutional cyber risk improvement.
-              </p>
-            </div>
-            <div className="hero-orbit-card">
-              <BarChart3 size={22} />
-              <div>
-                <strong>Behavioral analytics</strong>
-                <span>Risk, progress, and engagement signals</span>
-              </div>
-            </div>
-          </div>
+          <PlatformConstellation />
         </div>
       </section>
 
@@ -336,11 +312,11 @@ export function PublicLanding({
               <h2>Measure what matters</h2>
               <p>
                 CyberAw3h combines assessment results, quiz attempts, simulations, and game outcomes
-                into a practical view of human risk across departments and roles.
+                into a practical view of human risk across departments, roles, and business units.
               </p>
-              <div className="risk-bars" aria-label="Institutional risk profile">
+              <div className="risk-bars" aria-label="Organization risk profile">
                 <div className="risk-bars-header">
-                  <strong>Institution Risk Profile</strong>
+                  <strong>Organization Risk Profile</strong>
                   <span>Low-Medium</span>
                 </div>
                 <div className="risk-segments">
@@ -380,9 +356,9 @@ export function PublicLanding({
       <section className="about-us-section" id="about">
         <div className="section-heading">
           <span className="kicker">About CyberAw3h</span>
-          <h2>Built for institutions that want measurable human-risk reduction</h2>
+          <h2>Built for organizations that want measurable human-risk reduction</h2>
           <p>
-            CyberAw3h is a multi-institution security awareness platform designed around adaptive
+            CyberAw3h is a multi-tenant security awareness platform designed around adaptive
             learning, realistic simulations, game-based behavior signals, and executive-grade evidence.
           </p>
         </div>
@@ -392,8 +368,8 @@ export function PublicLanding({
             <UsersRound size={30} />
             <h3>People-first security</h3>
             <p>
-              The platform treats every institution member as part of the defense system, with role-aware
-              training paths for students, lecturers, staff, managers, technical teams, and auditors.
+              The platform treats every user as part of the defense system, with role-aware
+              training paths for employees, students, managers, technical teams, and auditors.
             </p>
           </article>
           <article>

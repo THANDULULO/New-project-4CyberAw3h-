@@ -1,6 +1,6 @@
 # CyberAw3h Security Architecture
 
-Last updated: 2026-05-14
+Last updated: 2026-05-20
 
 This document is the current enterprise security baseline for access control, audit logging, and tenant isolation.
 
@@ -20,6 +20,19 @@ Request flow:
 This avoids relying only on stale JWT role claims. If a user is deactivated or their role is removed, the next API request is rejected or reduced to the newly loaded role set.
 
 Access tokens are short-lived and include a `sid` claim. Refresh tokens are stored only as SHA-256 hashes in PostgreSQL, delivered to browsers in an httpOnly cookie, rotated on every refresh, and revoked on logout. Reuse of a consumed refresh token revokes the full session and writes a `TOKEN_REUSE_DETECTED` audit event.
+
+### Request Edge Hardening
+
+CyberAw3h applies baseline public API controls before route handlers:
+
+- Public `/api` traffic is rate limited by client IP.
+- Auth endpoints have stricter per-route throttles and login lockouts.
+- Health endpoints are rate limited separately without writing database audit rows.
+- JSON request bodies are size-limited through `REQUEST_BODY_LIMIT`.
+- Request bodies, query strings, and route params are sanitized for reserved object keys, excessive nesting, oversized arrays, and unsafe control characters before validation.
+- Validation errors return controlled `400` responses instead of falling through to generic server errors.
+- Client IP resolution uses Express trusted-proxy settings instead of trusting raw forwarded headers directly.
+- External AI/API provider keys must remain server-side and are required only when `AI_PROVIDER=external`.
 
 ### Role Model
 
@@ -188,6 +201,8 @@ Query filters supported by the API:
 These are not hidden. They are the next hardening steps before a serious enterprise production launch:
 
 - Configure `AUTH_THROTTLE_STORE=redis` and `REDIS_URL` in staging/production so auth rate limiting and lockout buckets use the Redis-backed shared store instead of local memory.
+- Configure `TRUST_PROXY_HOPS` to match the production ingress/proxy chain.
+- Add WAF or edge gateway rules for volumetric denial-of-service protection before traffic reaches the app containers.
 - Add admin-facing device/session management UI for viewing and revoking active sessions.
 - Add SSO/OIDC/SAML and SCIM for enterprise identity lifecycle.
 - Add Postgres row-level security or complete schema/database-per-tenant provisioning.
