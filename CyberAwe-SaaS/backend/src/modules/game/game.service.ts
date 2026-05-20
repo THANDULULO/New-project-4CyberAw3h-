@@ -2,9 +2,6 @@ import { GameOutcome, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import {
-  type GameLearningFeedback,
-  type GameLearningSummary,
-  buildGameLearningFeedback,
   buildGameLearningSummary,
   gameTelemetryEventsSchema,
   getGameTelemetryEventImpact
@@ -27,10 +24,6 @@ export const completeGameSessionSchema = z.object({
 
 export type StartGameSessionInput = z.infer<typeof startGameSessionSchema>;
 export type CompleteGameSessionInput = z.infer<typeof completeGameSessionSchema>;
-export type GameCompletionIntegrityIssue = {
-  field: keyof CompleteGameSessionInput | "stage";
-  reason: string;
-};
 
 export async function getGameProfile(tenantId: string, userId: string) {
   const chipState = await reconcileCyberChips(tenantId, userId);
@@ -136,16 +129,6 @@ export async function startGameSession({
     return { ok: false as const, status: 404, reason: "Game stage not found." };
   }
 
-  const stageUnlocked = await isStageUnlocked(tenantId, userId, stage.id);
-
-  if (!stageUnlocked) {
-    return {
-      ok: false as const,
-      status: 403,
-      reason: "Clear the previous CyberAw3h stage before starting this mission."
-    };
-  }
-
   const chipState = await reconcileCyberChips(tenantId, userId);
 
   if (chipState.chips < stage.chipCostOnFail) {
@@ -219,25 +202,11 @@ export async function completeGameSession({
   }
 
   if (session.completedAt) {
-    const feedback = feedbackFromStoredSession(session);
-
     return {
       ok: true as const,
       session,
       chipState: await getCyberChips(tenantId, userId),
-      feedback,
       alreadyCompleted: true
-    };
-  }
-
-  const integrityIssues = validateGameCompletionIntegrity(input, session.startedAt);
-
-  if (integrityIssues.length > 0) {
-    return {
-      ok: false as const,
-      status: 422,
-      reason: "Game result failed server validation.",
-      issues: integrityIssues
     };
   }
 
@@ -252,15 +221,6 @@ export async function completeGameSession({
     telemetryEvents: input.telemetryEvents
   });
   const riskSignals = learningSummary.riskSignals;
-  const feedback = buildGameLearningFeedback({
-    stageTitle: session.stage?.title ?? session.topic,
-    stageTopic: session.topic,
-    outcome: input.outcome,
-    stars,
-    score,
-    mistakes: input.mistakes.length,
-    summary: learningSummary
-  });
   const telemetryRecords = learningSummary.events.map((event, sequence) => {
     const impact = getGameTelemetryEventImpact(event);
     const topic = event.topic ?? session.topic;
@@ -384,84 +344,8 @@ export async function completeGameSession({
     ok: true as const,
     session: updatedSession,
     chipState: await getCyberChips(tenantId, userId),
-    feedback,
     alreadyCompleted: false
   };
-}
-
-export function validateGameCompletionIntegrity(
-  input: CompleteGameSessionInput,
-  startedAt: Date,
-  now = new Date()
-): GameCompletionIntegrityIssue[] {
-  const issues: GameCompletionIntegrityIssue[] = [];
-  const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000));
-
-  if (input.outcome === "PASSED" && input.timeTaken < 3) {
-    issues.push({ field: "timeTaken", reason: "Passed missions must take at least 3 seconds." });
-  }
-
-  if (input.outcome !== "ABANDONED" && input.movesUsed < 1) {
-    issues.push({ field: "movesUsed", reason: "Completed missions must include at least one player move." });
-  }
-
-  if (input.timeTaken > elapsedSeconds + 30) {
-    issues.push({ field: "timeTaken", reason: "Submitted duration is longer than the active server session window." });
-  }
-
-  if (input.outcome !== "PASSED" && input.clientScore > 1200) {
-    issues.push({ field: "clientScore", reason: "Failed or abandoned missions cannot submit high completion scores." });
-  }
-
-  if (input.telemetryEvents.length > Math.max(12, input.movesUsed * 8 + input.boostersUsed.length + input.mistakes.length + 6)) {
-    issues.push({ field: "telemetryEvents", reason: "Telemetry volume is not plausible for the submitted move count." });
-  }
-
-  return issues;
-}
-
-async function isStageUnlocked(tenantId: string, userId: string, stageId: string) {
-  const stages = await getGameStages(tenantId, userId);
-  return Boolean(stages.find((stage) => stage.id === stageId && stage.unlocked));
-}
-
-function feedbackFromStoredSession(session: {
-  topic: string;
-  outcome: "PASSED" | "FAILED" | "ABANDONED";
-  stars: number;
-  score: number;
-  mistakes: unknown;
-  telemetryEvents: unknown;
-  stage?: { title: string } | null;
-}): GameLearningFeedback | null {
-  const summary = extractStoredLearningSummary(session.telemetryEvents);
-  if (!summary) return null;
-
-  return buildGameLearningFeedback({
-    stageTitle: session.stage?.title ?? session.topic,
-    stageTopic: session.topic,
-    outcome: session.outcome,
-    stars: session.stars,
-    score: session.score,
-    mistakes: extractStoredMistakeCount(session.mistakes),
-    summary
-  });
-}
-
-function extractStoredLearningSummary(value: unknown): GameLearningSummary | null {
-  if (!value || typeof value !== "object") return null;
-  const candidate = value as Partial<GameLearningSummary>;
-  if (!Array.isArray(candidate.behaviorSummary) || !Array.isArray(candidate.events) || !Array.isArray(candidate.riskSignals)) {
-    return null;
-  }
-
-  return candidate as GameLearningSummary;
-}
-
-function extractStoredMistakeCount(value: unknown) {
-  if (!value || typeof value !== "object") return 0;
-  const items = (value as { items?: unknown }).items;
-  return Array.isArray(items) ? items.length : 0;
 }
 
 async function reconcileCyberChips(tenantId: string, userId: string) {

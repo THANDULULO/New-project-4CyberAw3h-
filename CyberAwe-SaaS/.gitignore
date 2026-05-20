@@ -8,6 +8,4 @@ build/
 coverage/
 .turbo/
 .vite/
-.env.example
-
 
