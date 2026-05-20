@@ -3,6 +3,8 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { inputSecurity } from "./middleware/inputSecurity.js";
+import { createRateLimiter } from "./middleware/rateLimit.js";
 import { requestContext } from "./middleware/requestContext.js";
 import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { assessmentsRouter } from "./modules/assessments/assessments.routes.js";
@@ -25,6 +27,24 @@ import { usersRouter } from "./modules/users/users.routes.js";
 
 export function createApp() {
   const app = express();
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", env.trustProxyHops);
+
+  const publicHealthRateLimiter = createRateLimiter({
+    name: "public-health",
+    windowMs: 60 * 1000,
+    maxRequests: 120,
+    audit: false,
+    message: "Too many health-check requests. Please wait before trying again."
+  });
+  const publicApiRateLimiter = createRateLimiter({
+    name: "public-api",
+    windowMs: 60 * 1000,
+    maxRequests: 600,
+    audit: false,
+    message: "Too many API requests. Please wait before trying again."
+  });
 
   app.use(
     helmet({
@@ -54,16 +74,18 @@ export function createApp() {
       allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"]
     })
   );
-  app.use(express.json());
+  app.use(express.json({ limit: env.requestBodyLimit, strict: true }));
   app.use(requestContext);
+  app.use(inputSecurity);
+  app.use("/api", publicApiRateLimiter);
 
-  app.get("/health", (_request, response) => {
+  app.get("/health", publicHealthRateLimiter, (_request, response) => {
     response.json({ status: "ok", service: "cyberawe-api" });
   });
-  app.get("/health/live", (_request, response) => {
+  app.get("/health/live", publicHealthRateLimiter, (_request, response) => {
     response.json({ status: "ok", service: "cyberawe-api" });
   });
-  app.get("/health/ready", async (_request, response, next) => {
+  app.get("/health/ready", publicHealthRateLimiter, async (_request, response, next) => {
     try {
       const health = await getReadinessHealth();
       response.status(health.status === "ready" ? 200 : 503).json(health);

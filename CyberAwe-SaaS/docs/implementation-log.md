@@ -2,6 +2,14 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-20 - Security Edge Hardening
+
+- Added baseline public API and health endpoint rate limiting so unauthenticated routes have abuse controls before business logic runs.
+- Added shared request input sanitization for reserved object keys, unsafe control characters, deep nesting, and oversized arrays before route schemas parse user input.
+- Added global validation/body-parser error handling so invalid JSON, oversized payloads, and Zod validation failures return controlled `400`/`413` responses.
+- Switched client IP extraction to Express trusted-proxy handling instead of trusting raw forwarded headers directly.
+- Extended production config checks for request body limits, trusted proxy hops, and external AI/API provider key handling.
+
 ## 2026-05-20 - SSO-Ready User Provisioning
 
 - Added Microsoft Entra-ready identity fields to users: auth provider, external identity ID, invite timestamp, last login timestamp, and email verification timestamp.

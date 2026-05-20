@@ -11,6 +11,8 @@ Status key:
 ## Operating Rule
 
 - Keep this checklist updated as product and engineering decisions are made.
+- Keep CyberAw3h sector-agnostic: the current university tenant is the pilot/client used to validate the topic, not the product boundary. The platform must also fit companies, banks, public-sector organizations, and other tenant types.
+- Balance every major feature across engagement, analytics, compliance, and measurable behavior change. Large organizations buy evidence, reporting, and risk reduction, not only fun training.
 - Before final release, review every item in this file against the running system.
 - If an item is not implemented, decide whether to build it, defer it explicitly, or remove it from scope.
 - Do not rely on conversation history as the source of truth for agreed work.
@@ -51,6 +53,7 @@ Status key:
 - `[x]` Allow tenant admins to push content to users by audience rules such as department, role, or category.
 - `[x]` Add notifications for quiz due dates, training due dates, pushed content, simulations, and platform content availability.
 - `[x]` Add user notification settings for in-app/email preferences.
+- `[ ]` Upgrade CyberModStore with visual content covers, featured content, faceted filters, content-type badges, recommendations, and previewable module detail pages inspired by mature awareness platforms.
 - `[~]` Harden AI-generated quiz and simulation drafts behind admin review before publishing.
 - `[ ]` Add production email delivery integration for notification emails.
 
@@ -70,8 +73,10 @@ Status key:
 - `[x]` Isolate Phaser into a lazy game runtime chunk with explicit bundle budgets.
 - `[~]` Build scalable worlds/stages/objectives/difficulty/rewards/unlock rules.
 - `[~]` Improve mobile gameplay layout, touch controls, HUD sizing, orientation behavior, and weaker-phone performance.
+- `[ ]` Add CyberAw3h leaderboards for organization-wide, department, cohort, and friend/peer comparison while protecting privacy and avoiding shame-based ranking.
 - `[ ]` Add anti-cheat/session integrity controls: impossible score checks, replay prevention, XP farming controls, completion rate limits, and suspicious gameplay audit signals.
 - `[ ]` Polish game visuals, animations, sounds, stage intros, completion screens, failure recovery, rewards, and "why this matters" learning explanations.
+- `[ ]` Add a visual-clue terminology puzzle mode inspired by the 4 Pics 1 Word learning pattern, where users infer cybersecurity terms from scenario images, icons, or clues without copying the original game.
 - `[ ]` Expand game modes beyond current missions after the learning contract remains stable.
 
 ## Admin and Platform UX
@@ -80,6 +85,7 @@ Status key:
 - `[x]` Move theme switching into settings instead of random dashboard/header controls.
 - `[x]` Improve admin analytics with adaptive risk, department risk, reports, sessions, notifications, and game intelligence.
 - `[~]` Continue polishing People, Reports, Campaign Builder, Notifications Center, and Simulation Campaign Builder.
+- `[ ]` Add richer admin analytics patterns: saved filters, executive summary reports, benchmark comparison, risk trends, top-clicked templates, failure-type radar charts, and campaign coverage views.
 - `[ ]` Review every admin workflow for empty states, loading states, error states, responsive behavior, and dead buttons before final release.
 
 ## Public Website and Login UX

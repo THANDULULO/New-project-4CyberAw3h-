@@ -28,11 +28,12 @@ type SessionIssueContext = {
 
 export const loginSchema = z
   .object({
-    tenantSlug: z.string().min(2).optional(),
-    institutionId: z.string().min(2).optional(),
-    email: z.string().email(),
+    tenantSlug: z.string().trim().min(2).max(80).optional(),
+    institutionId: z.string().trim().min(2).max(80).optional(),
+    email: z.string().trim().email().max(180),
     password: z.string().min(8)
   })
+  .strict()
   .refine((input) => input.tenantSlug || input.institutionId, {
     message: "Workspace ID is required.",
     path: ["institutionId"]
