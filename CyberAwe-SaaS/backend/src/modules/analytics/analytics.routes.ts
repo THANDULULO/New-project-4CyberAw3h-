@@ -125,6 +125,19 @@ analyticsRouter.get(
         prisma.gameSession.findMany({
           where: { tenantId, completedAt: { not: null }, ...userRelationWhere },
           include: {
+            telemetryEventRows: {
+              orderBy: { sequence: "asc" },
+              select: {
+                eventType: true,
+                behavior: true,
+                topic: true,
+                severity: true,
+                riskDelta: true,
+                reason: true,
+                timestampOffsetMs: true,
+                createdAt: true
+              }
+            },
             user: {
               select: {
                 id: true,
@@ -791,6 +804,7 @@ type GameAnalyticsSession = {
   mistakes?: unknown;
   riskSignals?: unknown;
   telemetryEvents?: unknown;
+  telemetryEventRows?: GameTelemetryEventRow[];
   completedAt?: Date | string | null;
   user?: {
     id: string;
@@ -802,6 +816,17 @@ type GameAnalyticsSession = {
       name: string;
     } | null;
   } | null;
+};
+
+type GameTelemetryEventRow = {
+  eventType: string;
+  behavior: string;
+  topic: string;
+  severity: string;
+  riskDelta: number;
+  reason: string | null;
+  timestampOffsetMs: number;
+  createdAt: Date | string;
 };
 
 type GameRiskSignalItem = {
@@ -880,8 +905,13 @@ function buildGameBehaviorAnalytics(gameSessions: GameAnalyticsSession[]) {
     const stars = Number.isFinite(session.stars) ? session.stars : 0;
     const completedAt = coerceAnalyticsDate(session.completedAt);
     const riskSignals = extractGameRiskSignalItems(session.riskSignals);
-    const behaviorSummary = extractGameBehaviorSummary(session.telemetryEvents);
-    const telemetryEvents = extractGameTelemetryEvents(session.telemetryEvents);
+    const telemetryRows = session.telemetryEventRows ?? [];
+    const behaviorSummary =
+      telemetryRows.length > 0
+        ? summarizeGameTelemetryRows(telemetryRows)
+        : extractGameBehaviorSummary(session.telemetryEvents);
+    const telemetryEvents =
+      telemetryRows.length > 0 ? telemetryRows : extractGameTelemetryEvents(session.telemetryEvents);
     const sessionRiskDelta = riskSignals.reduce((total, signal) => total + signal.delta, 0);
     const strongestReason = strongestGameReason(riskSignals);
     const topic = session.topic.trim() || "General Awareness";
@@ -1134,6 +1164,20 @@ function extractGameTelemetryEvents(value: unknown) {
   const events = Array.isArray(record.events) ? record.events : [];
 
   return events;
+}
+
+function summarizeGameTelemetryRows(rows: GameTelemetryEventRow[]): GameBehaviorSummaryItem[] {
+  const stats = new Map<string, { behavior: string; events: number; riskDelta: number }>();
+
+  for (const row of rows) {
+    const behavior = row.behavior || inferGameBehavior(row.topic);
+    const current = stats.get(behavior) ?? { behavior, events: 0, riskDelta: 0 };
+    current.events += 1;
+    current.riskDelta += row.riskDelta;
+    stats.set(behavior, current);
+  }
+
+  return Array.from(stats.values());
 }
 
 function extractGameBehaviorSummary(value: unknown): GameBehaviorSummaryItem[] {

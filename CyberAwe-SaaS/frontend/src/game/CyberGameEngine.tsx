@@ -125,7 +125,7 @@ function TriageMission({
 
     const isCorrect = reportAsThreat === scenario.isThreat;
     const decisionEvent = telemetryEvent(
-      isCorrect ? "SECURE_ACTION_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_ACTION_SELECTED",
+      isCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
       stage.topic,
       isCorrect ? "LOW" : scenario.isThreat ? "HIGH" : "MEDIUM",
       startedAt.current,
@@ -277,7 +277,7 @@ function SequenceMission({
     if (finished || selected.some((item) => item.id === step.id)) return;
 
     if (step.id !== expected?.id) {
-      const mistakeEvent = telemetryEvent("RISKY_ACTION_SELECTED", stage.topic, "MEDIUM", startedAt.current, {
+      const mistakeEvent = telemetryEvent("RISKY_CHOICE_SELECTED", stage.topic, "MEDIUM", startedAt.current, {
         selected: step.id,
         expected: expected?.id
       });
@@ -300,7 +300,7 @@ function SequenceMission({
     const nextSelected = [...selected, step];
     const nextTelemetry = [
       ...telemetryEvents,
-      telemetryEvent("SECURE_ACTION_SELECTED", stage.topic, "LOW", startedAt.current, {
+      telemetryEvent("SECURE_CHOICE_SELECTED", stage.topic, "LOW", startedAt.current, {
         selected: step.id,
         position: selected.length + 1
       })
