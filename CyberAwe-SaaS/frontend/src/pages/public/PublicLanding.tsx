@@ -139,6 +139,13 @@ export function PublicLanding({
     setMobileMenuOpen(false);
   }
 
+  function jumpToSection(target: string) {
+    closeMenus();
+    window.requestAnimationFrame(() => {
+      document.querySelector(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   return (
     <main className="marketing-page product-landing">
       <header className="marketing-header">
@@ -166,9 +173,6 @@ export function PublicLanding({
           </nav>
 
           <div className="marketing-header-actions">
-            <button className="marketing-signin" type="button" onClick={() => onNavigate("/login")}>
-              Sign in
-            </button>
             <button className="marketing-cta" type="button" onClick={() => onNavigate("/login")}>
               Enter workspace <ArrowUpRight size={18} />
             </button>
@@ -199,8 +203,8 @@ export function PublicLanding({
                 <ShieldCheck size={24} />
                 <strong>{activeMenu.feature.title}</strong>
                 <p>{activeMenu.feature.copy}</p>
-                <button type="button" onClick={() => onNavigate("/login")}>
-                  Secure sign in <ArrowUpRight size={16} />
+                <button type="button" onClick={() => jumpToSection("#modules")}>
+                  Explore platform <ArrowUpRight size={16} />
                 </button>
               </article>
             </div>
@@ -219,38 +223,53 @@ export function PublicLanding({
               </div>
             ))}
             <button type="button" onClick={() => onNavigate("/login")}>
-              Sign in
+              Enter workspace <ArrowUpRight size={18} />
             </button>
           </div>
         ) : null}
       </header>
 
       <section className="product-hero" id="home">
+        <div className="product-visual-shell" aria-hidden="true">
+          <PlatformConstellation />
+        </div>
+
         <div className="product-hero-copy">
           <span className="hero-pill">
             <span />
-            Cybersecurity Platform Live
+            Human-risk command center
           </span>
           <h1>
-            Your organization's <strong>human firewall</strong>
+            Prove cybersecurity <strong>behavior change.</strong>
           </h1>
           <p>
-            CyberAw3h turns training, phishing simulations, game behavior, CyberModStore
-            content, and reporting evidence into one adaptive human-risk platform.
+            CyberAw3h unifies adaptive training, phishing simulations, game telemetry,
+            CyberModStore content, and executive evidence in one secure workspace.
           </p>
 
           <div className="hero-actions-row">
             <button className="gradient-button" type="button" onClick={() => onNavigate("/login")}>
-              Enter workspace
+              Enter workspace <ArrowUpRight size={18} />
             </button>
-            <button className="hero-secondary-button" type="button" onClick={() => onNavigate("/login")}>
-              Secure sign in
+            <button className="hero-secondary-button" type="button" onClick={() => jumpToSection("#modules")}>
+              Explore platform
             </button>
           </div>
-        </div>
 
-        <div className="product-visual-shell">
-          <PlatformConstellation />
+          <div className="hero-trust-row" aria-label="CyberAw3h platform strengths">
+            <span>
+              <ShieldCheck size={16} />
+              Multi-tenant ready
+            </span>
+            <span>
+              <FileCheck2 size={16} />
+              Executive evidence
+            </span>
+            <span>
+              <Brain size={16} />
+              Adaptive risk scoring
+            </span>
+          </div>
         </div>
       </section>
 
