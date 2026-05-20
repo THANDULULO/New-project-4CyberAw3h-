@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import {
   buildGameLearningSummary,
-  gameTelemetryEventsSchema
+  gameTelemetryEventsSchema,
+  getGameTelemetryEventImpact
 } from "./gameLearningContract.js";
 
 export const startGameSessionSchema = z.object({
@@ -13,11 +14,11 @@ export const startGameSessionSchema = z.object({
 export const completeGameSessionSchema = z.object({
   sessionId: z.string().min(1),
   outcome: z.enum(["PASSED", "FAILED", "ABANDONED"]),
-  clientScore: z.number().int().min(0).default(0),
-  movesUsed: z.number().int().min(0).default(0),
-  timeTaken: z.number().int().min(0).default(0),
-  boostersUsed: z.array(z.string()).default([]),
-  mistakes: z.array(z.record(z.unknown())).default([]),
+  clientScore: z.number().int().min(0).max(5000).default(0),
+  movesUsed: z.number().int().min(0).max(500).default(0),
+  timeTaken: z.number().int().min(0).max(60 * 60).default(0),
+  boostersUsed: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+  mistakes: z.array(z.record(z.unknown())).max(100).default([]),
   telemetryEvents: gameTelemetryEventsSchema
 });
 
@@ -220,6 +221,26 @@ export async function completeGameSession({
     telemetryEvents: input.telemetryEvents
   });
   const riskSignals = learningSummary.riskSignals;
+  const telemetryRecords = learningSummary.events.map((event, sequence) => {
+    const impact = getGameTelemetryEventImpact(event);
+    const topic = event.topic ?? session.topic;
+
+    return {
+      tenantId,
+      userId,
+      sessionId: session.id,
+      stageId: session.stageId,
+      sequence,
+      eventType: event.type,
+      behavior: event.behavior ?? "credential_hygiene",
+      topic,
+      severity: event.severity,
+      timestampOffsetMs: event.timestampOffsetMs,
+      riskDelta: impact.delta,
+      reason: impact.reason,
+      details: event.details as Prisma.InputJsonValue
+    };
+  });
   const chipCostOnFail = session.stage?.chipCostOnFail ?? 1;
 
   const updatedSession = await prisma.$transaction(async (tx) => {
@@ -291,6 +312,13 @@ export async function completeGameSession({
           score: nextScore,
           reason: signal.reason
         }
+      });
+    }
+
+    if (telemetryRecords.length > 0) {
+      await tx.gameTelemetryEvent.createMany({
+        data: telemetryRecords,
+        skipDuplicates: true
       });
     }
 
@@ -409,11 +437,12 @@ async function reconcileCyberChips(tenantId: string, userId: string) {
 
 function computeServerScore(input: CompleteGameSessionInput) {
   const outcomeBase = input.outcome === "PASSED" ? 1000 : input.outcome === "FAILED" ? 300 : 100;
+  const cappedClientScore = Math.min(input.clientScore, input.outcome === "PASSED" ? 2200 : 800);
   const movePenalty = input.movesUsed * 8;
   const timePenalty = Math.floor(input.timeTaken / 5);
   const mistakePenalty = input.mistakes.length * 90;
 
-  return Math.max(0, outcomeBase + input.clientScore - movePenalty - timePenalty - mistakePenalty);
+  return Math.max(0, outcomeBase + cappedClientScore - movePenalty - timePenalty - mistakePenalty);
 }
 
 function computeStars(outcome: CompleteGameSessionInput["outcome"], score: number, mistakes: number) {

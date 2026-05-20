@@ -133,6 +133,7 @@ model Tenant {
   campaigns           Campaign[]
   gameStages          GameStage[]
   gameSessions        GameSession[]
+  gameTelemetryEvents GameTelemetryEvent[]
   simulationTemplates SimulationTemplate[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
@@ -198,6 +199,7 @@ model User {
   createdAiDrafts     AiDraft[]            @relation("AiDraftCreatedBy")
   reviewedAiDrafts    AiDraft[]            @relation("AiDraftReviewedBy")
   gameSessions        GameSession[]
+  gameTelemetryEvents GameTelemetryEvent[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
   cyberChipLedger     CyberChipLedger[]
@@ -494,6 +496,7 @@ model GameStage {
 
   tenant   Tenant?       @relation(fields: [tenantId], references: [id])
   sessions GameSession[]
+  telemetryEvents GameTelemetryEvent[]
 
   @@unique([tenantId, world, levelNumber])
   @@index([tenantId, topic])
@@ -521,9 +524,39 @@ model GameSession {
   tenant Tenant     @relation(fields: [tenantId], references: [id])
   user   User       @relation(fields: [userId], references: [id])
   stage  GameStage? @relation(fields: [stageId], references: [id])
+  telemetryEventRows GameTelemetryEvent[]
 
   @@index([tenantId, userId, createdAt])
   @@index([tenantId, topic, outcome])
+}
+
+model GameTelemetryEvent {
+  id                String   @id @default(uuid())
+  tenantId          String
+  userId            String
+  sessionId         String
+  stageId           String?
+  sequence          Int
+  eventType         String
+  behavior          String
+  topic             String
+  severity          String   @default("LOW")
+  timestampOffsetMs Int      @default(0)
+  riskDelta         Int      @default(0)
+  reason            String?
+  details           Json?
+  createdAt         DateTime @default(now())
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id])
+  user    User         @relation(fields: [userId], references: [id])
+  session GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  stage   GameStage?   @relation(fields: [stageId], references: [id])
+
+  @@unique([sessionId, sequence])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, sessionId])
+  @@index([tenantId, behavior, createdAt])
+  @@index([tenantId, topic, eventType, createdAt])
 }
 
 model SimulationTemplate {

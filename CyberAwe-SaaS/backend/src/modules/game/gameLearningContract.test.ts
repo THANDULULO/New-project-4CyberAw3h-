@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   GAME_LEARNING_CONTRACT_VERSION,
   buildGameLearningSummary,
+  getGameTelemetryEventImpact,
   gameTelemetryEventsSchema
 } from "./gameLearningContract.js";
 
@@ -17,11 +18,18 @@ describe("game learning contract", () => {
         details: { scenarioId: "mfa-reset" }
       },
       {
-        type: "SECURE_ACTION_SELECTED",
+        type: "SECURE_CHOICE_SELECTED",
         topic: "Phishing Awareness",
         severity: "LOW",
         timestampOffsetMs: 12000,
         details: { scenarioId: "campus-update" }
+      },
+      {
+        type: "TILE_MATCHED",
+        topic: "Phishing Awareness",
+        severity: "LOW",
+        timestampOffsetMs: 13000,
+        details: { matchedTiles: 4 }
       },
       {
         type: "HINT_USED",
@@ -44,5 +52,6 @@ describe("game learning contract", () => {
     assert.ok(summary.riskSignals.some((signal) => signal.reason === "Ignored a gameplay warning signal"));
     assert.ok(summary.riskSignals.every((signal) => signal.delta <= 12));
     assert.ok(summary.behaviorSummary.some((item) => item.behavior === "phishing_detection"));
+    assert.equal(getGameTelemetryEventImpact(summary.events[2]!).delta, 0);
   });
 });

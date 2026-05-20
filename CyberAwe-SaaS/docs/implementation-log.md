@@ -2,6 +2,14 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-20 - Normalized Game Learning Telemetry
+
+- Added `GameTelemetryEvent` as a queryable, indexed evidence table for gameplay behavior instead of relying only on session-level JSON summaries.
+- Extended the game learning contract with mission-style events such as `TILE_MATCHED`, `RISK_TILE_CLICKED`, `LEVEL_RETRIED`, `SECURE_CHOICE_SELECTED`, and `RISKY_CHOICE_SELECTED`.
+- Persisted per-event risk delta and reason text so admin analytics, exports, and adaptive explanations can defend exactly why game behavior moved a learner's risk.
+- Tightened game completion validation limits and capped client score influence so rewards remain server-owned.
+- Seeded adaptive test personas with realistic normalized game telemetry rows for repeatable testing.
+
 ## 2026-05-19 - Contributor Integration, Container Wiring, and Adaptive Briefings
 
 - Integrated contributor commits for Docker image scaffolding, learner adaptive learning plans, browser-read audio briefings, and admin predictive behavioural forecasting.
