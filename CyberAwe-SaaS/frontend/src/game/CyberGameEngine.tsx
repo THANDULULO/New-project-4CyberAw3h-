@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { type GameStage } from "../lib/api";
 import {
   type GameTelemetryEvent,
@@ -9,7 +9,10 @@ import {
   getTriageScenarios,
   inferGameBehaviorArea
 } from "./gameTypes";
-import { Match3PhaserGame } from "./Match3PhaserGame";
+
+const Match3PhaserGame = lazy(() =>
+  import("./Match3PhaserGame").then((module) => ({ default: module.Match3PhaserGame }))
+);
 
 export function CyberGameEngine({
   stage,

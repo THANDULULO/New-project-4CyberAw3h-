@@ -9,6 +9,7 @@ This log records major implementation decisions and build steps so the project c
 - Persisted per-event risk delta and reason text so admin analytics, exports, and adaptive explanations can defend exactly why game behavior moved a learner's risk.
 - Tightened game completion validation limits and capped client score influence so rewards remain server-owned.
 - Seeded adaptive test personas with realistic normalized game telemetry rows for repeatable testing.
+- Split the Phaser runtime into a dedicated lazy game vendor chunk and added explicit Vite bundle budgets so the normal SaaS app remains lightweight while the game runtime is intentionally isolated.
 
 ## 2026-05-19 - Contributor Integration, Container Wiring, and Adaptive Briefings
 
