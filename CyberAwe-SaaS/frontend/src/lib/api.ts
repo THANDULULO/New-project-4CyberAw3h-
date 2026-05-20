@@ -519,24 +519,6 @@ export type GameSession = {
   completedAt: string | null;
 };
 
-export type GameLearningFeedback = {
-  outcome: "PASSED" | "FAILED" | "ABANDONED";
-  headline: string;
-  summary: string;
-  strengths: string[];
-  mistakes: string[];
-  behaviorArea: {
-    key: string;
-    label: string;
-    riskDelta: number;
-  };
-  recommendedTraining: {
-    title: string;
-    topic: string;
-    reason: string;
-  };
-};
-
 export type Campaign = {
   id: string;
   name: string;
@@ -1466,12 +1448,7 @@ export function completeGameSession(
     telemetryEvents?: Record<string, unknown>[];
   }
 ) {
-  return request<{
-    session: GameSession;
-    chipState: GameChipState;
-    feedback: GameLearningFeedback | null;
-    alreadyCompleted: boolean;
-  }>(
+  return request<{ session: GameSession; chipState: GameChipState; alreadyCompleted: boolean }>(
     "/game/session/complete",
     token,
     {
