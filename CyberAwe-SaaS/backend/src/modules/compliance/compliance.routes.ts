@@ -34,7 +34,8 @@ complianceRouter.get(
         quizAttempts,
         gameSessions,
         simulationEvents,
-        recentResults
+        recentResults,
+        campaignDetails
       ] =
         await Promise.all([
           prisma.user.count({ where: { tenantId } }),
@@ -75,6 +76,27 @@ complianceRouter.get(
                 select: {
                   displayName: true,
                   email: true
+                }
+              }
+            }
+          }),
+          prisma.campaign.findMany({
+            where: { tenantId },
+            orderBy: { updatedAt: "desc" },
+            take: 8,
+            include: {
+              contentModule: true,
+              assignments: {
+                include: {
+                  quizAttempts: {
+                    orderBy: { createdAt: "desc" },
+                    take: 1
+                  },
+                  user: {
+                    select: {
+                      department: { select: { id: true, name: true } }
+                    }
+                  }
                 }
               }
             }
@@ -132,6 +154,42 @@ complianceRouter.get(
           evidenceCounts: riskProfile.evidenceCounts,
           signalCount: riskProfile.signalCount
         },
+        campaignDrilldowns: campaignDetails.map((campaign) => {
+          const campaignCompleted = campaign.assignments.filter((assignment) => assignment.completedAt).length;
+          const overdue = campaign.assignments.filter(
+            (assignment) =>
+              !assignment.completedAt &&
+              campaign.dueDate &&
+              campaign.dueDate.getTime() < Date.now()
+          ).length;
+          const quizScores = campaign.assignments.flatMap((assignment) =>
+            assignment.quizAttempts.map((attempt) => attempt.score)
+          );
+          const departmentCount = new Set(
+            campaign.assignments.map((assignment) => assignment.user.department?.id ?? "unassigned")
+          ).size;
+
+          return {
+            id: campaign.id,
+            name: campaign.name,
+            module: campaign.contentModule?.title ?? "No module",
+            topic: campaign.contentModule?.topic ?? "General Awareness",
+            status: campaign.status,
+            dueDate: campaign.dueDate,
+            assigned: campaign.assignments.length,
+            completed: campaignCompleted,
+            overdue,
+            departments: departmentCount,
+            completionRate:
+              campaign.assignments.length === 0
+                ? 0
+                : Math.round((campaignCompleted / campaign.assignments.length) * 100),
+            averageQuizScore:
+              quizScores.length === 0
+                ? null
+                : Math.round(quizScores.reduce((total, score) => total + score, 0) / quizScores.length)
+          };
+        }),
         recentAssessmentResults: recentResults
       });
     } catch (error) {
