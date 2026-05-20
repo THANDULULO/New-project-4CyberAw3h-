@@ -25,6 +25,7 @@ import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
 const roleOptions = ["", "LEARNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR", "AUDITOR", "TENANT_ADMIN"];
+const campaignSelectedModuleKey = "cyberaw3h-campaign-selected-module";
 const categoryOptions = [
   "",
   "STUDENT",
@@ -83,6 +84,7 @@ export function CampaignsPage({ token }: { token: string }) {
     [audienceUsers, form.audienceCategory, form.audienceDepartmentId, form.audienceRole]
   );
   const selectedDepartment = departments.find((department) => department.id === form.audienceDepartmentId);
+  const selectedContentModule = contentModules.find((module) => module.id === form.contentModuleId);
   const selectedSimulationDepartment = departments.find(
     (department) => department.id === simulationForm.audienceDepartmentId
   );
@@ -116,7 +118,21 @@ export function CampaignsPage({ token }: { token: string }) {
     setSimulationTemplates(workspace.simulationTemplates);
     setSimulationAttempts(workspace.simulationAttempts);
 
-    if (!form.contentModuleId && workspace.contentModules.length > 0) {
+    const queuedModuleId = window.sessionStorage.getItem(campaignSelectedModuleKey);
+    const queuedModule = queuedModuleId
+      ? workspace.contentModules.find((module) => module.id === queuedModuleId)
+      : null;
+
+    if (queuedModule) {
+      window.sessionStorage.removeItem(campaignSelectedModuleKey);
+      setForm((current) => ({
+        ...current,
+        name: `${queuedModule.topic} Awareness Campaign`,
+        description: `Assign "${queuedModule.title}" to the selected audience and track completion evidence.`,
+        contentModuleId: queuedModule.id
+      }));
+      setNotice(`Campaign Builder is ready with "${queuedModule.title}" selected from CyberModStore.`);
+    } else if (!form.contentModuleId && workspace.contentModules.length > 0) {
       setForm((current) => ({ ...current, contentModuleId: workspace.contentModules[0].id }));
     }
 
@@ -225,6 +241,16 @@ export function CampaignsPage({ token }: { token: string }) {
                   </option>
                 ))}
               </select>
+              {selectedContentModule ? (
+                <div className="campaign-selected-module">
+                  <span>{selectedContentModule.contentType.replace(/_/g, " ")}</span>
+                  <strong>{selectedContentModule.title}</strong>
+                  <p>
+                    {selectedContentModule.topic} / {selectedContentModule.difficulty} /{" "}
+                    {selectedContentModule.estimatedMinutes ?? 10} min
+                  </p>
+                </div>
+              ) : null}
               <div className="form-grid compact-form-grid">
                 <select
                   value={form.audienceDepartmentId}
