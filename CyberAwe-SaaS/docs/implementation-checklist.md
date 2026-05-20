@@ -21,9 +21,9 @@ Status key:
 - `[x]` Route users to the correct experience after login based on verified account role and permissions.
 - `[~]` Support tenant-aware email/password login for local development, seeded demos, and non-SSO fallback.
 - `[ ]` Implement Microsoft Entra ID / Azure AD SSO using OpenID Connect for production institution users.
-- `[ ]` Provision users through CSV import using real institution email formats such as `230155323@ump.ac.za`.
-- `[ ]` Map Microsoft identities to CyberAw3h users using stable Microsoft object IDs plus email/domain checks.
-- `[ ]` Do not store Microsoft, Outlook, Teams, or institutional email passwords in CyberAw3h.
+- `[x]` Provision users through CSV import using real institution email formats such as `230155323@ump.ac.za`.
+- `[~]` Map Microsoft identities to CyberAw3h users using stable Microsoft object IDs plus email/domain checks.
+- `[~]` Do not store Microsoft, Outlook, Teams, or institutional email passwords in CyberAw3h.
 - `[ ]` Use Microsoft Entra ID to handle password verification, MFA, password expiry, account lockout, and conditional access.
 - `[ ]` When Microsoft requires re-authentication after a password reset, revoked session, disabled account, or MFA change, CyberAw3h must sign the user out and require Microsoft sign-in again.
 - `[ ]` Use short-lived CyberAw3h access tokens and refresh/validation checks tied to Microsoft identity status.
@@ -31,11 +31,11 @@ Status key:
 
 ## User Import and Institution Data
 
-- `[ ]` Create realistic CSV test files for learners, staff, departments, roles, and institution categories.
-- `[ ]` Test CSV import with UMP-style student/staff emails and department mappings.
-- `[ ]` Validate duplicate users, invalid emails, missing departments, invalid roles, and partial import failures.
-- `[ ]` Provide clear import results: total rows, imported rows, failed rows, and downloadable validation errors.
-- `[ ]` Ensure imported users are created as invited/provisioned accounts, not shared-password accounts.
+- `[x]` Create realistic CSV test files for learners, staff, departments, roles, and institution categories.
+- `[~]` Test CSV import with UMP-style student/staff emails and department mappings.
+- `[~]` Validate duplicate users, invalid emails, department mappings, invalid roles, and partial import failures.
+- `[~]` Provide clear import results: total rows, imported rows, failed rows, and downloadable validation errors.
+- `[x]` Ensure imported users are created as invited/provisioned accounts, not shared-password accounts.
 
 ## Adaptive Risk Engine
 

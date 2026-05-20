@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { InstitutionCategory, Role, UserStatus } from "@prisma/client";
+import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
@@ -18,19 +18,72 @@ export const createUserSchema = z.object({
   password: z.string().min(8).default("CyberAweUser!2026")
 });
 
-const importUserRowSchema = z.object({
-  email: z.string().email(),
-  displayName: z.string().min(2).max(120),
-  departmentName: z.string().min(2).max(80).optional().or(z.literal("")),
-  institutionCategory: z.nativeEnum(InstitutionCategory).default(InstitutionCategory.STUDENT),
-  role: z.nativeEnum(Role).default(Role.LEARNER),
-  password: z.string().min(8).default("CyberAw3hUser!2026")
-});
+const importUserRowSchema = z
+  .object({
+    email: z.string().trim().min(1).max(180),
+    displayName: z.string().trim().min(1).max(120),
+    departmentName: z.string().trim().max(80).optional().or(z.literal("")),
+    institutionCategory: z.string().trim().max(60).optional().or(z.literal("")),
+    role: z.string().trim().max(80).optional().or(z.literal("")),
+    roles: z.union([z.string().trim().max(240), z.array(z.string().trim().max(80))]).optional(),
+    authProvider: z.string().trim().max(80).optional().or(z.literal("")),
+    externalId: z.string().trim().max(160).optional().or(z.literal("")),
+    status: z.string().trim().max(40).optional().or(z.literal("")),
+    password: z.string().optional()
+  })
+  .passthrough();
 
 export const importUsersSchema = z.object({
   fileName: z.string().min(3).max(160).default("user-import.csv"),
   rows: z.array(importUserRowSchema).min(1).max(1000)
 });
+
+type ImportUserRowInput = z.infer<typeof importUserRowSchema>;
+
+type ImportUserRow = {
+  email: string;
+  displayName: string;
+  departmentName?: string;
+  institutionCategory: InstitutionCategory;
+  roles: Role[];
+  authProvider: AuthProvider;
+  externalId?: string;
+  status: UserStatus;
+};
+
+type ImportUserRowError = {
+  row: number;
+  email?: string;
+  field?: string;
+  reason: string;
+};
+
+const roleAliases: Record<string, Role> = {
+  ADMIN: Role.TENANT_ADMIN,
+  AUDITOR: Role.AUDITOR,
+  CONTENT_AUTHOR: Role.CONTENT_AUTHOR,
+  DEPARTMENT_MANAGER: Role.DEPARTMENT_MANAGER,
+  LEARNER: Role.LEARNER,
+  MANAGER: Role.DEPARTMENT_MANAGER,
+  MEMBER: Role.LEARNER,
+  PLATFORM_OWNER: Role.PLATFORM_OWNER,
+  TENANT_ADMIN: Role.TENANT_ADMIN,
+  WORKSPACE_MANAGER: Role.TENANT_ADMIN
+};
+
+const institutionCategoryAliases: Record<string, InstitutionCategory> = {
+  ADMIN: InstitutionCategory.ADMIN_STAFF,
+  ADMIN_STAFF: InstitutionCategory.ADMIN_STAFF,
+  ADMINISTRATIVE_STAFF: InstitutionCategory.ADMIN_STAFF,
+  EXECUTIVE: InstitutionCategory.EXECUTIVE,
+  EXTERNAL_AUDITOR: InstitutionCategory.EXTERNAL_AUDITOR,
+  IT: InstitutionCategory.IT_STAFF,
+  IT_STAFF: InstitutionCategory.IT_STAFF,
+  LECTURER: InstitutionCategory.LECTURER,
+  MANAGEMENT: InstitutionCategory.MANAGEMENT,
+  STAFF: InstitutionCategory.ADMIN_STAFF,
+  STUDENT: InstitutionCategory.STUDENT
+};
 
 export async function getTenantPeople(
   tenantId: string,
@@ -71,6 +124,9 @@ export async function getTenantPeople(
       displayName: user.displayName,
       status: user.status,
       institutionCategory: user.institutionCategory,
+      authProvider: user.authProvider,
+      externalId: user.externalId,
+      lastLoginAt: user.lastLoginAt,
       department: user.department,
       roles: user.roleAssignments.map((assignment) => assignment.role),
       averageRisk:
@@ -134,6 +190,7 @@ export async function createUser({
       displayName: input.displayName,
       departmentId: input.departmentId || null,
       institutionCategory: input.institutionCategory,
+      authProvider: AuthProvider.PASSWORD,
       passwordHash,
       status: UserStatus.ACTIVE,
       roleAssignments: {
@@ -152,6 +209,36 @@ export async function createUser({
   return { ok: true as const, user };
 }
 
+export async function listUserImports(
+  tenantId: string,
+  paginationInput: PaginationInput = { page: 1, pageSize: 10 }
+) {
+  const pagination = getPagination(paginationInput);
+  const [imports, totalImports] = await Promise.all([
+    prisma.userImport.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: "desc" },
+      skip: pagination.skip,
+      take: pagination.take,
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            displayName: true,
+            email: true
+          }
+        }
+      }
+    }),
+    prisma.userImport.count({ where: { tenantId } })
+  ]);
+
+  return {
+    imports,
+    pagination: buildPaginationMeta(totalImports, paginationInput)
+  };
+}
+
 export async function importUsers({
   tenantId,
   createdById,
@@ -163,6 +250,10 @@ export async function importUsers({
   actor: AuthContext;
   input: z.infer<typeof importUsersSchema>;
 }) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { domain: true }
+  });
   const importRecord = await prisma.userImport.create({
     data: {
       tenantId,
@@ -171,38 +262,68 @@ export async function importUsers({
       totalRows: input.rows.length
     }
   });
-  const errors: Array<{ row: number; email?: string; reason: string }> = [];
+  const errors: ImportUserRowError[] = [];
+  const seenEmails = new Set<string>();
   let importedRows = 0;
 
   for (const [index, row] of input.rows.entries()) {
     const rowNumber = index + 1;
-    const email = row.email.toLowerCase();
+    const normalizedResult = normalizeImportUserRow(row, rowNumber, tenant?.domain ?? null);
 
-    if (!canAssignTenantRole(actor, row.role)) {
+    if (!normalizedResult.ok) {
+      errors.push(...normalizedResult.errors);
+      continue;
+    }
+
+    const normalized = normalizedResult.row;
+    const email = normalized.email;
+
+    if (seenEmails.has(email)) {
       errors.push({
         row: rowNumber,
         email,
-        reason: `Role ${row.role} cannot be assigned by this actor.`
+        field: "email",
+        reason: "Duplicate email in this import file."
       });
       continue;
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: {
-        tenantId_email: {
-          tenantId,
-          email
-        }
-      }
-    });
+    seenEmails.add(email);
 
-    if (existingUser) {
-      errors.push({ row: rowNumber, email, reason: "User already exists." });
+    const restrictedRole = normalized.roles.find((role) => !canAssignTenantRole(actor, role));
+    if (restrictedRole) {
+      errors.push({
+        row: rowNumber,
+        email,
+        field: "roles",
+        reason: `Role ${restrictedRole} cannot be assigned by this actor.`
+      });
       continue;
     }
 
+    if (normalized.externalId) {
+      const externalIdentityOwner = await prisma.user.findFirst({
+        where: {
+          tenantId,
+          authProvider: normalized.authProvider,
+          externalId: normalized.externalId,
+          NOT: { email }
+        }
+      });
+
+      if (externalIdentityOwner) {
+        errors.push({
+          row: rowNumber,
+          email,
+          field: "externalId",
+          reason: "This identity provider ID is already linked to another user."
+        });
+        continue;
+      }
+    }
+
     try {
-      const departmentName = row.departmentName?.trim();
+      const departmentName = normalized.departmentName?.trim();
       const department = departmentName
         ? await prisma.department.upsert({
             where: {
@@ -218,23 +339,54 @@ export async function importUsers({
             update: {}
           })
         : null;
-      const passwordHash = await bcrypt.hash(row.password, 12);
 
-      await prisma.user.create({
-        data: {
-          tenantId,
-          email,
-          displayName: row.displayName,
-          departmentId: department?.id ?? null,
-          institutionCategory: row.institutionCategory,
-          passwordHash,
-          status: UserStatus.ACTIVE,
-          roleAssignments: {
+      await prisma.$transaction(async (transaction) => {
+        const now = new Date();
+        const user = await transaction.user.upsert({
+          where: {
+            tenantId_email: {
+              tenantId,
+              email
+            }
+          },
+          create: {
+            tenantId,
+            email,
+            displayName: normalized.displayName,
+            departmentId: department?.id ?? null,
+            institutionCategory: normalized.institutionCategory,
+            authProvider: normalized.authProvider,
+            externalId: normalized.externalId ?? null,
+            status: normalized.status,
+            invitedAt: normalized.status === UserStatus.INVITED ? now : null
+          },
+          update: {
+            displayName: normalized.displayName,
+            departmentId: department?.id ?? null,
+            institutionCategory: normalized.institutionCategory,
+            authProvider: normalized.authProvider,
+            status: normalized.status,
+            ...(normalized.externalId ? { externalId: normalized.externalId } : {}),
+            ...(normalized.status === UserStatus.INVITED ? { invitedAt: now } : {})
+          }
+        });
+
+        for (const role of normalized.roles) {
+          await transaction.roleAssignment.upsert({
+            where: {
+              userId_role_tenantId: {
+                userId: user.id,
+                role,
+                tenantId
+              }
+            },
+            update: {},
             create: {
               tenantId,
-              role: row.role
+              userId: user.id,
+              role
             }
-          }
+          });
         }
       });
 
@@ -261,4 +413,176 @@ export async function importUsers({
     import: updatedImport,
     errors
   };
+}
+
+export function normalizeImportUserRow(
+  row: ImportUserRowInput,
+  rowNumber: number,
+  tenantDomain?: string | null
+): { ok: true; row: ImportUserRow } | { ok: false; errors: ImportUserRowError[] } {
+  const errors: ImportUserRowError[] = [];
+  const email = row.email.trim().toLowerCase();
+  const emailParse = z.string().email().safeParse(email);
+
+  if (!emailParse.success) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "email",
+      reason: "A valid email address is required."
+    });
+  } else if (!emailMatchesTenantDomain(email, tenantDomain)) {
+    errors.push({
+      row: rowNumber,
+      email,
+      field: "email",
+      reason: `Email must belong to ${normalizeDomain(tenantDomain)}.`
+    });
+  }
+
+  const displayName = row.displayName.trim();
+  if (displayName.length < 2) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "displayName",
+      reason: "Display name must be at least 2 characters."
+    });
+  }
+
+  if (row.password && row.password.trim()) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "password",
+      reason: "Password columns are not accepted in bulk imports. Use Microsoft Entra SSO or manually provision non-SSO users."
+    });
+  }
+
+  const institutionCategory = normalizeInstitutionCategory(row.institutionCategory);
+  if (!institutionCategory) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "institutionCategory",
+      reason: "Institution category is not recognized."
+    });
+  }
+
+  const authProvider = normalizeAuthProvider(row.authProvider);
+  if (!authProvider) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "authProvider",
+      reason: "Auth provider must be MICROSOFT_ENTRA or PASSWORD."
+    });
+  }
+
+  const status = normalizeUserStatus(row.status);
+  if (!status) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "status",
+      reason: "Status must be ACTIVE, INVITED, or DEACTIVATED."
+    });
+  }
+
+  if (authProvider === AuthProvider.PASSWORD && status === UserStatus.ACTIVE) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "authProvider",
+      reason: "Password-backed CSV imports cannot create active users because shared import passwords are disabled."
+    });
+  }
+
+  const roles = normalizeRoles(row.roles ?? row.role);
+  if (!roles.length) {
+    errors.push({
+      row: rowNumber,
+      email: email || undefined,
+      field: "roles",
+      reason: "At least one valid role is required."
+    });
+  }
+
+  const departmentName = row.departmentName?.trim() || undefined;
+  const externalId = row.externalId?.trim() || undefined;
+
+  if (errors.length) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    row: {
+      email,
+      displayName,
+      departmentName,
+      institutionCategory: institutionCategory ?? InstitutionCategory.STUDENT,
+      roles,
+      authProvider: authProvider ?? AuthProvider.MICROSOFT_ENTRA,
+      externalId,
+      status: status ?? UserStatus.ACTIVE
+    }
+  };
+}
+
+function normalizeRoles(value?: string | string[]) {
+  const roleValues = Array.isArray(value)
+    ? value
+    : (value || Role.LEARNER).split(/[;,|]/);
+  const roles = roleValues
+    .map((role) => role.trim())
+    .filter(Boolean)
+    .map((role) => roleAliases[normalizeToken(role)])
+    .filter((role): role is Role => Boolean(role));
+
+  return [...new Set(roles)];
+}
+
+function normalizeInstitutionCategory(value?: string) {
+  const token = normalizeToken(value || InstitutionCategory.STUDENT);
+  return institutionCategoryAliases[token];
+}
+
+function normalizeAuthProvider(value?: string) {
+  const token = normalizeToken(value || AuthProvider.MICROSOFT_ENTRA);
+
+  if (["AZURE_AD", "ENTRA", "MICROSOFT", "MICROSOFT_ENTRA", "OIDC", "SSO"].includes(token)) {
+    return AuthProvider.MICROSOFT_ENTRA;
+  }
+
+  if (["CYBERAW3H", "LOCAL", "PASSWORD"].includes(token)) {
+    return AuthProvider.PASSWORD;
+  }
+
+  return null;
+}
+
+function normalizeUserStatus(value?: string) {
+  const token = normalizeToken(value || UserStatus.ACTIVE);
+
+  if (token in UserStatus) {
+    return UserStatus[token as keyof typeof UserStatus];
+  }
+
+  return null;
+}
+
+function emailMatchesTenantDomain(email: string, tenantDomain?: string | null) {
+  const domain = normalizeDomain(tenantDomain);
+  if (!domain) return true;
+
+  return email.endsWith(`@${domain}`);
+}
+
+function normalizeDomain(domain?: string | null) {
+  return domain?.trim().toLowerCase().replace(/^@/, "") ?? "";
+}
+
+function normalizeToken(value: string) {
+  return value.trim().toUpperCase().replace(/[\s-]+/g, "_");
 }
