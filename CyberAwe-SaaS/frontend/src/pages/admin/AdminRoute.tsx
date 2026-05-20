@@ -12,8 +12,11 @@ import {
   AlertTriangle,
   Brain,
   Building2,
+  CheckCircle2,
+  Clock3,
   Cpu,
   Database,
+  FileWarning,
   FileText,
   Filter,
   Gauge,
@@ -21,8 +24,10 @@ import {
   GraduationCap,
   Plus,
   Search,
+  ShieldCheck,
   Siren,
   SlidersHorizontal,
+  UploadCloud,
   UsersRound
 } from "lucide-react";
 import {
@@ -32,9 +37,12 @@ import {
   type Department,
   type RiskScore,
   type TenantUser,
+  type UserImportError,
+  type UserImportRecord,
   type UserImportRow,
   createDepartment,
   createUser,
+  getUserImports,
   importUsers as importInstitutionUsers,
   submitBaseline
 } from "../../lib/api";
@@ -742,6 +750,13 @@ function formatPlayedAt(value: string) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+const userImportTemplateCsv = [
+  "email,displayName,departmentName,institutionCategory,roles,authProvider,externalId,status",
+  "230155323@ump.ac.za,Sample Learner,Student Support,STUDENT,LEARNER,MICROSOFT_ENTRA,,ACTIVE",
+  "staff.finance01@ump.ac.za,Finance Staff Member,Finance,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,,ACTIVE",
+  'ict.manager01@ump.ac.za,ICT Department Lead,ICT,IT_STAFF,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,,ACTIVE'
+].join("\n");
+
 function PeopleView({
   token,
   departments,
@@ -763,17 +778,19 @@ function PeopleView({
     password: "CyberAw3hUser!2026"
   });
   const [message, setMessage] = useState("");
-  const [importText, setImportText] = useState(
-    "email,displayName,departmentName,institutionCategory,role,password\n"
-  );
+  const [importText, setImportText] = useState(userImportTemplateCsv);
   const [importFileName, setImportFileName] = useState("institution-users.csv");
-  const [importErrors, setImportErrors] = useState<Array<{ row: number; email?: string; reason: string }>>([]);
+  const [importErrors, setImportErrors] = useState<UserImportError[]>([]);
+  const [importHistory, setImportHistory] = useState<UserImportRecord[]>([]);
   const [isCreatingDepartment, setIsCreatingDepartment] = useState(false);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isLoadingImports, setIsLoadingImports] = useState(false);
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
+  const parsedImportRows = useMemo(() => parseUserImportCsv(importText), [importText]);
+  const importPreview = useMemo(() => buildImportPreview(importText, parsedImportRows), [importText, parsedImportRows]);
   const activeUsers = users.filter((user) => user.status === "ACTIVE").length;
   const unassignedUsers = users.filter((user) => !user.department).length;
   const highRiskUsers = users.filter((user) => (user.averageRisk ?? 0) >= 60).length;
@@ -806,6 +823,23 @@ function PeopleView({
   const departmentCoverage = departments.length
     ? Math.round(((users.length - unassignedUsers) / Math.max(users.length, 1)) * 100)
     : 0;
+
+  useEffect(() => {
+    void loadImportHistory();
+  }, [token]);
+
+  async function loadImportHistory() {
+    setIsLoadingImports(true);
+
+    try {
+      const result = await getUserImports(token, { page: 1, pageSize: 8 });
+      setImportHistory(result.imports);
+    } catch {
+      setImportHistory([]);
+    } finally {
+      setIsLoadingImports(false);
+    }
+  }
 
   async function addDepartment(event: FormEvent) {
     event.preventDefault();
@@ -851,7 +885,7 @@ function PeopleView({
   async function submitImport(event: FormEvent) {
     event.preventDefault();
     setMessage("");
-    const rows = parseUserImportCsv(importText);
+    const rows = parsedImportRows;
 
     if (rows.length === 0) {
       setMessage("No import rows found.");
@@ -864,8 +898,9 @@ function PeopleView({
       const result = await importInstitutionUsers(token, importFileName, rows);
       setImportErrors(result.errors);
       setMessage(
-        `Import complete: ${result.import.importedRows} users added, ${result.import.failedRows} rows failed.`
+        `Import complete: ${result.import.importedRows} accounts provisioned or updated, ${result.import.failedRows} rows failed.`
       );
+      await loadImportHistory();
       onChanged();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to import users right now.");
@@ -1048,6 +1083,7 @@ function PeopleView({
               <span>{user.department?.name ?? "Unassigned"}</span>
               <span>{user.institutionCategory.replace("_", " ")}</span>
               <span>{user.roles.map(formatRole).join(", ")}</span>
+              <span className="identity-provider-pill">{formatAuthProvider(user.authProvider)}</span>
               <strong className={riskTone(user.averageRisk)}>{user.averageRisk ?? "No risk"}</strong>
             </div>
           ))}
@@ -1065,11 +1101,57 @@ function PeopleView({
         <div className="panel-heading">
           <div>
             <span className="kicker">Bulk Import</span>
-            <h2>Import users from CSV</h2>
+            <h2>SSO-ready user import</h2>
           </div>
-          <UsersRound size={22} />
+          <ShieldCheck size={22} />
         </div>
+        <p className="panel-copy">
+          Import learners and staff with their institution email addresses. Microsoft Entra is the default
+          provider, so CSV uploads do not create or store Outlook passwords.
+        </p>
+        <div className="readiness-check-grid import-readiness-grid">
+          <div className="readiness-check is-complete">
+            <ShieldCheck size={18} />
+            <span>Microsoft SSO rows</span>
+            <strong>{importPreview.ssoRows}</strong>
+          </div>
+          <div className="readiness-check">
+            <Building2 size={18} />
+            <span>Departments</span>
+            <strong>{importPreview.departments}</strong>
+          </div>
+          <div className="readiness-check">
+            <UsersRound size={18} />
+            <span>Rows ready</span>
+            <strong>{importPreview.totalRows}</strong>
+          </div>
+          <div className={importPreview.hasPasswordColumn ? "readiness-check has-warning" : "readiness-check is-complete"}>
+            {importPreview.hasPasswordColumn ? <FileWarning size={18} /> : <CheckCircle2 size={18} />}
+            <span>Password columns</span>
+            <strong>{importPreview.hasPasswordColumn ? "Found" : "None"}</strong>
+          </div>
+        </div>
+        {importPreview.hasPasswordColumn ? (
+          <div className="notice warning">
+            Password columns are not accepted for bulk imports. Remove that column and use Microsoft Entra
+            sign-in for institution accounts.
+          </div>
+        ) : null}
         <form className="form-stack" onSubmit={submitImport}>
+          <div className="import-action-strip">
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={() => {
+                setImportText(userImportTemplateCsv);
+                setImportFileName("ump-sso-user-import.csv");
+                setImportErrors([]);
+              }}
+            >
+              <FileText size={16} /> Load UMP template
+            </button>
+            <span>Accepted columns: email, displayName, departmentName, institutionCategory, roles, authProvider, externalId, status.</span>
+          </div>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -1079,24 +1161,67 @@ function PeopleView({
             }}
           />
           <textarea
+            aria-label="CSV user import rows"
             value={importText}
             onChange={(event) => setImportText(event.target.value)}
           />
-          <button aria-busy={isImporting} className="gradient-button" disabled={isImporting} type="submit">
-            {isImporting ? "Importing Users..." : "Import Users"}
+          <button
+            aria-busy={isImporting}
+            className="gradient-button"
+            disabled={isImporting || parsedImportRows.length === 0}
+            type="submit"
+          >
+            <UploadCloud size={16} /> {isImporting ? "Importing Users..." : "Import Users"}
           </button>
         </form>
         {importErrors.length ? (
           <div className="draft-list">
             {importErrors.slice(0, 8).map((error) => (
-              <div className="draft-row" key={`${error.row}-${error.email ?? "row"}`}>
-                <strong>Row {error.row}</strong>
+              <div className="draft-row import-error-row" key={`${error.row}-${error.email ?? "row"}-${error.field ?? "general"}`}>
+                <strong>Row {error.row}{error.field ? ` - ${error.field}` : ""}</strong>
                 <span>{error.email ?? "No email"}</span>
                 <p>{error.reason}</p>
               </div>
             ))}
           </div>
         ) : null}
+        <div className="import-history-header">
+          <div>
+            <span className="kicker">Import History</span>
+            <h3>Recent provisioning runs</h3>
+          </div>
+          <button className="secondary-action" type="button" onClick={() => void loadImportHistory()}>
+            <Clock3 size={16} /> Refresh
+          </button>
+        </div>
+        <div className="draft-list import-history-list">
+          {isLoadingImports ? (
+            <div className="draft-row">
+              <strong>Loading import history</strong>
+              <span>Checking the latest provisioning records...</span>
+            </div>
+          ) : null}
+          {!isLoadingImports && importHistory.length === 0 ? (
+            <div className="empty-state compact">
+              <UploadCloud size={24} />
+              <strong>No imports recorded yet</strong>
+              <span>Completed CSV imports will appear here with row counts and validation outcomes.</span>
+            </div>
+          ) : null}
+          {importHistory.map((record) => (
+            <div className="draft-row import-history-row" key={record.id}>
+              <div>
+                <strong>{record.fileName}</strong>
+                <span>{formatImportDate(record.createdAt)} by {record.createdBy?.displayName ?? "Workspace operator"}</span>
+              </div>
+              <div className="import-history-metrics">
+                <span>{record.totalRows} rows</span>
+                <span>{record.importedRows} provisioned</span>
+                <span>{record.failedRows} failed</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </article>
     </section>
     </>
@@ -1111,23 +1236,124 @@ function parseUserImportCsv(csv: string): UserImportRow[] {
 
   if (lines.length < 2) return [];
 
-  const headers = lines[0].split(",").map((header) => header.trim());
+  const headers = splitCsvLine(lines[0]).map(normalizeImportHeader);
 
   return lines.slice(1).map((line) => {
-    const values = line.split(",").map((value) => value.trim());
-    const row = headers.reduce<Record<string, string>>((record, header, index) => {
-      record[header] = values[index] ?? "";
+    const values = splitCsvLine(line);
+    const row = headers.reduce<Partial<Record<keyof UserImportRow, string>>>((record, header, index) => {
+      if (header) record[header] = values[index] ?? "";
       return record;
     }, {});
 
     return {
-      email: row.email,
-      displayName: row.displayName,
-      departmentName: row.departmentName,
+      email: row.email ?? "",
+      displayName: row.displayName ?? "",
+      departmentName: row.departmentName ?? "",
       institutionCategory: row.institutionCategory || "STUDENT",
-      role: row.role || "LEARNER",
-      password: row.password || "CyberAw3hUser!2026"
+      role: row.role || "",
+      roles: row.roles || row.role || "LEARNER",
+      authProvider: row.authProvider || "MICROSOFT_ENTRA",
+      externalId: row.externalId || "",
+      status: row.status || "ACTIVE",
+      password: row.password || ""
     };
+  }).filter((row) => row.email.trim() || row.displayName.trim());
+}
+
+function splitCsvLine(line: string) {
+  const values: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    const nextCharacter = line[index + 1];
+
+    if (character === '"' && inQuotes && nextCharacter === '"') {
+      current += '"';
+      index += 1;
+      continue;
+    }
+
+    if (character === '"') {
+      inQuotes = !inQuotes;
+      continue;
+    }
+
+    if (character === "," && !inQuotes) {
+      values.push(current.trim());
+      current = "";
+      continue;
+    }
+
+    current += character;
+  }
+
+  values.push(current.trim());
+  return values;
+}
+
+function normalizeImportHeader(header: string): keyof UserImportRow | null {
+  const normalized = header.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  const headers: Record<string, keyof UserImportRow> = {
+    authentication: "authProvider",
+    authenticationprovider: "authProvider",
+    authprovider: "authProvider",
+    category: "institutionCategory",
+    department: "departmentName",
+    departmentname: "departmentName",
+    displayname: "displayName",
+    email: "email",
+    emailaddress: "email",
+    entraid: "externalId",
+    entraobjectid: "externalId",
+    externalid: "externalId",
+    fullname: "displayName",
+    identityprovider: "authProvider",
+    institutioncategory: "institutionCategory",
+    microsoftobjectid: "externalId",
+    name: "displayName",
+    password: "password",
+    role: "role",
+    roles: "roles",
+    status: "status"
+  };
+
+  return headers[normalized] ?? null;
+}
+
+function buildImportPreview(csv: string, rows: UserImportRow[]) {
+  const headerLine = csv.split(/\r?\n/).find((line) => line.trim()) ?? "";
+  const hasPasswordColumn = splitCsvLine(headerLine).some((header) => normalizeImportHeader(header) === "password");
+  const departments = new Set(rows.map((row) => row.departmentName?.trim()).filter(Boolean));
+  const ssoRows = rows.filter((row) => normalizeAuthProviderLabel(row.authProvider) !== "Password").length;
+
+  return {
+    totalRows: rows.length,
+    ssoRows,
+    departments: departments.size.toString(),
+    hasPasswordColumn
+  };
+}
+
+function normalizeAuthProviderLabel(provider?: string) {
+  const normalized = (provider || "MICROSOFT_ENTRA").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return normalized === "PASSWORD" || normalized === "LOCAL" ? "Password" : "Microsoft Entra";
+}
+
+function formatAuthProvider(provider?: string) {
+  return normalizeAuthProviderLabel(provider);
+}
+
+function formatImportDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "recently";
+
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
   });
 }
 

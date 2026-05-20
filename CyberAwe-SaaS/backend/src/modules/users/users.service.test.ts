@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
+import { normalizeImportUserRow } from "./users.service.js";
+
+describe("normalizeImportUserRow", () => {
+  it("defaults institution imports to Microsoft Entra provisioning without passwords", () => {
+    const result = normalizeImportUserRow(
+      {
+        email: "230155323@ump.ac.za",
+        displayName: "Test Learner",
+        departmentName: "Student Support",
+        institutionCategory: "student",
+        role: "member"
+      },
+      1,
+      "ump.ac.za"
+    );
+
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+
+    assert.equal(result.row.email, "230155323@ump.ac.za");
+    assert.equal(result.row.authProvider, AuthProvider.MICROSOFT_ENTRA);
+    assert.equal(result.row.institutionCategory, InstitutionCategory.STUDENT);
+    assert.deepEqual(result.row.roles, [Role.LEARNER]);
+    assert.equal(result.row.status, UserStatus.ACTIVE);
+  });
+
+  it("maps enterprise-friendly role and category aliases", () => {
+    const result = normalizeImportUserRow(
+      {
+        email: "manager@ump.ac.za",
+        displayName: "Department Lead",
+        institutionCategory: "administrative staff",
+        roles: "member; workspace manager",
+        authProvider: "azure ad",
+        externalId: "entra-object-123"
+      },
+      2,
+      "ump.ac.za"
+    );
+
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+
+    assert.equal(result.row.authProvider, AuthProvider.MICROSOFT_ENTRA);
+    assert.equal(result.row.externalId, "entra-object-123");
+    assert.equal(result.row.institutionCategory, InstitutionCategory.ADMIN_STAFF);
+    assert.deepEqual(result.row.roles, [Role.LEARNER, Role.TENANT_ADMIN]);
+  });
+
+  it("rejects password columns in bulk imports", () => {
+    const result = normalizeImportUserRow(
+      {
+        email: "staff@ump.ac.za",
+        displayName: "Staff Member",
+        password: "SharedPassword!2026"
+      },
+      3,
+      "ump.ac.za"
+    );
+
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+
+    assert.equal(result.errors.some((error) => error.field === "password"), true);
+  });
+
+  it("rejects emails outside the tenant domain", () => {
+    const result = normalizeImportUserRow(
+      {
+        email: "person@example.com",
+        displayName: "External Person"
+      },
+      4,
+      "ump.ac.za"
+    );
+
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+
+    assert.equal(result.errors.some((error) => error.field === "email"), true);
+  });
+
+  it("blocks active password-backed imports because shared passwords are disabled", () => {
+    const result = normalizeImportUserRow(
+      {
+        email: "local@ump.ac.za",
+        displayName: "Local User",
+        authProvider: "password",
+        status: "active"
+      },
+      5,
+      "ump.ac.za"
+    );
+
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+
+    assert.equal(result.errors.some((error) => error.field === "authProvider"), true);
+  });
+});

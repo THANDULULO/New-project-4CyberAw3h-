@@ -186,9 +186,13 @@ export type TenantUser = {
   displayName: string;
   status: string;
   institutionCategory: string;
+  authProvider: string;
+  externalId: string | null;
+  lastLoginAt: string | null;
   department: Department | null;
   roles: string[];
   averageRisk: number | null;
+  createdAt?: string;
 };
 
 export type UserImportRow = {
@@ -197,7 +201,33 @@ export type UserImportRow = {
   departmentName?: string;
   institutionCategory?: string;
   role?: string;
+  roles?: string;
+  authProvider?: string;
+  externalId?: string;
+  status?: string;
   password?: string;
+};
+
+export type UserImportError = {
+  row: number;
+  email?: string;
+  field?: string;
+  reason: string;
+};
+
+export type UserImportRecord = {
+  id: string;
+  fileName: string;
+  totalRows: number;
+  importedRows: number;
+  failedRows: number;
+  validationErrors?: UserImportError[] | null;
+  createdAt: string;
+  createdBy?: {
+    id: string;
+    displayName: string;
+    email: string;
+  } | null;
 };
 
 export type BaselineQuestion = {
@@ -977,11 +1007,21 @@ export function importUsers(token: string, fileName: string, rows: UserImportRow
       importedRows: number;
       failedRows: number;
     };
-    errors: Array<{ row: number; email?: string; reason: string }>;
+    errors: UserImportError[];
   }>("/users/imports", token, {
     method: "POST",
     body: JSON.stringify({ fileName, rows })
   });
+}
+
+export function getUserImports(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 8;
+
+  return request<{ imports: UserImportRecord[]; pagination: PaginationMeta }>(
+    `/users/imports?page=${page}&pageSize=${pageSize}`,
+    token
+  );
 }
 
 export function getBaseline(token: string) {

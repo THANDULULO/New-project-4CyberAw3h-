@@ -13,6 +13,11 @@ enum UserStatus {
   DEACTIVATED
 }
 
+enum AuthProvider {
+  PASSWORD
+  MICROSOFT_ENTRA
+}
+
 enum Role {
   PLATFORM_OWNER
   TENANT_ADMIN
@@ -179,11 +184,16 @@ model User {
   email                      String
   displayName                String
   passwordHash               String?
+  authProvider               AuthProvider        @default(PASSWORD)
+  externalId                 String?
   status                     UserStatus          @default(INVITED)
   institutionCategory        InstitutionCategory @default(STUDENT)
   xp                         Int                 @default(0)
   cyberChips                 Int                 @default(5)
   lastCyberChipRegeneratedAt DateTime?
+  invitedAt                  DateTime?
+  lastLoginAt                DateTime?
+  emailVerifiedAt            DateTime?
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
 
@@ -211,6 +221,8 @@ model User {
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
   @@index([tenantId, institutionCategory])
+  @@index([tenantId, authProvider])
+  @@index([tenantId, authProvider, externalId])
   @@index([tenantId, status, createdAt])
   @@index([tenantId, status, departmentId])
 }
