@@ -77,6 +77,10 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
   }
 
   const session = await createSession(user, context);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() }
+  });
 
   return {
     ok: true as const,

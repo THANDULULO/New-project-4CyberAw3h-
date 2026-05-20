@@ -11,7 +11,8 @@ import {
   createUserSchema,
   getTenantPeople,
   importUsers,
-  importUsersSchema
+  importUsersSchema,
+  listUserImports
 } from "./users.service.js";
 
 export const usersRouter = Router();
@@ -141,6 +142,28 @@ usersRouter.post("/departments", requirePermission("departments.create"), async 
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid department payload.", issues: error.issues });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+usersRouter.get("/imports", requirePermission("users.import"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const pagination = paginationQuerySchema.parse(request.query);
+
+    response.json(await listUserImports(auth.tenantId, pagination));
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid import history query.", issues: error.issues });
       return;
     }
 

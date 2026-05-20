@@ -2,6 +2,14 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-05-20 - SSO-Ready User Provisioning
+
+- Added Microsoft Entra-ready identity fields to users: auth provider, external identity ID, invite timestamp, last login timestamp, and email verification timestamp.
+- Reworked CSV user import so institution imports default to Microsoft Entra provisioning and reject password columns instead of creating shared-password accounts.
+- Added UMP-style CSV validation for real institution email domains, role/category aliases, duplicate rows, external identity conflicts, and partial import errors.
+- Added an admin import history endpoint and upgraded the People page import console with SSO preview metrics, password-column warnings, a UMP template, and recent provisioning runs.
+- Added `docs/templates/ump-user-import-template.csv` as the first realistic import template for learner/staff provisioning tests.
+
 ## 2026-05-20 - Living Implementation Checklist
 
 - Added `docs/implementation-checklist.md` as the source of truth for agreed implementation work, open production tasks, SSO decisions, game roadmap items, import testing, and final release review.

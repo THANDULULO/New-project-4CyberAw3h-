@@ -1,0 +1,4 @@
+email,displayName,departmentName,institutionCategory,roles,authProvider,externalId,status
+230155323@ump.ac.za,Sample Learner,Student Support,STUDENT,LEARNER,MICROSOFT_ENTRA,,ACTIVE
+staff.finance01@ump.ac.za,Finance Staff Member,Finance,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,,ACTIVE
+ict.manager01@ump.ac.za,ICT Department Lead,ICT,IT_STAFF,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,,ACTIVE

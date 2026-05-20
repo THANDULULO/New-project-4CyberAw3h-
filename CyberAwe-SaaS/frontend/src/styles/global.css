@@ -2378,7 +2378,7 @@ textarea {
 
 .user-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) 120px 140px 170px 80px;
+  grid-template-columns: minmax(160px, 1fr) 120px 140px 170px 130px 80px;
 }
 
 .user-row div {
@@ -5659,6 +5659,7 @@ body[data-theme="light"] .game-department-row span {
     minmax(0, 0.75fr)
     minmax(0, 0.8fr)
     minmax(0, 1fr)
+    minmax(0, 0.75fr)
     minmax(0, 0.55fr);
 }
 
@@ -6587,6 +6588,93 @@ body[data-theme="light"] .enterprise-shell textarea {
   color: #94a3b8;
 }
 
+.identity-provider-pill {
+  background: rgba(0, 184, 230, 0.1);
+  border: 1px solid rgba(0, 184, 230, 0.2);
+  border-radius: 999px;
+  color: #a1e4ff;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 900;
+  justify-content: center;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.import-readiness-grid {
+  margin: 18px 0;
+}
+
+.readiness-check.has-warning {
+  background: rgba(250, 204, 21, 0.08);
+  border-color: rgba(250, 204, 21, 0.26);
+}
+
+.readiness-check.has-warning svg,
+.readiness-check.has-warning strong {
+  color: #facc15;
+}
+
+.notice.warning {
+  background: rgba(250, 204, 21, 0.1);
+  border-color: rgba(250, 204, 21, 0.26);
+  color: #fde68a;
+}
+
+.import-action-strip {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.import-action-strip span {
+  color: #8fa3bc;
+  flex: 1;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  min-width: 240px;
+}
+
+.import-history-header {
+  align-items: center;
+  border-top: 1px solid rgba(161, 228, 255, 0.12);
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding-top: 18px;
+}
+
+.import-history-header h3 {
+  margin: 4px 0 0;
+}
+
+.import-history-row {
+  grid-template-columns: minmax(220px, 1fr) auto;
+}
+
+.import-history-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.import-history-metrics span {
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 999px;
+  color: #cfe6ff;
+  font-weight: 900;
+  padding: 6px 10px;
+}
+
+.import-error-row {
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
 .notification-mark-all {
   align-items: center;
   background: rgba(161, 228, 255, 0.08);
@@ -6789,6 +6877,24 @@ body[data-theme="light"] .notification-mark-all {
 body[data-theme="light"] .simulation-ops-summary strong,
 body[data-theme="light"] .readiness-check strong {
   color: #0f172a;
+}
+
+body[data-theme="light"] .identity-provider-pill,
+body[data-theme="light"] .import-history-metrics span {
+  background: #e0f2fe;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+
+body[data-theme="light"] .import-action-strip span {
+  color: #64748b;
+}
+
+body[data-theme="light"] .readiness-check.has-warning,
+body[data-theme="light"] .notice.warning {
+  background: #fef9c3;
+  border-color: #fde68a;
+  color: #854d0e;
 }
 
 body[data-theme="light"] .notification-filter-tabs button.is-active {
