@@ -402,6 +402,7 @@ export type CampaignAssignment = {
   id: string;
   assignedAt: string;
   completedAt: string | null;
+  quizAttempts?: QuizAttempt[];
   user: {
     id: string;
     displayName: string;
@@ -532,6 +533,61 @@ export type Campaign = {
   assignments: CampaignAssignment[];
 };
 
+export type CampaignEvidenceSummary = {
+  assigned: number;
+  completed: number;
+  pending: number;
+  inProgress: number;
+  overdue: number;
+  completionRate: number;
+  quizAttempts: number;
+  passRate: number;
+  averageQuizScore: number | null;
+};
+
+export type CampaignDepartmentBreakdown = {
+  departmentId: string | null;
+  department: string;
+  assigned: number;
+  completed: number;
+  overdue: number;
+  quizAttempts: number;
+  completionRate: number;
+  averageQuizScore: number | null;
+};
+
+export type CampaignWeakTopic = {
+  topic: string;
+  count: number;
+};
+
+export type CampaignEvidenceEvent = {
+  id: string;
+  type: "ASSIGNED" | "QUIZ_ATTEMPT" | "COMPLETED";
+  occurredAt: string;
+  title: string;
+  detail: string;
+  score: number | null;
+  passed: boolean | null;
+  user: CampaignAssignment["user"];
+};
+
+export type CampaignRecommendedAction = {
+  id: string;
+  label: string;
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  rationale: string;
+};
+
+export type CampaignDetailResponse = {
+  campaign: Campaign;
+  summary: CampaignEvidenceSummary;
+  departmentBreakdown: CampaignDepartmentBreakdown[];
+  weakTopics: CampaignWeakTopic[];
+  evidenceTimeline: CampaignEvidenceEvent[];
+  recommendedActions: CampaignRecommendedAction[];
+};
+
 export type CampaignAudienceUser = {
   id: string;
   displayName: string;
@@ -619,6 +675,20 @@ export type ComplianceReportsResponse = {
     evidenceCounts: RiskEvidenceCounts;
     signalCount: number;
   };
+  campaignDrilldowns: Array<{
+    id: string;
+    name: string;
+    module: string;
+    topic: string;
+    status: string;
+    dueDate: string | null;
+    assigned: number;
+    completed: number;
+    overdue: number;
+    departments: number;
+    completionRate: number;
+    averageQuizScore: number | null;
+  }>;
   recentAssessmentResults: Array<{
     id: string;
     score: number;
@@ -1234,6 +1304,10 @@ export function getCampaignWorkspace(token: string) {
   }>("/campaigns", token);
 }
 
+export function getCampaignDetail(token: string, campaignId: string) {
+  return request<CampaignDetailResponse>(`/campaigns/${encodeURIComponent(campaignId)}`, token);
+}
+
 export function createCampaign(
   token: string,
   payload: {
@@ -1252,6 +1326,36 @@ export function createCampaign(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function sendCampaignReminders(
+  token: string,
+  campaignId: string,
+  payload: {
+    assignmentIds?: string[];
+    message?: string;
+  } = {}
+) {
+  return request<{ remindedUsers: number; notificationCount: number }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/reminders`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
+  );
+}
+
+export function markCampaignComplete(token: string, campaignId: string) {
+  return request<{ campaign: Campaign; summary: CampaignEvidenceSummary }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/complete`,
+    token,
+    { method: "POST" }
+  );
+}
+
+export function exportCampaignEvidence(token: string, campaignId: string) {
+  return requestFile(`/campaigns/${encodeURIComponent(campaignId)}/evidence.csv`, token);
 }
 
 export function createSimulationCampaign(

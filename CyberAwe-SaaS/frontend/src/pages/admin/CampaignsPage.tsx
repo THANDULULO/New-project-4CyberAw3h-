@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarClock,
   ClipboardList,
+  Eye,
   GraduationCap,
   MailWarning,
   Send,
@@ -37,7 +38,13 @@ const categoryOptions = [
   "EXTERNAL_AUDITOR"
 ];
 
-export function CampaignsPage({ token }: { token: string }) {
+export function CampaignsPage({
+  token,
+  onNavigate
+}: {
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [contentModules, setContentModules] = useState<PlatformContentModule[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -333,7 +340,12 @@ export function CampaignsPage({ token }: { token: string }) {
               <p className="panel-copy">Created campaigns will appear here with assignment counts.</p>
             ) : (
               campaigns.map((campaign) => (
-                <CampaignRow campaign={campaign} departments={departments} key={campaign.id} />
+                <CampaignRow
+                  campaign={campaign}
+                  departments={departments}
+                  key={campaign.id}
+                  onNavigate={onNavigate}
+                />
               ))
             )}
           </div>
@@ -492,8 +504,19 @@ export function CampaignsPage({ token }: { token: string }) {
   );
 }
 
-function CampaignRow({ campaign, departments }: { campaign: Campaign; departments: Department[] }) {
+function CampaignRow({
+  campaign,
+  departments,
+  onNavigate
+}: {
+  campaign: Campaign;
+  departments: Department[];
+  onNavigate: (path: string) => void;
+}) {
   const department = departments.find((item) => item.id === campaign.audienceDepartmentId);
+  const completed = campaign.assignments.filter((assignment) => assignment.completedAt).length;
+  const completionRate =
+    campaign.assignments.length === 0 ? 0 : Math.round((completed / campaign.assignments.length) * 100);
 
   return (
     <div className="content-module-row">
@@ -506,10 +529,15 @@ function CampaignRow({ campaign, departments }: { campaign: Campaign; department
       </div>
       <div className="content-module-meta">
         <span>{campaign.assignments.length} assigned</span>
+        <span>{completionRate}% complete</span>
         <span>{department?.name ?? "All departments"}</span>
         <span>{campaign.audienceRole ? formatRole(campaign.audienceRole) : "All roles"}</span>
         <span>{campaign.audienceCategory ? formatCategory(campaign.audienceCategory) : "All categories"}</span>
         <strong>{campaign.dueDate ? new Date(campaign.dueDate).toLocaleDateString() : "No due date"}</strong>
+        <button type="button" onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}>
+          <Eye size={15} />
+          Evidence
+        </button>
       </div>
     </div>
   );

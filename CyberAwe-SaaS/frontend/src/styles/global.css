@@ -7333,6 +7333,158 @@ body[data-theme="light"] .enterprise-shell textarea {
   margin: 0;
 }
 
+.campaign-evidence-command {
+  align-items: center;
+  background:
+    linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(14, 165, 233, 0.1)),
+    rgba(10, 15, 25, 0.78);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 22px;
+  padding: 20px;
+}
+
+.campaign-evidence-command h2,
+.campaign-action-list strong,
+.campaign-department-grid strong,
+.campaign-evidence-timeline strong,
+.report-drilldown-grid strong {
+  color: #f8fbff;
+}
+
+.campaign-evidence-command h2,
+.campaign-evidence-command p,
+.campaign-action-list p,
+.campaign-evidence-timeline p,
+.report-drilldown-grid p {
+  margin: 0;
+}
+
+.campaign-evidence-command p,
+.campaign-action-list p,
+.campaign-evidence-timeline p,
+.campaign-department-grid span,
+.campaign-department-grid small,
+.report-drilldown-grid span,
+.report-drilldown-grid p,
+.report-drilldown-grid small,
+.report-drilldown-grid em {
+  color: #8fa3bc;
+}
+
+.campaign-evidence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.campaign-evidence-actions button,
+.content-module-meta button {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(161, 228, 255, 0.16);
+  border-radius: 8px;
+  color: #dbeafe;
+  display: inline-flex;
+  font-size: 0.76rem;
+  font-weight: 900;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 11px;
+}
+
+.campaign-evidence-actions button:hover,
+.content-module-meta button:hover {
+  background: rgba(0, 207, 255, 0.12);
+  border-color: rgba(0, 207, 255, 0.28);
+  color: #a1e4ff;
+}
+
+.campaign-evidence-actions button:disabled {
+  opacity: 0.55;
+}
+
+.campaign-action-list,
+.campaign-evidence-timeline {
+  display: grid;
+  gap: 10px;
+}
+
+.campaign-action-list div,
+.campaign-evidence-timeline div,
+.campaign-department-grid div,
+.report-drilldown-grid button {
+  background: rgba(22, 27, 41, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.campaign-department-grid,
+.report-drilldown-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.campaign-department-grid i,
+.report-drilldown-grid i {
+  background: linear-gradient(90deg, #22c55e, #38bdf8);
+  border-radius: 999px;
+  display: block;
+  height: 8px;
+}
+
+.campaign-evidence-timeline div {
+  border-left: 3px solid rgba(56, 189, 248, 0.72);
+}
+
+.campaign-evidence-timeline span,
+.report-drilldown-grid span {
+  color: #a1e4ff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.campaign-evidence-timeline small,
+.report-drilldown-grid em {
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.report-drilldown-grid button {
+  cursor: pointer;
+  text-align: left;
+}
+
+.report-drilldown-grid button:hover {
+  background: rgba(0, 207, 255, 0.1);
+  border-color: rgba(0, 207, 255, 0.26);
+}
+
+.report-drilldown-grid button div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-drilldown-grid small {
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.12);
+  border-radius: 999px;
+  padding: 5px 8px;
+}
+
 .executive-analytics-board {
   display: grid;
   gap: 16px;
@@ -7501,6 +7653,19 @@ body[data-theme="light"] .enterprise-shell textarea {
 
   .module-cover.is-small {
     width: 78px;
+  }
+
+  .campaign-evidence-command {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .campaign-evidence-actions {
+    justify-content: stretch;
+  }
+
+  .campaign-evidence-actions button {
+    justify-content: center;
+    width: 100%;
   }
 }
 

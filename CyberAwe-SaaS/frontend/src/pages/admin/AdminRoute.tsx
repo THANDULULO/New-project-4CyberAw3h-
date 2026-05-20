@@ -54,6 +54,7 @@ import { type View } from "../types";
 import { AdminSettingsPage } from "./AdminSettingsPage";
 import { AdminSessionsPage } from "./AdminSessionsPage";
 import { AdminAuditPage } from "./AdminAuditPage";
+import { CampaignDetailPage } from "./CampaignDetailPage";
 import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
 import { ReportsPage } from "./ReportsPage";
@@ -105,7 +106,9 @@ export function AdminRoute({
     else if (path === "/admin/analytics") setView("dashboard");
   }, [path, setView]);
 
-  if (path.startsWith("/admin") && !knownAdminRoutes.has(path)) {
+  const campaignDetailMatch = path.match(/^\/admin\/campaigns\/([^/]+)$/);
+
+  if (path.startsWith("/admin") && !knownAdminRoutes.has(path) && !campaignDetailMatch) {
     return (
       <PlaceholderView
         eyebrow="Workspace Route"
@@ -119,8 +122,18 @@ export function AdminRoute({
     return <CyberModStorePage token={token} onNavigate={onNavigate} />;
   }
 
+  if (campaignDetailMatch) {
+    return (
+      <CampaignDetailPage
+        campaignId={decodeURIComponent(campaignDetailMatch[1])}
+        onNavigate={onNavigate}
+        token={token}
+      />
+    );
+  }
+
   if (path === "/admin/campaigns") {
-    return <CampaignsPage token={token} />;
+    return <CampaignsPage token={token} onNavigate={onNavigate} />;
   }
 
   if (path === "/admin/settings") {
@@ -132,7 +145,7 @@ export function AdminRoute({
   }
 
   if (path === "/admin/reports") {
-    return <ReportsPage token={token} />;
+    return <ReportsPage token={token} onNavigate={onNavigate} />;
   }
 
   if (path === "/admin/audit") {
