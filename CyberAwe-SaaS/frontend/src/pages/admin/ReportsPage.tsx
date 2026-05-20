@@ -22,7 +22,13 @@ import { PageHeader } from "../shared/PageHeader";
 
 const exportFormats: ExportFormat[] = ["csv", "pdf", "xlsx"];
 
-export function ReportsPage({ token }: { token: string }) {
+export function ReportsPage({
+  token,
+  onNavigate
+}: {
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   const [data, setData] = useState<ComplianceReportsResponse | null>(null);
   const [notice, setNotice] = useState("");
   const [exportingId, setExportingId] = useState("");
@@ -282,6 +288,45 @@ export function ReportsPage({ token }: { token: string }) {
                 </div>
               ))
             )}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Campaign Drilldowns</span>
+              <h2>Evidence by assignment program</h2>
+            </div>
+            <FileText size={22} />
+          </div>
+          <div className="report-drilldown-grid">
+            {(data?.campaignDrilldowns ?? []).map((campaign) => (
+              <button
+                key={campaign.id}
+                onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
+                type="button"
+              >
+                <span>{campaign.topic} / {campaign.status}</span>
+                <strong>{campaign.name}</strong>
+                <p>{campaign.module}</p>
+                <div>
+                  <small>{campaign.assigned} assigned</small>
+                  <small>{campaign.completed} complete</small>
+                  <small>{campaign.overdue} overdue</small>
+                  <small>{campaign.departments} department(s)</small>
+                </div>
+                <i style={{ width: `${Math.max(4, campaign.completionRate)}%` }} />
+                <em>
+                  {campaign.completionRate}% complete /{" "}
+                  {campaign.averageQuizScore === null ? "no quiz score" : `${campaign.averageQuizScore}% avg quiz`}
+                </em>
+              </button>
+            ))}
+            {data && data.campaignDrilldowns.length === 0 ? (
+              <p className="panel-copy">Campaign drilldowns appear once training has been assigned.</p>
+            ) : null}
           </div>
         </article>
       </section>
