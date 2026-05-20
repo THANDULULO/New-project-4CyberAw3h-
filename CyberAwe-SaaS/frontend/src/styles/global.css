@@ -1619,6 +1619,155 @@ textarea {
   border-color: rgba(255, 90, 95, 0.38);
 }
 
+.post-mission-overlay {
+  align-items: center;
+  background: rgba(2, 6, 23, 0.76);
+  display: grid;
+  inset: 0;
+  justify-items: center;
+  padding: 18px;
+  position: fixed;
+  z-index: 5020;
+}
+
+.post-mission-card {
+  background:
+    linear-gradient(135deg, rgba(0, 207, 255, 0.12), rgba(245, 208, 97, 0.08)),
+    rgba(10, 20, 35, 0.96);
+  border: 1px solid rgba(161, 228, 255, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.46);
+  display: grid;
+  gap: 16px;
+  max-height: calc(100vh - 36px);
+  max-width: 860px;
+  overflow: auto;
+  padding: clamp(18px, 4vw, 30px);
+  width: min(100%, 860px);
+}
+
+.post-mission-card.is-win {
+  border-color: rgba(0, 255, 156, 0.34);
+}
+
+.post-mission-card.is-loss {
+  border-color: rgba(255, 90, 95, 0.34);
+}
+
+.post-mission-heading {
+  display: grid;
+  gap: 8px;
+}
+
+.post-mission-heading h2 {
+  color: #ffffff;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1;
+  margin: 0;
+}
+
+.post-mission-heading p,
+.recommended-training-card p {
+  color: #b9c8ce;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.post-mission-score-grid,
+.post-mission-learning-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.post-mission-score-grid div,
+.learning-feedback-column,
+.behavior-impact-card,
+.recommended-training-card {
+  background: rgba(2, 6, 23, 0.56);
+  border: 1px solid rgba(161, 228, 255, 0.12);
+  border-radius: 8px;
+  padding: 13px;
+}
+
+.post-mission-score-grid div,
+.learning-feedback-column,
+.recommended-training-card {
+  display: grid;
+  gap: 8px;
+}
+
+.post-mission-score-grid span,
+.behavior-impact-card span,
+.recommended-training-card span {
+  color: #869399;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.post-mission-score-grid strong,
+.learning-feedback-column strong,
+.behavior-impact-card strong,
+.recommended-training-card strong {
+  color: #ffffff;
+}
+
+.post-mission-score-grid strong {
+  color: #a1e4ff;
+  font-size: 1.35rem;
+}
+
+.post-mission-learning-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.learning-feedback-column span {
+  border-left: 3px solid rgba(0, 207, 255, 0.5);
+  color: #dbeafe;
+  padding-left: 10px;
+}
+
+.behavior-impact-card {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.behavior-impact-card div {
+  display: grid;
+  gap: 4px;
+}
+
+.behavior-impact-card .is-risk-up {
+  color: #ffb4b4;
+}
+
+.behavior-impact-card .is-risk-down {
+  color: #bbf7d0;
+}
+
+.post-mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.post-mission-actions .secondary-action {
+  align-items: center;
+  background: rgba(161, 228, 255, 0.08);
+  border: 1px solid rgba(161, 228, 255, 0.2);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: inline-flex;
+  font-weight: 900;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 14px;
+}
+
 @keyframes finalePulse {
   from {
     opacity: 0.8;
@@ -2251,6 +2400,8 @@ textarea {
   .cyber-map-route,
   .briefing-grid,
   .mini-game-hud,
+  .post-mission-score-grid,
+  .post-mission-learning-grid,
   .selected-stage-meta,
   .analytics-grid,
   .triage-actions,
@@ -2277,6 +2428,11 @@ textarea {
 
   .game-fullscreen-topbar {
     align-items: stretch;
+    display: grid;
+  }
+
+  .behavior-impact-card,
+  .post-mission-actions {
     display: grid;
   }
 }

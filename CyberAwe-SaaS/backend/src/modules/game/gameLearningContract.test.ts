@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   GAME_LEARNING_CONTRACT_VERSION,
+  buildGameLearningFeedback,
   buildGameLearningSummary,
   getGameTelemetryEventImpact,
   gameTelemetryEventsSchema
@@ -53,5 +54,19 @@ describe("game learning contract", () => {
     assert.ok(summary.riskSignals.every((signal) => signal.delta <= 12));
     assert.ok(summary.behaviorSummary.some((item) => item.behavior === "phishing_detection"));
     assert.equal(getGameTelemetryEventImpact(summary.events[2]!).delta, 0);
+
+    const feedback = buildGameLearningFeedback({
+      stageTitle: "Inbox Triage",
+      stageTopic: "Phishing Awareness",
+      outcome: "FAILED",
+      stars: 0,
+      score: 320,
+      mistakes: 3,
+      summary
+    });
+
+    assert.equal(feedback.behaviorArea.key, "phishing_detection");
+    assert.ok(feedback.mistakes.some((item) => item.includes("Ignored a gameplay warning signal")));
+    assert.equal(feedback.recommendedTraining.topic, "Phishing Awareness");
   });
 });

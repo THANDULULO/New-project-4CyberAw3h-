@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { type GameMode, type Match3Result, getMissionConfig } from "../../game/gameTypes";
 import {
+  type GameChipState,
+  type GameLearningFeedback,
   type GameProfile,
   type GameSession,
   type GameStage,
@@ -50,6 +52,11 @@ export function GameLandingPage({
   const [briefingStage, setBriefingStage] = useState<GameStage | null>(null);
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
+  const [lastResult, setLastResult] = useState<{
+    session: GameSession;
+    feedback: GameLearningFeedback | null;
+    chipState: GameChipState;
+  } | null>(null);
   const [notice, setNotice] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
@@ -108,6 +115,7 @@ export function GameLandingPage({
   async function launch(stage: GameStage) {
     setIsBusy(true);
     setNotice("");
+    setLastResult(null);
     setSelectedStageId(stage.id);
 
     try {
@@ -128,6 +136,7 @@ export function GameLandingPage({
 
     setIsBusy(true);
     setNotice("");
+    setLastResult(null);
 
     try {
       const response = await completeGameSession(token, {
@@ -145,6 +154,11 @@ export function GameLandingPage({
 
       setActiveSession(null);
       setActiveStage(null);
+      setLastResult({
+        session: response.session,
+        feedback: response.feedback,
+        chipState: response.chipState
+      });
       if (nextStage) setSelectedStageId(nextStage.id);
       setNotice(
         `${result.outcome === "PASSED" ? "Stage passed" : "Stage failed"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP, ${response.session.chipsConsumed} chip(s) lost.`
@@ -161,6 +175,7 @@ export function GameLandingPage({
 
     setIsBusy(true);
     setNotice("");
+    setLastResult(null);
 
     try {
       await completeGameSession(token, {
@@ -215,6 +230,19 @@ export function GameLandingPage({
       </header>
 
       {notice ? <div className="game-world-notice">{notice}</div> : null}
+
+      {lastResult ? (
+        <PostMissionDebrief
+          onClose={() => setLastResult(null)}
+          onReplay={() => {
+            const replayStage = stages.find((stage) => stage.id === lastResult.session.stageId) ?? selectedStage;
+            setLastResult(null);
+            if (replayStage) setBriefingStage(replayStage);
+          }}
+          onTraining={() => onNavigate("/app/training")}
+          result={lastResult}
+        />
+      ) : null}
 
       {briefingStage ? (
         <GameFullscreenShell
@@ -588,6 +616,122 @@ function MissionBriefing({
       </div>
     </div>
   );
+}
+
+function PostMissionDebrief({
+  result,
+  onClose,
+  onReplay,
+  onTraining
+}: {
+  result: {
+    session: GameSession;
+    feedback: GameLearningFeedback | null;
+    chipState: GameChipState;
+  };
+  onClose: () => void;
+  onReplay: () => void;
+  onTraining: () => void;
+}) {
+  const feedback = result.feedback ?? fallbackFeedback(result.session);
+  const riskDelta = feedback.behaviorArea.riskDelta;
+  const deltaLabel = riskDelta > 0 ? `+${riskDelta}` : riskDelta.toString();
+
+  return (
+    <section className="post-mission-overlay" aria-label="Post mission learning feedback">
+      <article className={result.session.outcome === "PASSED" ? "post-mission-card is-win" : "post-mission-card is-loss"}>
+        <div className="post-mission-heading">
+          <span className="kicker">Mission Debrief</span>
+          <h2>{feedback.headline}</h2>
+          <p>{feedback.summary}</p>
+        </div>
+
+        <div className="post-mission-score-grid">
+          <ScoreTile label="Score" value={result.session.score.toString()} />
+          <ScoreTile label="Stars" value={`${result.session.stars}/3`} />
+          <ScoreTile label="XP" value={`+${result.session.xpEarned}`} />
+          <ScoreTile label="Chips" value={`${result.chipState.chips}/${result.chipState.maxChips}`} />
+        </div>
+
+        <div className="post-mission-learning-grid">
+          <div className="learning-feedback-column">
+            <strong>What went well</strong>
+            {feedback.strengths.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+          </div>
+          <div className="learning-feedback-column">
+            <strong>What to improve</strong>
+            {feedback.mistakes.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="behavior-impact-card">
+          <div>
+            <span>Behavior signal</span>
+            <strong>{feedback.behaviorArea.label}</strong>
+          </div>
+          <div>
+            <span>Risk movement</span>
+            <strong className={riskDelta > 0 ? "is-risk-up" : "is-risk-down"}>{deltaLabel}</strong>
+          </div>
+        </div>
+
+        <div className="recommended-training-card">
+          <span>Recommended next training</span>
+          <strong>{feedback.recommendedTraining.title}</strong>
+          <p>{feedback.recommendedTraining.reason}</p>
+        </div>
+
+        <div className="post-mission-actions">
+          <button className="gradient-button" onClick={onTraining} type="button">
+            Go to Training
+          </button>
+          <button className="secondary-action" onClick={onReplay} type="button">
+            Replay Mission
+          </button>
+          <button className="secondary-action" onClick={onClose} type="button">
+            Back to Map
+          </button>
+        </div>
+      </article>
+    </section>
+  );
+}
+
+function ScoreTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function fallbackFeedback(session: GameSession): GameLearningFeedback {
+  const passed = session.outcome === "PASSED";
+
+  return {
+    outcome: passed ? "PASSED" : session.outcome === "ABANDONED" ? "ABANDONED" : "FAILED",
+    headline: passed ? "Mission cleared" : "Mission needs another run",
+    summary: passed
+      ? "CyberAw3h saved your result and will use it to adjust your recommendations."
+      : "CyberAw3h saved your result. Replay this stage to improve the behavior signal.",
+    strengths: passed ? ["Completed the mission objective."] : ["Created a learning signal for the next recommendation."],
+    mistakes: passed ? ["No major mistake summary was available."] : ["Review the stage briefing and try again."],
+    behaviorArea: {
+      key: "credential_hygiene",
+      label: "Credential Hygiene",
+      riskDelta: 0
+    },
+    recommendedTraining: {
+      title: `${session.topic} refresher`,
+      topic: session.topic,
+      reason: "Use a short training activity to reinforce this game topic."
+    }
+  };
 }
 
 function getModeCopy(mode: GameMode) {
