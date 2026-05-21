@@ -1,0 +1,21 @@
+email,displayName,departmentName,institutionCategory,roles,authProvider,externalId,status
+naledi.mokoena@aureon.co.za,Naledi Mokoena,Finance,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-001,ACTIVE
+thabo.dlamini@aureon.co.za,Thabo Dlamini,Finance,MANAGEMENT,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,entra-aureon-002,ACTIVE
+zinhle.ngcobo@aureon.co.za,Zinhle Ngcobo,Finance,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-003,ACTIVE
+marcus.vanwyk@aureon.co.za,Marcus van Wyk,Finance,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-004,ACTIVE
+lerato.maseko@aureon.co.za,Lerato Maseko,Human Resources,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-005,ACTIVE
+samuel.khumalo@aureon.co.za,Samuel Khumalo,Human Resources,MANAGEMENT,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,entra-aureon-006,ACTIVE
+ayanda.nkosi@aureon.co.za,Ayanda Nkosi,Human Resources,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-007,ACTIVE
+priya.naidoo@aureon.co.za,Priya Naidoo,Human Resources,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-008,ACTIVE
+kabelo.molefe@aureon.co.za,Kabelo Molefe,Information Technology,IT_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-009,ACTIVE
+amy.peters@aureon.co.za,Amy Peters,Information Technology,IT_STAFF,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,entra-aureon-010,ACTIVE
+sibusiso.mthembu@aureon.co.za,Sibusiso Mthembu,Information Technology,IT_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-011,ACTIVE
+fatima.khan@aureon.co.za,Fatima Khan,Information Technology,IT_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-012,ACTIVE
+nomsa.radebe@aureon.co.za,Nomsa Radebe,Operations,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-013,ACTIVE
+daniel.mokoena@aureon.co.za,Daniel Mokoena,Operations,MANAGEMENT,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,entra-aureon-014,ACTIVE
+rebecca.smith@aureon.co.za,Rebecca Smith,Operations,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-015,ACTIVE
+mpho.mabena@aureon.co.za,Mpho Mabena,Operations,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-016,ACTIVE
+boitumelo.selepe@aureon.co.za,Boitumelo Selepe,Customer Support,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-017,ACTIVE
+jonathan.meyer@aureon.co.za,Jonathan Meyer,Customer Support,MANAGEMENT,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,entra-aureon-018,ACTIVE
+karabo.mokoena@aureon.co.za,Karabo Mokoena,Customer Support,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-019,ACTIVE
+megan.jacobs@aureon.co.za,Megan Jacobs,Customer Support,ADMIN_STAFF,LEARNER,MICROSOFT_ENTRA,entra-aureon-020,ACTIVE
