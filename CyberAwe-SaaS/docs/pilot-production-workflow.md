@@ -69,8 +69,8 @@ Until that integration is complete:
 
 Platform content should be awareness-level, practical, and traceable to reliable sources. Current seed content is tagged with source metadata from:
 
-- CISA Secure Our World partner resources: https://www.cisa.gov/secure-our-world-partner-resources
 - NIST Cybersecurity Basics: https://www.nist.gov/itl/smallbusinesscyber/cybersecurity-basics
+- NIST Phishing guidance: https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/phishing
 - FTC Cybersecurity for Small Business: https://www.ftc.gov/business-guidance/small-businesses/cybersecurity
 - Microsoft phishing guidance: https://support.microsoft.com/en-us/security/protect-yourself-from-phishing
 - OWASP Top 10: https://owasp.org/www-project-top-ten/
