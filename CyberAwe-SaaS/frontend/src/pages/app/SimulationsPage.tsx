@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,11 +7,14 @@ import {
   MousePointerClick,
   ShieldAlert,
   Target,
-  TimerReset
+  TimerReset,
+  Volume2
 } from "lucide-react";
 import {
   type PhishingSimulation,
   getPhishingSimulations,
+  openPhishingSimulation,
+  recordLearnerEvent,
   submitPhishingSimulationEvent
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
@@ -28,6 +31,7 @@ export function SimulationsPage({ token }: { token: string }) {
   } | null>(null);
   const [notice, setNotice] = useState("");
   const [recordingAction, setRecordingAction] = useState<string | null>(null);
+  const openedSimulationsRef = useRef(new Set<string>());
 
   useEffect(() => {
     getPhishingSimulations(token)
@@ -48,6 +52,40 @@ export function SimulationsPage({ token }: { token: string }) {
     () => simulations.filter((simulation) => ["INTERMEDIATE", "ADVANCED", "HARD"].includes(simulation.difficulty)).length,
     [simulations]
   );
+
+  useEffect(() => {
+    if (!activeSimulationId || openedSimulationsRef.current.has(activeSimulationId)) return;
+
+    openedSimulationsRef.current.add(activeSimulationId);
+    openPhishingSimulation(token, activeSimulationId).catch(() => undefined);
+  }, [activeSimulationId, token]);
+
+  function playScenarioBriefing() {
+    if (!activeSimulation || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setNotice("Scenario audio is not available in this browser.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(
+      `${activeSimulation.title}. ${activeSimulation.reason}. Scenario: ${activeSimulation.scenario}. Choose whether to report, click, ignore, or submit credentials.`
+    );
+    utterance.rate = 0.92;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+    void recordLearnerEvent(token, {
+      eventType: "AUDIO_BRIEFING_PLAYED",
+      targetType: "SimulationTemplate",
+      targetId: activeSimulation.id,
+      topic: activeSimulation.topic,
+      durationSeconds: 35,
+      metadata: {
+        surface: "simulation_lab",
+        difficulty: activeSimulation.difficulty,
+        title: activeSimulation.title
+      }
+    }).catch(() => undefined);
+  }
 
   async function record(
     simulationId: string,
@@ -147,6 +185,24 @@ export function SimulationsPage({ token }: { token: string }) {
                   <span>{activeSimulation.scenario}</span>
                 </div>
               ) : null}
+              <div className="simulation-threat-board" aria-label="Scenario decision evidence">
+                <div>
+                  <span>Pressure</span>
+                  <strong>{inferScenarioPressure(activeSimulation)}</strong>
+                </div>
+                <div>
+                  <span>Signal</span>
+                  <strong>{activeSimulation.riskTags?.[0] ?? activeSimulation.topic}</strong>
+                </div>
+                <div>
+                  <span>Best action</span>
+                  <strong>Report and verify</strong>
+                </div>
+              </div>
+              <button className="secondary-action full-button" onClick={playScenarioBriefing} type="button">
+                <Volume2 size={16} />
+                Play Scenario Briefing
+              </button>
               <div className="simulation-actions stacked">
                 <button
                   aria-busy={recordingAction === "REPORTED"}
@@ -233,4 +289,13 @@ function formatAction(action: string) {
     .split("_")
     .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
     .join(" ");
+}
+
+function inferScenarioPressure(simulation: PhishingSimulation) {
+  const text = `${simulation.title} ${simulation.reason} ${simulation.scenario ?? ""}`.toLowerCase();
+  if (text.includes("password") || text.includes("credential")) return "Credential request";
+  if (text.includes("urgent") || text.includes("immediately")) return "Urgency";
+  if (text.includes("file") || text.includes("attachment")) return "File lure";
+  if (text.includes("payment") || text.includes("invoice")) return "Financial request";
+  return "Trust verification";
 }

@@ -118,6 +118,18 @@ enum SimulationAttemptStatus {
   EXPIRED
 }
 
+enum LearningEventType {
+  CONTENT_STARTED
+  CONTENT_COMPLETED
+  QUIZ_OPENED
+  QUIZ_SUBMITTED
+  SIMULATION_OPENED
+  SIMULATION_ACTION
+  GAME_STARTED
+  GAME_COMPLETED
+  AUDIO_BRIEFING_PLAYED
+}
+
 model Tenant {
   id                    String   @id @default(uuid())
   name                  String
@@ -139,6 +151,7 @@ model Tenant {
   gameStages          GameStage[]
   gameSessions        GameSession[]
   gameTelemetryEvents GameTelemetryEvent[]
+  learningEvents      LearningEvent[]
   simulationTemplates SimulationTemplate[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
@@ -210,6 +223,7 @@ model User {
   reviewedAiDrafts    AiDraft[]            @relation("AiDraftReviewedBy")
   gameSessions        GameSession[]
   gameTelemetryEvents GameTelemetryEvent[]
+  learningEvents      LearningEvent[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
   cyberChipLedger     CyberChipLedger[]
@@ -569,6 +583,28 @@ model GameTelemetryEvent {
   @@index([tenantId, sessionId])
   @@index([tenantId, behavior, createdAt])
   @@index([tenantId, topic, eventType, createdAt])
+}
+
+model LearningEvent {
+  id              String            @id @default(uuid())
+  tenantId        String
+  userId          String
+  eventType       LearningEventType
+  targetType      String?
+  targetId        String?
+  topic           String?
+  durationSeconds Int?
+  riskSignal      String?
+  metadata        Json?
+  createdAt       DateTime          @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, eventType, createdAt])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, topic, createdAt])
+  @@index([tenantId, riskSignal, createdAt])
 }
 
 model SimulationTemplate {

@@ -34,6 +34,7 @@ complianceRouter.get(
         quizAttempts,
         gameSessions,
         simulationEvents,
+        learningEventCount,
         recentResults,
         campaignDetails
       ] =
@@ -67,6 +68,7 @@ complianceRouter.get(
             orderBy: { createdAt: "desc" },
             take: 250
           }),
+          prisma.learningEvent.count({ where: { tenantId } }),
           prisma.assessmentResult.findMany({
             where: { tenantId },
             orderBy: { createdAt: "desc" },
@@ -136,6 +138,13 @@ complianceRouter.get(
             format: "CSV / Audit-ready",
             status: "READY",
             description: "Institution settings, user counts, campaigns, and compliance snapshots."
+          },
+          {
+            id: "behavior-evidence",
+            title: "Behavior Evidence Export",
+            format: "CSV / XLSX / PDF-ready",
+            status: learningEventCount > 0 ? "READY" : "WAITING_FOR_ACTIVITY",
+            description: "Learner activity trail, durations, rushed attempts, simulations, quizzes, and game evidence."
           }
         ],
         summary: {
@@ -145,7 +154,8 @@ complianceRouter.get(
           assignedTraining: assignments,
           completedTraining: completedAssignments,
           completionRate,
-          averageRisk
+          averageRisk,
+          behaviorEvents: learningEventCount
         },
         highRiskTopics: riskProfile.topics.slice(0, 6),
         riskModel: {
@@ -389,6 +399,55 @@ async function exportComplianceReport(request: Request, response: Response, next
           ["Audit Events", auditLogs.toString()],
           ["Cyber Chip Max", tenant.maxCyberChips.toString()],
           ["Cyber Chip Regen Minutes", tenant.cyberChipRegenMinutes.toString()]
+        ];
+      } else if (reportId === "behavior-evidence") {
+        fileBaseName = `${tenant.slug}-behavior-evidence`;
+        title = "Behavior Evidence Export";
+        const events = await prisma.learningEvent.findMany({
+          where: { tenantId },
+          orderBy: { createdAt: "desc" },
+          take: 1000,
+          include: {
+            user: {
+              include: {
+                department: true,
+                roleAssignments: true
+              }
+            }
+          }
+        });
+
+        rows = [
+          [
+            "Institution",
+            "User",
+            "Email",
+            "Department",
+            "Roles",
+            "Event Type",
+            "Topic",
+            "Target Type",
+            "Target ID",
+            "Duration Seconds",
+            "Risk Signal",
+            "Metadata",
+            "Occurred At"
+          ],
+          ...events.map((event) => [
+            tenant.name,
+            event.user.displayName,
+            event.user.email,
+            event.user.department?.name ?? "",
+            event.user.roleAssignments.map((role) => role.role).join("; "),
+            event.eventType,
+            event.topic ?? "",
+            event.targetType ?? "",
+            event.targetId ?? "",
+            event.durationSeconds?.toString() ?? "",
+            event.riskSignal ?? "",
+            event.metadata ? JSON.stringify(event.metadata) : "",
+            event.createdAt.toISOString()
+          ])
         ];
       } else {
         response.status(404).json({ message: "Report pack not found." });

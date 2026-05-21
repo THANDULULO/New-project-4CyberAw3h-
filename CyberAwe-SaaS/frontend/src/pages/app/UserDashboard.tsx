@@ -9,6 +9,7 @@ import {
   MailWarning,
   Radar,
   ShieldAlert,
+  Sparkles,
   Target,
   Trophy,
   Volume2
@@ -20,7 +21,8 @@ import {
   type TrainingAssignment,
   getAdaptiveFeed,
   getGameProfile,
-  getMyTrainingAssignments
+  getMyTrainingAssignments,
+  recordLearnerEvent
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -62,6 +64,7 @@ export function UserDashboard({
     ? Math.round((completedAssignments / assignments.length) * 100)
     : 0;
   const recommendations = feed?.recommendations ?? [];
+  const personalizedInsights = feed?.personalizedInsights ?? [];
   const learningPlan = feed?.learningPlan;
   const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
   const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
@@ -79,6 +82,18 @@ export function UserDashboard({
     utterance.rate = 0.95;
     utterance.pitch = 1;
     window.speechSynthesis.speak(utterance);
+    void recordLearnerEvent(token, {
+      eventType: "AUDIO_BRIEFING_PLAYED",
+      targetType: "AudioBriefing",
+      targetId: feed.audioBriefing.title,
+      topic: feed.learningPlan?.focusTopic ?? feed.profile.highestRisk?.topic ?? "Adaptive Briefing",
+      durationSeconds: feed.audioBriefing.durationSeconds,
+      metadata: {
+        surface: "learner_dashboard",
+        voice: feed.audioBriefing.voice,
+        checkpoints: feed.audioBriefing.checkpoints
+      }
+    }).catch(() => undefined);
   }
 
   return (
@@ -179,6 +194,41 @@ export function UserDashboard({
           >
             {audioBriefingReady ? "Play Audio Briefing" : "Briefing Loading"}
           </button>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Personalized Insights</span>
+              <h2>What your evidence is saying</h2>
+            </div>
+            <Sparkles size={22} />
+          </div>
+          <div className="insight-card-grid">
+            {(personalizedInsights.length
+              ? personalizedInsights
+              : [
+                  {
+                    id: "evidence-baseline",
+                    title: "Start building your evidence trail",
+                    detail: "Complete a quiz, simulation, audio briefing, or game mission so CyberAw3h can personalize your path.",
+                    signal: "no_learning_events_yet",
+                    priority: "high" as const,
+                    topic: "Baseline Awareness",
+                    actionLabel: "Start first activity"
+                  }
+                ]
+            ).map((insight) => (
+              <div className={`insight-card priority-${insight.priority}`} key={insight.id}>
+                <span>{insight.topic}</span>
+                <strong>{insight.title}</strong>
+                <p>{insight.detail}</p>
+                <small>{insight.actionLabel} / {formatInsightSignal(insight.signal)}</small>
+              </div>
+            ))}
+          </div>
         </article>
       </section>
 
@@ -355,4 +405,11 @@ function getPersonalGreetingName(displayName: string) {
     .trim();
 
   return cleaned.split(/\s+/).filter(Boolean)[0] ?? "";
+}
+
+function formatInsightSignal(signal: string) {
+  return signal
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
 }
