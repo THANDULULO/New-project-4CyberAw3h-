@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
@@ -29,6 +29,7 @@ export function QuizPage({
   const [result, setResult] = useState<QuizResult | null>(null);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const quizStartedAtRef = useRef(Date.now());
 
   const answeredCount = useMemo(
     () => questions.filter((question) => answers[question.id]).length,
@@ -43,6 +44,7 @@ export function QuizPage({
     setQuestions(response.questions);
     setAttempts(response.attempts);
     setPassScore(response.passScore);
+    quizStartedAtRef.current = Date.now();
   }
 
   useEffect(() => {
@@ -59,7 +61,8 @@ export function QuizPage({
     setNotice("");
 
     try {
-      const response = await submitAssignmentQuiz(token, assignmentId, answers);
+      const durationSeconds = Math.max(1, Math.round((Date.now() - quizStartedAtRef.current) / 1000));
+      const response = await submitAssignmentQuiz(token, assignmentId, answers, { durationSeconds });
       setAssignment(response.assignment);
       setResult(response.result);
       await refresh();

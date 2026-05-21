@@ -1,13 +1,66 @@
 import { Router } from "express";
+import { LearningEventType } from "@prisma/client";
+import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
+import {
+  buildBehaviorEvidenceAnalytics,
+  buildPersonalizedLearningInsights,
+  getContentCompletionRiskSignal,
+  recordLearningEvent
+} from "../learning/learningEvents.service.js";
 import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 import { getDepartmentScope, requirePermission } from "../security/authorization.js";
 import { getThreatFeed } from "../threats/threats.service.js";
 
 export const analyticsRouter = Router();
 
+const learnerEventSchema = z.object({
+  eventType: z.enum(["CONTENT_STARTED", "CONTENT_COMPLETED", "AUDIO_BRIEFING_PLAYED"]),
+  targetType: z.string().trim().min(1).max(80).optional(),
+  targetId: z.string().trim().min(1).max(160).optional(),
+  topic: z.string().trim().min(1).max(120).optional(),
+  durationSeconds: z.number().int().min(0).max(24 * 60 * 60).optional(),
+  metadata: z.record(z.unknown()).optional()
+});
+
 analyticsRouter.use(requireAuth);
+
+analyticsRouter.post("/me/events", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const input = learnerEventSchema.parse(request.body);
+    const event = await recordLearningEvent({
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      eventType: input.eventType as LearningEventType,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      topic: input.topic,
+      durationSeconds: input.durationSeconds,
+      riskSignal:
+        input.eventType === "CONTENT_COMPLETED"
+          ? getContentCompletionRiskSignal(input.durationSeconds)
+          : input.eventType.toLowerCase(),
+      metadata: (input.metadata ?? {}) as Record<string, unknown>
+    });
+
+    response.status(201).json({ event });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid learning event.", issues: error.issues });
+      return;
+    }
+
+    next(error);
+  }
+});
 
 analyticsRouter.get(
   "/dashboard",
@@ -56,6 +109,7 @@ analyticsRouter.get(
         quizAttempts,
         gameSessions,
         simulationEvents,
+        learningEvents,
         assessmentResults
       ] = await Promise.all([
         prisma.user.findMany({
@@ -160,6 +214,27 @@ analyticsRouter.get(
           where: { tenantId, ...userRelationWhere },
           orderBy: { createdAt: "desc" },
           take: 250
+        }),
+        prisma.learningEvent.findMany({
+          where: { tenantId, ...userRelationWhere },
+          include: {
+            user: {
+              select: {
+                id: true,
+                displayName: true,
+                email: true,
+                departmentId: true,
+                department: {
+                  select: {
+                    id: true,
+                    name: true
+                  }
+                }
+              }
+            }
+          },
+          orderBy: { createdAt: "desc" },
+          take: 600
         }),
         prisma.assessmentResult.findMany({
           where: { tenantId, ...userRelationWhere },
@@ -297,6 +372,7 @@ analyticsRouter.get(
           categoryRisk: buildCategoryRisk(userRiskProfiles),
           trainingTrend: buildTrainingTrend(campaignAssignments),
           phishingSignals: buildPhishingSignals(latestSimulationSignals),
+          behaviorEvidence: buildBehaviorEvidenceAnalytics(learningEvents),
           gameBehavior: buildGameBehaviorAnalytics(gameSessions),
           contentEffectiveness: campaigns.slice(0, 6).map((campaign) => {
             const completed = campaign.assignments.filter((assignment) => assignment.completedAt).length;
@@ -339,7 +415,18 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       return;
     }
 
-    const [user, risks, assessmentResults, quizAttempts, tenantModules, platformModules, gameSessions, simulationEvents, campaignAssignments] =
+    const [
+      user,
+      risks,
+      assessmentResults,
+      quizAttempts,
+      tenantModules,
+      platformModules,
+      gameSessions,
+      simulationEvents,
+      learningEvents,
+      campaignAssignments
+    ] =
       await Promise.all([
         prisma.user.findFirst({
           where: { id: auth.userId, tenantId: auth.tenantId },
@@ -376,6 +463,27 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
           where: { tenantId: auth.tenantId, userId: auth.userId },
           orderBy: { createdAt: "desc" },
           take: 12
+        }),
+        prisma.learningEvent.findMany({
+          where: { tenantId: auth.tenantId, userId: auth.userId },
+          include: {
+            user: {
+              select: {
+                id: true,
+                displayName: true,
+                email: true,
+                departmentId: true,
+                department: {
+                  select: {
+                    id: true,
+                    name: true
+                  }
+                }
+              }
+            }
+          },
+          orderBy: { createdAt: "desc" },
+          take: 120
         }),
         prisma.campaignAssignment.findMany({
           where: { tenantId: auth.tenantId, userId: auth.userId },
@@ -487,6 +595,14 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       learningPlan,
       simulationDifficulty: phishingIsHighestRisk ? "hard" : "adaptive"
     });
+    const personalizedInsights = buildPersonalizedLearningInsights({
+      learningEvents,
+      quizAttempts,
+      gameSessions,
+      simulationEvents,
+      openAssignments,
+      highestRisk
+    });
 
     response.json({
       profile: {
@@ -505,6 +621,7 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
         }
       },
       recommendations,
+      personalizedInsights,
       recommendedModules,
       learningPlan,
       audioBriefing,

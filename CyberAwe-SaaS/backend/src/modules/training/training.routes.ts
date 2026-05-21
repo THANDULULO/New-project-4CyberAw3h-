@@ -1,6 +1,12 @@
 import { Router } from "express";
+import { LearningEventType } from "@prisma/client";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
+import {
+  getContentCompletionRiskSignal,
+  getQuizSubmissionRiskSignal,
+  recordLearningEvent
+} from "../learning/learningEvents.service.js";
 import {
   completeTrainingAssignment,
   getAssignmentQuiz,
@@ -64,6 +70,22 @@ trainingRouter.post("/assignments/:assignmentId/complete", async (request, respo
       }
     });
 
+    await recordLearningEvent({
+      tenantId,
+      userId,
+      eventType: LearningEventType.CONTENT_COMPLETED,
+      targetType: "CampaignAssignment",
+      targetId: result.assignment.id,
+      topic: result.assignment.campaign.contentModule?.topic ?? result.assignment.campaign.name,
+      riskSignal: getContentCompletionRiskSignal(),
+      metadata: {
+        campaignId: result.assignment.campaignId,
+        campaignName: result.assignment.campaign.name,
+        moduleTitle: result.assignment.campaign.contentModule?.title ?? null,
+        source: "manual_training_completion"
+      }
+    });
+
     response.json({ assignment: result.assignment });
   } catch (error) {
     next(error);
@@ -87,6 +109,41 @@ trainingRouter.get("/assignments/:assignmentId/quiz", async (request, response, 
       return;
     }
 
+    const contentModule = result.assignment.campaign.contentModule;
+
+    await Promise.all([
+      recordLearningEvent({
+        tenantId,
+        userId,
+        eventType: LearningEventType.CONTENT_STARTED,
+        targetType: "CampaignAssignment",
+        targetId: result.assignment.id,
+        topic: contentModule?.topic ?? result.assignment.campaign.name,
+        riskSignal: "content_review_started",
+        metadata: {
+          campaignId: result.assignment.campaignId,
+          campaignName: result.assignment.campaign.name,
+          moduleTitle: contentModule?.title ?? null
+        }
+      }),
+      recordLearningEvent({
+        tenantId,
+        userId,
+        eventType: LearningEventType.QUIZ_OPENED,
+        targetType: "CampaignAssignment",
+        targetId: result.assignment.id,
+        topic: contentModule?.topic ?? result.assignment.campaign.name,
+        riskSignal: "quiz_opened",
+        metadata: {
+          campaignId: result.assignment.campaignId,
+          campaignName: result.assignment.campaign.name,
+          moduleTitle: contentModule?.title ?? null,
+          questionCount: result.questions.length,
+          previousAttempts: result.attempts.length
+        }
+      })
+    ]);
+
     response.json({
       assignment: result.assignment,
       attempts: result.attempts,
@@ -108,17 +165,21 @@ trainingRouter.post("/assignments/:assignmentId/quiz-attempts", async (request, 
       return;
     }
 
+    const input = submitQuizSchema.parse(request.body);
     const result = await submitAssignmentQuiz({
       tenantId,
       userId,
       assignmentId: request.params.assignmentId,
-      input: submitQuizSchema.parse(request.body)
+      input
     });
 
     if (!result.ok) {
       response.status(404).json({ message: result.reason });
       return;
     }
+
+    const contentModule = result.assignment.campaign.contentModule;
+    const durationSeconds = input.durationSeconds ?? null;
 
     await writeAuditLog({
       request,
@@ -137,6 +198,49 @@ trainingRouter.post("/assignments/:assignmentId/quiz-attempts", async (request, 
         weakTopics: result.result.weakTopics
       }
     });
+
+    await recordLearningEvent({
+      tenantId,
+      userId,
+      eventType: LearningEventType.QUIZ_SUBMITTED,
+      targetType: "QuizAttempt",
+      targetId: result.attempt.id,
+      topic: contentModule?.topic ?? result.assignment.campaign.name,
+      durationSeconds,
+      riskSignal: getQuizSubmissionRiskSignal({
+        durationSeconds,
+        passed: result.result.passed
+      }),
+      metadata: {
+        assignmentId: request.params.assignmentId,
+        campaignId: result.assignment.campaignId,
+        campaignName: result.assignment.campaign.name,
+        moduleTitle: contentModule?.title ?? null,
+        score: result.result.score,
+        passed: result.result.passed,
+        weakTopics: result.result.weakTopics
+      }
+    });
+
+    if (result.result.passed) {
+      await recordLearningEvent({
+        tenantId,
+        userId,
+        eventType: LearningEventType.CONTENT_COMPLETED,
+        targetType: "CampaignAssignment",
+        targetId: result.assignment.id,
+        topic: contentModule?.topic ?? result.assignment.campaign.name,
+        durationSeconds,
+        riskSignal: getContentCompletionRiskSignal(durationSeconds),
+        metadata: {
+          assignmentId: request.params.assignmentId,
+          campaignId: result.assignment.campaignId,
+          campaignName: result.assignment.campaign.name,
+          moduleTitle: contentModule?.title ?? null,
+          completionSource: "quiz_passed"
+        }
+      });
+    }
 
     response.status(201).json({
       assignment: result.assignment,

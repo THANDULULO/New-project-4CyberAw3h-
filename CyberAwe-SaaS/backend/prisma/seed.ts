@@ -1351,6 +1351,7 @@ async function resetPilotTenantActivity({
   await prisma.campaign.deleteMany({ where: { tenantId } });
   await prisma.assessmentResult.deleteMany({ where: { tenantId } });
   await prisma.riskScore.deleteMany({ where: { tenantId } });
+  await prisma.learningEvent.deleteMany({ where: { tenantId } });
   await prisma.gameTelemetryEvent.deleteMany({ where: { tenantId } });
   await prisma.gameSession.deleteMany({ where: { tenantId } });
   await prisma.simulationEvent.deleteMany({ where: { tenantId } });
@@ -1442,6 +1443,7 @@ async function cleanupLegacyDemoEvidence(tenantId: string) {
     await prisma.quizAttempt.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
     await prisma.assessmentResult.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
     await prisma.riskScore.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.learningEvent.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
     await prisma.gameTelemetryEvent.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
     await prisma.gameSession.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
     await prisma.simulationEvent.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
