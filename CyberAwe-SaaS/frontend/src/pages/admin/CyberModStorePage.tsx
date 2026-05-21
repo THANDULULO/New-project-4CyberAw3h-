@@ -5,7 +5,6 @@ import {
   Clock3,
   Download,
   Eye,
-  FileCheck2,
   Filter,
   Library,
   Pencil,
@@ -16,6 +15,12 @@ import {
   Store,
   Target
 } from "lucide-react";
+import {
+  ModuleArtwork,
+  getModuleSourceLabel,
+  getModuleSourceUrl,
+  isDisplayRiskTag
+} from "../../components/ModuleArtwork";
 import {
   type AiDraft,
   type CyberModStoreModule,
@@ -282,7 +287,7 @@ export function CyberModStorePage({
           </div>
         </div>
         <div className="modstore-featured-cover">
-          <ModuleCover module={featuredModule} size="large" />
+          <ModuleArtwork module={featuredModule} size="large" />
         </div>
       </section>
 
@@ -394,7 +399,7 @@ export function CyberModStorePage({
             ) : (
               recommendedModules.map((module) => (
                 <button key={module.id} type="button" onClick={() => setPreviewModuleId(module.id)}>
-                  <ModuleCover module={module} size="small" />
+                  <ModuleArtwork module={module} size="small" />
                   <span>{module.topic}</span>
                   <strong>{module.title}</strong>
                 </button>
@@ -648,11 +653,12 @@ function ModulePreview({
     );
   }
 
-  const source = getModuleSource(module);
+  const source = getModuleSourceLabel(module);
+  const sourceUrl = getModuleSourceUrl(module);
 
   return (
     <div className="modstore-preview">
-      <ModuleCover module={module} size="preview" />
+      <ModuleArtwork module={module} size="preview" />
       <div>
         <span className="kicker">Module Preview</span>
         <h2>{module.title}</h2>
@@ -671,12 +677,20 @@ function ModulePreview({
         </div>
         <div>
           <ShieldCheck size={16} />
-          <strong>{source}</strong>
+          <strong>
+            {sourceUrl ? (
+              <a className="modstore-source-link" href={sourceUrl} rel="noreferrer" target="_blank">
+                {source}
+              </a>
+            ) : (
+              source
+            )}
+          </strong>
           <span>Source</span>
         </div>
       </div>
       <div className="modstore-tag-cloud">
-        {module.riskTags.filter((tag) => !tag.startsWith("source:")).slice(0, 6).map((tag) => (
+        {module.riskTags.filter(isDisplayRiskTag).slice(0, 6).map((tag) => (
           <span key={tag}>{formatLabel(tag)}</span>
         ))}
       </div>
@@ -730,7 +744,7 @@ function StoreModuleCard({
   return (
     <article className={isSelected ? "modstore-card is-selected" : "modstore-card"}>
       <button className="modstore-card-preview" type="button" onClick={() => onPreview(module.id)}>
-        <ModuleCover module={module} size="card" />
+        <ModuleArtwork module={module} size="card" />
       </button>
       <div className="modstore-card-body">
         <div className="modstore-card-title">
@@ -764,30 +778,6 @@ function StoreModuleCard({
         </button>
       </div>
     </article>
-  );
-}
-
-function ModuleCover({
-  module,
-  size
-}: {
-  module: CyberModStoreModule | PlatformContentModule | null;
-  size: "small" | "card" | "preview" | "large";
-}) {
-  const topic = module?.topic ?? "CyberAw3h";
-  const tone = getCoverTone(topic);
-
-  return (
-    <div className={`module-cover ${tone} is-${size}`}>
-      <div className="module-cover-grid" aria-hidden="true" />
-      <div className="module-cover-mark">
-        <FileCheck2 size={size === "small" ? 16 : 24} />
-      </div>
-      <div className="module-cover-copy">
-        <span>{formatLabel(module?.contentType ?? "Training Module")}</span>
-        <strong>{topic}</strong>
-      </div>
-    </div>
   );
 }
 
@@ -914,13 +904,6 @@ function moduleToForm(module?: PlatformContentModule) {
   };
 }
 
-function getModuleSource(module: CyberModStoreModule) {
-  return (
-    module.riskTags.find((tag) => tag.startsWith("source:"))?.replace("source:", "") ??
-    "Reviewed"
-  );
-}
-
 function formatAudience(value: string) {
   return audienceLabels[value] ?? formatLabel(value);
 }
@@ -932,13 +915,4 @@ function formatLabel(value: string) {
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
-}
-
-function getCoverTone(topic: string) {
-  const normalized = topic.toLowerCase();
-  if (normalized.includes("phishing") || normalized.includes("social")) return "tone-amber";
-  if (normalized.includes("password") || normalized.includes("credential")) return "tone-cyan";
-  if (normalized.includes("data") || normalized.includes("privacy")) return "tone-emerald";
-  if (normalized.includes("malware") || normalized.includes("ransom")) return "tone-rose";
-  return "tone-indigo";
 }
