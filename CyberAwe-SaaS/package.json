@@ -24,6 +24,7 @@
     "smoke:golden": "npm run smoke:production",
     "push:safe": "node scripts/sync-remotes.mjs",
     "db:migrate": "npm run db:migrate --workspace backend",
+    "db:seed": "npm run db:seed --workspace backend",
     "db:studio": "npm run db:studio --workspace backend"
   },
   "devDependencies": {
