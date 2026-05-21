@@ -24,6 +24,11 @@ export const completeGameSessionSchema = z.object({
 
 export type StartGameSessionInput = z.infer<typeof startGameSessionSchema>;
 export type CompleteGameSessionInput = z.infer<typeof completeGameSessionSchema>;
+export const gameLeaderboardQuerySchema = z.object({
+  scope: z.enum(["global", "department"]).default("global"),
+  period: z.enum(["weekly", "monthly", "all"]).default("weekly")
+});
+export type GameLeaderboardQuery = z.infer<typeof gameLeaderboardQuerySchema>;
 
 export async function getGameProfile(tenantId: string, userId: string) {
   const chipState = await reconcileCyberChips(tenantId, userId);
@@ -107,6 +112,202 @@ export async function getGameStages(tenantId: string, userId: string) {
       unlocked: isFirstStage || previousCleared
     };
   });
+}
+
+export async function getGameLeaderboard({
+  tenantId,
+  userId,
+  departmentId,
+  input
+}: {
+  tenantId: string;
+  userId: string;
+  departmentId: string | null;
+  input: GameLeaderboardQuery;
+}) {
+  const since = getLeaderboardPeriodStart(input.period);
+  const completedAtFilter: Prisma.DateTimeNullableFilter = since
+    ? { not: null, gte: since }
+    : { not: null };
+  const where: Prisma.GameSessionWhereInput = {
+    tenantId,
+    completedAt: completedAtFilter
+  };
+
+  if (input.scope === "department") {
+    where.user = departmentId ? { departmentId } : { departmentId: null };
+  }
+
+  const [sessions, currentUser] = await Promise.all([
+    prisma.gameSession.findMany({
+      where,
+      orderBy: { completedAt: "desc" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            email: true,
+            departmentId: true,
+            department: {
+              select: {
+                id: true,
+                name: true
+              }
+            }
+          }
+        }
+      }
+    }),
+    prisma.user.findFirst({
+      where: { id: userId, tenantId },
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        departmentId: true,
+        department: {
+          select: {
+            id: true,
+            name: true
+          }
+        }
+      }
+    })
+  ]);
+
+  const statsByUser = new Map<
+    string,
+    {
+      userId: string;
+      displayName: string;
+      department: string | null;
+      xp: number;
+      stars: number;
+      completedMissions: number;
+      attempts: number;
+      passed: number;
+      failed: number;
+      abandoned: number;
+      bestScore: number;
+      lastPlayedAt: Date | null;
+    }
+  >();
+
+  for (const session of sessions) {
+    const current = statsByUser.get(session.userId) ?? {
+      userId: session.userId,
+      displayName: privacySafeGameName({
+        displayName: session.user.displayName,
+        email: session.user.email,
+        userId: session.user.id,
+        isCurrentUser: session.userId === userId
+      }),
+      department: session.user.department?.name ?? null,
+      xp: 0,
+      stars: 0,
+      completedMissions: 0,
+      attempts: 0,
+      passed: 0,
+      failed: 0,
+      abandoned: 0,
+      bestScore: 0,
+      lastPlayedAt: null
+    };
+
+    const outcome = session.outcome.toString();
+    current.attempts += 1;
+    current.xp += session.xpEarned;
+    current.stars += session.stars;
+    current.bestScore = Math.max(current.bestScore, session.score);
+    current.lastPlayedAt =
+      session.completedAt && (!current.lastPlayedAt || session.completedAt > current.lastPlayedAt)
+        ? session.completedAt
+        : current.lastPlayedAt;
+
+    if (outcome === "PASSED") {
+      current.passed += 1;
+      current.completedMissions += 1;
+    } else if (outcome === "FAILED") {
+      current.failed += 1;
+      current.completedMissions += 1;
+    } else {
+      current.abandoned += 1;
+    }
+
+    statsByUser.set(session.userId, current);
+  }
+
+  if (currentUser && !statsByUser.has(userId)) {
+    statsByUser.set(userId, {
+      userId,
+      displayName: "You",
+      department: currentUser.department?.name ?? null,
+      xp: 0,
+      stars: 0,
+      completedMissions: 0,
+      attempts: 0,
+      passed: 0,
+      failed: 0,
+      abandoned: 0,
+      bestScore: 0,
+      lastPlayedAt: null
+    });
+  }
+
+  const rankedEntries = Array.from(statsByUser.values())
+    .map((entry) => {
+      const passRate =
+        entry.completedMissions === 0 ? 0 : Math.round((entry.passed / entry.completedMissions) * 100);
+      const leaderboardScore =
+        entry.xp + entry.stars * 35 + entry.passed * 20 + entry.completedMissions * 5 - entry.abandoned * 3;
+
+      return {
+        ...entry,
+        passRate,
+        leaderboardScore,
+        lastPlayedAt: entry.lastPlayedAt?.toISOString() ?? null
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.leaderboardScore - left.leaderboardScore ||
+        right.xp - left.xp ||
+        right.stars - left.stars ||
+        right.passRate - left.passRate ||
+        right.completedMissions - left.completedMissions ||
+        right.bestScore - left.bestScore
+    )
+    .map((entry, index) => ({
+      rank: index + 1,
+      isCurrentUser: entry.userId === userId,
+      userId: entry.userId,
+      displayName: entry.displayName,
+      department: entry.department,
+      xp: entry.xp,
+      stars: entry.stars,
+      passRate: entry.passRate,
+      completedMissions: entry.completedMissions,
+      attempts: entry.attempts,
+      bestScore: entry.bestScore,
+      leaderboardScore: entry.leaderboardScore,
+      lastPlayedAt: entry.lastPlayedAt
+    }));
+
+  const currentUserEntry = rankedEntries.find((entry) => entry.userId === userId) ?? null;
+
+  return {
+    scope: input.scope,
+    period: input.period,
+    generatedAt: new Date().toISOString(),
+    summary: {
+      participants: rankedEntries.filter((entry) => entry.attempts > 0).length,
+      sessions: sessions.length,
+      department: input.scope === "department" ? currentUser?.department?.name ?? "Unassigned" : null
+    },
+    entries: rankedEntries.slice(0, 20),
+    currentUser: currentUserEntry
+  };
 }
 
 export async function startGameSession({
@@ -455,4 +656,44 @@ function computeStars(outcome: CompleteGameSessionInput["outcome"], score: numbe
 function computeXp(baseXp: number, stars: number) {
   if (stars <= 0) return 0;
   return Math.round(baseXp * (0.6 + stars * 0.2));
+}
+
+function getLeaderboardPeriodStart(period: GameLeaderboardQuery["period"]) {
+  if (period === "all") return null;
+
+  const now = new Date();
+  const days = period === "weekly" ? 7 : 30;
+  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+}
+
+function privacySafeGameName({
+  displayName,
+  email,
+  userId,
+  isCurrentUser
+}: {
+  displayName: string;
+  email: string;
+  userId: string;
+  isCurrentUser: boolean;
+}) {
+  if (isCurrentUser) return "You";
+
+  const name = displayName.trim();
+  const parts = name.split(/\s+/).filter(Boolean);
+
+  if (parts.length >= 2) {
+    return `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
+  }
+
+  if (parts.length === 1) return parts[0];
+
+  const emailName = email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
+  if (emailName) {
+    const emailParts = emailName.split(/\s+/).filter(Boolean);
+    if (emailParts.length >= 2) return `${emailParts[0]} ${emailParts[1].charAt(0).toUpperCase()}.`;
+    if (emailParts[0]) return emailParts[0];
+  }
+
+  return `Learner ${userId.slice(0, 4).toUpperCase()}`;
 }

@@ -5,8 +5,10 @@ import {
   completeGameSession,
   completeGameSessionSchema,
   getCyberChips,
+  getGameLeaderboard,
   getGameProfile,
   getGameStages,
+  gameLeaderboardQuerySchema,
   startGameSession,
   startGameSessionSchema
 } from "./game.service.js";
@@ -58,6 +60,30 @@ gameRouter.get("/stages", async (request, response, next) => {
     }
 
     response.json({ stages: await getGameStages(tenantId, userId) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+gameRouter.get("/leaderboard", async (request, response, next) => {
+  try {
+    const tenantId = request.auth?.tenantId;
+    const userId = request.auth?.userId;
+
+    if (!tenantId || !userId) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const input = gameLeaderboardQuerySchema.parse(request.query);
+    response.json({
+      leaderboard: await getGameLeaderboard({
+        tenantId,
+        userId,
+        departmentId: request.auth?.departmentId ?? null,
+        input
+      })
+    });
   } catch (error) {
     next(error);
   }
