@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import {
+  AuthProvider,
   ContentStatus,
   ContentType,
   GameOutcome,
@@ -18,6 +19,7 @@ import {
 } from "../src/modules/game/gameLearningContract.js";
 
 const prisma = new PrismaClient();
+const includeLegacyDemoEvidence = process.env.SEED_LEGACY_DEMO_EVIDENCE === "true";
 
 async function main() {
   const platformTenant = await prisma.tenant.upsert({
@@ -263,6 +265,10 @@ async function main() {
     departmentsByName.set(name, department);
   }
 
+  const cleanPilotTenant = await seedCleanPilotTenant({
+    resetActivity: process.env.RESET_AUREON_PILOT === "true"
+  });
+
   await prisma.assessment.updateMany({
     where: { title: "CyberAw3h Baseline Cybersecurity Assessment" },
     data: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
@@ -283,21 +289,27 @@ async function main() {
 
   const platformModules = [
     {
-      title: "OWASP Top 10 Awareness Brief",
+      title: "OWASP Web Risk Awareness Brief",
       topic: "Web Application Security",
       summary:
-        "Introduces common web application risks and safe reporting behavior for institutional users who interact with online systems.",
+        "Introduces common web application risk patterns and safe reporting behavior for employees who use online systems.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 12,
       targetCategories: [InstitutionCategory.IT_STAFF, InstitutionCategory.LECTURER],
-      riskTags: ["owasp", "web security", "source:OWASP", "sourceUrl:https://owasp.org/www-project-top-ten/"]
+      riskTags: [
+        "owasp",
+        "web security",
+        "awareness-level:foundational",
+        "source:OWASP",
+        "sourceUrl:https://owasp.org/www-project-top-ten/"
+      ]
     },
     {
       title: "CISA Phishing Resistance Essentials",
       topic: "Phishing Awareness",
       summary:
-        "Covers suspicious email patterns, link checking, attachment caution, and reporting behavior for high-volume institutional inboxes.",
+        "Covers suspicious email patterns, link checking, attachment caution, and reporting behavior for high-volume workplace inboxes.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 10,
@@ -307,13 +319,19 @@ async function main() {
         InstitutionCategory.ADMIN_STAFF,
         InstitutionCategory.MANAGEMENT
       ],
-      riskTags: ["phishing", "reporting", "source:CISA", "sourceUrl:https://www.cisa.gov/secure-our-world"]
+      riskTags: [
+        "phishing",
+        "reporting",
+        "awareness-level:foundational",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/secure-our-world"
+      ]
     },
     {
       title: "NIST Password and MFA Hygiene",
       topic: "Password Security",
       summary:
-        "Explains passphrases, password reuse risk, multi-factor authentication, and account recovery safety in plain institutional language.",
+        "Explains passphrases, password reuse risk, multi-factor authentication, and account recovery safety in plain workplace language.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 9,
@@ -323,7 +341,61 @@ async function main() {
         InstitutionCategory.ADMIN_STAFF,
         InstitutionCategory.IT_STAFF
       ],
-      riskTags: ["passwords", "mfa", "identity", "source:NIST", "sourceUrl:https://www.nist.gov/cybersecurity"]
+      riskTags: [
+        "passwords",
+        "mfa",
+        "identity",
+        "awareness-level:foundational",
+        "source:NIST",
+        "sourceUrl:https://www.nist.gov/itl/smallbusinesscyber/cybersecurity-basics"
+      ]
+    },
+    {
+      title: "FTC Data Handling for Everyday Work",
+      topic: "Data Handling",
+      summary:
+        "Shows how employees can protect sensitive customer, student, staff, and business information during daily work.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 11,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE,
+        InstitutionCategory.EXTERNAL_AUDITOR
+      ],
+      riskTags: [
+        "data handling",
+        "privacy",
+        "sensitive information",
+        "awareness-level:foundational",
+        "source:FTC",
+        "sourceUrl:https://www.ftc.gov/business-guidance/small-businesses/cybersecurity"
+      ]
+    },
+    {
+      title: "Microsoft Recognize and Avoid Phishing",
+      topic: "Credential Theft",
+      summary:
+        "Teaches practical checks for sender identity, unexpected links, account warnings, and credential prompts.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "phishing",
+        "credentials",
+        "sender verification",
+        "awareness-level:foundational",
+        "source:Microsoft",
+        "sourceUrl:https://support.microsoft.com/en-us/security/protect-yourself-from-phishing"
+      ]
     }
   ];
 
@@ -625,6 +697,7 @@ async function main() {
     });
   }
 
+  if (includeLegacyDemoEvidence) {
   const existingAdaptiveModule = await prisma.contentModule.findFirst({
     where: {
       tenantId: tenant.id,
@@ -1123,11 +1196,307 @@ async function main() {
     }
   }
 
-  console.log("Seeded CyberAw3h operations workspace and UMP institution.");
+  } else {
+    await cleanupLegacyDemoEvidence(tenant.id);
+  }
+
+  console.log("Seeded CyberAw3h operations workspace, UMP institution, and clean pilot tenant.");
   console.log("Management: admin@ump.ac.za / CyberAw3hAdmin!2026 / workspace ID: ump");
   console.log("Learner: student@ump.ac.za / CyberAw3hStudent!2026 / workspace ID: ump");
-  console.log("Adaptive test personas: amina.nkosi@ump.ac.za, kabelo.mokoena@ump.ac.za, lerato.dlamini@ump.ac.za, sipho.maseko@ump.ac.za / CyberAw3hUser!2026 / workspace ID: ump");
+  console.log(
+    `Clean pilot: ${cleanPilotTenant.adminEmail} / CyberAw3hAdmin!2026 / workspace ID: ${cleanPilotTenant.slug}`
+  );
+  console.log("Clean pilot import template: docs/templates/aureon-user-import-template.csv");
+  if (includeLegacyDemoEvidence) {
+    console.log("Adaptive test personas: amina.nkosi@ump.ac.za, kabelo.mokoena@ump.ac.za, lerato.dlamini@ump.ac.za, sipho.maseko@ump.ac.za / CyberAw3hUser!2026 / workspace ID: ump");
+  } else {
+    console.log("Legacy adaptive demo personas skipped. Set SEED_LEGACY_DEMO_EVIDENCE=true only when you need the old scripted demo evidence.");
+  }
   console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
+}
+
+async function seedCleanPilotTenant({ resetActivity }: { resetActivity: boolean }) {
+  const slug = "aureon";
+  const domain = "aureon.co.za";
+  const adminEmail = `security.admin@${domain}`;
+
+  const tenant = await prisma.tenant.upsert({
+    where: { slug },
+    update: {
+      name: "Aureon Financial Services",
+      domain,
+      isPilot: true
+    },
+    create: {
+      name: "Aureon Financial Services",
+      slug,
+      domain,
+      isPilot: true,
+      branding: {
+        create: {
+          productName: "CyberAw3h",
+          logoUrl: "/institutions/aureon-logo.svg",
+          primaryColor: "#17324d",
+          accentColor: "#2dd4bf"
+        }
+      }
+    }
+  });
+
+  await prisma.tenantBranding.upsert({
+    where: { tenantId: tenant.id },
+    update: {
+      productName: "CyberAw3h",
+      logoUrl: "/institutions/aureon-logo.svg",
+      primaryColor: "#17324d",
+      accentColor: "#2dd4bf"
+    },
+    create: {
+      tenantId: tenant.id,
+      productName: "CyberAw3h",
+      logoUrl: "/institutions/aureon-logo.svg",
+      primaryColor: "#17324d",
+      accentColor: "#2dd4bf"
+    }
+  });
+
+  const adminPasswordHash = await bcrypt.hash("CyberAw3hAdmin!2026", 12);
+  const admin = await prisma.user.upsert({
+    where: {
+      tenantId_email: {
+        tenantId: tenant.id,
+        email: adminEmail
+      }
+    },
+    update: {
+      passwordHash: adminPasswordHash,
+      authProvider: AuthProvider.PASSWORD,
+      externalId: null,
+      status: UserStatus.ACTIVE,
+      institutionCategory: InstitutionCategory.MANAGEMENT,
+      displayName: "Aureon Security Programme Manager"
+    },
+    create: {
+      tenantId: tenant.id,
+      email: adminEmail,
+      displayName: "Aureon Security Programme Manager",
+      passwordHash: adminPasswordHash,
+      status: UserStatus.ACTIVE,
+      institutionCategory: InstitutionCategory.MANAGEMENT
+    }
+  });
+
+  await prisma.roleAssignment.upsert({
+    where: {
+      userId_role_tenantId: {
+        userId: admin.id,
+        role: Role.TENANT_ADMIN,
+        tenantId: tenant.id
+      }
+    },
+    update: {},
+    create: {
+      tenantId: tenant.id,
+      userId: admin.id,
+      role: Role.TENANT_ADMIN
+    }
+  });
+
+  for (const name of ["Finance", "Human Resources", "Information Technology", "Operations", "Customer Support"]) {
+    await prisma.department.upsert({
+      where: {
+        tenantId_name: {
+          tenantId: tenant.id,
+          name
+        }
+      },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        name
+      }
+    });
+  }
+
+  if (resetActivity) {
+    await resetPilotTenantActivity({ tenantId: tenant.id, preserveUserId: admin.id });
+  }
+
+  return { slug, adminEmail };
+}
+
+async function resetPilotTenantActivity({
+  tenantId,
+  preserveUserId
+}: {
+  tenantId: string;
+  preserveUserId: string;
+}) {
+  const users = await prisma.user.findMany({
+    where: {
+      tenantId,
+      id: { not: preserveUserId }
+    },
+    select: { id: true }
+  });
+  const userIds = users.map((user) => user.id);
+
+  await prisma.quizAttempt.deleteMany({ where: { tenantId } });
+  await prisma.campaignAssignment.deleteMany({ where: { tenantId } });
+  await prisma.campaign.deleteMany({ where: { tenantId } });
+  await prisma.assessmentResult.deleteMany({ where: { tenantId } });
+  await prisma.riskScore.deleteMany({ where: { tenantId } });
+  await prisma.gameTelemetryEvent.deleteMany({ where: { tenantId } });
+  await prisma.gameSession.deleteMany({ where: { tenantId } });
+  await prisma.simulationEvent.deleteMany({ where: { tenantId } });
+  await prisma.simulationAttempt.deleteMany({ where: { tenantId } });
+  await prisma.cyberChipLedger.deleteMany({ where: { tenantId } });
+  await prisma.notification.deleteMany({ where: { tenantId } });
+  await prisma.feedbackTicket.deleteMany({ where: { tenantId } });
+  await prisma.userImport.deleteMany({ where: { tenantId } });
+  await prisma.aiDraft.deleteMany({ where: { tenantId } });
+  await prisma.contentExtraction.deleteMany({ where: { tenantId } });
+  await prisma.contentModule.deleteMany({ where: { tenantId } });
+
+  if (userIds.length > 0) {
+    await prisma.userSession.deleteMany({ where: { tenantId, userId: { in: userIds } } });
+    await prisma.userPreference.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.roleAssignment.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  }
+}
+
+async function cleanupLegacyDemoEvidence(tenantId: string) {
+  const legacyEmails = [
+    "amina.nkosi@ump.ac.za",
+    "kabelo.mokoena@ump.ac.za",
+    "lerato.dlamini@ump.ac.za",
+    "sipho.maseko@ump.ac.za"
+  ];
+  const legacyUsers = await prisma.user.findMany({
+    where: {
+      tenantId,
+      email: { in: legacyEmails }
+    },
+    select: { id: true }
+  });
+  const legacyUserIds = legacyUsers.map((user) => user.id);
+  const legacyCampaigns = await prisma.campaign.findMany({
+    where: {
+      tenantId,
+      name: "Adaptive Readiness Validation"
+    },
+    select: { id: true, contentModuleId: true }
+  });
+  const legacyCampaignIds = legacyCampaigns.map((campaign) => campaign.id);
+  const legacyModules = await prisma.contentModule.findMany({
+    where: {
+      tenantId,
+      title: "Adaptive Phishing Response Lab"
+    },
+    select: { id: true }
+  });
+  const legacyModuleIds = Array.from(
+    new Set([
+      ...legacyModules.map((module) => module.id),
+      ...legacyCampaigns
+        .map((campaign) => campaign.contentModuleId)
+        .filter((id): id is string => Boolean(id))
+    ])
+  );
+
+  const assignmentFilters: Prisma.CampaignAssignmentWhereInput[] = [];
+  if (legacyCampaignIds.length > 0) {
+    assignmentFilters.push({ campaignId: { in: legacyCampaignIds } });
+  }
+  if (legacyUserIds.length > 0) {
+    assignmentFilters.push({ userId: { in: legacyUserIds } });
+  }
+
+  const legacyAssignments =
+    assignmentFilters.length > 0
+      ? await prisma.campaignAssignment.findMany({
+          where: {
+            tenantId,
+            OR: assignmentFilters
+          },
+          select: { id: true }
+        })
+      : [];
+  const legacyAssignmentIds = legacyAssignments.map((assignment) => assignment.id);
+
+  if (legacyAssignmentIds.length > 0) {
+    await prisma.quizAttempt.deleteMany({
+      where: {
+        assignmentId: { in: legacyAssignmentIds }
+      }
+    });
+  }
+
+  if (legacyUserIds.length > 0) {
+    await prisma.quizAttempt.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.assessmentResult.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.riskScore.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.gameTelemetryEvent.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.gameSession.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.simulationEvent.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.simulationAttempt.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.cyberChipLedger.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.notification.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.feedbackTicket.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.userSession.deleteMany({ where: { tenantId, userId: { in: legacyUserIds } } });
+    await prisma.userPreference.deleteMany({ where: { userId: { in: legacyUserIds } } });
+    await prisma.userImport.updateMany({
+      where: { createdById: { in: legacyUserIds } },
+      data: { createdById: null }
+    });
+    await prisma.aiDraft.updateMany({
+      where: { createdById: { in: legacyUserIds } },
+      data: { createdById: null }
+    });
+    await prisma.aiDraft.updateMany({
+      where: { reviewedById: { in: legacyUserIds } },
+      data: { reviewedById: null }
+    });
+    await prisma.contentModule.updateMany({
+      where: { createdById: { in: legacyUserIds } },
+      data: { createdById: null }
+    });
+  }
+
+  if (legacyAssignmentIds.length > 0) {
+    await prisma.campaignAssignment.deleteMany({
+      where: {
+        id: { in: legacyAssignmentIds }
+      }
+    });
+  }
+
+  if (legacyCampaignIds.length > 0) {
+    await prisma.campaign.deleteMany({
+      where: {
+        id: { in: legacyCampaignIds }
+      }
+    });
+  }
+
+  if (legacyModuleIds.length > 0) {
+    await prisma.aiDraft.deleteMany({ where: { moduleId: { in: legacyModuleIds } } });
+    await prisma.contentExtraction.deleteMany({
+      where: {
+        OR: [
+          { sourceModuleId: { in: legacyModuleIds } },
+          { tenantModuleId: { in: legacyModuleIds } }
+        ]
+      }
+    });
+    await prisma.contentModule.deleteMany({ where: { id: { in: legacyModuleIds } } });
+  }
+
+  if (legacyUserIds.length > 0) {
+    await prisma.roleAssignment.deleteMany({ where: { userId: { in: legacyUserIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: legacyUserIds } } });
+  }
 }
 
 function countSeedMistakes(value: { items?: unknown[] }) {
