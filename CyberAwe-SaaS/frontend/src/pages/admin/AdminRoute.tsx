@@ -284,6 +284,10 @@ function DashboardView({
       </section>
 
       <section className="content-grid stack-section">
+        <BehaviorEvidencePanel analyticsInsights={analyticsInsights} />
+      </section>
+
+      <section className="content-grid stack-section">
         <GameBehaviorPanel analyticsInsights={analyticsInsights} />
       </section>
 
@@ -517,6 +521,117 @@ function DashboardView({
         </article>
       </section>
     </>
+  );
+}
+
+function BehaviorEvidencePanel({ analyticsInsights }: { analyticsInsights: AdminAnalyticsInsights }) {
+  const evidence = analyticsInsights.behaviorEvidence;
+  const summary = evidence.summary;
+  const maxEventCount = Math.max(1, ...evidence.byEventType.map((event) => event.count));
+  const hasEvidence = summary.totalEvents > 0;
+
+  return (
+    <article className="glass-panel game-intel-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">Behavior Evidence</span>
+          <h2>Real learner activity trail</h2>
+        </div>
+        <Activity size={22} />
+      </div>
+
+      <div className="game-summary-strip">
+        <div>
+          <span>Total events</span>
+          <strong>{summary.totalEvents}</strong>
+        </div>
+        <div>
+          <span>Active learners</span>
+          <strong>{summary.activeLearners}</strong>
+        </div>
+        <div>
+          <span>Rushed attempts</span>
+          <strong>{summary.rushedAttempts}</strong>
+        </div>
+        <div>
+          <span>Avg duration</span>
+          <strong>{summary.averageDurationSeconds === null ? "None" : formatEvidenceDuration(summary.averageDurationSeconds)}</strong>
+        </div>
+      </div>
+
+      {hasEvidence ? (
+        <div className="behavior-evidence-grid">
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Evidence types</span>
+              <small>Training, quiz, simulation, audio, and game activity</small>
+            </div>
+            {evidence.byEventType.map((event) => (
+              <div className="game-behavior-row" key={event.eventType}>
+                <div>
+                  <strong>{event.label}</strong>
+                  <span>{event.count} captured event(s)</span>
+                </div>
+                <div className="game-behavior-meter">
+                  <i style={{ width: `${Math.max(8, (event.count / maxEventCount) * 100)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Department activity</span>
+              <small>Operational evidence by group</small>
+            </div>
+            {evidence.departmentActivity.map((department) => (
+              <div className="game-topic-row" key={department.departmentId ?? department.department}>
+                <div>
+                  <strong>{department.department}</strong>
+                  <span>{department.users} learner(s) / {department.events} event(s)</span>
+                  <p>
+                    {department.quizSubmissions} quiz / {department.simulationActions} simulation /{" "}
+                    {department.gameCompletions} game
+                  </p>
+                </div>
+                <span className={department.rushedAttempts > 0 ? "status-pill warning" : "status-pill success"}>
+                  {department.rushedAttempts} rushed
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Recent learner events</span>
+              <small>Latest auditable actions</small>
+            </div>
+            {evidence.recentEvents.slice(0, 6).map((event) => (
+              <div className="game-learner-row" key={event.id}>
+                <div>
+                  <strong>{event.learner}</strong>
+                  <span>{event.label} / {event.topic}</span>
+                  <p>
+                    {event.department}
+                    {event.durationSeconds ? ` / ${formatEvidenceDuration(event.durationSeconds)}` : ""}
+                    {event.riskLabel ? ` / ${event.riskLabel}` : ""}
+                  </p>
+                </div>
+                <span className="status-pill">{new Date(event.createdAt).toLocaleDateString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="empty-state compact">
+          <Database size={24} />
+          <strong>No behavior events captured yet</strong>
+          <span>
+            Events appear when learners open quizzes, finish attempts, play missions, use audio briefings, or run simulations.
+          </span>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -761,6 +876,13 @@ function formatPlayedAt(value: string) {
   if (Number.isNaN(date.getTime())) return "recently";
 
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatEvidenceDuration(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`;
 }
 
 const userImportTemplateCsv = [

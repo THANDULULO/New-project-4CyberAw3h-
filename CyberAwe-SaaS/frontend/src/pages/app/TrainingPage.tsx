@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   GraduationCap,
   ListChecks,
+  Sparkles,
   Target,
   Volume2
 } from "lucide-react";
@@ -15,7 +16,8 @@ import {
   type LoginResponse,
   type TrainingAssignment,
   getAdaptiveFeed,
-  getMyTrainingAssignments
+  getMyTrainingAssignments,
+  recordLearnerEvent
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -71,6 +73,7 @@ export function TrainingPage({
     return assignments;
   }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
   const audioBriefingReady = Boolean(feed?.audioBriefing);
+  const personalizedInsights = feed?.personalizedInsights ?? [];
 
   async function refresh() {
     const [trainingResponse, feedResponse] = await Promise.all([
@@ -91,6 +94,18 @@ export function TrainingPage({
     const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
     utterance.rate = 0.95;
     window.speechSynthesis.speak(utterance);
+    void recordLearnerEvent(token, {
+      eventType: "AUDIO_BRIEFING_PLAYED",
+      targetType: "AudioBriefing",
+      targetId: feed.audioBriefing.title,
+      topic: feed.learningPlan?.focusTopic ?? feed.profile.highestRisk?.topic ?? "Adaptive Briefing",
+      durationSeconds: feed.audioBriefing.durationSeconds,
+      metadata: {
+        surface: "training_page",
+        voice: feed.audioBriefing.voice,
+        checkpoints: feed.audioBriefing.checkpoints
+      }
+    }).catch(() => undefined);
   }
 
   useEffect(() => {
@@ -244,6 +259,41 @@ export function TrainingPage({
           >
             {audioBriefingReady ? "Play Voice Briefing" : "Briefing Loading"}
           </button>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Personalized Insight Cards</span>
+              <h2>Evidence-led coaching</h2>
+            </div>
+            <Sparkles size={22} />
+          </div>
+          <div className="insight-card-grid">
+            {(personalizedInsights.length
+              ? personalizedInsights
+              : [
+                  {
+                    id: "training-evidence",
+                    title: "Complete a learning activity",
+                    detail: "Quiz attempts, briefings, simulations, and game missions will create personalized coaching signals here.",
+                    signal: "awaiting_learning_events",
+                    priority: "medium" as const,
+                    topic: "Training Evidence",
+                    actionLabel: "Start training"
+                  }
+                ]
+            ).slice(0, 3).map((insight) => (
+              <div className={`insight-card priority-${insight.priority}`} key={insight.id}>
+                <span>{insight.topic}</span>
+                <strong>{insight.title}</strong>
+                <p>{insight.detail}</p>
+                <small>{insight.actionLabel}</small>
+              </div>
+            ))}
+          </div>
         </article>
       </section>
 

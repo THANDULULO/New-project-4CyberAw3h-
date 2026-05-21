@@ -486,6 +486,14 @@ function MissionResultPanel({
           <span>Badge moment</span>
           <strong>{result.badgeLabel}</strong>
         </div>
+        <div>
+          <span>Evidence captured</span>
+          <strong>Score, mistakes, telemetry</strong>
+        </div>
+        <div>
+          <span>Recommended module</span>
+          <strong>{result.stage.topic}</strong>
+        </div>
       </div>
 
       <div className="mission-result-actions">

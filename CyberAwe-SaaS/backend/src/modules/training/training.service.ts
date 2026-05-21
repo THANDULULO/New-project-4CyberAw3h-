@@ -15,7 +15,8 @@ type QuizQuestion = {
 };
 
 export const submitQuizSchema = z.object({
-  answers: z.record(z.string().min(1), z.string().min(1))
+  answers: z.record(z.string().min(1), z.string().min(1)),
+  durationSeconds: z.number().int().min(0).max(60 * 60).optional()
 });
 
 export type SubmitQuizInput = z.infer<typeof submitQuizSchema>;
