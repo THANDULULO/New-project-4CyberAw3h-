@@ -107,6 +107,7 @@ export type AdminAnalyticsInsights = {
     action: string;
     count: number;
   }>;
+  behaviorEvidence: BehaviorEvidence;
   gameBehavior: {
     summary: {
       sessions: number;
@@ -253,6 +254,56 @@ export type RiskEvidenceCounts = {
   stored_score: number;
 };
 
+export type BehaviorEvidence = {
+  summary: {
+    totalEvents: number;
+    activeLearners: number;
+    contentStarted: number;
+    contentCompleted: number;
+    quizOpened: number;
+    quizSubmitted: number;
+    simulationsOpened: number;
+    simulationActions: number;
+    gamesStarted: number;
+    gameCompleted: number;
+    rushedAttempts: number;
+    averageDurationSeconds: number | null;
+  };
+  byEventType: Array<{
+    eventType: string;
+    label: string;
+    count: number;
+  }>;
+  riskSignals: Array<{
+    riskSignal: string;
+    label: string;
+    count: number;
+  }>;
+  departmentActivity: Array<{
+    departmentId: string | null;
+    department: string;
+    users: number;
+    events: number;
+    rushedAttempts: number;
+    quizSubmissions: number;
+    simulationActions: number;
+    gameCompletions: number;
+  }>;
+  recentEvents: Array<{
+    id: string;
+    eventType: string;
+    label: string;
+    learner: string;
+    email: string;
+    department: string;
+    topic: string;
+    riskSignal: string | null;
+    riskLabel: string | null;
+    durationSeconds: number | null;
+    createdAt: string;
+  }>;
+};
+
 export type AdaptiveRecommendation = {
   id: string;
   title: string;
@@ -260,6 +311,16 @@ export type AdaptiveRecommendation = {
   source: string;
   priority: string;
   topic: string;
+};
+
+export type PersonalizedLearningInsight = {
+  id: string;
+  title: string;
+  detail: string;
+  signal: string;
+  priority: "high" | "medium" | "low" | "positive";
+  topic: string;
+  actionLabel: string;
 };
 
 export type ThreatFeedItem = {
@@ -308,6 +369,7 @@ export type AdaptiveFeed = {
     };
   };
   recommendations: AdaptiveRecommendation[];
+  personalizedInsights?: PersonalizedLearningInsight[];
   recommendedModules: PlatformContentModule[];
   learningPlan?: {
     model: string;
@@ -699,6 +761,7 @@ export type ComplianceReportsResponse = {
     completedTraining: number;
     completionRate: number;
     averageRisk: number | null;
+    behaviorEvents?: number;
   };
   highRiskTopics: RiskScore[];
   riskModel?: {
@@ -1157,6 +1220,23 @@ export function getAdaptiveFeed(token: string) {
   return request<AdaptiveFeed>("/analytics/me/adaptive-feed", token);
 }
 
+export function recordLearnerEvent(
+  token: string,
+  payload: {
+    eventType: "CONTENT_STARTED" | "CONTENT_COMPLETED" | "AUDIO_BRIEFING_PLAYED";
+    targetType?: string;
+    targetId?: string;
+    topic?: string;
+    durationSeconds?: number;
+    metadata?: Record<string, unknown>;
+  }
+) {
+  return request<{ event: { id: string } }>("/analytics/me/events", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function getFaqs(token: string) {
   return request<{ faqs: FaqEntry[] }>("/support/faqs", token);
 }
@@ -1177,6 +1257,14 @@ export function submitFeedback(
 
 export function getPhishingSimulations(token: string) {
   return request<{ simulations: PhishingSimulation[] }>("/phishing/simulations", token);
+}
+
+export function openPhishingSimulation(token: string, simulationId: string) {
+  return request<{ attempt: SimulationAttemptRecord }>(
+    `/phishing/simulations/${encodeURIComponent(simulationId)}/open`,
+    token,
+    { method: "POST" }
+  );
 }
 
 export function submitPhishingSimulationEvent(
@@ -1436,14 +1524,15 @@ export function getAssignmentQuiz(token: string, assignmentId: string) {
 export function submitAssignmentQuiz(
   token: string,
   assignmentId: string,
-  answers: Record<string, string>
+  answers: Record<string, string>,
+  options: { durationSeconds?: number } = {}
 ) {
   return request<{ assignment: TrainingAssignment; attempt: QuizAttempt; result: QuizResult }>(
     `/training/assignments/${assignmentId}/quiz-attempts`,
     token,
     {
       method: "POST",
-      body: JSON.stringify({ answers })
+      body: JSON.stringify({ answers, ...options })
     }
   );
 }

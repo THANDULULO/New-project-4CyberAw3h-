@@ -60,6 +60,26 @@ const fallbackInsights: AdminAnalyticsInsights = {
   categoryRisk: [],
   trainingTrend: [],
   phishingSignals: [],
+  behaviorEvidence: {
+    summary: {
+      totalEvents: 0,
+      activeLearners: 0,
+      contentStarted: 0,
+      contentCompleted: 0,
+      quizOpened: 0,
+      quizSubmitted: 0,
+      simulationsOpened: 0,
+      simulationActions: 0,
+      gamesStarted: 0,
+      gameCompleted: 0,
+      rushedAttempts: 0,
+      averageDurationSeconds: null
+    },
+    byEventType: [],
+    riskSignals: [],
+    departmentActivity: [],
+    recentEvents: []
+  },
   gameBehavior: {
     summary: {
       sessions: 0,

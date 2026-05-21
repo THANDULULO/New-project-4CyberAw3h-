@@ -7430,6 +7430,75 @@ body[data-theme="light"] .enterprise-shell textarea {
   line-height: 1.6;
 }
 
+.simulation-threat-board,
+.insight-card-grid,
+.behavior-evidence-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.simulation-threat-board {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 12px 0;
+}
+
+.simulation-threat-board div,
+.insight-card {
+  background: rgba(161, 228, 255, 0.07);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.simulation-threat-board span,
+.insight-card span,
+.insight-card small {
+  color: #8fa3bc;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.simulation-threat-board strong,
+.insight-card strong {
+  color: #f8fbff;
+  line-height: 1.2;
+}
+
+.insight-card-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.insight-card {
+  min-height: 168px;
+}
+
+.insight-card p {
+  color: #cbd5e1;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.insight-card.priority-high {
+  border-color: rgba(249, 115, 115, 0.28);
+}
+
+.insight-card.priority-positive {
+  border-color: rgba(34, 197, 94, 0.28);
+}
+
+.insight-card.priority-medium {
+  border-color: rgba(245, 208, 97, 0.28);
+}
+
+.behavior-evidence-grid {
+  grid-template-columns: 0.92fr 1fr 1.15fr;
+  margin-top: 14px;
+}
+
 .people-command-bar,
 .notification-filter-tabs,
 .simulation-ops-summary,
@@ -8761,6 +8830,27 @@ body[data-theme="light"] .simulation-scenario-card span {
   color: #334155;
 }
 
+body[data-theme="light"] .simulation-threat-board div,
+body[data-theme="light"] .insight-card {
+  background: rgba(37, 99, 235, 0.06);
+  border-color: rgba(37, 99, 235, 0.14);
+}
+
+body[data-theme="light"] .simulation-threat-board strong,
+body[data-theme="light"] .insight-card strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .simulation-threat-board span,
+body[data-theme="light"] .insight-card span,
+body[data-theme="light"] .insight-card small {
+  color: #64748b;
+}
+
+body[data-theme="light"] .insight-card p {
+  color: #475569;
+}
+
 body[data-theme="light"] .people-command-bar label,
 body[data-theme="light"] .people-insight-strip div,
 body[data-theme="light"] .simulation-ops-summary div,
@@ -8860,6 +8950,9 @@ body[data-theme="light"] .notification-priority-pill {
   .footer-cta-panel,
   .footer-grid,
   .people-command-bar,
+  .simulation-threat-board,
+  .insight-card-grid,
+  .behavior-evidence-grid,
   .people-insight-strip,
   .simulation-ops-summary,
   .readiness-check-grid,

@@ -149,6 +149,12 @@ export function ReportsPage({
           icon={ShieldAlert}
           tone="violet"
         />
+        <MetricCard
+          label="Behavior Events"
+          value={`${data?.summary.behaviorEvents ?? 0}`}
+          icon={Database}
+          tone="cyan"
+        />
       </section>
 
       <section className="executive-analytics-board">

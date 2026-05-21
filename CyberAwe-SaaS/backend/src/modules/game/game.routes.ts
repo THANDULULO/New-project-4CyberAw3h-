@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { LearningEventType } from "@prisma/client";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
+import { getGameCompletionRiskSignal, recordLearningEvent } from "../learning/learningEvents.service.js";
 import {
   completeGameSession,
   completeGameSessionSchema,
@@ -99,10 +101,11 @@ gameRouter.post("/session/start", async (request, response, next) => {
       return;
     }
 
+    const input = startGameSessionSchema.parse(request.body);
     const result = await startGameSession({
       tenantId,
       userId,
-      input: startGameSessionSchema.parse(request.body)
+      input
     });
 
     if (!result.ok) {
@@ -122,6 +125,23 @@ gameRouter.post("/session/start", async (request, response, next) => {
       metadata: {
         stageId: result.stage.id,
         topic: result.stage.topic
+      }
+    });
+
+    await recordLearningEvent({
+      tenantId,
+      userId,
+      eventType: LearningEventType.GAME_STARTED,
+      targetType: "GameSession",
+      targetId: result.session.id,
+      topic: result.stage.topic,
+      riskSignal: "game_started",
+      metadata: {
+        stageId: result.stage.id,
+        stageTitle: result.stage.title,
+        world: result.stage.world,
+        levelNumber: result.stage.levelNumber,
+        difficulty: result.stage.difficulty
       }
     });
 
@@ -146,10 +166,11 @@ gameRouter.post("/session/complete", async (request, response, next) => {
       return;
     }
 
+    const input = completeGameSessionSchema.parse(request.body);
     const result = await completeGameSession({
       tenantId,
       userId,
-      input: completeGameSessionSchema.parse(request.body)
+      input
     });
 
     if (!result.ok) {
@@ -177,6 +198,33 @@ gameRouter.post("/session/complete", async (request, response, next) => {
           typeof result.session.telemetryEvents === "object" && result.session.telemetryEvents !== null
             ? "recorded"
             : "none"
+      }
+    });
+
+    await recordLearningEvent({
+      tenantId,
+      userId,
+      eventType: LearningEventType.GAME_COMPLETED,
+      targetType: "GameSession",
+      targetId: result.session.id,
+      topic: result.session.topic,
+      durationSeconds: input.timeTaken,
+      riskSignal: getGameCompletionRiskSignal({
+        outcome: result.session.outcome,
+        mistakes: input.mistakes.length,
+        durationSeconds: input.timeTaken
+      }),
+      metadata: {
+        stageId: result.session.stageId,
+        stageTitle: result.session.stage?.title ?? null,
+        outcome: result.session.outcome,
+        score: result.session.score,
+        stars: result.session.stars,
+        xpEarned: result.session.xpEarned,
+        chipsConsumed: result.session.chipsConsumed,
+        movesUsed: input.movesUsed,
+        mistakes: input.mistakes.length,
+        telemetryEvents: input.telemetryEvents.length
       }
     });
 

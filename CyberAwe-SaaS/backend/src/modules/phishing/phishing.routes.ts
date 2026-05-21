@@ -1,9 +1,10 @@
 import { Router } from "express";
-import { ContentStatus, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
+import { ContentStatus, LearningEventType, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
 import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
+import { getSimulationActionRiskSignal, recordLearningEvent } from "../learning/learningEvents.service.js";
 
 export const phishingRouter = Router();
 
@@ -63,6 +64,78 @@ phishingRouter.get("/simulations", async (request, response, next) => {
         };
       })
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+phishingRouter.post("/simulations/:simulationId/open", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const simulation = await prisma.simulationTemplate.findFirst({
+      where: {
+        id: request.params.simulationId,
+        status: ContentStatus.PUBLISHED,
+        OR: [{ tenantId: auth.tenantId }, { isPlatform: true }]
+      }
+    });
+
+    if (!simulation) {
+      response.status(404).json({ message: "Simulation scenario not found." });
+      return;
+    }
+
+    const now = new Date();
+    const latestAttempt = await prisma.simulationAttempt.findFirst({
+      where: {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        templateId: simulation.id
+      },
+      orderBy: { assignedAt: "desc" }
+    });
+    const attempt =
+      !latestAttempt || latestAttempt.status === SimulationAttemptStatus.COMPLETED
+        ? await prisma.simulationAttempt.create({
+            data: {
+              tenantId: auth.tenantId,
+              userId: auth.userId,
+              templateId: simulation.id,
+              status: SimulationAttemptStatus.STARTED,
+              startedAt: now
+            }
+          })
+        : await prisma.simulationAttempt.update({
+            where: { id: latestAttempt.id },
+            data: {
+              status: SimulationAttemptStatus.STARTED,
+              startedAt: latestAttempt.startedAt ?? now
+            }
+          });
+
+    await recordLearningEvent({
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      eventType: LearningEventType.SIMULATION_OPENED,
+      targetType: "SimulationTemplate",
+      targetId: simulation.id,
+      topic: simulation.topic,
+      riskSignal: "simulation_opened",
+      metadata: {
+        attemptId: attempt.id,
+        title: simulation.title,
+        difficulty: simulation.difficulty,
+        riskTags: simulation.riskTags
+      }
+    });
+
+    response.json({ attempt });
   } catch (error) {
     next(error);
   }
@@ -201,6 +274,26 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
         eventId: result.event.id,
         riskDelta,
         riskScore: result.risk.score
+      }
+    });
+
+    await recordLearningEvent({
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      eventType: LearningEventType.SIMULATION_ACTION,
+      targetType: "SimulationEvent",
+      targetId: result.event.id,
+      topic: simulation.topic,
+      riskSignal: getSimulationActionRiskSignal(input.action),
+      metadata: {
+        simulationId: simulation.id,
+        attemptId: result.attempt.id,
+        action: input.action,
+        title: simulation.title,
+        difficulty: simulation.difficulty,
+        riskDelta,
+        riskScore: result.risk.score,
+        recommendation
       }
     });
 
