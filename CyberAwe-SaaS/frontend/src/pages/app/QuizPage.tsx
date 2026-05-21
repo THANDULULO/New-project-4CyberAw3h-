@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
   type QuizAttempt,
   type QuizQuestion,
@@ -95,6 +96,17 @@ export function QuizPage({
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
+
+      {content ? (
+        <section className="glass-panel quiz-module-brief">
+          <ModuleArtwork module={content} size="preview" />
+          <div>
+            <span className="kicker">{content.topic}</span>
+            <h2>{content.title}</h2>
+            <p>{content.summary ?? "Complete the quiz to create learning evidence for this assigned module."}</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="glass-panel quiz-panel">
         <div className="panel-heading">

@@ -9,6 +9,7 @@ import {
   Target,
   Volume2
 } from "lucide-react";
+import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
   type AdaptiveFeed,
   type LoginResponse,
@@ -311,8 +312,9 @@ function TrainingRow({
   const latestAttempt = assignment.quizAttempts?.[0];
 
   return (
-    <div className="content-module-row">
-      <div>
+    <div className="content-module-row has-artwork">
+      <ModuleArtwork module={content} size="small" />
+      <div className="content-module-copy">
         <strong>{content?.title ?? assignment.campaign.name}</strong>
         <span>{content?.topic ?? "Campaign"} / {formatDueLabel(assignment.campaign.dueDate)}</span>
         <p>{content?.summary ?? assignment.campaign.description ?? "Assigned CyberAw3h training campaign."}</p>

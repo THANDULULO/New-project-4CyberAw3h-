@@ -301,6 +301,7 @@ async function main() {
         "owasp",
         "web security",
         "awareness-level:foundational",
+        "visual:web-risk-map",
         "source:OWASP",
         "sourceUrl:https://owasp.org/www-project-top-ten/"
       ]
@@ -323,8 +324,9 @@ async function main() {
         "phishing",
         "reporting",
         "awareness-level:foundational",
+        "visual:phishing-inbox",
         "source:CISA",
-        "sourceUrl:https://www.cisa.gov/secure-our-world"
+        "sourceUrl:https://www.cisa.gov/secure-our-world-partner-resources"
       ]
     },
     {
@@ -346,6 +348,7 @@ async function main() {
         "mfa",
         "identity",
         "awareness-level:foundational",
+        "visual:mfa-shield",
         "source:NIST",
         "sourceUrl:https://www.nist.gov/itl/smallbusinesscyber/cybersecurity-basics"
       ]
@@ -369,6 +372,7 @@ async function main() {
         "privacy",
         "sensitive information",
         "awareness-level:foundational",
+        "visual:data-vault",
         "source:FTC",
         "sourceUrl:https://www.ftc.gov/business-guidance/small-businesses/cybersecurity"
       ]
@@ -393,6 +397,7 @@ async function main() {
         "credentials",
         "sender verification",
         "awareness-level:foundational",
+        "visual:credential-check",
         "source:Microsoft",
         "sourceUrl:https://support.microsoft.com/en-us/security/protect-yourself-from-phishing"
       ]
