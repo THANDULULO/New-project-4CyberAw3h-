@@ -11,19 +11,27 @@ import {
   Lock,
   MailWarning,
   Map as MapIcon,
+  Medal,
   Play,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
+  Target,
+  Trophy,
   X,
   Zap
 } from "lucide-react";
 import { type GameMode, type Match3Result, getMissionConfig } from "../../game/gameTypes";
 import {
+  type GameLeaderboard,
+  type GameLeaderboardPeriod,
+  type GameLeaderboardScope,
   type GameProfile,
   type GameSession,
   type GameStage,
   completeGameSession,
+  getGameLeaderboard,
   getGameProfile,
   getGameStages,
   startGameSession
@@ -34,6 +42,19 @@ const CyberGameEngine = lazy(() =>
 );
 
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
+
+type MissionOutcome = Match3Result["outcome"] | "ABANDONED";
+
+type MissionResultState = {
+  session: GameSession;
+  stage: GameStage;
+  outcome: MissionOutcome;
+  mistakes: number;
+  behavior: string;
+  recommendation: string;
+  badgeLabel: string;
+  nextStageId: string | null;
+};
 
 export function GameLandingPage({
   token,
@@ -50,6 +71,10 @@ export function GameLandingPage({
   const [briefingStage, setBriefingStage] = useState<GameStage | null>(null);
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
+  const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
+  const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
+  const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState<GameLeaderboardPeriod>("weekly");
   const [notice, setNotice] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
@@ -76,14 +101,16 @@ export function GameLandingPage({
   const powerMovesUnlocked = clearedStageCount >= 10;
 
   const refresh = useCallback(async () => {
-    const [profileResponse, stagesResponse] = await Promise.all([
+    const [profileResponse, stagesResponse, leaderboardResponse] = await Promise.all([
       getGameProfile(token),
-      getGameStages(token)
+      getGameStages(token),
+      getGameLeaderboard(token, { scope: leaderboardScope, period: leaderboardPeriod })
     ]);
     setProfile(profileResponse.profile);
     setStages(stagesResponse.stages);
+    setLeaderboard(leaderboardResponse.leaderboard);
     return { profile: profileResponse.profile, stages: stagesResponse.stages };
-  }, [token]);
+  }, [leaderboardPeriod, leaderboardScope, token]);
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
@@ -108,6 +135,7 @@ export function GameLandingPage({
   async function launch(stage: GameStage) {
     setIsBusy(true);
     setNotice("");
+    setMissionResult(null);
     setSelectedStageId(stage.id);
 
     try {
@@ -124,10 +152,11 @@ export function GameLandingPage({
   }
 
   const completeFromGame = useCallback(async (result: Match3Result) => {
-    if (!activeSession) return;
+    if (!activeSession || !activeStage) return;
 
     setIsBusy(true);
     setNotice("");
+    const completedStage = activeStage;
 
     try {
       const response = await completeGameSession(token, {
@@ -146,15 +175,23 @@ export function GameLandingPage({
       setActiveSession(null);
       setActiveStage(null);
       if (nextStage) setSelectedStageId(nextStage.id);
-      setNotice(
-        `${result.outcome === "PASSED" ? "Stage passed" : "Stage failed"}: ${response.session.score} score, ${response.session.stars} star(s), ${response.session.xpEarned} XP, ${response.session.chipsConsumed} chip(s) lost.`
-      );
+      setMissionResult({
+        session: response.session,
+        stage: completedStage,
+        outcome: result.outcome,
+        mistakes: result.mistakes.length,
+        behavior: getBehaviorTested(completedStage),
+        recommendation: getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
+        badgeLabel: getBadgeLabel(completedStage, response.session.stars),
+        nextStageId: nextStage?.id ?? null
+      });
+      setNotice("Mission evidence captured. Your game result is now part of the human-risk model.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to complete game session.");
     } finally {
       setIsBusy(false);
     }
-  }, [activeSession, refresh, token]);
+  }, [activeSession, activeStage, refresh, token]);
 
   const abandonSession = useCallback(async () => {
     if (!activeSession) return;
@@ -215,6 +252,21 @@ export function GameLandingPage({
       </header>
 
       {notice ? <div className="game-world-notice">{notice}</div> : null}
+      {missionResult ? (
+        <MissionResultPanel
+          result={missionResult}
+          onClose={() => setMissionResult(null)}
+          onReplay={() => {
+            setSelectedStageId(missionResult.stage.id);
+            setBriefingStage(missionResult.stage);
+            setMissionResult(null);
+          }}
+          onNext={() => {
+            if (missionResult.nextStageId) setSelectedStageId(missionResult.nextStageId);
+            setMissionResult(null);
+          }}
+        />
+      ) : null}
 
       {briefingStage ? (
         <GameFullscreenShell
@@ -346,6 +398,13 @@ export function GameLandingPage({
                   <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
                 </div>
               </div>
+              <LeaderboardPanel
+                leaderboard={leaderboard}
+                period={leaderboardPeriod}
+                scope={leaderboardScope}
+                onPeriodChange={setLeaderboardPeriod}
+                onScopeChange={setLeaderboardScope}
+              />
             </>
           ) : (
             <div className="game-intel-empty">Loading mission data...</div>
@@ -385,6 +444,149 @@ function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string;
   );
 }
 
+function MissionResultPanel({
+  result,
+  onClose,
+  onReplay,
+  onNext
+}: {
+  result: MissionResultState;
+  onClose: () => void;
+  onReplay: () => void;
+  onNext: () => void;
+}) {
+  const passed = result.outcome === "PASSED";
+
+  return (
+    <section className={passed ? "mission-result-panel is-passed" : "mission-result-panel"} aria-label="Mission results">
+      <div className="mission-result-hero">
+        <span className="result-emblem">
+          {passed ? <Trophy size={26} /> : <Target size={26} />}
+        </span>
+        <div>
+          <span className="kicker">{passed ? "Mission Cleared" : "Mission Debrief"}</span>
+          <h2>{result.stage.title}</h2>
+          <p>{result.recommendation}</p>
+        </div>
+      </div>
+
+      <div className="mission-result-metrics">
+        <ResultMetric label="Score" value={result.session.score.toString()} />
+        <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
+        <ResultMetric label="XP" value={`+${result.session.xpEarned}`} />
+        <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
+      </div>
+
+      <div className="mission-result-learning">
+        <div>
+          <span>Behavior tested</span>
+          <strong>{result.behavior}</strong>
+        </div>
+        <div>
+          <span>Badge moment</span>
+          <strong>{result.badgeLabel}</strong>
+        </div>
+      </div>
+
+      <div className="mission-result-actions">
+        <button className="game-primary-action" disabled={!result.nextStageId} onClick={onNext} type="button">
+          <ChevronRight size={18} />
+          Next Mission
+        </button>
+        <button className="game-secondary-action" onClick={onReplay} type="button">
+          <RotateCcw size={18} />
+          Replay
+        </button>
+        <button className="game-secondary-action" onClick={onClose} type="button">
+          Close
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ResultMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function LeaderboardPanel({
+  leaderboard,
+  scope,
+  period,
+  onScopeChange,
+  onPeriodChange
+}: {
+  leaderboard: GameLeaderboard | null;
+  scope: GameLeaderboardScope;
+  period: GameLeaderboardPeriod;
+  onScopeChange: (scope: GameLeaderboardScope) => void;
+  onPeriodChange: (period: GameLeaderboardPeriod) => void;
+}) {
+  const entries = leaderboard?.entries ?? [];
+  const currentUser = leaderboard?.currentUser ?? null;
+
+  return (
+    <div className="game-leaderboard-panel">
+      <div className="leaderboard-heading">
+        <div>
+          <span className="kicker">Leaderboard</span>
+          <h3>Cyber Chips rankings</h3>
+        </div>
+        <Medal size={22} />
+      </div>
+
+      <div className="leaderboard-controls" aria-label="Leaderboard filters">
+        {(["global", "department"] as GameLeaderboardScope[]).map((item) => (
+          <button className={scope === item ? "is-active" : ""} key={item} onClick={() => onScopeChange(item)} type="button">
+            {item === "global" ? "Global" : "Department"}
+          </button>
+        ))}
+        {(["weekly", "monthly", "all"] as GameLeaderboardPeriod[]).map((item) => (
+          <button className={period === item ? "is-active" : ""} key={item} onClick={() => onPeriodChange(item)} type="button">
+            {formatLeaderboardPeriod(item)}
+          </button>
+        ))}
+      </div>
+
+      <div className="leaderboard-summary">
+        <span>{leaderboard?.summary.participants ?? 0} ranked</span>
+        <span>{leaderboard?.summary.sessions ?? 0} mission(s)</span>
+        {leaderboard?.summary.department ? <span>{leaderboard.summary.department}</span> : null}
+      </div>
+
+      <div className="leaderboard-list">
+        {entries.length > 0 ? (
+          entries.slice(0, 6).map((entry) => (
+            <div className={entry.isCurrentUser ? "leaderboard-row is-current" : "leaderboard-row"} key={entry.userId}>
+              <strong>#{entry.rank}</strong>
+              <div>
+                <span>{entry.displayName}</span>
+                <small>{entry.department ?? "Unassigned"} / {entry.passRate}% pass</small>
+              </div>
+              <b>{entry.xp} XP</b>
+            </div>
+          ))
+        ) : (
+          <div className="leaderboard-empty">Complete a mission to open the rankings.</div>
+        )}
+      </div>
+
+      {currentUser && currentUser.rank > 6 ? (
+        <div className="leaderboard-current-rank">
+          <span>Your rank</span>
+          <strong>#{currentUser.rank}</strong>
+          <small>{currentUser.xp} XP / {currentUser.stars} stars</small>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function StageNode({
   stage,
   profile,
@@ -415,6 +617,7 @@ function StageNode({
   return (
     <button className={className} onClick={onSelect} type="button">
       <span className="stage-node-level">Level {stage.levelNumber}</span>
+      <span className="stage-node-status">{formatStageStatus(status)}</span>
       <span className="stage-node-emblem">
         {status === "locked" ? <Lock size={24} /> : <Icon size={24} />}
       </span>
@@ -666,6 +869,19 @@ function getStageStatus(stage: GameStage, continueStage: GameStage | null) {
   return "available" as const;
 }
 
+function formatStageStatus(status: ReturnType<typeof getStageStatus>) {
+  if (status === "cleared") return "Cleared";
+  if (status === "current") return "Current";
+  if (status === "locked") return "Locked";
+  return "Ready";
+}
+
+function formatLeaderboardPeriod(period: GameLeaderboardPeriod) {
+  if (period === "weekly") return "7D";
+  if (period === "monthly") return "30D";
+  return "All";
+}
+
 function canPlayStage(stage: GameStage, profile: GameProfile | null) {
   return stage.unlocked && (profile?.chips ?? 0) >= stage.chipCostOnFail;
 }
@@ -708,6 +924,41 @@ function formatObjectiveTile(value: string | undefined) {
     .split("_")
     .join(" ")
     .toLowerCase();
+}
+
+function getBehaviorTested(stage: GameStage) {
+  const mode = getMissionConfig(stage).mode;
+  const topic = stage.topic || "Cybersecurity Awareness";
+
+  if (mode === "TRIAGE") return `${topic} recognition and reporting judgment`;
+  if (mode === "SEQUENCE") return `${topic} response sequencing`;
+  return `${topic} pattern recognition and secure decision-making`;
+}
+
+function getPostMissionRecommendation(stage: GameStage, outcome: MissionOutcome, mistakes: number) {
+  const topic = stage.topic || "cybersecurity";
+
+  if (outcome === "PASSED" && mistakes <= 1) {
+    return `Strong ${topic} signal. Keep the streak moving with the next mission while the behavior is fresh.`;
+  }
+
+  if (outcome === "PASSED") {
+    return `Mission cleared, but ${topic} needs a little reinforcement. Review the related microlearning before chasing three stars.`;
+  }
+
+  if (outcome === "ABANDONED") {
+    return `Mission exited early. Revisit the briefing and retry ${topic} practice when you are ready.`;
+  }
+
+  return `Replay this ${topic} mission after a short training review. The mistakes are useful evidence for your next recommendation.`;
+}
+
+function getBadgeLabel(stage: GameStage, stars: number) {
+  const topic = stage.topic || "Cyber";
+  if (stars >= 3) return `${topic} Sentinel`;
+  if (stars === 2) return `${topic} Defender`;
+  if (stars === 1) return `${topic} Initiate`;
+  return "Practice logged";
 }
 
 function normalizeClassName(value: string) {
