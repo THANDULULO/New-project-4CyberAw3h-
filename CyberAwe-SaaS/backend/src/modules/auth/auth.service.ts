@@ -8,6 +8,7 @@ import { prisma } from "../../config/prisma.js";
 import { getEffectivePermissions } from "../security/authorization.js";
 
 export const refreshTokenCookieName = "cyberaw3h_refresh";
+const refreshTokenRaceGraceMs = 30_000;
 
 const authUserInclude = {
   roleAssignments: true,
@@ -122,6 +123,28 @@ export async function refreshSession(refreshToken: string | null | undefined, co
   const user = session.user;
 
   if (storedToken.usedAt || storedToken.revokedAt) {
+    if (isLikelyRefreshRace(storedToken, session, now)) {
+      await prisma.userSession.update({
+        where: { id: session.id },
+        data: {
+          lastSeenAt: now,
+          sourceIp: context.sourceIp ?? session.sourceIp,
+          userAgent: context.userAgent ?? session.userAgent
+        }
+      });
+
+      return {
+        ok: false as const,
+        reason: "Session refresh is already in progress. Please retry.",
+        code: "REFRESH_ALREADY_ROTATED",
+        sessionId: session.id,
+        tenantId: session.tenantId,
+        userId: session.userId,
+        userEmail: user.email,
+        userRoles: getRolesForTenant(user, session.tenantId)
+      };
+    }
+
     await revokeSession(session.id, "refresh_token_reuse_detected");
     return {
       ok: false as const,
@@ -194,6 +217,38 @@ export async function refreshSession(refreshToken: string | null | undefined, co
   });
 
   if (!rotated) {
+    const racedToken = await prisma.refreshToken.findUnique({
+      where: { id: storedToken.id },
+      select: {
+        usedAt: true,
+        revokedAt: true,
+        replacedByTokenId: true
+      }
+    });
+    const raceCheckedAt = new Date();
+
+    if (racedToken && isLikelyRefreshRace(racedToken, session, raceCheckedAt)) {
+      await prisma.userSession.update({
+        where: { id: session.id },
+        data: {
+          lastSeenAt: raceCheckedAt,
+          sourceIp: context.sourceIp ?? session.sourceIp,
+          userAgent: context.userAgent ?? session.userAgent
+        }
+      });
+
+      return {
+        ok: false as const,
+        reason: "Session refresh is already in progress. Please retry.",
+        code: "REFRESH_ALREADY_ROTATED",
+        sessionId: session.id,
+        tenantId: session.tenantId,
+        userId: session.userId,
+        userEmail: user.email,
+        userRoles: getRolesForTenant(user, session.tenantId)
+      };
+    }
+
     await revokeSession(session.id, "refresh_token_race_reuse_detected");
     return {
       ok: false as const,
@@ -422,6 +477,26 @@ function getRolesForTenant(user: AuthUser, tenantId: string) {
 
 function generateRefreshToken() {
   return randomBytes(64).toString("base64url");
+}
+
+function isLikelyRefreshRace(
+  storedToken: {
+    usedAt: Date | null;
+    revokedAt: Date | null;
+    replacedByTokenId: string | null;
+  },
+  session: {
+    revokedAt: Date | null;
+  },
+  now: Date
+) {
+  return Boolean(
+    storedToken.usedAt &&
+      !storedToken.revokedAt &&
+      storedToken.replacedByTokenId &&
+      !session.revokedAt &&
+      now.getTime() - storedToken.usedAt.getTime() <= refreshTokenRaceGraceMs
+  );
 }
 
 function addDays(date: Date, days: number) {

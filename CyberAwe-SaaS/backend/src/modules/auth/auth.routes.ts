@@ -159,6 +159,26 @@ authRouter.post("/refresh", refreshRateLimiter, async (request, response, next) 
     const result = await refreshSession(refreshToken, getRequestIssueContext(request));
 
     if (!result.ok) {
+      if (result.code === "REFRESH_ALREADY_ROTATED") {
+        await writeAuditLog({
+          request,
+          tenantId: result.tenantId,
+          actorUserId: result.userId,
+          actorEmail: result.userEmail,
+          actorRoles: result.userRoles,
+          action: "REFRESH_RACE_RETRY",
+          targetType: "UserSession",
+          targetId: result.sessionId,
+          outcome: "FAILURE",
+          reason: result.reason,
+          metadata: {
+            code: result.code
+          }
+        });
+        response.status(409).json({ message: result.reason });
+        return;
+      }
+
       const action = result.code === "TOKEN_REUSE_DETECTED" ? "TOKEN_REUSE_DETECTED" : "AUTH_REFRESH_FAILURE";
       await writeAuditLog({
         request,
