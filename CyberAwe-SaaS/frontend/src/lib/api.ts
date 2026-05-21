@@ -519,6 +519,38 @@ export type GameSession = {
   completedAt: string | null;
 };
 
+export type GameLeaderboardScope = "global" | "department";
+export type GameLeaderboardPeriod = "weekly" | "monthly" | "all";
+
+export type GameLeaderboardEntry = {
+  rank: number;
+  isCurrentUser: boolean;
+  userId: string;
+  displayName: string;
+  department: string | null;
+  xp: number;
+  stars: number;
+  passRate: number;
+  completedMissions: number;
+  attempts: number;
+  bestScore: number;
+  leaderboardScore: number;
+  lastPlayedAt: string | null;
+};
+
+export type GameLeaderboard = {
+  scope: GameLeaderboardScope;
+  period: GameLeaderboardPeriod;
+  generatedAt: string;
+  summary: {
+    participants: number;
+    sessions: number;
+    department: string | null;
+  };
+  entries: GameLeaderboardEntry[];
+  currentUser: GameLeaderboardEntry | null;
+};
+
 export type Campaign = {
   id: string;
   name: string;
@@ -1422,6 +1454,14 @@ export function getGameProfile(token: string) {
 
 export function getGameStages(token: string) {
   return request<{ stages: GameStage[] }>("/game/stages", token);
+}
+
+export function getGameLeaderboard(
+  token: string,
+  params: { scope: GameLeaderboardScope; period: GameLeaderboardPeriod }
+) {
+  const query = new URLSearchParams(params);
+  return request<{ leaderboard: GameLeaderboard }>(`/game/leaderboard?${query.toString()}`, token);
 }
 
 export function startGameSession(token: string, stageId: string) {
