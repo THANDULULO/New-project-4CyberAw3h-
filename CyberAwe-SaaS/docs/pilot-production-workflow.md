@@ -69,7 +69,7 @@ Until that integration is complete:
 
 Platform content should be awareness-level, practical, and traceable to reliable sources. Current seed content is tagged with source metadata from:
 
-- CISA Secure Our World: https://www.cisa.gov/secure-our-world
+- CISA Secure Our World partner resources: https://www.cisa.gov/secure-our-world-partner-resources
 - NIST Cybersecurity Basics: https://www.nist.gov/itl/smallbusinesscyber/cybersecurity-basics
 - FTC Cybersecurity for Small Business: https://www.ftc.gov/business-guidance/small-businesses/cybersecurity
 - Microsoft phishing guidance: https://support.microsoft.com/en-us/security/protect-yourself-from-phishing
@@ -93,6 +93,22 @@ Content must stay focused on behavior change:
 6. Create a campaign and assign training to departments or roles.
 7. Learners complete assigned training, quizzes, simulations, and games.
 8. Admin reviews progress, risk movement, topic weaknesses, game engagement, and compliance evidence.
+
+## Current quiz workflow
+
+Quizzes are currently created by assignment, not as standalone files.
+
+1. Admin opens `Content Library`.
+2. Admin extracts a CyberModStore module into the workspace library.
+3. Admin opens `Campaigns`.
+4. Admin creates a campaign using that workspace module.
+5. Admin assigns the campaign to a department, role, or category.
+6. Learner opens `Training`.
+7. Learner opens the assigned module quiz.
+8. The backend generates scenario questions from the module title, topic, summary, and risk tags.
+9. When the learner submits, the score, weak topics, pass/fail status, and assignment completion evidence are stored.
+
+There is also an admin-side `Create Quiz Draft` tool in the content library. That creates a reviewable draft for content authors. The active learner quiz is still generated from the assigned campaign module until the approved custom quiz-bank feature is implemented.
 
 ## Presentation framing
 
