@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -54,6 +54,7 @@ export function RoleShell({
   onLogout: () => void;
 }) {
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const workspaceRef = useRef<HTMLElement | null>(null);
   const navSections = getNavSections(area, session.user.permissions ?? []);
   const mainSections = navSections.filter((section) => (section.placement ?? "main") === "main");
   const utilitySections = navSections.filter((section) => section.placement === "utility");
@@ -82,6 +83,11 @@ export function RoleShell({
     [notificationFilter, notifications]
   );
   const shellClass = `role-shell enterprise-shell ${area}-shell${railCollapsed ? " is-rail-collapsed" : ""}`;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    workspaceRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [path]);
 
   useEffect(() => {
     let cancelled = false;
@@ -337,7 +343,7 @@ export function RoleShell({
         </div>
       </header>
 
-      <section className="workspace">{children}</section>
+      <section className="workspace" ref={workspaceRef}>{children}</section>
 
       <nav className="mobile-bottom-nav" aria-label={`${workspaceLabels.accessLabel} mobile navigation`}>
         {navItems.map((item) => {
