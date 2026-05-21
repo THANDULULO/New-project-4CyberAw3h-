@@ -307,7 +307,7 @@ async function main() {
       ]
     },
     {
-      title: "CISA Phishing Resistance Essentials",
+      title: "NIST Phishing Recognition Essentials",
       topic: "Phishing Awareness",
       summary:
         "Covers suspicious email patterns, link checking, attachment caution, and reporting behavior for high-volume workplace inboxes.",
@@ -325,8 +325,8 @@ async function main() {
         "reporting",
         "awareness-level:foundational",
         "visual:phishing-inbox",
-        "source:CISA",
-        "sourceUrl:https://www.cisa.gov/secure-our-world-partner-resources"
+        "source:NIST",
+        "sourceUrl:https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/phishing"
       ]
     },
     {
