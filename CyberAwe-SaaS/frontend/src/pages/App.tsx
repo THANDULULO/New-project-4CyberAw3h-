@@ -100,6 +100,17 @@ function refreshBootSession() {
   return bootRefreshPromise;
 }
 
+async function refreshBootSessionWithRetry(retries = 2): Promise<LoginResponse> {
+  try {
+    return await refreshBootSession();
+  } catch (error) {
+    if (retries <= 0 || !isRefreshRaceError(error)) throw error;
+
+    await wait(350);
+    return refreshBootSessionWithRetry(retries - 1);
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => {
     const savedTheme = localStorage.getItem("cyberaw3h-theme");
@@ -150,8 +161,8 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    window.addEventListener("cyberaw3h-auth-expired", expireSession);
-    return () => window.removeEventListener("cyberaw3h-auth-expired", expireSession);
+    window.addEventListener("cyberaw3h-auth-expired", recoverOrExpireSession);
+    return () => window.removeEventListener("cyberaw3h-auth-expired", recoverOrExpireSession);
   }, []);
 
   async function refreshWorkspace(activeToken = token, activeRoles = session?.user.roles ?? []) {
@@ -204,7 +215,7 @@ export function App() {
     const saved = localStorage.getItem("cyberaw3h-session");
     if (!saved) return;
 
-    refreshBootSession()
+    refreshBootSessionWithRetry()
       .then((nextSession) => {
         setSession(nextSession);
         localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
@@ -223,7 +234,7 @@ export function App() {
     let cancelled = false;
     async function rotateSession() {
       try {
-        const nextSession = await refreshAuthSession();
+        const nextSession = await refreshBootSessionWithRetry();
         if (cancelled) return;
         setSession(nextSession);
         localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
@@ -266,6 +277,16 @@ export function App() {
     }
 
     expireSession();
+  }
+
+  function recoverOrExpireSession() {
+    refreshBootSessionWithRetry()
+      .then((nextSession) => {
+        setSession(nextSession);
+        localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+        setTheme(themeFromPreference(nextSession.user.preferences?.theme));
+      })
+      .catch(() => expireSession());
   }
 
   function expireSession() {
@@ -398,6 +419,8 @@ export function App() {
     );
   }
 
+  const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(path);
+
   return (
     <RoleShell
       area="admin"
@@ -406,17 +429,19 @@ export function App() {
       onNavigate={navigate}
       onLogout={logout}
     >
-      <header className="workspace-header">
-        <div>
-          <span className="kicker">{session.tenant.name} Management</span>
-          <h1>{viewTitle(view)}</h1>
-          <p>{viewSubtitle(view)}</p>
-        </div>
-        <div className="user-chip">
-          <ShieldCheck size={18} />
-          <span>{session.user.roles.map(formatRole).join(", ")}</span>
-        </div>
-      </header>
+      {showAdminWorkspaceHeader ? (
+        <header className="workspace-header">
+          <div>
+            <span className="kicker">{session.tenant.name} Management</span>
+            <h1>{viewTitle(view)}</h1>
+            <p>{viewSubtitle(view)}</p>
+          </div>
+          <div className="user-chip">
+            <ShieldCheck size={18} />
+            <span>{session.user.roles.map(formatRole).join(", ")}</span>
+          </div>
+        </header>
+      ) : null}
 
       {notice ? <div className="notice">{notice}</div> : null}
 
@@ -445,6 +470,10 @@ function canLoadAdminWorkspace(roles: string[]) {
   );
 }
 
+function shouldShowAdminWorkspaceHeader(path: string) {
+  return path === "/admin/analytics" || path === "/admin/users" || path === "/admin/departments";
+}
+
 function themeFromPreference(preference?: string | null): Theme {
   if (preference === "dark") return "dark";
   if (preference === "light") return "light";
@@ -460,4 +489,12 @@ function isLegacySeedSession(session: LoginResponse) {
     session.user.email.endsWith("@cyberaw3h.example") ||
     ["/app", "/admin", "/platform"].includes(session.user.defaultRoute)
   );
+}
+
+function isRefreshRaceError(error: unknown) {
+  return error instanceof Error && error.message.includes("Session refresh is already in progress");
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
