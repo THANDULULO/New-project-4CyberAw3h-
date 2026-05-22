@@ -40,6 +40,9 @@ export function ReportsPage({
   const readyReports = data?.reports.filter((report) => report.status === "READY").length ?? 0;
   const completionRate = data?.summary.completionRate ?? 0;
   const averageRisk = data?.summary.averageRisk ?? 0;
+  const executiveSummary = data?.executiveSummary;
+  const trainingEvidence = data?.trainingEvidence;
+  const departmentCoverage = data?.departmentCoverage ?? [];
   const benchmarkRisk = Math.max(0, Math.min(100, averageRisk + 8));
   const topClickedTemplates = (data?.highRiskTopics ?? []).slice(0, 4).map((risk, index) => ({
     title: `${risk.topic} simulation template`,
@@ -51,10 +54,21 @@ export function ReportsPage({
     { label: "Ignored", value: Math.round((100 - completionRate) * 0.8) },
     { label: "Reported", value: Math.max(8, completionRate) }
   ];
-  const riskTrendPoints = Array.from({ length: 6 }, (_, index) => {
-    const improvement = index * 4;
-    return Math.max(0, Math.min(100, averageRisk + 16 - improvement));
-  });
+  const riskTrendPoints =
+    data?.riskReductionTrend?.length
+      ? data.riskReductionTrend.map((point) => ({
+          label: point.label,
+          value: point.riskScore ?? averageRisk,
+          evidenceCount: point.evidenceCount
+        }))
+      : Array.from({ length: 6 }, (_, index) => {
+          const improvement = index * 4;
+          return {
+            label: index === 0 ? "Baseline" : index === 5 ? "Current" : `M${index + 1}`,
+            value: Math.max(0, Math.min(100, averageRisk + 16 - improvement)),
+            evidenceCount: 0
+          };
+        });
   const readinessItems = [
     {
       label: "Campaign evidence",
@@ -155,6 +169,12 @@ export function ReportsPage({
           icon={Database}
           tone="cyan"
         />
+        <MetricCard
+          label="Readiness"
+          value={`${executiveSummary?.readinessScore ?? 0}%`}
+          icon={Gauge}
+          tone="green"
+        />
       </section>
 
       <section className="executive-analytics-board">
@@ -177,16 +197,16 @@ export function ReportsPage({
             <div className="risk-trend-line" aria-label="Risk score trend">
               {riskTrendPoints.map((point, index) => (
                 <span
-                  key={`${point}-${index}`}
-                  style={{ "--point": point, "--index": index } as CSSProperties}
+                  key={`${point.label}-${index}`}
+                  style={{ "--point": point.value, "--index": index } as CSSProperties}
                 >
-                  {point}
+                  {point.value}
                 </span>
               ))}
             </div>
             <div className="trend-axis">
-              <span>Baseline</span>
-              <span>Current</span>
+              <span>{riskTrendPoints[0]?.label ?? "Baseline"}</span>
+              <span>{riskTrendPoints[riskTrendPoints.length - 1]?.label ?? "Current"}</span>
             </div>
           </article>
 
@@ -291,6 +311,65 @@ export function ReportsPage({
                     {formatEvidenceSource(source)}
                   </span>
                   <strong>{count}</strong>
+                </div>
+              ))
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Training Evidence</span>
+              <h2>Completion proof</h2>
+            </div>
+            <CheckCircle2 size={22} />
+          </div>
+          <div className="report-summary-list">
+            <div>
+              <span>Assigned</span>
+              <strong>{trainingEvidence?.assigned ?? 0}</strong>
+            </div>
+            <div>
+              <span>Completed</span>
+              <strong>{trainingEvidence?.completed ?? 0}</strong>
+            </div>
+            <div>
+              <span>Quiz pass rate</span>
+              <strong>{trainingEvidence?.quizPassRate ?? 0}%</strong>
+            </div>
+            <div>
+              <span>Topics covered</span>
+              <strong>{trainingEvidence?.topicsCovered ?? 0}</strong>
+            </div>
+          </div>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Department Coverage</span>
+              <h2>Evidence by operating unit</h2>
+            </div>
+            <UsersRound size={22} />
+          </div>
+          <div className="department-coverage-grid">
+            {departmentCoverage.length === 0 ? (
+              <p className="panel-copy">Department evidence appears once users and assignments exist.</p>
+            ) : (
+              departmentCoverage.slice(0, 8).map((department) => (
+                <div className="department-coverage-row" key={department.departmentId ?? department.department}>
+                  <div>
+                    <strong>{department.department}</strong>
+                    <span>
+                      {department.users} user(s) / {department.assigned} assigned / {department.completed} complete
+                    </span>
+                  </div>
+                  <i style={{ width: `${Math.max(5, department.completionRate)}%` }} />
+                  <small>{department.completionRate}% complete</small>
+                  <b>{department.averageRisk === null ? "No risk" : `${department.averageRisk}/100`}</b>
                 </div>
               ))
             )}

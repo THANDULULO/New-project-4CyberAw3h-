@@ -14,6 +14,24 @@ type QuizQuestion = {
   explanation: string;
 };
 
+type AuthoredQuizQuestion = {
+  id: string;
+  topic: string;
+  riskTag: string;
+  prompt: string;
+  options: unknown;
+  correctOptionId: string;
+  explanation: string;
+};
+
+type QuizContentModule = {
+  title: string;
+  topic: string;
+  summary: string | null;
+  riskTags: string[];
+  quizQuestions?: AuthoredQuizQuestion[];
+};
+
 export const submitQuizSchema = z.object({
   answers: z.record(z.string().min(1), z.string().min(1)),
   durationSeconds: z.number().int().min(0).max(60 * 60).optional()
@@ -204,7 +222,13 @@ async function findLearnerAssignment(tenantId: string, userId: string, assignmen
     include: {
       campaign: {
         include: {
-          contentModule: true
+          contentModule: {
+            include: {
+              quizQuestions: {
+                orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+              }
+            }
+          }
         }
       },
       quizAttempts: {
@@ -214,7 +238,7 @@ async function findLearnerAssignment(tenantId: string, userId: string, assignmen
   });
 }
 
-function buildQuizQuestions(contentModule: { title: string; topic: string; summary: string | null; riskTags: string[] } | null) {
+function buildQuizQuestions(contentModule: QuizContentModule | null) {
   const topic = contentModule?.topic ?? "Cybersecurity Awareness";
   const title = contentModule?.title ?? "Assigned CyberAw3h Training";
   const summary = contentModule?.summary ?? "Use secure behavior when handling institutional systems and data.";
@@ -222,6 +246,14 @@ function buildQuizQuestions(contentModule: { title: string; topic: string; summa
   const primaryRisk = riskTags[0] ?? topic;
   const secondaryRisk = riskTags[1] ?? "Account Protection";
   const tertiaryRisk = riskTags[2] ?? "Incident Reporting";
+  const authoredQuestions =
+    contentModule?.quizQuestions
+      ?.map((question, index) => normalizeAuthoredQuizQuestion(question, index))
+      .filter((question): question is QuizQuestion => Boolean(question)) ?? [];
+
+  if (authoredQuestions.length > 0) {
+    return authoredQuestions;
+  }
 
   return [
     {
@@ -295,4 +327,36 @@ function buildQuizQuestions(contentModule: { title: string; topic: string; summa
       explanation: "This is the adaptive learning principle: use evidence from attempts to guide the next mission."
     }
   ] satisfies QuizQuestion[];
+}
+
+function normalizeAuthoredQuizQuestion(question: AuthoredQuizQuestion, index: number): QuizQuestion | null {
+  const options = Array.isArray(question.options)
+    ? question.options
+        .map((option) => normalizeQuizOption(option))
+        .filter((option): option is { id: string; text: string } => Boolean(option))
+    : [];
+
+  if (options.length < 2 || !options.some((option) => option.id === question.correctOptionId)) {
+    return null;
+  }
+
+  return {
+    id: question.id || `authored-${index + 1}`,
+    topic: question.topic,
+    riskTag: question.riskTag,
+    prompt: question.prompt,
+    options,
+    correctOptionId: question.correctOptionId,
+    explanation: question.explanation
+  };
+}
+
+function normalizeQuizOption(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const option = value as Record<string, unknown>;
+  const id = typeof option.id === "string" ? option.id.trim() : "";
+  const text = typeof option.text === "string" ? option.text.trim() : "";
+
+  if (!id || !text) return null;
+  return { id, text };
 }

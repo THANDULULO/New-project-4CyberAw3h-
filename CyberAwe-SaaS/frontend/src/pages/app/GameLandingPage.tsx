@@ -54,6 +54,7 @@ type MissionResultState = {
   recommendation: string;
   badgeLabel: string;
   nextStageId: string | null;
+  nextStageTitle: string | null;
 };
 
 export function GameLandingPage({
@@ -183,7 +184,8 @@ export function GameLandingPage({
         behavior: getBehaviorTested(completedStage),
         recommendation: getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
         badgeLabel: getBadgeLabel(completedStage, response.session.stars),
-        nextStageId: nextStage?.id ?? null
+        nextStageId: nextStage?.id ?? null,
+        nextStageTitle: nextStage?.title ?? null
       });
       setNotice("Mission evidence captured. Your game result is now part of the human-risk model.");
     } catch (error) {
@@ -477,6 +479,18 @@ function MissionResultPanel({
         <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
       </div>
 
+      <div className="mission-result-reward">
+        <BadgeCheck size={18} />
+        <div>
+          <strong>{passed ? "Reward feedback captured" : "Practice signal captured"}</strong>
+          <span>
+            {passed
+              ? `You earned ${result.session.stars} star(s), ${result.session.xpEarned} XP, and ${result.badgeLabel}.`
+              : "Mistakes were logged as coaching evidence so the next recommendation can target the weak behavior."}
+          </span>
+        </div>
+      </div>
+
       <div className="mission-result-learning">
         <div>
           <span>Behavior tested</span>
@@ -493,6 +507,10 @@ function MissionResultPanel({
         <div>
           <span>Recommended module</span>
           <strong>{result.stage.topic}</strong>
+        </div>
+        <div>
+          <span>Next unlock</span>
+          <strong>{result.nextStageTitle ?? "Replay for more stars"}</strong>
         </div>
       </div>
 
@@ -655,6 +673,8 @@ function SelectedStagePanel({
   const modeCopy = getModeCopy(mode);
   const canPlay = canPlayStage(selectedStage, profile);
   const previousStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber - 1);
+  const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
+  const isCleared = selectedStage.best.stars >= 1;
 
   return (
     <div className="selected-stage-panel">
@@ -678,6 +698,22 @@ function SelectedStagePanel({
         ))}
       </div>
 
+      <div className="stage-next-flow">
+        <ChevronRight size={18} />
+        <div>
+          <strong>{isCleared ? "Next mission route" : "Clear reward"}</strong>
+          <span>
+            {isCleared
+              ? nextStage
+                ? `${nextStage.title} is next in the campaign path.`
+                : "This is the final visible mission in the current map."
+              : nextStage
+                ? `Earn at least one star here to unlock ${nextStage.title}.`
+                : "Earn stars here to improve your leaderboard and risk evidence."}
+          </span>
+        </div>
+      </div>
+
       <div className="stage-instruction-list">
         <strong>{isBriefingRecommended(selectedStage) ? "Recommended briefing" : "Quick rules"}</strong>
         {getModeInstructions(mode, powerMovesUnlocked).map((instruction) => (
@@ -688,7 +724,7 @@ function SelectedStagePanel({
       {!selectedStage.unlocked ? (
         <div className="stage-lockout">
           <Lock size={18} />
-          <span>Clear {previousStage?.title ?? "the previous stage"} to unlock this route.</span>
+          <span>Clear {previousStage?.title ?? "the previous stage"} with at least one star to unlock this route.</span>
         </div>
       ) : null}
 

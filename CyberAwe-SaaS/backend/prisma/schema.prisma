@@ -145,6 +145,7 @@ model Tenant {
   departments         Department[]
   users               User[]
   modules             ContentModule[]
+  quizQuestions       ContentQuizQuestion[]
   contentExtractions  ContentExtraction[]
   aiDrafts            AiDraft[]
   campaigns           Campaign[]
@@ -350,18 +351,40 @@ model ContentModule {
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 
-  tenant            Tenant?             @relation(fields: [tenantId], references: [id])
-  sourceModule      ContentModule?      @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
-  extractedCopies   ContentModule[]     @relation("ContentModuleSource")
-  createdBy         User?               @relation("ContentCreatedBy", fields: [createdById], references: [id])
-  sourceExtractions ContentExtraction[] @relation("ExtractionSource")
-  tenantExtractions ContentExtraction[] @relation("ExtractionCopy")
+  tenant            Tenant?               @relation(fields: [tenantId], references: [id])
+  sourceModule      ContentModule?        @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
+  extractedCopies   ContentModule[]       @relation("ContentModuleSource")
+  createdBy         User?                 @relation("ContentCreatedBy", fields: [createdById], references: [id])
+  sourceExtractions ContentExtraction[]   @relation("ExtractionSource")
+  tenantExtractions ContentExtraction[]   @relation("ExtractionCopy")
+  quizQuestions     ContentQuizQuestion[]
   aiDrafts          AiDraft[]
   campaigns         Campaign[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
   @@index([sourceModuleId])
+}
+
+model ContentQuizQuestion {
+  id              String   @id @default(uuid())
+  tenantId        String?
+  moduleId        String
+  topic           String
+  riskTag         String
+  prompt          String
+  options         Json
+  correctOptionId String
+  explanation     String
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant Tenant?       @relation(fields: [tenantId], references: [id])
+  module ContentModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, moduleId, sortOrder])
+  @@index([moduleId])
 }
 
 model ContentExtraction {
@@ -520,8 +543,8 @@ model GameStage {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  tenant   Tenant?       @relation(fields: [tenantId], references: [id])
-  sessions GameSession[]
+  tenant          Tenant?              @relation(fields: [tenantId], references: [id])
+  sessions        GameSession[]
   telemetryEvents GameTelemetryEvent[]
 
   @@unique([tenantId, world, levelNumber])
@@ -547,9 +570,9 @@ model GameSession {
   completedAt     DateTime?
   createdAt       DateTime    @default(now())
 
-  tenant Tenant     @relation(fields: [tenantId], references: [id])
-  user   User       @relation(fields: [userId], references: [id])
-  stage  GameStage? @relation(fields: [stageId], references: [id])
+  tenant             Tenant               @relation(fields: [tenantId], references: [id])
+  user               User                 @relation(fields: [userId], references: [id])
+  stage              GameStage?           @relation(fields: [stageId], references: [id])
   telemetryEventRows GameTelemetryEvent[]
 
   @@index([tenantId, userId, createdAt])
@@ -573,10 +596,10 @@ model GameTelemetryEvent {
   details           Json?
   createdAt         DateTime @default(now())
 
-  tenant  Tenant       @relation(fields: [tenantId], references: [id])
-  user    User         @relation(fields: [userId], references: [id])
-  session GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  stage   GameStage?   @relation(fields: [stageId], references: [id])
+  tenant  Tenant      @relation(fields: [tenantId], references: [id])
+  user    User        @relation(fields: [userId], references: [id])
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  stage   GameStage?  @relation(fields: [stageId], references: [id])
 
   @@unique([sessionId, sequence])
   @@index([tenantId, userId, createdAt])
