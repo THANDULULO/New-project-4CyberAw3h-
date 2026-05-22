@@ -24,6 +24,10 @@ export const completeGameSessionSchema = z.object({
 
 export type StartGameSessionInput = z.infer<typeof startGameSessionSchema>;
 export type CompleteGameSessionInput = z.infer<typeof completeGameSessionSchema>;
+export type GameCompletionIntegrityIssue = {
+  field: "timeTaken" | "movesUsed" | "telemetryEvents" | "completedAt";
+  message: string;
+};
 export const gameLeaderboardQuerySchema = z.object({
   scope: z.enum(["global", "department"]).default("global"),
   period: z.enum(["weekly", "monthly", "all"]).default("weekly")
@@ -32,7 +36,7 @@ export type GameLeaderboardQuery = z.infer<typeof gameLeaderboardQuerySchema>;
 
 export async function getGameProfile(tenantId: string, userId: string) {
   const chipState = await reconcileCyberChips(tenantId, userId);
-  const [user, sessions] = await Promise.all([
+  const [user, completedSessions, recentSessions] = await Promise.all([
     prisma.user.findFirstOrThrow({
       where: { id: userId, tenantId },
       select: {
@@ -49,13 +53,17 @@ export async function getGameProfile(tenantId: string, userId: string) {
     }),
     prisma.gameSession.findMany({
       where: { tenantId, userId, completedAt: { not: null } },
+      select: { stageId: true, stars: true }
+    }),
+    prisma.gameSession.findMany({
+      where: { tenantId, userId, completedAt: { not: null } },
       orderBy: { createdAt: "desc" },
       take: 20,
       include: { stage: true }
     })
   ]);
 
-  const stars = sessions.reduce<Record<string, number>>((acc, session) => {
+  const stars = completedSessions.reduce<Record<string, number>>((acc, session) => {
     if (session.stageId) {
       acc[session.stageId] = Math.max(acc[session.stageId] ?? 0, session.stars);
     }
@@ -69,8 +77,8 @@ export async function getGameProfile(tenantId: string, userId: string) {
     regenIntervalMinutes: user.tenant.cyberChipRegenMinutes,
     nextRegenerationAt: chipState.nextRegenerationAt,
     stars,
-    completedSessions: sessions.length,
-    recentSessions: sessions
+    completedSessions: completedSessions.length,
+    recentSessions
   };
 }
 
@@ -79,18 +87,20 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [stages, sessions] = await Promise.all([
+  const [rawStages, sessions] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
       },
-      orderBy: [{ levelNumber: "asc" }, { world: "asc" }]
+      orderBy: [{ world: "asc" }, { levelNumber: "asc" }, { isPlatform: "asc" }, { createdAt: "asc" }]
     }),
     prisma.gameSession.findMany({
       where: { tenantId, userId, completedAt: { not: null } },
       select: { stageId: true, stars: true, score: true }
     })
   ]);
+  const stages = dedupeGameStages(rawStages, tenantId);
+  const playableStages = stages.filter((stage) => !isMatchSecuritySymbolsStage(stage.objectives));
 
   const bestByStage = sessions.reduce<Record<string, { stars: number; score: number }>>((acc, session) => {
     if (!session.stageId) return acc;
@@ -101,8 +111,8 @@ export async function getGameStages(tenantId: string, userId: string) {
     return acc;
   }, {});
 
-  return stages.map((stage, index) => {
-    const previousStage = stages[index - 1];
+  return playableStages.map((stage, index) => {
+    const previousStage = playableStages[index - 1];
     const isFirstStage = index === 0;
     const previousCleared = previousStage ? (bestByStage[previousStage.id]?.stars ?? 0) >= 1 : true;
 
@@ -112,6 +122,49 @@ export async function getGameStages(tenantId: string, userId: string) {
       unlocked: isFirstStage || previousCleared
     };
   });
+}
+
+function dedupeGameStages<T extends { tenantId: string | null; world: string; levelNumber: number; isPlatform: boolean }>(
+  stages: T[],
+  tenantId: string
+) {
+  const selectedByRoute = new Map<string, T>();
+
+  for (const stage of stages) {
+    const key = `${stage.world}:${stage.levelNumber}`;
+    const current = selectedByRoute.get(key);
+
+    if (!current) {
+      selectedByRoute.set(key, stage);
+      continue;
+    }
+
+    const currentIsTenantOverride = current.tenantId === tenantId;
+    const nextIsTenantOverride = stage.tenantId === tenantId;
+
+    if (nextIsTenantOverride && !currentIsTenantOverride) {
+      selectedByRoute.set(key, stage);
+    }
+  }
+
+  return Array.from(selectedByRoute.values()).sort(
+    (left, right) =>
+      left.levelNumber - right.levelNumber ||
+      left.world.localeCompare(right.world) ||
+      Number(left.isPlatform) - Number(right.isPlatform)
+  );
+}
+
+function isMatchSecuritySymbolsStage(objectives: Prisma.JsonValue) {
+  if (!Array.isArray(objectives)) return false;
+
+  return objectives.some(
+    (objective) =>
+      typeof objective === "object" &&
+      objective !== null &&
+      "mode" in objective &&
+      String(objective.mode).toUpperCase() === "MATCH3"
+  );
 }
 
 export async function getGameLeaderboard({
@@ -330,6 +383,10 @@ export async function startGameSession({
     return { ok: false as const, status: 404, reason: "Game stage not found." };
   }
 
+  if (isMatchSecuritySymbolsStage(stage.objectives)) {
+    return { ok: false as const, status: 404, reason: "Game stage not found." };
+  }
+
   const chipState = await reconcileCyberChips(tenantId, userId);
 
   if (chipState.chips < stage.chipCostOnFail) {
@@ -341,21 +398,38 @@ export async function startGameSession({
     };
   }
 
-  const existingActiveSession = await prisma.gameSession.findFirst({
+  const existingActiveSessions = await prisma.gameSession.findMany({
     where: {
       tenantId,
       userId,
       completedAt: null
-    }
+    },
+    orderBy: { startedAt: "desc" },
+    include: { stage: true }
   });
 
-  if (existingActiveSession) {
-    return {
-      ok: false as const,
-      status: 409,
-      reason: "Finish or exit your current stage before starting another mission.",
-      chipState
-    };
+  if (existingActiveSessions.length > 0) {
+    const resumableSession = existingActiveSessions.find((session) => session.stageId === stage.id);
+    const sessionsToClose = resumableSession
+      ? existingActiveSessions.filter((session) => session.id !== resumableSession.id)
+      : existingActiveSessions;
+
+    if (sessionsToClose.length > 0) {
+      await closeActiveGameSessionsForNewMission(
+        sessionsToClose.map((session) => session.id),
+        input.stageId
+      );
+    }
+
+    if (resumableSession) {
+      return {
+        ok: true as const,
+        session: resumableSession,
+        stage,
+        chipState,
+        seed: `${resumableSession.id}:${stage.id}`
+      };
+    }
   }
 
   const session = await prisma.gameSession.create({
@@ -378,6 +452,30 @@ export async function startGameSession({
     chipState,
     seed: `${session.id}:${stage.id}`
   };
+}
+
+async function closeActiveGameSessionsForNewMission(sessionIds: string[], nextStageId: string) {
+  if (sessionIds.length === 0) return;
+
+  await prisma.gameSession.updateMany({
+    where: {
+      id: { in: sessionIds },
+      completedAt: null
+    },
+    data: {
+      outcome: GameOutcome.ABANDONED,
+      mistakes: {
+        items: [
+          {
+            type: "AUTO_ABANDONED_FOR_NEW_STAGE",
+            nextStageId
+          }
+        ]
+      } satisfies Prisma.InputJsonValue,
+      riskSignals: { items: [] } satisfies Prisma.InputJsonValue,
+      completedAt: new Date()
+    }
+  });
 }
 
 export async function completeGameSession({
@@ -408,6 +506,18 @@ export async function completeGameSession({
       session,
       chipState: await getCyberChips(tenantId, userId),
       alreadyCompleted: true
+    };
+  }
+
+  const integrityIssues = validateGameCompletionIntegrity(input, session.startedAt, new Date());
+
+  if (integrityIssues.length > 0) {
+    return {
+      ok: false as const,
+      status: 400,
+      reason: `Game completion payload is not consistent: ${integrityIssues
+        .map((issue) => issue.message)
+        .join(" ")}`
     };
   }
 
@@ -547,6 +657,54 @@ export async function completeGameSession({
     chipState: await getCyberChips(tenantId, userId),
     alreadyCompleted: false
   };
+}
+
+export function validateGameCompletionIntegrity(
+  input: CompleteGameSessionInput,
+  startedAt: Date,
+  completedAt: Date
+): GameCompletionIntegrityIssue[] {
+  const issues: GameCompletionIntegrityIssue[] = [];
+  const elapsedSeconds = Math.max(0, Math.round((completedAt.getTime() - startedAt.getTime()) / 1000));
+
+  if (completedAt < startedAt) {
+    issues.push({
+      field: "completedAt",
+      message: "Completion time cannot be earlier than start time."
+    });
+  }
+
+  if (input.outcome === "PASSED" && input.timeTaken < 5) {
+    issues.push({
+      field: "timeTaken",
+      message: "Passed missions must report a realistic completion duration."
+    });
+  }
+
+  if (input.timeTaken > elapsedSeconds + 30) {
+    issues.push({
+      field: "timeTaken",
+      message: "Reported game duration is longer than the session runtime."
+    });
+  }
+
+  if (input.outcome === "PASSED" && input.movesUsed < 1) {
+    issues.push({
+      field: "movesUsed",
+      message: "Passed missions must use at least one move or decision."
+    });
+  }
+
+  const expectedEventBudget = Math.max(8, input.movesUsed + input.mistakes.length + input.boostersUsed.length + 6);
+
+  if (input.telemetryEvents.length > expectedEventBudget) {
+    issues.push({
+      field: "telemetryEvents",
+      message: "Telemetry volume is too high for the submitted gameplay facts."
+    });
+  }
+
+  return issues;
 }
 
 async function reconcileCyberChips(tenantId: string, userId: string) {

@@ -25,6 +25,7 @@ import {
 import { type GameMode, type Match3Result, getMissionConfig } from "../../game/gameTypes";
 import {
   type GameLeaderboard,
+  type GameLeaderboardEntry,
   type GameLeaderboardPeriod,
   type GameLeaderboardScope,
   type GameProfile,
@@ -36,6 +37,7 @@ import {
   getGameStages,
   startGameSession
 } from "../../lib/api";
+import { AnimatedNumber } from "../../components/AnimatedNumber";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
@@ -314,7 +316,7 @@ export function GameLandingPage({
 
           <div className="game-progress-ring" style={{ "--progress": progressPercent } as CSSProperties}>
             <div>
-              <strong>{progressPercent}%</strong>
+              <strong><AnimatedNumber value={`${progressPercent}%`} /></strong>
               <span>Campaign</span>
             </div>
           </div>
@@ -364,7 +366,7 @@ export function GameLandingPage({
             </div>
             <div className="map-heading-meta">
               <MapIcon size={20} />
-              <span>{clearedStageCount} cleared</span>
+              <span><AnimatedNumber value={clearedStageCount} /> cleared</span>
             </div>
           </div>
 
@@ -422,7 +424,7 @@ function StatusPill({ icon, label, value }: { icon: ReactNode; label: string; va
     <div className="game-status-pill">
       {icon}
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
 }
@@ -431,7 +433,7 @@ function SystemRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="game-system-row">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
 }
@@ -441,7 +443,7 @@ function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string;
     <div className="analytics-tile">
       {icon}
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
 }
@@ -535,7 +537,7 @@ function ResultMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
 }
@@ -555,6 +557,8 @@ function LeaderboardPanel({
 }) {
   const entries = leaderboard?.entries ?? [];
   const currentUser = leaderboard?.currentUser ?? null;
+  const podiumEntries = entries.slice(0, 3);
+  const listedEntries = entries.slice(0, 8);
 
   return (
     <div className="game-leaderboard-panel">
@@ -580,21 +584,32 @@ function LeaderboardPanel({
       </div>
 
       <div className="leaderboard-summary">
-        <span>{leaderboard?.summary.participants ?? 0} ranked</span>
-        <span>{leaderboard?.summary.sessions ?? 0} mission(s)</span>
+        <span><AnimatedNumber value={leaderboard?.summary.participants ?? 0} /> ranked</span>
+        <span><AnimatedNumber value={leaderboard?.summary.sessions ?? 0} /> mission(s)</span>
         {leaderboard?.summary.department ? <span>{leaderboard.summary.department}</span> : null}
       </div>
 
+      {podiumEntries.length > 0 ? (
+        <div className="leaderboard-podium" aria-label="Top leaderboard positions">
+          {podiumEntries.map((entry) => (
+            <LeaderboardPodiumCard entry={entry} key={entry.userId} />
+          ))}
+        </div>
+      ) : null}
+
       <div className="leaderboard-list">
         {entries.length > 0 ? (
-          entries.slice(0, 6).map((entry) => (
+          listedEntries.map((entry) => (
             <div className={entry.isCurrentUser ? "leaderboard-row is-current" : "leaderboard-row"} key={entry.userId}>
-              <strong>#{entry.rank}</strong>
+              <strong className="leaderboard-rank">#<AnimatedNumber value={entry.rank} /></strong>
               <div>
                 <span>{entry.displayName}</span>
-                <small>{entry.department ?? "Unassigned"} / {entry.passRate}% pass</small>
+                <small>{entry.department ?? "Unassigned"} / <AnimatedNumber value={`${entry.passRate}%`} /> pass</small>
               </div>
-              <b>{entry.xp} XP</b>
+              <div className="leaderboard-row-stats">
+                <b><AnimatedNumber value={entry.leaderboardScore} /> pts</b>
+                <small><AnimatedNumber value={entry.xp} /> XP / <AnimatedNumber value={entry.stars} /> stars</small>
+              </div>
             </div>
           ))
         ) : (
@@ -602,13 +617,33 @@ function LeaderboardPanel({
         )}
       </div>
 
-      {currentUser && currentUser.rank > 6 ? (
+      {currentUser && currentUser.rank > 8 ? (
         <div className="leaderboard-current-rank">
           <span>Your rank</span>
-          <strong>#{currentUser.rank}</strong>
-          <small>{currentUser.xp} XP / {currentUser.stars} stars</small>
+          <strong>#<AnimatedNumber value={currentUser.rank} /></strong>
+          <small><AnimatedNumber value={currentUser.xp} /> XP / <AnimatedNumber value={currentUser.stars} /> stars</small>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function LeaderboardPodiumCard({ entry }: { entry: GameLeaderboardEntry }) {
+  return (
+    <div className={entry.isCurrentUser ? "leaderboard-podium-card is-current" : "leaderboard-podium-card"}>
+      <span className={`leaderboard-medal rank-${entry.rank}`}>#{entry.rank}</span>
+      <div>
+        <strong>{entry.displayName}</strong>
+        <small>{entry.department ?? "Unassigned"}</small>
+      </div>
+      <div className="leaderboard-podium-score">
+        <b><AnimatedNumber value={entry.leaderboardScore} /></b>
+        <span>score</span>
+      </div>
+      <div className="leaderboard-podium-meta">
+        <span><AnimatedNumber value={`${entry.passRate}%`} /> pass</span>
+        <span><AnimatedNumber value={entry.completedMissions} /> cleared</span>
+      </div>
     </div>
   );
 }
