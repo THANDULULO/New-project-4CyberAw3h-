@@ -1,4 +1,4 @@
-import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory } from "@prisma/client";
+import { AiDraftStatus, AiDraftType, ContentStatus, ContentType, InstitutionCategory, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import {
@@ -72,11 +72,31 @@ export const reviewAiDraftSchema = z.object({
   reviewNotes: z.string().max(1200).optional().default("")
 });
 
+const quizQuestionOptionSchema = z.object({
+  id: z.string().min(1).max(24),
+  text: z.string().min(2).max(300)
+});
+
+const quizQuestionSchema = z.object({
+  id: z.string().optional(),
+  topic: z.string().min(2).max(80),
+  riskTag: z.string().min(2).max(80),
+  prompt: z.string().min(12).max(700),
+  options: z.array(quizQuestionOptionSchema).min(2).max(6),
+  correctOptionId: z.string().min(1).max(24),
+  explanation: z.string().min(12).max(700)
+});
+
+export const upsertModuleQuizQuestionsSchema = z.object({
+  questions: z.array(quizQuestionSchema).min(3).max(20)
+});
+
 export type UpdateTenantModuleInput = z.infer<typeof updateTenantModuleSchema>;
 export type CreateAiTailoringDraftInput = z.infer<typeof createAiTailoringDraftSchema>;
 export type CreateAiQuizDraftInput = z.infer<typeof createAiQuizDraftSchema>;
 export type CreateAiSimulationDraftInput = z.infer<typeof createAiSimulationDraftSchema>;
 export type ReviewAiDraftInput = z.infer<typeof reviewAiDraftSchema>;
+export type UpsertModuleQuizQuestionsInput = z.infer<typeof upsertModuleQuizQuestionsSchema>;
 
 export async function getPlatformModules() {
   return prisma.contentModule.findMany({
@@ -157,6 +177,94 @@ export async function updateTenantModule({
   });
 
   return { ok: true as const, module };
+}
+
+export async function getModuleQuizQuestions({
+  tenantId,
+  moduleId
+}: {
+  tenantId: string;
+  moduleId: string;
+}) {
+  const existingModule = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!existingModule) {
+    return { ok: false as const, reason: "Institution content module not found." };
+  }
+
+  const questions = await prisma.contentQuizQuestion.findMany({
+    where: { moduleId: existingModule.id },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+  });
+
+  return { ok: true as const, questions };
+}
+
+export async function upsertModuleQuizQuestions({
+  tenantId,
+  moduleId,
+  input
+}: {
+  tenantId: string;
+  moduleId: string;
+  input: UpsertModuleQuizQuestionsInput;
+}) {
+  const existingModule = await prisma.contentModule.findFirst({
+    where: {
+      id: moduleId,
+      tenantId,
+      isPlatform: false
+    }
+  });
+
+  if (!existingModule) {
+    return { ok: false as const, reason: "Institution content module not found." };
+  }
+
+  const invalidQuestion = input.questions.find((question) => {
+    const optionIds = new Set(question.options.map((option) => option.id));
+    return optionIds.size !== question.options.length || !optionIds.has(question.correctOptionId);
+  });
+
+  if (invalidQuestion) {
+    return {
+      ok: false as const,
+      reason: `Question "${invalidQuestion.prompt}" must have unique option IDs and a valid correct answer.`
+    };
+  }
+
+  const questions = await prisma.$transaction(async (tx) => {
+    await tx.contentQuizQuestion.deleteMany({
+      where: { moduleId: existingModule.id }
+    });
+
+    await tx.contentQuizQuestion.createMany({
+      data: input.questions.map((question, index) => ({
+        tenantId,
+        moduleId: existingModule.id,
+        topic: question.topic,
+        riskTag: question.riskTag,
+        prompt: question.prompt,
+        options: question.options as Prisma.InputJsonValue,
+        correctOptionId: question.correctOptionId,
+        explanation: question.explanation,
+        sortOrder: index
+      }))
+    });
+
+    return tx.contentQuizQuestion.findMany({
+      where: { moduleId: existingModule.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+    });
+  });
+
+  return { ok: true as const, questions };
 }
 
 export async function getTenantAiDrafts(tenantId: string) {
@@ -443,6 +551,11 @@ export async function extractPlatformModule({
       id: sourceModuleId,
       isPlatform: true,
       status: ContentStatus.PUBLISHED
+    },
+    include: {
+      quizQuestions: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+      }
     }
   });
 
@@ -490,6 +603,22 @@ export async function extractPlatformModule({
         extractionNotes: "Extracted from master CyberModStore."
       }
     });
+
+    if (sourceModule.quizQuestions.length > 0) {
+      await tx.contentQuizQuestion.createMany({
+        data: sourceModule.quizQuestions.map((question) => ({
+          tenantId,
+          moduleId: tenantModule.id,
+          topic: question.topic,
+          riskTag: question.riskTag,
+          prompt: question.prompt,
+          options: question.options as Prisma.InputJsonValue,
+          correctOptionId: question.correctOptionId,
+          explanation: question.explanation,
+          sortOrder: question.sortOrder
+        }))
+      });
+    }
 
     return tenantModule;
   });

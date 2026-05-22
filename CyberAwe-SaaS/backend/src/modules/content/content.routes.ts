@@ -14,12 +14,15 @@ import {
   createPlatformModule,
   createPlatformModuleSchema,
   extractPlatformModule,
+  getModuleQuizQuestions,
   getTenantAiDrafts,
   getPlatformModules,
   getPublishedPlatformModulesForTenant,
   getTenantModules,
   reviewAiDraft,
   reviewAiDraftSchema,
+  upsertModuleQuizQuestions,
+  upsertModuleQuizQuestionsSchema,
   updateTenantModule,
   updateTenantModuleSchema
 } from "./content.service.js";
@@ -124,6 +127,86 @@ contentRouter.put(
     } catch (error) {
       if (error instanceof ZodError) {
         response.status(400).json({ message: "Invalid institution content payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+contentRouter.get(
+  "/modules/:moduleId/quiz-questions",
+  requireAuth,
+  requirePermission("content.tenant.read"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await getModuleQuizQuestions({
+        tenantId,
+        moduleId: request.params.moduleId
+      });
+
+      if (!result.ok) {
+        response.status(404).json({ message: result.reason });
+        return;
+      }
+
+      response.json({ questions: result.questions });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+contentRouter.put(
+  "/modules/:moduleId/quiz-questions",
+  requireAuth,
+  requirePermission("content.tenant.write"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await upsertModuleQuizQuestions({
+        tenantId,
+        moduleId: request.params.moduleId,
+        input: upsertModuleQuizQuestionsSchema.parse(request.body)
+      });
+
+      if (!result.ok) {
+        response.status(400).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "TENANT_QUIZ_QUESTIONS_UPDATED",
+        targetType: "ContentModule",
+        targetId: request.params.moduleId,
+        metadata: {
+          questionCount: result.questions.length
+        }
+      });
+
+      response.json({ questions: result.questions });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid quiz authoring payload.", issues: error.issues });
         return;
       }
 

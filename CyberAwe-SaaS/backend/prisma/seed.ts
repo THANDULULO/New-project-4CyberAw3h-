@@ -289,28 +289,225 @@ async function main() {
 
   const platformModules = [
     {
-      title: "OWASP Web Risk Awareness Brief",
-      topic: "Web Application Security",
+      title: "CISA Recognize and Report Phishing",
+      topic: "Phishing Awareness",
       summary:
-        "Introduces common web application risk patterns and safe reporting behavior for employees who use online systems.",
+        "Plain-language awareness module on spotting suspicious senders, urgent link requests, attachment risk, and reporting early.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "phishing",
+        "reporting",
+        "sender verification",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:phishing-inbox",
+        "source:CISA Secure Our World",
+        "sourceUrl:https://www.cisa.gov/secure-our-world/recognize-and-report-phishing"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Phishing Awareness",
+        riskTag: "phishing",
+        scenario:
+          "A message says your mailbox will close today unless you sign in through a link.",
+        safeAction: "Use the approved portal or report button instead of the message link.",
+        unsafeAction: "Click the link quickly because the message sounds urgent.",
+        evidence: "sender address, link destination, unexpected urgency, and attachment or login request",
+        improvement: "assign a short phishing simulation and reinforce reporting behavior"
+      })
+    },
+    {
+      title: "CISA MFA and Strong Password Habits",
+      topic: "Passwords and MFA",
+      summary:
+        "Explains why long unique passwords, password managers, and MFA reduce account takeover risk for everyday users.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "passwords",
+        "mfa",
+        "credential hygiene",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:mfa-shield",
+        "source:CISA Secure Our World",
+        "sourceUrl:https://www.cisa.gov/secure-our-world/turn-mfa"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Passwords and MFA",
+        riskTag: "mfa",
+        scenario:
+          "A learner receives an MFA prompt while they are not signing in.",
+        safeAction: "Deny the prompt, change the password if needed, and report the unusual sign-in.",
+        unsafeAction: "Approve the prompt to make the notification go away.",
+        evidence: "unexpected MFA prompt, unfamiliar device, password reuse, and recent credential exposure",
+        improvement: "recommend MFA refresher content and a credential-safety game mission"
+      })
+    },
+    {
+      title: "FTC Protecting Personal Information at Work",
+      topic: "Data Handling",
+      summary:
+        "Awareness module on collecting less data, limiting access, storing sensitive records safely, and disposing of data correctly.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 12,
-      targetCategories: [InstitutionCategory.IT_STAFF, InstitutionCategory.LECTURER],
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE,
+        InstitutionCategory.EXTERNAL_AUDITOR
+      ],
       riskTags: [
-        "owasp",
-        "web security",
+        "data handling",
+        "privacy",
+        "least privilege",
+        "role:operations",
         "awareness-level:foundational",
-        "visual:web-risk-map",
-        "source:OWASP",
-        "sourceUrl:https://owasp.org/www-project-top-ten/"
-      ]
+        "visual:data-vault",
+        "source:FTC",
+        "sourceUrl:https://www.ftc.gov/business-guidance/resources/protecting-personal-information-guide-business"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Data Handling",
+        riskTag: "data handling",
+        scenario:
+          "A spreadsheet with student or customer identifiers needs to be shared for a short project.",
+        safeAction: "Share the minimum data through an approved access-controlled location.",
+        unsafeAction: "Email the full spreadsheet to everyone so nobody has to request access.",
+        evidence: "data minimization, approved storage, access need, and retention period",
+        improvement: "recommend data handling practice and a privacy refresher"
+      })
     },
     {
-      title: "NIST Phishing Recognition Essentials",
-      topic: "Phishing Awareness",
+      title: "CISA Social Engineering Pressure Checks",
+      topic: "Social Engineering",
       summary:
-        "Covers suspicious email patterns, link checking, attachment caution, and reporting behavior for high-volume workplace inboxes.",
+        "Teaches users to slow down when attackers use authority, urgency, secrecy, helpfulness, or fear to force risky actions.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "social engineering",
+        "authority pressure",
+        "verification",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:social-pressure",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/news-events/news/avoiding-social-engineering-and-phishing-attacks"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Social Engineering",
+        riskTag: "authority pressure",
+        scenario:
+          "Someone claiming to be a senior manager asks for a payment or file transfer and says not to tell anyone.",
+        safeAction: "Verify through an approved channel and follow the normal approval process.",
+        unsafeAction: "Complete the request secretly because the sender sounds senior.",
+        evidence: "authority pressure, secrecy, urgency, and bypassed process",
+        improvement: "assign verification practice and a social-engineering simulation"
+      })
+    },
+    {
+      title: "CISA Device and Software Update Safety",
+      topic: "Device Safety",
+      summary:
+        "Shows why updates, device locks, approved apps, and careful public-device behavior matter for institutional access.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF
+      ],
+      riskTags: [
+        "device safety",
+        "software updates",
+        "mobile security",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:device-update",
+        "source:CISA Secure Our World",
+        "sourceUrl:https://www.cisa.gov/secure-our-world/update-software"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Device Safety",
+        riskTag: "software updates",
+        scenario:
+          "A laptop used for work has delayed security updates and will be used on public Wi-Fi.",
+        safeAction: "Install approved updates, lock the device, and use required secure access controls.",
+        unsafeAction: "Delay updates again because the device still appears to work.",
+        evidence: "patch status, device lock, public network exposure, and approved app use",
+        improvement: "recommend a device-safety reminder and endpoint hygiene challenge"
+      })
+    },
+    {
+      title: "CISA Incident Reporting Essentials",
+      topic: "Reporting Incidents",
+      summary:
+        "Helps employees understand what to report, why early reporting matters, and what details make a report useful.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "incident reporting",
+        "suspicious activity",
+        "response",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:incident-report",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/reporting-cyber-incident"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Reporting Incidents",
+        riskTag: "incident reporting",
+        scenario:
+          "A user clicked a suspicious link but closed the page before entering a password.",
+        safeAction: "Report the click immediately and include what happened, when, and the link or message.",
+        unsafeAction: "Stay quiet because no password was entered.",
+        evidence: "time, message source, clicked link, device used, and any visible warning",
+        improvement: "recommend report-button training and a short incident-response scenario"
+      })
+    },
+    {
+      title: "FTC Safe Browsing and Scam Avoidance",
+      topic: "Safe Browsing",
+      summary:
+        "Covers suspicious pop-ups, fake support messages, unsafe downloads, and safer verification before using websites.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 10,
@@ -321,70 +518,105 @@ async function main() {
         InstitutionCategory.MANAGEMENT
       ],
       riskTags: [
-        "phishing",
-        "reporting",
+        "safe browsing",
+        "scams",
+        "downloads",
+        "role:all-staff",
         "awareness-level:foundational",
-        "visual:phishing-inbox",
-        "source:NIST",
-        "sourceUrl:https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/phishing"
-      ]
-    },
-    {
-      title: "NIST Password and MFA Hygiene",
-      topic: "Password Security",
-      summary:
-        "Explains passphrases, password reuse risk, multi-factor authentication, and account recovery safety in plain workplace language.",
-      contentType: ContentType.MODULE,
-      difficulty: "FOUNDATIONAL",
-      estimatedMinutes: 9,
-      targetCategories: [
-        InstitutionCategory.STUDENT,
-        InstitutionCategory.LECTURER,
-        InstitutionCategory.ADMIN_STAFF,
-        InstitutionCategory.IT_STAFF
+        "visual:web-risk-map",
+        "source:FTC",
+        "sourceUrl:https://www.ftc.gov/business-guidance/small-businesses/cybersecurity"
       ],
-      riskTags: [
-        "passwords",
-        "mfa",
-        "identity",
-        "awareness-level:foundational",
-        "visual:mfa-shield",
-        "source:NIST",
-        "sourceUrl:https://www.nist.gov/itl/smallbusinesscyber/cybersecurity-basics"
-      ]
+      quizQuestions: awarenessQuiz({
+        topic: "Safe Browsing",
+        riskTag: "safe browsing",
+        scenario:
+          "A browser pop-up says the device is infected and tells the user to call a support number.",
+        safeAction: "Close the pop-up, avoid the number, and contact approved IT support if concerned.",
+        unsafeAction: "Call the number and follow the remote-access instructions.",
+        evidence: "unexpected pop-up, pressure language, remote access request, and unknown download",
+        improvement: "recommend safe-browsing microlearning and a scam recognition quiz"
+      })
     },
     {
-      title: "FTC Data Handling for Everyday Work",
-      topic: "Data Handling",
+      title: "FTC Privacy by Minimum Data",
+      topic: "Privacy",
       summary:
-        "Shows how employees can protect sensitive customer, student, staff, and business information during daily work.",
+        "Builds awareness around collecting only necessary personal information, protecting what remains, and deleting what is no longer needed.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 11,
       targetCategories: [
         InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
         InstitutionCategory.MANAGEMENT,
         InstitutionCategory.EXECUTIVE,
         InstitutionCategory.EXTERNAL_AUDITOR
       ],
       riskTags: [
-        "data handling",
         "privacy",
-        "sensitive information",
+        "data minimization",
+        "retention",
+        "role:data-handlers",
         "awareness-level:foundational",
-        "visual:data-vault",
+        "visual:privacy-lock",
         "source:FTC",
-        "sourceUrl:https://www.ftc.gov/business-guidance/small-businesses/cybersecurity"
-      ]
+        "sourceUrl:https://www.ftc.gov/business-guidance/privacy-security/data-security"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Privacy",
+        riskTag: "data minimization",
+        scenario:
+          "A team wants to keep old personal records because they might be useful one day.",
+        safeAction: "Keep only records with a real business need and follow retention rules.",
+        unsafeAction: "Keep everything indefinitely in case someone asks later.",
+        evidence: "business need, retention period, access controls, and disposal method",
+        improvement: "recommend a privacy handling checklist and manager review"
+      })
     },
     {
-      title: "Microsoft Recognize and Avoid Phishing",
-      topic: "Credential Theft",
+      title: "FTC Breach Response Awareness",
+      topic: "Incident Response",
       summary:
-        "Teaches practical checks for sender identity, unexpected links, account warnings, and credential prompts.",
+        "Introduces non-technical staff to the first actions after possible data exposure: preserve evidence, notify the right team, and avoid making it worse.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 12,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "breach response",
+        "incident response",
+        "evidence preservation",
+        "role:managers",
+        "awareness-level:intermediate",
+        "visual:incident-report",
+        "source:FTC",
+        "sourceUrl:https://www.ftc.gov/business-guidance/resources/data-breach-response-guide-business"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Incident Response",
+        riskTag: "breach response",
+        scenario:
+          "A staff member discovers personal data was accidentally exposed on a shared page.",
+        safeAction: "Escalate immediately, preserve details, and follow the response plan.",
+        unsafeAction: "Delete everything quickly without telling anyone.",
+        evidence: "what data was exposed, where it appeared, who accessed it, and when it was discovered",
+        improvement: "recommend breach-response awareness and tabletop-style practice"
+      })
+    },
+    {
+      title: "NIST Password Recovery and Passkey Basics",
+      topic: "Account Security",
+      summary:
+        "Covers password recovery safety, unique credentials, passkeys, and why phishing-resistant authentication improves resilience.",
       contentType: ContentType.MODULE,
       difficulty: "FOUNDATIONAL",
-      estimatedMinutes: 8,
+      estimatedMinutes: 9,
       targetCategories: [
         InstitutionCategory.STUDENT,
         InstitutionCategory.LECTURER,
@@ -393,18 +625,29 @@ async function main() {
         InstitutionCategory.MANAGEMENT
       ],
       riskTags: [
-        "phishing",
-        "credentials",
-        "sender verification",
+        "account security",
+        "password recovery",
+        "passkeys",
+        "role:all-staff",
         "awareness-level:foundational",
         "visual:credential-check",
-        "source:Microsoft",
-        "sourceUrl:https://support.microsoft.com/en-us/security/protect-yourself-from-phishing"
-      ]
+        "source:NIST",
+        "sourceUrl:https://www.nist.gov/cybersecurity/how-do-i-create-good-password"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Account Security",
+        riskTag: "password recovery",
+        scenario:
+          "A user gets a password reset email they did not request.",
+        safeAction: "Do not use the email link; go directly to the official service and report the reset attempt.",
+        unsafeAction: "Use the link to reset the password before someone else does.",
+        evidence: "unexpected reset, official login route, MFA status, and account activity",
+        improvement: "recommend account-security reinforcement and MFA practice"
+      })
     }
   ];
 
-  for (const module of platformModules) {
+  for (const { quizQuestions, ...module } of platformModules) {
     const existing = await prisma.contentModule.findFirst({
       where: {
         isPlatform: true,
@@ -412,17 +655,16 @@ async function main() {
       }
     });
 
-    if (existing) {
-      await prisma.contentModule.update({
+    const contentModule = existing
+      ? await prisma.contentModule.update({
         where: { id: existing.id },
         data: {
           ...module,
           status: ContentStatus.PUBLISHED,
           isPlatform: true
         }
-      });
-    } else {
-      await prisma.contentModule.create({
+      })
+      : await prisma.contentModule.create({
         data: {
           ...module,
           status: ContentStatus.PUBLISHED,
@@ -430,13 +672,43 @@ async function main() {
           createdById: platformOwner.id
         }
       });
-    }
+
+    await prisma.contentQuizQuestion.deleteMany({
+      where: {
+        moduleId: contentModule.id,
+        tenantId: null
+      }
+    });
+
+    await prisma.contentQuizQuestion.createMany({
+      data: quizQuestions.map((question, index) => ({
+        moduleId: contentModule.id,
+        tenantId: null,
+        topic: question.topic,
+        riskTag: question.riskTag,
+        prompt: question.prompt,
+        options: question.options as Prisma.InputJsonValue,
+        correctOptionId: question.correctOptionId,
+        explanation: question.explanation,
+        sortOrder: index
+      }))
+    });
   }
+
+  await prisma.contentModule.updateMany({
+    where: {
+      isPlatform: true,
+      title: {
+        notIn: platformModules.map((module) => module.title)
+      }
+    },
+    data: { status: ContentStatus.ARCHIVED }
+  });
 
   const simulationTemplates = [
     {
       id: "invoice-lure",
-      title: "Suspicious invoice email",
+      title: "Suspicious invoice payment request",
       topic: "Phishing Awareness",
       difficulty: "FOUNDATIONAL",
       scenario:
@@ -445,14 +717,14 @@ async function main() {
       riskTags: ["phishing", "invoice", "urgency", "link inspection"]
     },
     {
-      id: "fake-login",
-      title: "Fake login page check",
-      topic: "Credential Theft",
-      difficulty: "INTERMEDIATE",
+      id: "unexpected-mfa-prompt",
+      title: "Unexpected MFA approval prompt",
+      topic: "Passwords and MFA",
+      difficulty: "FOUNDATIONAL",
       scenario:
-        "A user is sent to a login page that imitates an institutional portal and asks for password and MFA details after a suspicious email link.",
-      reason: "Credential harvesting is one of the highest-impact awareness scenarios.",
-      riskTags: ["credentials", "mfa", "lookalike domain", "identity"]
+        "A learner receives an MFA push notification while not signing in and must decide whether to approve, deny, or report it.",
+      reason: "MFA fatigue and accidental approval can turn a stolen password into an account takeover.",
+      riskTags: ["mfa", "credentials", "unexpected prompt", "reporting"]
     },
     {
       id: "file-share",
@@ -463,6 +735,76 @@ async function main() {
         "A user receives a shared-document notification for a file they were not expecting and must decide how to verify it safely.",
       reason: "Shared-document lures test link inspection and approved storage behavior.",
       riskTags: ["data", "file sharing", "cloud storage", "reporting"]
+    },
+    {
+      id: "executive-urgency",
+      title: "Executive urgency payment request",
+      topic: "Social Engineering",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A message claiming to be from a senior leader demands a confidential payment or file transfer outside the normal approval path.",
+      reason: "Authority pressure tests whether users verify sensitive requests before acting.",
+      riskTags: ["social engineering", "authority pressure", "verification"]
+    },
+    {
+      id: "public-wifi-device",
+      title: "Public Wi-Fi device safety check",
+      topic: "Device Safety",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A learner is about to use an unpatched laptop over public Wi-Fi and must choose safer device and access steps.",
+      reason: "Device hygiene supports awareness outcomes beyond inbox-only behavior.",
+      riskTags: ["device safety", "software updates", "mobile security"]
+    },
+    {
+      id: "clicked-link-report",
+      title: "Clicked link reporting drill",
+      topic: "Reporting Incidents",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A learner clicked a suspicious link but entered no credentials and must decide whether and how to report the incident.",
+      reason: "Early reporting gives security teams useful signals even when harm is not confirmed.",
+      riskTags: ["incident reporting", "suspicious activity", "early report"]
+    },
+    {
+      id: "fake-support-popup",
+      title: "Fake support pop-up",
+      topic: "Safe Browsing",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A browser warning claims the device is infected and urges the user to call a phone number or install a remote support tool.",
+      reason: "Tech support scams test safe browsing, download caution, and approved support channels.",
+      riskTags: ["safe browsing", "scams", "remote access"]
+    },
+    {
+      id: "minimum-data-share",
+      title: "Minimum data sharing decision",
+      topic: "Privacy",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A project team requests a full export of personal records when only a small subset is needed for the task.",
+      reason: "Privacy awareness depends on practical minimization and access-control decisions.",
+      riskTags: ["privacy", "data minimization", "least privilege"]
+    },
+    {
+      id: "exposed-shared-folder",
+      title: "Exposed shared folder response",
+      topic: "Incident Response",
+      difficulty: "INTERMEDIATE",
+      scenario:
+        "A manager discovers sensitive files may have been visible in a shared folder and must decide how to preserve evidence and escalate.",
+      reason: "Breach-response awareness helps non-technical teams avoid destroying evidence or hiding incidents.",
+      riskTags: ["breach response", "evidence preservation", "escalation"]
+    },
+    {
+      id: "unexpected-password-reset",
+      title: "Unexpected password reset alert",
+      topic: "Account Security",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A user receives a password reset email they did not request and must choose between clicking the email link or using the official login path.",
+      reason: "Password reset lures test account recovery safety and phishing-resistant habits.",
+      riskTags: ["account security", "password recovery", "passkeys"]
     }
   ];
 
@@ -487,6 +829,14 @@ async function main() {
       }
     });
   }
+
+  await prisma.simulationTemplate.updateMany({
+    where: {
+      isPlatform: true,
+      id: { notIn: simulationTemplates.map((template) => template.id) }
+    },
+    data: { status: ContentStatus.ARCHIVED }
+  });
 
   const gameStages = [
     {
@@ -1504,6 +1854,66 @@ async function cleanupLegacyDemoEvidence(tenantId: string) {
     await prisma.roleAssignment.deleteMany({ where: { userId: { in: legacyUserIds } } });
     await prisma.user.deleteMany({ where: { id: { in: legacyUserIds } } });
   }
+}
+
+function awarenessQuiz({
+  topic,
+  riskTag,
+  scenario,
+  safeAction,
+  unsafeAction,
+  evidence,
+  improvement
+}: {
+  topic: string;
+  riskTag: string;
+  scenario: string;
+  safeAction: string;
+  unsafeAction: string;
+  evidence: string;
+  improvement: string;
+}) {
+  return [
+    {
+      topic,
+      riskTag,
+      prompt: `${scenario} What is the safest first action?`,
+      options: [
+        { id: "a", text: unsafeAction },
+        { id: "b", text: safeAction },
+        { id: "c", text: "Forward it to a few colleagues and wait for a majority opinion." },
+        { id: "d", text: "Ignore it permanently without saving or reporting any details." }
+      ],
+      correctOptionId: "b",
+      explanation: `The safest response is to slow down and follow the approved process. ${safeAction}`
+    },
+    {
+      topic,
+      riskTag,
+      prompt: `Which evidence should be captured or considered for this ${topic.toLowerCase()} event?`,
+      options: [
+        { id: "a", text: "Only the user's opinion about whether it felt suspicious." },
+        { id: "b", text: `The important signals: ${evidence}.` },
+        { id: "c", text: "Only screenshots, because timing and source details do not matter." },
+        { id: "d", text: "No evidence is needed unless the incident is already public." }
+      ],
+      correctOptionId: "b",
+      explanation: "Useful evidence helps security teams connect patterns and respond before a small signal becomes a wider incident."
+    },
+    {
+      topic,
+      riskTag,
+      prompt: `If a learner repeatedly struggles with ${riskTag}, what should CyberAw3h do next?`,
+      options: [
+        { id: "a", text: "Do nothing because every learner should receive identical follow-up." },
+        { id: "b", text: `${improvement}.` },
+        { id: "c", text: "Mark the account compromised without any review or supporting evidence." },
+        { id: "d", text: "Remove the learner from future awareness campaigns." }
+      ],
+      correctOptionId: "b",
+      explanation: "Adaptive awareness uses quiz, simulation, and game evidence to recommend the next useful learning action."
+    }
+  ];
 }
 
 function countSeedMistakes(value: { items?: unknown[] }) {

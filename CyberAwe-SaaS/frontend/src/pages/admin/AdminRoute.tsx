@@ -671,6 +671,18 @@ function GameBehaviorPanel({ analyticsInsights }: { analyticsInsights: AdminAnal
         </div>
       </div>
 
+      <div className="game-risk-impact-strip">
+        <div>
+          <span>Risk reduced</span>
+          <strong>-{gameBehavior.riskScoreImpact.riskReducedBy}</strong>
+        </div>
+        <div>
+          <span>Risk increased</span>
+          <strong>+{gameBehavior.riskScoreImpact.riskIncreasedBy}</strong>
+        </div>
+        <p>{gameBehavior.riskScoreImpact.explanation}</p>
+      </div>
+
       {hasSignals ? (
         <div className="game-intel-layout">
           <div className="game-intel-column">
@@ -708,6 +720,43 @@ function GameBehaviorPanel({ analyticsInsights }: { analyticsInsights: AdminAnal
                 </div>
                 <span className={`status-pill ${riskDeltaTone(topic.riskDelta)}`}>
                   {formatRiskDelta(topic.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Weak topics from mistakes</span>
+              <small>Remediation candidates</small>
+            </div>
+            {(gameBehavior.weakTopics.length ? gameBehavior.weakTopics : gameBehavior.topicRisk.slice(0, 3)).map((topic) => (
+              <div className="game-topic-row" key={`weak-${topic.topic}`}>
+                <div>
+                  <strong>{topic.topic}</strong>
+                  <span>{topic.sessions} mission(s) / {topic.passRate}% pass / {topic.averageStars} stars</span>
+                  {topic.topReason ? <p>{topic.topReason}</p> : null}
+                </div>
+                <span className={`status-pill ${riskDeltaTone(topic.riskDelta)}`}>
+                  {formatRiskDelta(topic.riskDelta)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="game-intel-column">
+            <div className="game-column-heading">
+              <span>Improvement over time</span>
+              <small>Score and risk movement</small>
+            </div>
+            {gameBehavior.improvementTrend.map((point) => (
+              <div className="game-topic-row" key={point.key}>
+                <div>
+                  <strong>{point.label}</strong>
+                  <span>{point.sessions} mission(s) / {point.passRate}% pass / {point.averageScore} avg score</span>
+                </div>
+                <span className={`status-pill ${riskDeltaTone(point.riskDelta)}`}>
+                  {formatRiskDelta(point.riskDelta)}
                 </span>
               </div>
             ))}

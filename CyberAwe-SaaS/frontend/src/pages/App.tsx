@@ -93,6 +93,14 @@ const fallbackInsights: AdminAnalyticsInsights = {
     },
     behaviorAreas: [],
     topicRisk: [],
+    weakTopics: [],
+    improvementTrend: [],
+    riskScoreImpact: {
+      riskIncreasedBy: 0,
+      riskReducedBy: 0,
+      netRiskDelta: 0,
+      explanation: "No game risk impact has been recorded yet."
+    },
     departmentSignals: [],
     learnerSignals: []
   },
