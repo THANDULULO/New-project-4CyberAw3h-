@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type GameStage } from "../lib/api";
 import {
   type GameTelemetryEvent,
@@ -9,10 +9,6 @@ import {
   getTriageScenarios,
   inferGameBehaviorArea
 } from "./gameTypes";
-
-const Match3PhaserGame = lazy(() =>
-  import("./Match3PhaserGame").then((module) => ({ default: module.Match3PhaserGame }))
-);
 
 export function CyberGameEngine({
   stage,
@@ -45,12 +41,18 @@ export function CyberGameEngine({
     );
   }
 
+  return <UnavailableMission stage={stage} />;
+}
+
+function UnavailableMission({ stage }: { stage: GameStage }) {
   return (
-    <Match3PhaserGame
-      onComplete={onComplete}
-      powerMovesUnlocked={powerMovesUnlocked}
-      stage={stage}
-    />
+    <div className="mini-game-surface">
+      <article className="triage-card is-finished">
+        <span className="kicker">{stage.topic}</span>
+        <h2>Mission unavailable</h2>
+        <p>This retired mission type is no longer part of the campaign map.</p>
+      </article>
+    </div>
   );
 }
 

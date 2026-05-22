@@ -15,6 +15,7 @@ import {
   UserRoundCog,
   UsersRound
 } from "lucide-react";
+import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { PlatformConstellation } from "./PlatformConstellation";
 
 const riskImage =
@@ -351,11 +352,15 @@ export function PublicLanding({
               </div>
               <div className="risk-stats">
                 <div>
-                  <strong>94%</strong>
+                  <strong>
+                    <AnimatedNumber value="94%" />
+                  </strong>
                   <span>Policy completion</span>
                 </div>
                 <div>
-                  <strong>12</strong>
+                  <strong>
+                    <AnimatedNumber value="12" />
+                  </strong>
                   <span>Open evidence items</span>
                 </div>
               </div>

@@ -46,6 +46,7 @@ import {
   importUsers as importInstitutionUsers,
   submitBaseline
 } from "../../lib/api";
+import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
@@ -252,7 +253,7 @@ function DashboardView({
               className="readiness-ring"
               style={{ "--score": analyticsInsights.readinessScore } as CSSProperties}
             >
-              <strong>{analyticsInsights.readinessScore}%</strong>
+              <strong><AnimatedNumber value={`${analyticsInsights.readinessScore}%`} /></strong>
               <span>Ready</span>
             </div>
             <div className="forecast-grid">
@@ -261,20 +262,20 @@ function DashboardView({
                 <strong>
                   {analyticsInsights.projectedRiskIn30Days === null
                     ? "No baseline"
-                    : `${analyticsInsights.projectedRiskIn30Days}/100`}
+                    : <AnimatedNumber value={`${analyticsInsights.projectedRiskIn30Days}/100`} />}
                 </strong>
               </div>
               <div>
                 <span>Report response</span>
-                <strong>{analyticsInsights.reportResponseRate}%</strong>
+                <strong><AnimatedNumber value={`${analyticsInsights.reportResponseRate}%`} /></strong>
               </div>
               <div>
                 <span>Engagement signal</span>
-                <strong>{analyticsInsights.engagementScore}%</strong>
+                <strong><AnimatedNumber value={`${analyticsInsights.engagementScore}%`} /></strong>
               </div>
               <div>
                 <span>Evidence items</span>
-                <strong>{metrics.openComplianceItems}</strong>
+                <strong><AnimatedNumber value={metrics.openComplianceItems} /></strong>
               </div>
             </div>
           </div>
