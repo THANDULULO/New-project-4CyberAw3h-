@@ -66,7 +66,7 @@ function TriageMission({
   powerMovesUnlocked: boolean;
 }) {
   const config = useMemo(() => getMissionConfig(stage), [stage]);
-  const scenarios = useMemo(() => getTriageScenarios(stage), [stage]);
+  const scenarios = useMemo(() => shuffle(getTriageScenarios(stage)), [stage]);
   const targetCorrect = Math.min(config.targetCorrect || 6, scenarios.length);
   const [index, setIndex] = useState(0);
   const [correct, setCorrect] = useState(0);
