@@ -851,6 +851,14 @@ async function main() {
       xpReward: 130,
       objectives: [
         { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 90 },
+        { type: "TRIAGE_SCENARIO", id: "inbox-vendor-invoice", subject: "Invoice overdue: action required today", sender: "accounts-payable@micros0ft-billing.co", clue: "Spoofed domain and urgency pressure", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "inbox-maintenance", subject: "Scheduled portal maintenance notice", sender: "ict-notices@institution.edu", clue: "Expected sender, no credential request", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "inbox-mfa-reset", subject: "MFA reset required before 17:00", sender: "security-helpdesk@verify-now-login.com", clue: "External reset link for identity controls", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "inbox-research-folder", subject: "Shared research folder access", sender: "prof.mokoena@institution.edu", clue: "Known sender using approved storage", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "inbox-payroll-change", subject: "Confirm new payroll banking details", sender: "hr-payroll@institution-careers.net", clue: "Financial change request from a lookalike domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "inbox-policy-brief", subject: "Cyber policy refresh pack", sender: "compliance@institution.edu", clue: "Internal sender and no suspicious action", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "inbox-qr-suspension", subject: "Scan QR to avoid account suspension", sender: "student-services@campus-alerts.info", clue: "Threatening message plus unverified QR flow", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "inbox-vendor-doc", subject: "Updated vendor proposal attached", sender: "procurement@institution.edu", clue: "Expected team, normal procurement context", isThreat: false },
         { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 },
         { type: "PROTECT", tile: "INBOX", minRemaining: 3 }
       ]
@@ -867,6 +875,15 @@ async function main() {
       xpReward: 155,
       objectives: [
         { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 78 },
+        { type: "TRIAGE_SCENARIO", id: "domain-microsoft-zero", subject: "Microsoft 365 storage warning", sender: "support@micros0ft-storage.com", clue: "The letter o is replaced with zero in the domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "domain-real-ict", subject: "VPN maintenance window", sender: "ict@institution.edu", clue: "Uses the official institution domain", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "domain-payroll-careers", subject: "Payroll form returned", sender: "payroll@institution-careers.net", clue: "Looks official but is outside the institution domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "domain-library", subject: "Book reservation ready", sender: "library@institution.edu", clue: "Expected service from the correct domain", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "domain-sharepoint-app", subject: "Shared document requires sign-in", sender: "no-reply@sharepoint-review.app", clue: "Unapproved app domain requesting access", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "domain-training", subject: "Security awareness session reminder", sender: "training@institution.edu", clue: "Approved training account and no credential request", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "domain-helpdesk-hyphen", subject: "Helpdesk password reset queue", sender: "helpdesk@institution-reset.com", clue: "External reset domain trying to look official", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "domain-compliance", subject: "Policy acknowledgement received", sender: "compliance@institution.edu", clue: "Normal confirmation from internal compliance", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "domain-google-doc", subject: "Google Doc: salary adjustment", sender: "drive-share@gooogle-docs.net", clue: "Misspelled brand and sensitive lure", isThreat: true },
         { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
       ]
     },
@@ -882,6 +899,10 @@ async function main() {
       xpReward: 280,
       objectives: [
         { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 80 },
+        { type: "SEQUENCE_STEP", id: "classify-data", position: 1, label: "Classify", detail: "Decide whether the file contains personal, financial, or confidential data." },
+        { type: "SEQUENCE_STEP", id: "choose-approved-store", position: 2, label: "Store Safely", detail: "Move it to approved encrypted storage instead of personal apps." },
+        { type: "SEQUENCE_STEP", id: "limit-sharing", position: 3, label: "Limit Access", detail: "Share only with the people who genuinely need it." },
+        { type: "SEQUENCE_STEP", id: "verify-encryption", position: 4, label: "Verify", detail: "Confirm encryption and audit history before sending or archiving." },
         { type: "ORDER_PROTOCOL", tile: "DATA_FILE", count: 4 }
       ]
     },
@@ -897,6 +918,10 @@ async function main() {
       xpReward: 310,
       objectives: [
         { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 75 },
+        { type: "SEQUENCE_STEP", id: "define-source", position: 1, label: "Source", detail: "Identify the trusted source network or user group first." },
+        { type: "SEQUENCE_STEP", id: "set-destination", position: 2, label: "Destination", detail: "Specify the exact service or system that should be reached." },
+        { type: "SEQUENCE_STEP", id: "least-access", position: 3, label: "Least Access", detail: "Allow only the required port, protocol, and time window." },
+        { type: "SEQUENCE_STEP", id: "log-review", position: 4, label: "Log & Review", detail: "Enable logging and schedule a rule review after deployment." },
         { type: "ORDER_PROTOCOL", tile: "SHIELD", count: 4 }
       ]
     },
@@ -912,6 +937,15 @@ async function main() {
       xpReward: 340,
       objectives: [
         { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 8, timeLimitSec: 70 },
+        { type: "TRIAGE_SCENARIO", id: "authority-dean-gift", subject: "Dean needs gift cards within 20 minutes", sender: "office-of-dean@instltution.edu", clue: "Authority pressure plus misspelled domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "authority-manager-policy", subject: "Department policy review meeting", sender: "manager@institution.edu", clue: "Normal internal meeting request", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "authority-ceo-bank", subject: "Confidential banking update for supplier", sender: "executive-office@institution-vip.com", clue: "Secrecy pressure and external domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "authority-it-audit", subject: "Approved access audit starts Monday", sender: "audit@institution.edu", clue: "Internal audit notice with no rushed action", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "authority-whatsapp", subject: "Move this request to WhatsApp now", sender: "director.office@campus-urgent.info", clue: "Pushes conversation outside approved channels", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "authority-hr-townhall", subject: "All-staff town hall reminder", sender: "hr@institution.edu", clue: "Expected sender and normal announcement", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "authority-vendor-exception", subject: "Approve vendor exception without review", sender: "procurement-lead@institution-approvals.co", clue: "Bypasses normal approval process", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "authority-security-test", subject: "Security drill starts at 14:00", sender: "security@institution.edu", clue: "Internal security sender and clear context", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "authority-marks-release", subject: "Release marks list to private address", sender: "registrar-office@instltution.edu", clue: "Sensitive data request from a lookalike domain", isThreat: true },
         { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 10 }
       ]
     },
@@ -927,6 +961,10 @@ async function main() {
       xpReward: 440,
       objectives: [
         { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 65 },
+        { type: "SEQUENCE_STEP", id: "verify-user", position: 1, label: "Verify User", detail: "Check identity, MFA strength, and recent sign-in risk." },
+        { type: "SEQUENCE_STEP", id: "verify-device", position: 2, label: "Verify Device", detail: "Confirm the device is managed, healthy, and encrypted." },
+        { type: "SEQUENCE_STEP", id: "grant-minimum", position: 3, label: "Minimum Access", detail: "Grant the smallest access needed for this task." },
+        { type: "SEQUENCE_STEP", id: "continuous-check", position: 4, label: "Keep Checking", detail: "Monitor behavior and revoke access when risk changes." },
         { type: "ORDER_PROTOCOL", tile: "MFA", count: 4 },
         { type: "MILESTONE_REWARD", reward: "POWER_MOVES_UNLOCKED" }
       ]
@@ -943,6 +981,10 @@ async function main() {
       xpReward: 500,
       objectives: [
         { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 55 },
+        { type: "SEQUENCE_STEP", id: "contain", position: 1, label: "Contain", detail: "Disconnect affected access paths without destroying evidence." },
+        { type: "SEQUENCE_STEP", id: "preserve", position: 2, label: "Preserve", detail: "Capture screenshots, headers, timestamps, and affected assets." },
+        { type: "SEQUENCE_STEP", id: "report", position: 3, label: "Report", detail: "Escalate to the approved security contact immediately." },
+        { type: "SEQUENCE_STEP", id: "recover", position: 4, label: "Recover", detail: "Reset credentials, patch gaps, and restore only trusted services." },
         { type: "ORDER_PROTOCOL", tile: "WARN", count: 4 }
       ]
     }
