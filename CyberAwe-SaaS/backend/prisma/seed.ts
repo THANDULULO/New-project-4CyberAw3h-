@@ -840,43 +840,11 @@ async function main() {
 
   const gameStages = [
     {
-      id: "password-fortress-001",
-      title: "First Line of Defense",
-      world: "Cyber Nexus",
-      topic: "Password Security",
-      levelNumber: 1,
-      difficulty: "FOUNDATIONAL",
-      maxMoves: 24,
-      chipCostOnFail: 1,
-      xpReward: 80,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
-        { type: "COLLECT_TILE", tile: "LOCK", count: 10 },
-        { type: "COLLECT_TILE", tile: "MFA", count: 8 }
-      ]
-    },
-    {
-      id: "password-fortress-002",
-      title: "Multi-Factor Mastery",
-      world: "Cyber Nexus",
-      topic: "MFA",
-      levelNumber: 2,
-      difficulty: "EASY",
-      maxMoves: 20,
-      chipCostOnFail: 1,
-      xpReward: 110,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
-        { type: "COLLECT_TILE", tile: "MFA", count: 14 },
-        { type: "COLLECT_TILE", tile: "KEY", count: 8 }
-      ]
-    },
-    {
       id: "phishing-bay-001",
       title: "Inbox Triage Drill",
       world: "Cyber Nexus",
       topic: "Phishing Awareness",
-      levelNumber: 3,
+      levelNumber: 4,
       difficulty: "EASY",
       maxMoves: 8,
       chipCostOnFail: 1,
@@ -892,7 +860,7 @@ async function main() {
       title: "Lookalike Domain Chase",
       world: "Cyber Nexus",
       topic: "Phishing Awareness",
-      levelNumber: 4,
+      levelNumber: 5,
       difficulty: "MEDIUM",
       maxMoves: 9,
       chipCostOnFail: 1,
@@ -903,35 +871,18 @@ async function main() {
       ]
     },
     {
-      id: "malware-mines-001",
-      title: "Containment Protocol",
-      world: "Cyber Nexus",
-      topic: "Malware Awareness",
-      levelNumber: 5,
-      difficulty: "MEDIUM",
-      maxMoves: 19,
-      chipCostOnFail: 1,
-      xpReward: 200,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 7, cols: 7 },
-        { type: "CLEAR_THREAT", tile: "MALWARE", count: 14 },
-        { type: "COLLECT_TILE", tile: "SHIELD", count: 6 }
-      ]
-    },
-    {
       id: "data-breach-zone-001",
       title: "Encrypt or Lose It",
       world: "Cyber Nexus",
       topic: "Data Protection",
       levelNumber: 6,
       difficulty: "HARD",
-      maxMoves: 16,
+      maxMoves: 4,
       chipCostOnFail: 1,
       xpReward: 280,
       objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
-        { type: "ENCRYPT", tile: "DATA_FILE", count: 10 },
-        { type: "CONTAIN", tile: "BREACH", withinSec: 90 }
+        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 80 },
+        { type: "ORDER_PROTOCOL", tile: "DATA_FILE", count: 4 }
       ]
     },
     {
@@ -965,27 +916,11 @@ async function main() {
       ]
     },
     {
-      id: "cloud-vault-001",
-      title: "Cloud Vault Lockdown",
-      world: "Cyber Nexus",
-      topic: "Data Protection",
-      levelNumber: 9,
-      difficulty: "ADVANCED",
-      maxMoves: 15,
-      chipCostOnFail: 1,
-      xpReward: 380,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
-        { type: "COLLECT_TILE", tile: "DATA_FILE", count: 18 },
-        { type: "COLLECT_TILE", tile: "KEY", count: 12 }
-      ]
-    },
-    {
       id: "zero-trust-gate-001",
       title: "Zero Trust Gate",
       world: "Cyber Nexus",
       topic: "Zero Trust",
-      levelNumber: 10,
+      levelNumber: 9,
       difficulty: "ADVANCED",
       maxMoves: 4,
       chipCostOnFail: 1,
@@ -1001,7 +936,7 @@ async function main() {
       title: "Incident Command Chain",
       world: "Cyber Nexus",
       topic: "Incident Response",
-      levelNumber: 11,
+      levelNumber: 10,
       difficulty: "CRITICAL",
       maxMoves: 4,
       chipCostOnFail: 1,
@@ -1010,25 +945,12 @@ async function main() {
         { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 55 },
         { type: "ORDER_PROTOCOL", tile: "WARN", count: 4 }
       ]
-    },
-    {
-      id: "breach-storm-001",
-      title: "Breach Storm",
-      world: "Cyber Nexus",
-      topic: "Incident Response",
-      levelNumber: 12,
-      difficulty: "CRITICAL",
-      maxMoves: 13,
-      chipCostOnFail: 1,
-      xpReward: 620,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "MATCH3", rows: 8, cols: 8 },
-        { type: "CLEAR_THREAT", tile: "MALWARE", count: 18 },
-        { type: "COLLECT_TILE", tile: "SHIELD", count: 14 },
-        { type: "COLLECT_TILE", tile: "KEY", count: 10 }
-      ]
     }
   ];
+
+  await cleanupRemovedMatchSymbolGameStages();
+  await cleanupDuplicatePlatformGameStages();
+  await preparePlatformGameStageReorder(gameStages.map((stage) => stage.id));
 
   for (const stage of gameStages) {
     await prisma.gameStage.upsert({
@@ -1568,6 +1490,90 @@ async function main() {
     console.log("Legacy adaptive demo personas skipped. Set SEED_LEGACY_DEMO_EVIDENCE=true only when you need the old scripted demo evidence.");
   }
   console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
+}
+
+async function preparePlatformGameStageReorder(stageIds: string[]) {
+  for (const [index, id] of stageIds.entries()) {
+    await prisma.gameStage.updateMany({
+      where: {
+        id,
+        tenantId: null,
+        isPlatform: true
+      },
+      data: {
+        levelNumber: -1000 - index
+      }
+    });
+  }
+}
+
+async function cleanupDuplicatePlatformGameStages() {
+  await prisma.$executeRaw`
+    WITH ranked_platform_stages AS (
+      SELECT
+        id,
+        row_number() OVER (
+          PARTITION BY world, "levelNumber"
+          ORDER BY
+            CASE
+              WHEN id IN (
+                'password-fortress-001',
+                'password-fortress-002',
+                'phishing-bay-001',
+                'phishing-bay-002',
+                'malware-mines-001',
+                'data-breach-zone-001',
+                'firewall-forge-001',
+                'social-engineering-001',
+                'cloud-vault-001',
+                'zero-trust-gate-001',
+                'incident-command-001',
+                'breach-storm-001'
+              ) THEN 0
+              ELSE 1
+            END,
+            "createdAt",
+            id
+        ) AS rank
+      FROM "GameStage"
+      WHERE "tenantId" IS NULL AND "isPlatform" = true
+    )
+    DELETE FROM "GameStage"
+    WHERE id IN (
+      SELECT id
+      FROM ranked_platform_stages
+      WHERE rank > 1
+    )
+  `;
+}
+
+async function cleanupRemovedMatchSymbolGameStages() {
+  await prisma.$executeRaw`
+    WITH match_symbol_stages AS (
+      SELECT id
+      FROM "GameStage"
+      WHERE objectives @> '[{"mode":"MATCH3"}]'::jsonb
+    )
+    UPDATE "GameSession"
+    SET "stageId" = NULL
+    WHERE "stageId" IN (SELECT id FROM match_symbol_stages)
+  `;
+
+  await prisma.$executeRaw`
+    WITH match_symbol_stages AS (
+      SELECT id
+      FROM "GameStage"
+      WHERE objectives @> '[{"mode":"MATCH3"}]'::jsonb
+    )
+    UPDATE "GameTelemetryEvent"
+    SET "stageId" = NULL
+    WHERE "stageId" IN (SELECT id FROM match_symbol_stages)
+  `;
+
+  await prisma.$executeRaw`
+    DELETE FROM "GameStage"
+    WHERE objectives @> '[{"mode":"MATCH3"}]'::jsonb
+  `;
 }
 
 async function seedCleanPilotTenant({ resetActivity }: { resetActivity: boolean }) {

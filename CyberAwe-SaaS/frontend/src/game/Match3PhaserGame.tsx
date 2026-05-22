@@ -6,6 +6,7 @@ import {
   type Match3Result,
   type StageObjective,
   type TileKind,
+  getMissionConfig,
   getStageObjectives,
   getTilePool,
   inferGameBehaviorArea
@@ -27,6 +28,8 @@ type SceneConfig = {
   stage: GameStage;
   objectives: StageObjective[];
   tilePool: TileKind[];
+  rows: number;
+  cols: number;
   powerMovesUnlocked: boolean;
   callbacks: SceneCallbacks;
 };
@@ -42,9 +45,6 @@ const TILE_STYLE: Record<TileKind, { label: string; color: number }> = {
   DATA: { label: "DATA", color: 0xb98cff }
 };
 
-const ROWS = 7;
-const COLS = 7;
-
 type Cell = {
   kind: TileKind;
   sprite?: Phaser.GameObjects.Container;
@@ -56,6 +56,8 @@ class CyberMatch3Scene extends Phaser.Scene {
   private tilePool: TileKind[] = [];
   private callbacks!: SceneCallbacks;
   private grid: Cell[][] = [];
+  private rows = 7;
+  private cols = 7;
   private tileSize = 58;
   private offsetX = 0;
   private offsetY = 0;
@@ -80,6 +82,8 @@ class CyberMatch3Scene extends Phaser.Scene {
     this.stage = config.stage;
     this.objectives = config.objectives;
     this.tilePool = config.tilePool;
+    this.rows = config.rows;
+    this.cols = config.cols;
     this.callbacks = config.callbacks;
     this.powerMovesUnlocked = config.powerMovesUnlocked;
     this.movesLeft = config.stage.maxMoves ?? 22;
@@ -107,9 +111,9 @@ class CyberMatch3Scene extends Phaser.Scene {
   private layoutBoard() {
     const availableWidth = Math.min(this.scale.width - 28, 560);
     const availableHeight = Math.min(this.scale.height - 110, 560);
-    this.tileSize = Math.floor(Math.min(availableWidth / COLS, availableHeight / ROWS));
-    const boardWidth = this.tileSize * COLS;
-    const boardHeight = this.tileSize * ROWS;
+    this.tileSize = Math.floor(Math.min(availableWidth / this.cols, availableHeight / this.rows));
+    const boardWidth = this.tileSize * this.cols;
+    const boardHeight = this.tileSize * this.rows;
     this.offsetX = Math.floor((this.scale.width - boardWidth) / 2);
     this.offsetY = Math.floor((this.scale.height - boardHeight) / 2) + 32;
 
@@ -176,9 +180,9 @@ class CyberMatch3Scene extends Phaser.Scene {
   private initGrid() {
     this.grid = [];
 
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < this.rows; row++) {
       const cells: Cell[] = [];
-      for (let col = 0; col < COLS; col++) {
+      for (let col = 0; col < this.cols; col++) {
         cells.push({ kind: this.randomTile(row, col, true) });
       }
       this.grid.push(cells);
@@ -190,8 +194,8 @@ class CyberMatch3Scene extends Phaser.Scene {
       }
     }
 
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
+    for (let row = 0; row < this.rows; row++) {
+      for (let col = 0; col < this.cols; col++) {
         this.grid[row][col].sprite = this.createTile(row, col, this.grid[row][col].kind);
       }
     }
@@ -396,10 +400,10 @@ class CyberMatch3Scene extends Phaser.Scene {
       }
     };
 
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < this.rows; row++) {
       let run = 1;
-      for (let col = 1; col <= COLS; col++) {
-        const same = col < COLS && this.grid[row][col].kind === this.grid[row][col - 1].kind;
+      for (let col = 1; col <= this.cols; col++) {
+        const same = col < this.cols && this.grid[row][col].kind === this.grid[row][col - 1].kind;
         if (same) {
           run++;
         } else {
@@ -411,10 +415,10 @@ class CyberMatch3Scene extends Phaser.Scene {
       }
     }
 
-    for (let col = 0; col < COLS; col++) {
+    for (let col = 0; col < this.cols; col++) {
       let run = 1;
-      for (let row = 1; row <= ROWS; row++) {
-        const same = row < ROWS && this.grid[row][col].kind === this.grid[row - 1][col].kind;
+      for (let row = 1; row <= this.rows; row++) {
+        const same = row < this.rows && this.grid[row][col].kind === this.grid[row - 1][col].kind;
         if (same) {
           run++;
         } else {
@@ -503,9 +507,9 @@ class CyberMatch3Scene extends Phaser.Scene {
   private async applyGravity() {
     const animations: Array<Promise<void>> = [];
 
-    for (let col = 0; col < COLS; col++) {
-      let writeRow = ROWS - 1;
-      for (let row = ROWS - 1; row >= 0; row--) {
+    for (let col = 0; col < this.cols; col++) {
+      let writeRow = this.rows - 1;
+      for (let row = this.rows - 1; row >= 0; row--) {
         if (!this.grid[row][col].sprite) continue;
 
         if (writeRow !== row) {
@@ -533,14 +537,14 @@ class CyberMatch3Scene extends Phaser.Scene {
   private async refill() {
     const animations: Array<Promise<void>> = [];
 
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
+    for (let row = 0; row < this.rows; row++) {
+      for (let col = 0; col < this.cols; col++) {
         const cell = this.grid[row][col];
         if (cell.sprite) continue;
 
         const sprite = this.createTile(row, col, cell.kind);
         const targetY = sprite.y;
-        sprite.y = this.offsetY - this.tileSize * (ROWS - row);
+        sprite.y = this.offsetY - this.tileSize * (this.rows - row);
         cell.sprite = sprite;
         animations.push(
           new Promise((resolve) => {
@@ -724,6 +728,7 @@ export function Match3PhaserGame({
   });
   const objectives = useMemo(() => getStageObjectives(stage), [stage]);
   const tilePool = useMemo(() => getTilePool(stage), [stage]);
+  const missionConfig = useMemo(() => getMissionConfig(stage), [stage]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -745,6 +750,8 @@ export function Match3PhaserGame({
       stage,
       objectives,
       tilePool,
+      rows: missionConfig.gridRows,
+      cols: missionConfig.gridCols,
       callbacks: {
         onHud: setHud,
         onComplete
@@ -755,7 +762,7 @@ export function Match3PhaserGame({
     return () => {
       game.destroy(true);
     };
-  }, [stage, objectives, tilePool, onComplete, powerMovesUnlocked]);
+  }, [stage, objectives, tilePool, missionConfig, onComplete, powerMovesUnlocked]);
 
   return (
     <div className="playable-game">
