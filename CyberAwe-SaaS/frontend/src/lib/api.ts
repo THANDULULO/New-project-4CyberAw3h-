@@ -134,6 +134,28 @@ export type AdminAnalyticsInsights = {
       riskDelta: number;
       topReason: string | null;
     }>;
+    weakTopics: Array<{
+      topic: string;
+      sessions: number;
+      passRate: number;
+      averageStars: number;
+      riskDelta: number;
+      topReason: string | null;
+    }>;
+    improvementTrend: Array<{
+      key: string;
+      label: string;
+      sessions: number;
+      passRate: number;
+      averageScore: number;
+      riskDelta: number;
+    }>;
+    riskScoreImpact: {
+      riskIncreasedBy: number;
+      riskReducedBy: number;
+      netRiskDelta: number;
+      explanation: string;
+    };
     departmentSignals: Array<{
       departmentId: string | null;
       department: string;
@@ -350,6 +372,24 @@ export type PlatformContentModule = {
 export type CyberModStoreModule = PlatformContentModule & {
   isExtracted: boolean;
   tenantModuleId: string | null;
+};
+
+export type ContentQuizQuestion = {
+  id: string;
+  tenantId: string | null;
+  moduleId: string;
+  topic: string;
+  riskTag: string;
+  prompt: string;
+  options: Array<{
+    id: string;
+    text: string;
+  }>;
+  correctOptionId: string;
+  explanation: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type AdaptiveFeed = {
@@ -763,6 +803,43 @@ export type ComplianceReportsResponse = {
     averageRisk: number | null;
     behaviorEvents?: number;
   };
+  executiveSummary?: {
+    readinessScore: number;
+    completionRate: number;
+    averageRisk: number | null;
+    riskReduction: number;
+    evidenceSignals: number;
+    behaviorEvents: number;
+    departmentsCovered: number;
+    reportStatus: string;
+  };
+  trainingEvidence?: {
+    assigned: number;
+    completed: number;
+    overdue: number;
+    completionRate: number;
+    departmentsCovered: number;
+    topicsCovered: number;
+    quizAttempts: number;
+    quizPassRate: number;
+    averageQuizScore: number | null;
+  };
+  riskReductionTrend?: Array<{
+    key: string;
+    label: string;
+    riskScore: number | null;
+    evidenceCount: number;
+  }>;
+  departmentCoverage?: Array<{
+    departmentId: string | null;
+    department: string;
+    users: number;
+    assigned: number;
+    completed: number;
+    completionRate: number;
+    averageQuizScore: number | null;
+    averageRisk: number | null;
+  }>;
   highRiskTopics: RiskScore[];
   riskModel?: {
     version: string;
@@ -1345,6 +1422,40 @@ export function updateTenantContentModule(
     method: "PUT",
     body: JSON.stringify(payload)
   });
+}
+
+export function getModuleQuizQuestions(token: string, moduleId: string) {
+  return request<{ questions: ContentQuizQuestion[] }>(
+    `/content/modules/${moduleId}/quiz-questions`,
+    token
+  );
+}
+
+export function saveModuleQuizQuestions(
+  token: string,
+  moduleId: string,
+  payload: {
+    questions: Array<{
+      topic: string;
+      riskTag: string;
+      prompt: string;
+      options: Array<{
+        id: string;
+        text: string;
+      }>;
+      correctOptionId: string;
+      explanation: string;
+    }>;
+  }
+) {
+  return request<{ questions: ContentQuizQuestion[] }>(
+    `/content/modules/${moduleId}/quiz-questions`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }
+  );
 }
 
 export function getAiDrafts(token: string) {
