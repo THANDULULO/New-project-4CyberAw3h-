@@ -922,6 +922,7 @@ type GameAnalyticsSession = {
   riskSignals?: unknown;
   telemetryEvents?: unknown;
   telemetryEventRows?: GameTelemetryEventRow[];
+  createdAt?: Date | string | null;
   completedAt?: Date | string | null;
   user?: {
     id: string;
@@ -1015,6 +1016,19 @@ function buildGameBehaviorAnalytics(gameSessions: GameAnalyticsSession[]) {
       lastPlayedAt: Date | null;
     }
   >();
+  const improvementStats = new Map<
+    string,
+    {
+      key: string;
+      label: string;
+      sessions: number;
+      passed: number;
+      scoreTotal: number;
+      riskDelta: number;
+    }
+  >();
+  let riskIncrease = 0;
+  let riskReduction = 0;
 
   for (const session of gameSessions) {
     const outcome = session.outcome.toUpperCase();
@@ -1036,6 +1050,26 @@ function buildGameBehaviorAnalytics(gameSessions: GameAnalyticsSession[]) {
     const department = session.user?.department?.name ?? "Unassigned";
     const learnerName = session.user?.displayName?.trim() || "Unassigned learner";
     const learnerEmail = session.user?.email ?? "";
+    const trendDate = completedAt ?? coerceAnalyticsDate(session.createdAt);
+    const trendKey = trendDate ? `${trendDate.getFullYear()}-${String(trendDate.getMonth() + 1).padStart(2, "0")}` : "unknown";
+    const trendLabel = trendDate ? trendDate.toLocaleString("en", { month: "short" }) : "Unknown";
+
+    if (sessionRiskDelta > 0) riskIncrease += sessionRiskDelta;
+    if (sessionRiskDelta < 0) riskReduction += Math.abs(sessionRiskDelta);
+
+    const trendCurrent = improvementStats.get(trendKey) ?? {
+      key: trendKey,
+      label: trendLabel,
+      sessions: 0,
+      passed: 0,
+      scoreTotal: 0,
+      riskDelta: 0
+    };
+    trendCurrent.sessions += 1;
+    trendCurrent.passed += passed ? 1 : 0;
+    trendCurrent.scoreTotal += session.score;
+    trendCurrent.riskDelta += sessionRiskDelta;
+    improvementStats.set(trendKey, trendCurrent);
 
     if (passed) summary.passed += 1;
     else if (outcome === "FAILED") summary.failed += 1;
@@ -1161,6 +1195,38 @@ function buildGameBehaviorAnalytics(gameSessions: GameAnalyticsSession[]) {
       }))
       .sort((left, right) => right.riskDelta - left.riskDelta || right.sessions - left.sessions)
       .slice(0, 6),
+    weakTopics: Array.from(topicStats.values())
+      .map((item) => ({
+        topic: item.topic,
+        sessions: item.sessions,
+        passRate: item.sessions === 0 ? 0 : Math.round((item.passed / item.sessions) * 100),
+        averageStars: item.starCount === 0 ? 0 : Number((item.starTotal / item.starCount).toFixed(1)),
+        riskDelta: Math.round(item.riskDelta),
+        topReason: topGameReason(item.reasons)
+      }))
+      .filter((item) => item.riskDelta > 0 || item.passRate < 70 || item.averageStars < 1.8)
+      .sort((left, right) => right.riskDelta - left.riskDelta || left.passRate - right.passRate)
+      .slice(0, 5),
+    improvementTrend: Array.from(improvementStats.values())
+      .sort((left, right) => left.key.localeCompare(right.key))
+      .slice(-6)
+      .map((item) => ({
+        key: item.key,
+        label: item.label,
+        sessions: item.sessions,
+        passRate: item.sessions === 0 ? 0 : Math.round((item.passed / item.sessions) * 100),
+        averageScore: item.sessions === 0 ? 0 : Math.round(item.scoreTotal / item.sessions),
+        riskDelta: Math.round(item.riskDelta)
+      })),
+    riskScoreImpact: {
+      riskIncreasedBy: Math.round(riskIncrease),
+      riskReducedBy: Math.round(riskReduction),
+      netRiskDelta: Math.round(riskIncrease - riskReduction),
+      explanation:
+        riskIncrease - riskReduction > 0
+          ? "Game mistakes are currently adding risk signals; assign remediation to weak topics."
+          : "Game completions are reducing or stabilizing risk signals through successful mission behavior."
+    },
     departmentSignals: Array.from(departmentStats.values())
       .map((item) => ({
         departmentId: item.departmentId,

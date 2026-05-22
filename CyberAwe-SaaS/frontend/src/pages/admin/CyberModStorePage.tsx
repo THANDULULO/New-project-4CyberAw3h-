@@ -8,12 +8,14 @@ import {
   Filter,
   Library,
   Pencil,
+  Plus,
   Rocket,
   Search,
   ShieldCheck,
   Sparkles,
   Store,
-  Target
+  Target,
+  Trash2
 } from "lucide-react";
 import {
   ModuleArtwork,
@@ -23,6 +25,7 @@ import {
 } from "../../components/ModuleArtwork";
 import {
   type AiDraft,
+  type ContentQuizQuestion,
   type CyberModStoreModule,
   type PlatformContentModule,
   createAiQuizDraft,
@@ -31,8 +34,10 @@ import {
   extractCyberModStoreModule,
   getAiDrafts,
   getCyberModStoreModules,
+  getModuleQuizQuestions,
   getTenantContentModules,
   reviewAiDraft,
+  saveModuleQuizQuestions,
   updateTenantContentModule
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
@@ -65,6 +70,7 @@ export function CyberModStorePage({
   const [contentTypeFilter, setContentTypeFilter] = useState("ALL");
   const [difficultyFilter, setDifficultyFilter] = useState("ALL");
   const [audienceFilter, setAudienceFilter] = useState("ALL");
+  const [roleFilter, setRoleFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
@@ -106,6 +112,15 @@ export function CyberModStorePage({
     ],
     [storeModules]
   );
+  const roles = useMemo(
+    () => [
+      "ALL",
+      ...Array.from(
+        new Set(storeModules.flatMap((module) => module.riskTags.filter((tag) => tag.startsWith("role:"))))
+      ).sort()
+    ],
+    [storeModules]
+  );
 
   const filteredModules = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -116,6 +131,7 @@ export function CyberModStorePage({
       const matchesDifficulty = difficultyFilter === "ALL" || module.difficulty === difficultyFilter;
       const matchesAudience =
         audienceFilter === "ALL" || module.targetCategories.includes(audienceFilter);
+      const matchesRole = roleFilter === "ALL" || module.riskTags.includes(roleFilter);
       const matchesSearch =
         !query ||
         module.title.toLowerCase().includes(query) ||
@@ -123,9 +139,9 @@ export function CyberModStorePage({
         module.summary?.toLowerCase().includes(query) ||
         module.riskTags.some((tag) => tag.toLowerCase().includes(query));
 
-      return matchesTopic && matchesType && matchesDifficulty && matchesAudience && matchesSearch;
+      return matchesTopic && matchesType && matchesDifficulty && matchesAudience && matchesRole && matchesSearch;
     });
-  }, [audienceFilter, contentTypeFilter, difficultyFilter, search, storeModules, topicFilter]);
+  }, [audienceFilter, contentTypeFilter, difficultyFilter, roleFilter, search, storeModules, topicFilter]);
 
   const featuredModule =
     storeModules.find((module) => module.topic.toLowerCase().includes("phishing")) ??
@@ -347,6 +363,13 @@ export function CyberModStorePage({
                 </option>
               ))}
             </select>
+            <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+              {roles.map((role) => (
+                <option key={role} value={role}>
+                  {role === "ALL" ? "All roles" : formatLabel(role)}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="modstore-card-grid">
@@ -445,6 +468,12 @@ export function CyberModStorePage({
             setNotice(message);
             refresh();
           }}
+          token={token}
+        />
+
+        <QuizAuthoringPanel
+          module={selectedModule}
+          onSaved={setNotice}
           token={token}
         />
 
@@ -781,6 +810,289 @@ function StoreModuleCard({
   );
 }
 
+type QuizQuestionForm = {
+  topic: string;
+  riskTag: string;
+  prompt: string;
+  options: Array<{
+    id: string;
+    text: string;
+  }>;
+  correctOptionId: string;
+  explanation: string;
+};
+
+function QuizAuthoringPanel({
+  module,
+  token,
+  onSaved
+}: {
+  module?: PlatformContentModule;
+  token: string;
+  onSaved: (message: string) => void;
+}) {
+  const [questions, setQuestions] = useState<QuizQuestionForm[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!module) {
+      setQuestions([]);
+      return;
+    }
+
+    let isMounted = true;
+    setIsLoading(true);
+
+    getModuleQuizQuestions(token, module.id)
+      .then((response) => {
+        if (!isMounted) return;
+        setQuestions(
+          response.questions.length > 0
+            ? response.questions.map(questionToForm)
+            : createStarterQuizQuestions(module)
+        );
+      })
+      .catch((error: Error) => {
+        if (!isMounted) return;
+        setQuestions(createStarterQuizQuestions(module));
+        onSaved(error.message);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [module?.id, token]);
+
+  function updateQuestion(index: number, patch: Partial<QuizQuestionForm>) {
+    setQuestions((current) =>
+      current.map((question, questionIndex) =>
+        questionIndex === index ? { ...question, ...patch } : question
+      )
+    );
+  }
+
+  function updateOption(questionIndex: number, optionIndex: number, text: string) {
+    setQuestions((current) =>
+      current.map((question, currentQuestionIndex) =>
+        currentQuestionIndex === questionIndex
+          ? {
+              ...question,
+              options: question.options.map((option, currentOptionIndex) =>
+                currentOptionIndex === optionIndex ? { ...option, text } : option
+              )
+            }
+          : question
+      )
+    );
+  }
+
+  function addQuestion() {
+    if (!module) return;
+    setQuestions((current) => [...current, createBlankQuizQuestion(module, current.length + 1)]);
+  }
+
+  function removeQuestion(index: number) {
+    setQuestions((current) => current.filter((_question, questionIndex) => questionIndex !== index));
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!module) return;
+
+    setIsSaving(true);
+
+    try {
+      const result = await saveModuleQuizQuestions(token, module.id, {
+        questions: questions.map((question) => ({
+          ...question,
+          topic: question.topic.trim(),
+          riskTag: question.riskTag.trim(),
+          prompt: question.prompt.trim(),
+          explanation: question.explanation.trim(),
+          options: question.options.map((option) => ({
+            id: option.id,
+            text: option.text.trim()
+          }))
+        }))
+      });
+      setQuestions(result.questions.map(questionToForm));
+      onSaved(`Manual quiz saved with ${result.questions.length} reviewed question(s).`);
+    } catch (error) {
+      onSaved(error instanceof Error ? error.message : "Unable to save quiz questions right now.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <article className="glass-panel wide-panel quiz-author-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="kicker">Manual Quiz Authoring</span>
+          <h2>Create and edit reviewed questions</h2>
+        </div>
+        <Target size={22} />
+      </div>
+
+      {!module ? (
+        <p className="panel-copy">Extract a module first, then author the exact quiz learners will receive.</p>
+      ) : (
+        <form className="form-stack" onSubmit={submit}>
+          <div className="quiz-author-summary">
+            <div>
+              <strong>{module.title}</strong>
+              <span>{module.topic} / {formatLabel(module.difficulty)}</span>
+            </div>
+            <button disabled={isLoading || isSaving || questions.length >= 20} onClick={addQuestion} type="button">
+              <Plus size={16} />
+              Add question
+            </button>
+          </div>
+
+          {questions.map((question, index) => (
+            <div className="quiz-question-editor" key={`${module.id}-${index}`}>
+              <div className="quiz-question-editor-head">
+                <strong>Question {index + 1}</strong>
+                <button
+                  aria-label={`Remove question ${index + 1}`}
+                  disabled={questions.length <= 3 || isSaving}
+                  onClick={() => removeQuestion(index)}
+                  type="button"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+              <div className="form-grid two-column">
+                <input
+                  aria-label={`Question ${index + 1} topic`}
+                  value={question.topic}
+                  onChange={(event) => updateQuestion(index, { topic: event.target.value })}
+                />
+                <input
+                  aria-label={`Question ${index + 1} risk tag`}
+                  value={question.riskTag}
+                  onChange={(event) => updateQuestion(index, { riskTag: event.target.value })}
+                />
+              </div>
+              <textarea
+                aria-label={`Question ${index + 1} prompt`}
+                value={question.prompt}
+                onChange={(event) => updateQuestion(index, { prompt: event.target.value })}
+              />
+              <div className="quiz-options-grid">
+                {question.options.map((option, optionIndex) => (
+                  <label key={option.id}>
+                    <input
+                      checked={question.correctOptionId === option.id}
+                      name={`correct-${index}`}
+                      onChange={() => updateQuestion(index, { correctOptionId: option.id })}
+                      type="radio"
+                    />
+                    <span>{option.id.toUpperCase()}</span>
+                    <input
+                      aria-label={`Question ${index + 1} option ${option.id}`}
+                      value={option.text}
+                      onChange={(event) => updateOption(index, optionIndex, event.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+              <textarea
+                aria-label={`Question ${index + 1} explanation`}
+                value={question.explanation}
+                onChange={(event) => updateQuestion(index, { explanation: event.target.value })}
+              />
+            </div>
+          ))}
+
+          <button aria-busy={isSaving} className="gradient-button" disabled={isLoading || isSaving} type="submit">
+            {isSaving ? "Saving Quiz..." : "Save Reviewed Quiz"}
+          </button>
+        </form>
+      )}
+    </article>
+  );
+}
+
+function questionToForm(question: ContentQuizQuestion): QuizQuestionForm {
+  return {
+    topic: question.topic,
+    riskTag: question.riskTag,
+    prompt: question.prompt,
+    options: question.options.length ? question.options : defaultQuizOptions(),
+    correctOptionId: question.correctOptionId,
+    explanation: question.explanation
+  };
+}
+
+function createStarterQuizQuestions(module: PlatformContentModule): QuizQuestionForm[] {
+  return [
+    {
+      topic: module.topic,
+      riskTag: module.riskTags.find(isDisplayRiskTag) ?? module.topic,
+      prompt: `Which action best matches the behavior taught in "${module.title}"?`,
+      options: [
+        { id: "a", text: "Use the approved process, verify unusual requests, and report anything suspicious." },
+        { id: "b", text: "Act quickly whenever a message sounds urgent." },
+        { id: "c", text: "Share access with a colleague so the work can continue faster." },
+        { id: "d", text: "Ignore the issue unless money has already been lost." }
+      ],
+      correctOptionId: "a",
+      explanation: "Awareness training should turn into safe behavior: verify, use approved channels, and report early."
+    },
+    {
+      topic: module.topic,
+      riskTag: "Verification",
+      prompt: "A request looks familiar but asks for sensitive information in an unusual way. What should the learner do first?",
+      options: [
+        { id: "a", text: "Reply with the information because the request looks familiar." },
+        { id: "b", text: "Verify through a trusted channel before sharing anything." },
+        { id: "c", text: "Forward the request to other employees for opinions." },
+        { id: "d", text: "Save the message locally and take no action." }
+      ],
+      correctOptionId: "b",
+      explanation: "A separate trusted channel reduces social engineering risk and creates a safer audit trail."
+    },
+    {
+      topic: module.topic,
+      riskTag: "Reporting",
+      prompt: "Why should users report suspicious activity even when they are not completely sure?",
+      options: [
+        { id: "a", text: "Early reports help security teams see patterns and reduce harm." },
+        { id: "b", text: "Reports replace the need for future training." },
+        { id: "c", text: "Only confirmed incidents should ever be reported." },
+        { id: "d", text: "Reporting proves the user caused the incident." }
+      ],
+      correctOptionId: "a",
+      explanation: "Uncertain reports are useful signals. They help an organization respond before a threat spreads."
+    }
+  ];
+}
+
+function createBlankQuizQuestion(module: PlatformContentModule, index: number): QuizQuestionForm {
+  return {
+    topic: module.topic,
+    riskTag: module.riskTags.find(isDisplayRiskTag) ?? module.topic,
+    prompt: `Write scenario question ${index} for ${module.topic}.`,
+    options: defaultQuizOptions(),
+    correctOptionId: "a",
+    explanation: "Explain the safe behavior in plain language so the learner understands the decision."
+  };
+}
+
+function defaultQuizOptions() {
+  return [
+    { id: "a", text: "Safe option" },
+    { id: "b", text: "Risky option" },
+    { id: "c", text: "Incomplete option" },
+    { id: "d", text: "Unsafe option" }
+  ];
+}
+
 function TenantTailoringPanel({
   module,
   modules,
@@ -911,6 +1223,7 @@ function formatAudience(value: string) {
 function formatLabel(value: string) {
   return value
     .replace(/^source:/, "")
+    .replace(/^role:/, "")
     .split(/[_-]/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())

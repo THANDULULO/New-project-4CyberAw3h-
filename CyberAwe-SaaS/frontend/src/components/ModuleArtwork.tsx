@@ -3,9 +3,13 @@ import {
   FileCheck2,
   Globe2,
   KeyRound,
+  LockKeyhole,
   MailWarning,
+  MessageSquareWarning,
+  MonitorUp,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   type LucideIcon
 } from "lucide-react";
 
@@ -64,6 +68,7 @@ export function isDisplayRiskTag(tag: string) {
     tag.startsWith("source:") ||
     tag.startsWith("sourceUrl:") ||
     tag.startsWith("visual:") ||
+    tag.startsWith("role:") ||
     tag.startsWith("awareness-level:")
   );
 }
@@ -88,6 +93,22 @@ function getModuleVisual(module: ModuleLike | null): {
 
   if (visualTag.includes("web")) {
     return { icon: Globe2, scene: "scene-network", tone: "tone-indigo" };
+  }
+
+  if (visualTag.includes("device") || visualTag.includes("mobile") || visualTag.includes("update")) {
+    return { icon: Smartphone, scene: "scene-network", tone: "tone-cyan" };
+  }
+
+  if (visualTag.includes("incident") || visualTag.includes("report")) {
+    return { icon: MessageSquareWarning, scene: "scene-alert", tone: "tone-rose" };
+  }
+
+  if (visualTag.includes("privacy")) {
+    return { icon: LockKeyhole, scene: "scene-vault", tone: "tone-emerald" };
+  }
+
+  if (visualTag.includes("social")) {
+    return { icon: MonitorUp, scene: "scene-inbox", tone: "tone-amber" };
   }
 
   if (searchText.includes("phishing") || searchText.includes("social")) {
