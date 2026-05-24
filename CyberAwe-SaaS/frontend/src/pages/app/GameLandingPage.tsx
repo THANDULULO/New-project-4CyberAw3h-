@@ -728,8 +728,8 @@ function SelectedStagePanel({
 
       <div className="stage-objective-list">
         <strong>Mission objectives</strong>
-        {formatObjectives(selectedStage).map((objective) => (
-          <span key={objective}>{objective}</span>
+        {formatObjectives(selectedStage).map((objective, index) => (
+          <span key={`${objective}-${index}`}>{objective}</span>
         ))}
       </div>
 
@@ -751,8 +751,8 @@ function SelectedStagePanel({
 
       <div className="stage-instruction-list">
         <strong>{isBriefingRecommended(selectedStage) ? "Recommended briefing" : "Quick rules"}</strong>
-        {getModeInstructions(mode, powerMovesUnlocked).map((instruction) => (
-          <span key={instruction}>{instruction}</span>
+        {getModeInstructions(mode, powerMovesUnlocked).map((instruction, index) => (
+          <span key={`${instruction}-${index}`}>{instruction}</span>
         ))}
       </div>
 
