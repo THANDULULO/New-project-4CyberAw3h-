@@ -261,6 +261,11 @@ export function GameLandingPage({
       </header>
 
       {notice ? <div className="game-world-notice">{notice}</div> : null}
+      {!stages.length && !activeSession ? (
+        <div className="game-world-notice">
+          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
+        </div>
+      ) : null}
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
@@ -376,7 +381,7 @@ export function GameLandingPage({
           </div>
 
           <div className="cyber-map-route">
-            {stages.map((stage) => (
+            {stages.length ? stages.map((stage) => (
               <StageNode
                 isSelected={selectedStage?.id === stage.id}
                 key={stage.id}
@@ -385,7 +390,13 @@ export function GameLandingPage({
                 stage={stage}
                 status={getStageStatus(stage, continueStage)}
               />
-            ))}
+            )) : (
+              <div className="game-map-empty">
+                <MapIcon size={24} />
+                <strong>Mission map loading</strong>
+                <span>CyberAw3h is checking your department and role before showing playable stages.</span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -477,6 +488,15 @@ function MissionResultPanel({
           <h2>{result.stage.title}</h2>
           <p>{result.recommendation}</p>
         </div>
+      </div>
+
+      <div className={passed ? "mission-verdict-strip is-passed" : "mission-verdict-strip"}>
+        <strong>{passed ? "Behavior evidence improved" : "Behavior gap found"}</strong>
+        <span>
+          {passed
+            ? "This result strengthens your department score and unlocks harder practice."
+            : "The next replay should focus on the specific decision mistakes listed below."}
+        </span>
       </div>
 
       <div className="mission-result-metrics">
@@ -790,6 +810,11 @@ function SelectedStagePanel({
 
       {audienceRole ? <DepartmentChallengePanel audienceRole={audienceRole} stage={selectedStage} /> : null}
 
+      <div className="mission-scenario-card">
+        <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} realism layer` : "Realistic mission context"}</strong>
+        <span>{getRoleMissionStory(audienceRole, selectedStage)}</span>
+      </div>
+
       <div className="stage-objective-list">
         <strong>Mission objectives</strong>
         {formatObjectives(selectedStage).map((objective, index) => (
@@ -915,6 +940,10 @@ function MissionBriefing({
         <span className="kicker">{modeCopy.label}</span>
         <h2>{modeCopy.title}</h2>
         <p>{modeCopy.description}</p>
+        <div className="mission-scenario-card">
+          <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} scenario` : "General awareness scenario"}</strong>
+          <span>{getRoleMissionStory(audienceRole, stage)}</span>
+        </div>
         <div className="briefing-grid">
           <div>
             <span>Cyber Chip Rule</span>
@@ -1091,6 +1120,32 @@ function getAudienceChallengeCopy(value: string) {
   }
 
   return "Department-specific practice based on the learner profile and team risk evidence.";
+}
+
+function getRoleMissionStory(audienceRole: string | null, stage: GameStage) {
+  const normalized = audienceRole?.trim().toUpperCase() ?? "";
+
+  if (normalized === "FINANCE") {
+    return `You are reviewing a finance request tied to ${stage.topic}. Verify banking details, urgency pressure, and approval evidence before acting.`;
+  }
+
+  if (normalized === "HR") {
+    return `You are handling staff or applicant information tied to ${stage.topic}. Check attachments, data requests, and identity context before sharing.`;
+  }
+
+  if (normalized === "IT" || normalized === "ICT") {
+    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, MFA context, and identity proofing before granting access.`;
+  }
+
+  if (normalized === "STUDENTS" || normalized === "STUDENT") {
+    return `You are navigating a student-facing account or portal issue tied to ${stage.topic}. Watch for fake login pages, QR lures, and scholarship pressure.`;
+  }
+
+  if (normalized === "EXECUTIVES" || normalized === "EXECUTIVE") {
+    return `You are responding to a high-authority request tied to ${stage.topic}. Slow down supplier exceptions, confidential asks, and urgent approvals.`;
+  }
+
+  return `This mission turns ${stage.topic} into a practical decision drill, then records choices as behavior evidence.`;
 }
 
 function formatLeaderboardPeriod(period: GameLeaderboardPeriod) {
