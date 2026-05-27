@@ -13,31 +13,159 @@ type RateLimitIncrement = {
 
 const memoryStore = new Map<string, MemoryEntry>();
 let redisClient: ReturnType<typeof createClient> | null = null;
+let loggedRedisFallback = false;
+let redisUnavailable = false;
 
 export async function incrementThrottleBucket(
   key: string,
   windowMs: number,
   now = Date.now()
 ): Promise<RateLimitIncrement> {
-  if (env.authThrottleStore === "redis") {
-    const client = await getRedisClient();
-    const count = await client.incr(key);
+  if (shouldUseRedis()) {
+    try {
+      const client = await getRedisClient();
+      const count = await client.incr(key);
 
-    if (count === 1) {
-      await client.pExpire(key, windowMs);
-      return { count, resetAt: now + windowMs };
+      if (count === 1) {
+        await client.pExpire(key, windowMs);
+        return { count, resetAt: now + windowMs };
+      }
+
+      const ttl = await client.pTTL(key);
+      const safeTtl = ttl > 0 ? ttl : windowMs;
+
+      if (ttl < 0) {
+        await client.pExpire(key, windowMs);
+      }
+
+      return { count, resetAt: now + safeTtl };
+    } catch (error) {
+      handleRedisFailure(error);
     }
-
-    const ttl = await client.pTTL(key);
-    const safeTtl = ttl > 0 ? ttl : windowMs;
-
-    if (ttl < 0) {
-      await client.pExpire(key, windowMs);
-    }
-
-    return { count, resetAt: now + safeTtl };
   }
 
+  return incrementMemoryBucket(key, windowMs, now);
+}
+
+export async function getThrottleValue<T>(key: string, now = Date.now()): Promise<T | null> {
+  if (shouldUseRedis()) {
+    try {
+      const client = await getRedisClient();
+      const value = await client.get(key);
+      return value ? (JSON.parse(value) as T) : null;
+    } catch (error) {
+      handleRedisFailure(error);
+    }
+  }
+
+  return getMemoryValue<T>(key, now);
+}
+
+export async function setThrottleValue(key: string, value: unknown, ttlMs: number): Promise<void> {
+  if (ttlMs <= 0) {
+    await deleteThrottleValue(key);
+    return;
+  }
+
+  if (shouldUseRedis()) {
+    try {
+      const client = await getRedisClient();
+      await client.set(key, JSON.stringify(value), { PX: ttlMs });
+      return;
+    } catch (error) {
+      handleRedisFailure(error);
+    }
+  }
+
+  setMemoryValue(key, value, ttlMs);
+}
+
+export async function deleteThrottleValue(key: string): Promise<void> {
+  if (shouldUseRedis()) {
+    try {
+      const client = await getRedisClient();
+      await client.del(key);
+      return;
+    } catch (error) {
+      handleRedisFailure(error);
+    }
+  }
+
+  memoryStore.delete(key);
+}
+
+export function resetThrottleStoreForTests() {
+  memoryStore.clear();
+  if (!env.isProduction) {
+    redisUnavailable = false;
+    loggedRedisFallback = false;
+  }
+}
+
+export async function getThrottleStoreHealth() {
+  if (!shouldUseRedis()) {
+    return {
+      status: "ok" as const,
+      mode: "memory" as const
+    };
+  }
+
+  const startedAt = Date.now();
+  try {
+    const client = await getRedisClient();
+    await client.ping();
+  } catch (error) {
+    if (env.isProduction) throw error;
+
+    return {
+      status: "degraded" as const,
+      mode: "memory" as const,
+      reason: "Redis throttle store is unavailable; using in-memory fallback."
+    };
+  }
+
+  return {
+    status: "ok" as const,
+    mode: "redis" as const,
+    latencyMs: Date.now() - startedAt
+  };
+}
+
+async function getRedisClient() {
+  if (!redisClient) {
+    redisClient = createClient({ url: env.redisUrl });
+    redisClient.on("error", (error) => {
+      if (env.isProduction) {
+        console.error("Redis throttle store error", error);
+      }
+    });
+  }
+
+  if (!redisClient.isOpen) {
+    await redisClient.connect();
+  }
+
+  return redisClient;
+}
+
+function handleRedisFailure(error: unknown) {
+  if (env.isProduction) throw error;
+
+  redisClient?.destroy();
+  redisClient = null;
+  redisUnavailable = true;
+
+  if (!loggedRedisFallback) {
+    loggedRedisFallback = true;
+    console.warn("Redis throttle store unavailable; using in-memory throttle store fallback.");
+  }
+}
+
+function shouldUseRedis() {
+  return env.authThrottleStore === "redis" && (env.isProduction || !redisUnavailable);
+}
+
+function incrementMemoryBucket(key: string, windowMs: number, now: number): RateLimitIncrement {
   pruneMemoryStore(now);
 
   const existing = memoryStore.get(key);
@@ -52,13 +180,7 @@ export async function incrementThrottleBucket(
   return { count, resetAt };
 }
 
-export async function getThrottleValue<T>(key: string, now = Date.now()): Promise<T | null> {
-  if (env.authThrottleStore === "redis") {
-    const client = await getRedisClient();
-    const value = await client.get(key);
-    return value ? (JSON.parse(value) as T) : null;
-  }
-
+function getMemoryValue<T>(key: string, now: number): T | null {
   pruneMemoryStore(now);
 
   const entry = memoryStore.get(key);
@@ -72,70 +194,11 @@ export async function getThrottleValue<T>(key: string, now = Date.now()): Promis
   return JSON.parse(entry.value) as T;
 }
 
-export async function setThrottleValue(key: string, value: unknown, ttlMs: number): Promise<void> {
-  if (ttlMs <= 0) {
-    await deleteThrottleValue(key);
-    return;
-  }
-
-  if (env.authThrottleStore === "redis") {
-    const client = await getRedisClient();
-    await client.set(key, JSON.stringify(value), { PX: ttlMs });
-    return;
-  }
-
+function setMemoryValue(key: string, value: unknown, ttlMs: number) {
   memoryStore.set(key, {
     value: JSON.stringify(value),
     expiresAt: Date.now() + ttlMs
   });
-}
-
-export async function deleteThrottleValue(key: string): Promise<void> {
-  if (env.authThrottleStore === "redis") {
-    const client = await getRedisClient();
-    await client.del(key);
-    return;
-  }
-
-  memoryStore.delete(key);
-}
-
-export function resetThrottleStoreForTests() {
-  memoryStore.clear();
-}
-
-export async function getThrottleStoreHealth() {
-  if (env.authThrottleStore !== "redis") {
-    return {
-      status: "ok" as const,
-      mode: "memory" as const
-    };
-  }
-
-  const startedAt = Date.now();
-  const client = await getRedisClient();
-  await client.ping();
-
-  return {
-    status: "ok" as const,
-    mode: "redis" as const,
-    latencyMs: Date.now() - startedAt
-  };
-}
-
-async function getRedisClient() {
-  if (!redisClient) {
-    redisClient = createClient({ url: env.redisUrl });
-    redisClient.on("error", (error) => {
-      console.error("Redis throttle store error", error);
-    });
-  }
-
-  if (!redisClient.isOpen) {
-    await redisClient.connect();
-  }
-
-  return redisClient;
 }
 
 function pruneMemoryStore(now: number) {

@@ -28,6 +28,34 @@ export type GameCompletionIntegrityIssue = {
   field: "timeTaken" | "movesUsed" | "telemetryEvents" | "completedAt";
   message: string;
 };
+export type GameCoachingFeedback = {
+  summary: string;
+  microLesson: {
+    title: string;
+    durationSeconds: number;
+    bullets: string[];
+    retryPrompt: string;
+  };
+  mistakeInsights: Array<{
+    type: string;
+    title: string;
+    detail: string;
+    severity: "LOW" | "MEDIUM" | "HIGH";
+  }>;
+  adaptiveNextStep: {
+    label: string;
+    reason: string;
+    difficulty: "EASIER_RETRY" | "SAME_RETRY" | "NEXT_MISSION" | "ADVANCED_CHALLENGE";
+  };
+  rolePractice: Array<{
+    role: string;
+    scenario: string;
+  }>;
+  teamSignal: {
+    label: string;
+    metric: string;
+  };
+};
 export const gameLeaderboardQuerySchema = z.object({
   scope: z.enum(["global", "department"]).default("global"),
   period: z.enum(["weekly", "monthly", "all"]).default("weekly")
@@ -87,7 +115,7 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [rawStages, sessions] = await Promise.all([
+  const [rawStages, sessions, user] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
@@ -97,10 +125,31 @@ export async function getGameStages(tenantId: string, userId: string) {
     prisma.gameSession.findMany({
       where: { tenantId, userId, completedAt: { not: null } },
       select: { stageId: true, stars: true, score: true }
+    }),
+    prisma.user.findFirstOrThrow({
+      where: { id: userId, tenantId },
+      select: {
+        institutionCategory: true,
+        department: {
+          select: {
+            name: true
+          }
+        },
+        roleAssignments: {
+          select: {
+            role: true
+          }
+        }
+      }
     })
   ]);
   const stages = dedupeGameStages(rawStages, tenantId);
-  const playableStages = stages.filter((stage) => !isMatchSecuritySymbolsStage(stage.objectives));
+  const audienceSegments = getGameAudienceSegmentsForUser(user);
+  const playableStages = stages.filter(
+    (stage) =>
+      !isMatchSecuritySymbolsStage(stage.objectives) &&
+      isStageVisibleForAudience(stage.objectives, audienceSegments)
+  );
 
   const bestByStage = sessions.reduce<Record<string, { stars: number; score: number }>>((acc, session) => {
     if (!session.stageId) return acc;
@@ -115,11 +164,14 @@ export async function getGameStages(tenantId: string, userId: string) {
     const previousStage = playableStages[index - 1];
     const isFirstStage = index === 0;
     const previousCleared = previousStage ? (bestByStage[previousStage.id]?.stars ?? 0) >= 1 : true;
+    const audienceRole = getStageAudienceRole(stage.objectives);
+    const isRoleDrill = Boolean(audienceRole);
 
     return {
       ...stage,
+      audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
-      unlocked: isFirstStage || previousCleared
+      unlocked: isRoleDrill || isFirstStage || previousCleared
     };
   });
 }
@@ -165,6 +217,88 @@ function isMatchSecuritySymbolsStage(objectives: Prisma.JsonValue) {
       "mode" in objective &&
       String(objective.mode).toUpperCase() === "MATCH3"
   );
+}
+
+function getStageAudienceRole(objectives: Prisma.JsonValue) {
+  if (!Array.isArray(objectives)) return null;
+
+  for (const objective of objectives) {
+    if (typeof objective !== "object" || objective === null || Array.isArray(objective)) continue;
+    if (String(objective.type ?? "").toUpperCase() !== "MISSION_CONFIG") continue;
+    const audienceRole = objective.audienceRole;
+    return typeof audienceRole === "string" && audienceRole.trim() ? audienceRole.trim() : null;
+  }
+
+  return null;
+}
+
+function isStageVisibleForAudience(objectives: Prisma.JsonValue, audienceSegments: Set<string>) {
+  const audienceRole = getStageAudienceRole(objectives);
+  if (!audienceRole) return true;
+
+  return audienceSegments.has(normalizeAudienceSegment(audienceRole));
+}
+
+function getGameAudienceSegmentsForUser(user: {
+  institutionCategory: string;
+  department: { name: string } | null;
+  roleAssignments: Array<{ role: string }>;
+}) {
+  const segments = new Set<string>(["ALL"]);
+  const departmentName = user.department?.name ?? "";
+  const normalizedDepartment = departmentName.toLowerCase();
+
+  if (/\b(finance|accounts|payroll|procurement|billing|bursar)\b/.test(normalizedDepartment)) {
+    segments.add("FINANCE");
+  }
+
+  if (/\b(hr|human resources|people|talent|recruitment)\b/.test(normalizedDepartment)) {
+    segments.add("HR");
+  }
+
+  if (/\b(ict|it|information technology|technology|security|helpdesk|service desk|systems)\b/.test(normalizedDepartment)) {
+    segments.add("IT");
+  }
+
+  if (/\b(student|students|learner|learners)\b/.test(normalizedDepartment)) {
+    segments.add("STUDENTS");
+  }
+
+  if (/\b(executive|management|leadership|board|dean|director)\b/.test(normalizedDepartment)) {
+    segments.add("EXECUTIVES");
+  }
+
+  switch (user.institutionCategory) {
+    case "IT_STAFF":
+      segments.add("IT");
+      break;
+    case "STUDENT":
+      segments.add("STUDENTS");
+      break;
+    case "EXECUTIVE":
+    case "MANAGEMENT":
+      segments.add("EXECUTIVES");
+      break;
+    default:
+      break;
+  }
+
+  for (const assignment of user.roleAssignments) {
+    if (assignment.role === "DEPARTMENT_MANAGER") segments.add("DEPARTMENT_MANAGERS");
+    if (assignment.role === "CONTENT_AUTHOR") segments.add("CONTENT_AUTHORS");
+    if (assignment.role === "AUDITOR") segments.add("AUDITORS");
+  }
+
+  return segments;
+}
+
+function normalizeAudienceSegment(value: string) {
+  const normalized = value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  if (["ICT", "IT_STAFF", "TECHNOLOGY", "INFORMATION_TECHNOLOGY"].includes(normalized)) return "IT";
+  if (["STUDENT", "LEARNER", "LEARNERS"].includes(normalized)) return "STUDENTS";
+  if (["EXECUTIVE", "MANAGEMENT", "MANAGERS"].includes(normalized)) return "EXECUTIVES";
+  if (["HUMAN_RESOURCES", "PEOPLE", "TALENT"].includes(normalized)) return "HR";
+  return normalized;
 }
 
 export async function getGameLeaderboard({
@@ -387,6 +521,27 @@ export async function startGameSession({
     return { ok: false as const, status: 404, reason: "Game stage not found." };
   }
 
+  const user = await prisma.user.findFirstOrThrow({
+    where: { id: userId, tenantId },
+    select: {
+      institutionCategory: true,
+      department: {
+        select: {
+          name: true
+        }
+      },
+      roleAssignments: {
+        select: {
+          role: true
+        }
+      }
+    }
+  });
+
+  if (!isStageVisibleForAudience(stage.objectives, getGameAudienceSegmentsForUser(user))) {
+    return { ok: false as const, status: 403, reason: "This role-based mission is not assigned to your department or user category." };
+  }
+
   const chipState = await reconcileCyberChips(tenantId, userId);
 
   if (chipState.chips < stage.chipCostOnFail) {
@@ -505,6 +660,12 @@ export async function completeGameSession({
       ok: true as const,
       session,
       chipState: await getCyberChips(tenantId, userId),
+      coachingFeedback: await buildGameCoachingFeedback({
+        tenantId,
+        userId,
+        session,
+        input
+      }),
       alreadyCompleted: true
     };
   }
@@ -655,6 +816,12 @@ export async function completeGameSession({
     ok: true as const,
     session: updatedSession,
     chipState: await getCyberChips(tenantId, userId),
+    coachingFeedback: await buildGameCoachingFeedback({
+      tenantId,
+      userId,
+      session: updatedSession,
+      input
+    }),
     alreadyCompleted: false
   };
 }
@@ -814,6 +981,307 @@ function computeStars(outcome: CompleteGameSessionInput["outcome"], score: numbe
 function computeXp(baseXp: number, stars: number) {
   if (stars <= 0) return 0;
   return Math.round(baseXp * (0.6 + stars * 0.2));
+}
+
+async function buildGameCoachingFeedback({
+  tenantId,
+  userId,
+  session,
+  input
+}: {
+  tenantId: string;
+  userId: string;
+  session: Prisma.GameSessionGetPayload<{ include: { stage: true } }>;
+  input: CompleteGameSessionInput;
+}): Promise<GameCoachingFeedback> {
+  const mistakeInsights = input.mistakes.map((mistake) => classifyGameMistake(mistake, session.stage?.objectives));
+  const recentSameTopic = await prisma.gameSession.findMany({
+    where: {
+      tenantId,
+      userId,
+      topic: session.topic,
+      completedAt: { not: null }
+    },
+    orderBy: { completedAt: "desc" },
+    take: 5,
+    select: {
+      outcome: true,
+      stars: true,
+      completedAt: true
+    }
+  });
+  const recentFailures = recentSameTopic.filter((item) => item.outcome === "FAILED").length;
+  const repeatedMistakes = recentFailures >= 2 || input.mistakes.length >= 3;
+  const passedCleanly = input.outcome === "PASSED" && session.stars >= 2 && input.mistakes.length <= 1;
+  const topic = session.topic || "Cybersecurity Awareness";
+
+  return {
+    summary: getCoachingSummary({
+      topic,
+      outcome: input.outcome,
+      mistakeCount: input.mistakes.length,
+      repeatedMistakes,
+      stars: session.stars
+    }),
+    microLesson: getMicroLesson(topic, mistakeInsights),
+    mistakeInsights,
+    adaptiveNextStep: getAdaptiveNextStep({
+      topic,
+      outcome: input.outcome,
+      passedCleanly,
+      repeatedMistakes,
+      mistakeCount: input.mistakes.length
+    }),
+    rolePractice: getRolePractice(topic),
+    teamSignal: {
+      label: getTeamSignalLabel(topic, input.outcome),
+      metric: repeatedMistakes
+        ? "Repeated mistakes should be watched at department level."
+        : "Use department leaderboard trends to spot shared weak areas."
+    }
+  };
+}
+
+function classifyGameMistake(
+  mistake: Record<string, unknown>,
+  objectives: Prisma.JsonValue | undefined
+): GameCoachingFeedback["mistakeInsights"][number] {
+  const type = String(mistake.type ?? "GAMEPLAY_MISTAKE");
+  const scenarioId = String(mistake.scenarioId ?? "");
+  const selected = String(mistake.selected ?? "");
+  const expected = String(mistake.expected ?? "");
+  const scenario = findObjectiveById(objectives, scenarioId);
+  const clue = stringFromJsonRecord(scenario, "clue");
+  const subject = stringFromJsonRecord(scenario, "subject");
+
+  if (type === "TRIAGE_MISS" && expected === "REPORT") {
+    return {
+      type,
+      title: "Warning signal ignored",
+      detail: clue ? `You allowed a risky message: ${clue}.` : "You allowed a message that should have been reported.",
+      severity: "HIGH"
+    };
+  }
+
+  if (type === "TRIAGE_MISS" && selected === "REPORT") {
+    return {
+      type,
+      title: "Legitimate message over-reported",
+      detail: clue ? `You reported a safe message: ${clue}.` : "You reported a normal business message.",
+      severity: "MEDIUM"
+    };
+  }
+
+  if (type === "SEQUENCE_MISORDER") {
+    return {
+      type,
+      title: "Security step out of order",
+      detail: `You chose ${String(mistake.selected ?? "a later step")} before ${String(
+        mistake.expected ?? "the required control"
+      )}.`,
+      severity: "MEDIUM"
+    };
+  }
+
+  if (type === "PLAYER_EXITED_STAGE") {
+    return {
+      type,
+      title: "Mission exited early",
+      detail: "The practice session ended before enough evidence was captured.",
+      severity: "LOW"
+    };
+  }
+
+  return {
+    type,
+    title: subject ? `Review: ${subject}` : "Gameplay decision needs review",
+    detail: clue || "Replay the mission and slow down on sender, action request, and policy clues.",
+    severity: "LOW"
+  };
+}
+
+function findObjectiveById(objectives: Prisma.JsonValue | undefined, id: string) {
+  if (!id || !Array.isArray(objectives)) return null;
+
+  for (const objective of objectives) {
+    if (!isJsonRecord(objective)) continue;
+    if (objective.id === id) return objective;
+  }
+
+  return null;
+}
+
+function isJsonRecord(value: Prisma.JsonValue): value is Prisma.JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringFromJsonRecord(record: Prisma.JsonObject | null, key: string) {
+  const value = record?.[key];
+  return typeof value === "string" ? value : "";
+}
+
+function getCoachingSummary({
+  topic,
+  outcome,
+  mistakeCount,
+  repeatedMistakes,
+  stars
+}: {
+  topic: string;
+  outcome: CompleteGameSessionInput["outcome"];
+  mistakeCount: number;
+  repeatedMistakes: boolean;
+  stars: number;
+}) {
+  if (outcome === "PASSED" && stars >= 2 && mistakeCount <= 1) {
+    return `Strong ${topic} behavior. You made secure choices with enough consistency to move forward.`;
+  }
+
+  if (outcome === "PASSED") {
+    return `${topic} mission cleared, but the mistakes show one habit still needs reinforcement.`;
+  }
+
+  if (repeatedMistakes) {
+    return `${topic} needs a short remediation loop before the next challenge. The same behavior is showing up more than once.`;
+  }
+
+  if (outcome === "ABANDONED") {
+    return `${topic} practice was not completed. Restart with the briefing open and use the first clue before deciding.`;
+  }
+
+  return `${topic} mission failed. Use the micro-lesson, then retry while the evidence is still fresh.`;
+}
+
+function getMicroLesson(
+  topic: string,
+  mistakeInsights: GameCoachingFeedback["mistakeInsights"]
+): GameCoachingFeedback["microLesson"] {
+  const normalized = topic.toLowerCase();
+  const mainIssue = mistakeInsights[0]?.title ?? "Decision review";
+
+  if (normalized.includes("phish") || normalized.includes("social")) {
+    return {
+      title: "60-second phishing reset",
+      durationSeconds: 60,
+      bullets: [
+        "Check the real sender domain before trusting the display name.",
+        "Treat urgency, secrecy, and credential requests as warning signs.",
+        "Report suspicious messages instead of clicking links or replying."
+      ],
+      retryPrompt: mainIssue
+    };
+  }
+
+  if (normalized.includes("zero trust") || normalized.includes("access")) {
+    return {
+      title: "90-second access control reset",
+      durationSeconds: 90,
+      bullets: [
+        "Verify the user, device, and context before granting access.",
+        "Give only the minimum access needed for the task.",
+        "Keep monitoring after access is granted."
+      ],
+      retryPrompt: mainIssue
+    };
+  }
+
+  if (normalized.includes("incident")) {
+    return {
+      title: "90-second incident response reset",
+      durationSeconds: 90,
+      bullets: [
+        "Contain the issue without destroying evidence.",
+        "Preserve screenshots, headers, timestamps, and affected assets.",
+        "Escalate through the approved security channel immediately."
+      ],
+      retryPrompt: mainIssue
+    };
+  }
+
+  return {
+    title: "60-second secure decision reset",
+    durationSeconds: 60,
+    bullets: [
+      "Pause before acting on unusual requests.",
+      "Confirm the source and the policy requirement.",
+      "Choose the action that reduces exposure first."
+    ],
+    retryPrompt: mainIssue
+  };
+}
+
+function getAdaptiveNextStep({
+  topic,
+  outcome,
+  passedCleanly,
+  repeatedMistakes,
+  mistakeCount
+}: {
+  topic: string;
+  outcome: CompleteGameSessionInput["outcome"];
+  passedCleanly: boolean;
+  repeatedMistakes: boolean;
+  mistakeCount: number;
+}): GameCoachingFeedback["adaptiveNextStep"] {
+  if (passedCleanly) {
+    return {
+      label: "Unlock a harder scenario",
+      reason: `The ${topic} evidence is strong enough for a tougher mission.`,
+      difficulty: "ADVANCED_CHALLENGE"
+    };
+  }
+
+  if (outcome === "PASSED") {
+    return {
+      label: "Retry for three stars",
+      reason: `You passed, but ${mistakeCount} mistake(s) suggest the same mission can still teach more.`,
+      difficulty: "SAME_RETRY"
+    };
+  }
+
+  if (repeatedMistakes) {
+    return {
+      label: "Do an easier retry after microlearning",
+      reason: `Repeated ${topic} mistakes should trigger a short remedial loop.`,
+      difficulty: "EASIER_RETRY"
+    };
+  }
+
+  return {
+    label: "Replay this mission",
+    reason: `A same-level retry is enough to reinforce ${topic}.`,
+    difficulty: "SAME_RETRY"
+  };
+}
+
+function getRolePractice(topic: string) {
+  const normalized = topic.toLowerCase();
+
+  if (normalized.includes("phish") || normalized.includes("social")) {
+    return [
+      { role: "Finance", scenario: "invoice fraud and supplier banking changes" },
+      { role: "HR", scenario: "CV attachments and personal-data requests" },
+      { role: "Students", scenario: "fake portals, bursary scams, and QR phishing" },
+      { role: "Executives", scenario: "authority pressure and confidential supplier requests" }
+    ];
+  }
+
+  if (normalized.includes("zero trust") || normalized.includes("network") || normalized.includes("access")) {
+    return [
+      { role: "IT", scenario: "MFA resets, device health, and least-privilege access" },
+      { role: "Managers", scenario: "approving access only after business need is verified" }
+    ];
+  }
+
+  return [
+    { role: "All teams", scenario: "apply the same secure habit in department-specific work" }
+  ];
+}
+
+function getTeamSignalLabel(topic: string, outcome: CompleteGameSessionInput["outcome"]) {
+  if (outcome === "PASSED") return `${topic} readiness improved for the department trend.`;
+  if (outcome === "ABANDONED") return `${topic} engagement needs follow-up if abandonment repeats.`;
+  return `${topic} should be considered for a team practice campaign.`;
 }
 
 function getLeaderboardPeriodStart(period: GameLeaderboardQuery["period"]) {
