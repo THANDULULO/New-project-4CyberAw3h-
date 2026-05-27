@@ -980,6 +980,7 @@ function PeopleView({
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
+  const [peopleTab, setPeopleTab] = useState<"users" | "departments" | "imports">("users");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [editUserForm, setEditUserForm] = useState({
     displayName: "",
@@ -993,6 +994,8 @@ function PeopleView({
   const [isUpdatingUser, setIsUpdatingUser] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [isDeactivatingUser, setIsDeactivatingUser] = useState(false);
+  const [pendingDeactivateUser, setPendingDeactivateUser] = useState<TenantUser | null>(null);
+  const [copiedPassword, setCopiedPassword] = useState(false);
   const parsedImportRows = useMemo(() => parseUserImportCsv(importText), [importText]);
   const importPreview = useMemo(() => buildImportPreview(importText, parsedImportRows), [importText, parsedImportRows]);
   const selectedUser = useMemo(
@@ -1173,16 +1176,30 @@ function PeopleView({
     }
   }
 
-  async function deactivateSelectedUser() {
-    if (!selectedUser) return;
+  async function copyResetPassword() {
+    if (!resetPassword.trim()) return;
+
+    try {
+      await navigator.clipboard.writeText(resetPassword);
+      setCopiedPassword(true);
+      setMessage("Temporary password copied.");
+      window.setTimeout(() => setCopiedPassword(false), 2500);
+    } catch {
+      setMessage("Unable to copy password in this browser.");
+    }
+  }
+
+  async function deactivateSelectedUser(user = pendingDeactivateUser) {
+    if (!user) return;
 
     setMessage("");
     setIsDeactivatingUser(true);
 
     try {
-      await deactivateTenantUser(token, selectedUser.id);
+      await deactivateTenantUser(token, user.id);
       setSelectedUserId("");
-      setMessage(`${selectedUser.displayName} was deactivated and signed out.`);
+      setPendingDeactivateUser(null);
+      setMessage(`${user.displayName} was deactivated and signed out.`);
       onChanged();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to deactivate this user right now.");
@@ -1206,7 +1223,7 @@ function PeopleView({
       </section>
 
       <section className="content-grid">
-      <article className="glass-panel">
+      <article className={peopleTab === "departments" ? "glass-panel" : "glass-panel people-secondary-panel"}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Provisioning</span>
@@ -1313,7 +1330,26 @@ function PeopleView({
         </form>
         {message ? <div className="notice">{message}</div> : null}
 
-        <div className="people-command-bar">
+        <div className="admin-tab-strip" aria-label="People management sections">
+          {[
+            { id: "users", label: "Users" },
+            { id: "departments", label: "Departments" },
+            { id: "imports", label: "Imports" }
+          ].map((item) => (
+            <button
+              className={peopleTab === item.id ? "is-active" : ""}
+              key={item.id}
+              onClick={() => setPeopleTab(item.id as typeof peopleTab)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {peopleTab === "users" ? (
+        <>
+          <div className="people-command-bar">
           <label>
             <Search size={16} />
             <input
@@ -1425,6 +1461,14 @@ function PeopleView({
               </label>
               <button
                 className="secondary-action"
+                disabled={!resetPassword.trim()}
+                type="button"
+                onClick={() => void copyResetPassword()}
+              >
+                <KeyRound size={16} /> {copiedPassword ? "Copied" : "Copy Password"}
+              </button>
+              <button
+                className="secondary-action"
                 disabled={isResettingPassword || resetPassword.trim().length < 8}
                 type="button"
                 onClick={resetSelectedUserPassword}
@@ -1435,7 +1479,7 @@ function PeopleView({
                 className="danger-action"
                 disabled={isDeactivatingUser || selectedUser.status === "DEACTIVATED"}
                 type="button"
-                onClick={deactivateSelectedUser}
+                onClick={() => setPendingDeactivateUser(selectedUser)}
               >
                 <Trash2 size={16} /> {isDeactivatingUser ? "Deactivating..." : "Deactivate"}
               </button>
@@ -1445,7 +1489,7 @@ function PeopleView({
 
         <div className="user-table enterprise-user-table">
           {filteredUsers.map((user) => (
-            <div className="user-row" key={user.id}>
+            <div className={selectedUserId === user.id ? "user-row is-selected" : "user-row"} key={user.id}>
               <div>
                 <strong>{user.displayName}</strong>
                 <span>{user.email}</span>
@@ -1468,9 +1512,27 @@ function PeopleView({
             </div>
           ) : null}
         </div>
+        </>
+        ) : null}
+
+        {peopleTab === "departments" ? (
+          <div className="empty-state compact admin-tab-empty">
+            <Building2 size={24} />
+            <strong>Department controls are on the left</strong>
+            <span>Create departments, then return to Users to assign each person to the right path.</span>
+          </div>
+        ) : null}
+
+        {peopleTab === "imports" ? (
+          <div className="empty-state compact admin-tab-empty">
+            <UploadCloud size={24} />
+            <strong>Bulk import is below</strong>
+            <span>Use the SSO-ready CSV importer when you need to provision many learners or staff.</span>
+          </div>
+        ) : null}
       </article>
 
-      <article className="glass-panel wide-panel">
+      <article className={peopleTab === "imports" ? "glass-panel wide-panel" : "glass-panel wide-panel people-secondary-panel"}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Bulk Import</span>
@@ -1596,7 +1658,25 @@ function PeopleView({
           ))}
         </div>
       </article>
-    </section>
+      </section>
+
+      {pendingDeactivateUser ? (
+        <div className="confirmation-backdrop" role="dialog" aria-modal="true" aria-label="Confirm user deactivation">
+          <div className="confirmation-modal">
+            <Trash2 size={22} />
+            <h2>Deactivate {pendingDeactivateUser.displayName}?</h2>
+            <p>This signs the user out and prevents access, while keeping training, game, and audit evidence intact.</p>
+            <div className="confirmation-actions">
+              <button className="secondary-action" type="button" onClick={() => setPendingDeactivateUser(null)}>
+                Cancel
+              </button>
+              <button className="danger-action" disabled={isDeactivatingUser} type="button" onClick={() => void deactivateSelectedUser()}>
+                {isDeactivatingUser ? "Deactivating..." : "Deactivate User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

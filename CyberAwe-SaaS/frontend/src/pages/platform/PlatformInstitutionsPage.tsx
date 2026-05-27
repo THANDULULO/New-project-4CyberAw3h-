@@ -18,6 +18,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
   const [isCreatingManager, setIsCreatingManager] = useState(false);
   const [isUpdatingOrganization, setIsUpdatingOrganization] = useState(false);
   const [isResettingManager, setIsResettingManager] = useState(false);
+  const [workspaceIdWarning, setWorkspaceIdWarning] = useState("");
   const [form, setForm] = useState({
     name: "",
     institutionId: "",
@@ -112,7 +113,16 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       return;
     }
 
+    const currentInstitution = institutions.find((institution) => institution.id === editForm.tenantId);
+    if (currentInstitution && currentInstitution.institutionId !== editForm.institutionId && !workspaceIdWarning) {
+      setWorkspaceIdWarning(
+        `Changing ${currentInstitution.institutionId} to ${editForm.institutionId} changes the sign-in workspace ID.`
+      );
+      return;
+    }
+
     setNotice("");
+    setWorkspaceIdWarning("");
     setIsUpdatingOrganization(true);
 
     try {
@@ -280,7 +290,10 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
             <input
               placeholder="Workspace ID"
               value={editForm.institutionId}
-              onChange={(event) => setEditForm({ ...editForm, institutionId: event.target.value.toLowerCase() })}
+              onChange={(event) => {
+                setWorkspaceIdWarning("");
+                setEditForm({ ...editForm, institutionId: event.target.value.toLowerCase() });
+              }}
             />
             <input
               placeholder="Workspace product name"
@@ -308,6 +321,19 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               {isUpdatingOrganization ? "Saving Organization..." : "Save Organization"}
             </button>
           </form>
+          {workspaceIdWarning ? (
+            <div className="notice warning">
+              {workspaceIdWarning}
+              <div className="confirmation-actions inline-actions">
+                <button className="secondary-action" type="button" onClick={() => setWorkspaceIdWarning("")}>
+                  Cancel
+                </button>
+                <button className="danger-action" type="button" onClick={submitOrganizationUpdate}>
+                  Save Workspace ID
+                </button>
+              </div>
+            </div>
+          ) : null}
         </article>
 
         <article className="glass-panel">

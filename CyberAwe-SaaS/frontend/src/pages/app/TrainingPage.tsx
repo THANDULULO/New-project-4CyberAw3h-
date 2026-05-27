@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   GraduationCap,
   ListChecks,
+  RefreshCw,
   Sparkles,
   Target,
   Volume2
@@ -38,6 +39,7 @@ export function TrainingPage({
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
   const [filter, setFilter] = useState<TrainingFilter>("all");
   const [notice, setNotice] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
   const completedCount = useMemo(
     () => assignments.filter((assignment) => assignment.completedAt).length,
@@ -76,12 +78,20 @@ export function TrainingPage({
   const personalizedInsights = feed?.personalizedInsights ?? [];
 
   async function refresh() {
-    const [trainingResponse, feedResponse] = await Promise.all([
-      getMyTrainingAssignments(token),
-      getAdaptiveFeed(token)
-    ]);
-    setAssignments(trainingResponse.assignments);
-    setFeed(feedResponse);
+    setIsLoading(true);
+    setNotice("");
+    try {
+      const [trainingResponse, feedResponse] = await Promise.all([
+        getMyTrainingAssignments(token),
+        getAdaptiveFeed(token)
+      ]);
+      setAssignments(trainingResponse.assignments);
+      setFeed(feedResponse);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to load training.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function playTrainingBriefing() {
@@ -109,7 +119,7 @@ export function TrainingPage({
   }
 
   useEffect(() => {
-    refresh().catch((error: Error) => setNotice(error.message));
+    void refresh();
   }, [token]);
 
   return (
@@ -128,6 +138,28 @@ export function TrainingPage({
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
+      {isLoading ? <div className="notice">Loading department-specific training queue...</div> : null}
+      {notice ? (
+        <button className="secondary-action retry-action" type="button" onClick={() => void refresh()}>
+          <RefreshCw size={16} /> Retry
+        </button>
+      ) : null}
+
+      <section className="department-path-banner">
+        <div>
+          <span className="kicker">Your Department Queue</span>
+          <h2>{getDepartmentPathLabel(feed?.profile.department ?? session.user.department, session.user.institutionCategory)}</h2>
+          <p>
+            {getDepartmentPathCopy(
+              getDepartmentPathLabel(feed?.profile.department ?? session.user.department, session.user.institutionCategory)
+            )}
+          </p>
+        </div>
+        <div>
+          <span>Assignments shown</span>
+          <strong>{assignments.length}</strong>
+        </div>
+      </section>
 
       <section className="content-grid">
         <article className="glass-panel wide-panel">
@@ -224,13 +256,19 @@ export function TrainingPage({
             <Brain size={22} />
           </div>
           <div className="timeline-list horizontal">
+            {(feed?.recommendedModules ?? []).slice(0, 3).map((module) => (
+              <div className="timeline-item" key={module.id}>
+                <strong>{module.title}</strong>
+                <span>{module.topic} / {module.difficulty}</span>
+              </div>
+            ))}
             {(feed?.learningPlan?.steps ?? []).map((step) => (
               <div className="timeline-item" key={step.id}>
                 <strong>{step.title}</strong>
                 <span>{step.mode} / {step.estimatedMinutes} min / {step.priority}</span>
               </div>
             ))}
-            {!feed?.learningPlan ? (
+            {!feed?.learningPlan && !feed?.recommendedModules.length ? (
               <div className="timeline-item">
                 <strong>Adaptive path loading</strong>
                 <span>CyberAw3h ranks your next modules from risk, quiz, game, and simulation signals.</span>
@@ -398,4 +436,23 @@ function formatDueLabel(dueDate: string | null) {
   if (daysUntilDue <= 7) return `Due in ${daysUntilDue} day(s)`;
 
   return dueAt.toLocaleDateString();
+}
+
+function getDepartmentPathLabel(department: string | null | undefined, category: string) {
+  const normalized = `${department ?? ""} ${category}`.toUpperCase();
+  if (normalized.includes("ICT") || normalized.includes("IT_STAFF")) return "ICT Identity Reset Path";
+  if (normalized.includes("FINANCE")) return "Finance Payment Fraud Path";
+  if (normalized.includes("HR") || normalized.includes("HUMAN")) return "HR Personal Data Protection Path";
+  if (normalized.includes("EXECUTIVE") || normalized.includes("MANAGEMENT")) return "Executive Pressure Defense Path";
+  if (normalized.includes("STUDENT")) return "Student Portal Safety Path";
+  return `${department ?? formatCategory(category)} Awareness Path`;
+}
+
+function getDepartmentPathCopy(pathLabel: string) {
+  if (pathLabel.includes("ICT")) return "Expect MFA reset, device health, helpdesk identity proofing, and access control practice.";
+  if (pathLabel.includes("Finance")) return "Expect invoice fraud, payment-change verification, payroll lure, and supplier pressure practice.";
+  if (pathLabel.includes("HR")) return "Expect CV malware, onboarding document, staff request, and personal data handling practice.";
+  if (pathLabel.includes("Executive")) return "Expect authority pressure, supplier exception, confidential request, and high-value fraud practice.";
+  if (pathLabel.includes("Student")) return "Expect fake portal, bursary scam, QR phishing, and classroom account safety practice.";
+  return "CyberAw3h ranks assignments by your department, role, category, and behavior evidence.";
 }
