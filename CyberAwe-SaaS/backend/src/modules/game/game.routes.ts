@@ -231,6 +231,7 @@ gameRouter.post("/session/complete", async (request, response, next) => {
     response.json({
       session: result.session,
       chipState: result.chipState,
+      coachingFeedback: result.coachingFeedback,
       alreadyCompleted: result.alreadyCompleted
     });
   } catch (error) {

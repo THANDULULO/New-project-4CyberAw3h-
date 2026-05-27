@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import dotenv from "dotenv";
+import { PrismaPg } from "@prisma/adapter-pg";
 import {
   AuthProvider,
   ContentStatus,
@@ -18,7 +20,18 @@ import {
   type GameTelemetryEvent
 } from "../src/modules/game/gameLearningContract.js";
 
-const prisma = new PrismaClient();
+dotenv.config({ path: "../.env" });
+dotenv.config();
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is required to seed CyberAw3h data.");
+}
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg(databaseUrl)
+});
 const includeLegacyDemoEvidence = process.env.SEED_LEGACY_DEMO_EVIDENCE === "true";
 
 async function main() {
@@ -986,6 +999,114 @@ async function main() {
         { type: "SEQUENCE_STEP", id: "report", position: 3, label: "Report", detail: "Escalate to the approved security contact immediately." },
         { type: "SEQUENCE_STEP", id: "recover", position: 4, label: "Recover", detail: "Reset credentials, patch gaps, and restore only trusted services." },
         { type: "ORDER_PROTOCOL", tile: "WARN", count: 4 }
+      ]
+    },
+    {
+      id: "finance-fraud-desk-001",
+      title: "Finance Fraud Desk",
+      world: "Cyber Nexus",
+      topic: "Finance Phishing",
+      levelNumber: 11,
+      difficulty: "HARD",
+      maxMoves: 9,
+      chipCostOnFail: 1,
+      xpReward: 360,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 72, audienceRole: "Finance" },
+        { type: "TRIAGE_SCENARIO", id: "finance-bank-change", subject: "Supplier banking details changed today", sender: "accounts@vendor-payments.co", clue: "Banking change from a non-approved supplier domain", isThreat: true, role: "Finance", coaching: "Verify supplier banking changes through the approved procurement channel." },
+        { type: "TRIAGE_SCENARIO", id: "finance-po-confirmed", subject: "PO approved: stationery order", sender: "procurement@institution.edu", clue: "Internal procurement confirmation with no payment redirection", isThreat: false, role: "Finance" },
+        { type: "TRIAGE_SCENARIO", id: "finance-ceo-urgent", subject: "Confidential transfer before 15:00", sender: "executive.office@institution-vip.com", clue: "Urgency, secrecy, and lookalike executive domain", isThreat: true, role: "Finance", coaching: "High-value payment requests need second-channel verification." },
+        { type: "TRIAGE_SCENARIO", id: "finance-invoice-macro", subject: "Updated invoice attached - enable macros", sender: "billing@known-supplier.co.za", clue: "Macro-enabled invoice is a malware risk even when the supplier name looks familiar", isThreat: true, role: "Finance" },
+        { type: "TRIAGE_SCENARIO", id: "finance-budget-review", subject: "Budget review pack uploaded", sender: "finance-office@institution.edu", clue: "Official finance sender using the approved portal", isThreat: false, role: "Finance" },
+        { type: "TRIAGE_SCENARIO", id: "finance-payroll-form", subject: "Payroll audit: confirm staff banking sheet", sender: "audit-team@institution-audit.net", clue: "External lookalike domain asking for sensitive payroll data", isThreat: true, role: "Finance" },
+        { type: "TRIAGE_SCENARIO", id: "finance-vendor-meeting", subject: "Vendor review meeting agenda", sender: "procurement@institution.edu", clue: "Normal meeting context from an internal department", isThreat: false, role: "Finance" },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
+      ]
+    },
+    {
+      id: "hr-intake-screen-001",
+      title: "HR Intake Screen",
+      world: "Cyber Nexus",
+      topic: "HR Data Protection",
+      levelNumber: 12,
+      difficulty: "HARD",
+      maxMoves: 9,
+      chipCostOnFail: 1,
+      xpReward: 370,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 74, audienceRole: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-cv-script", subject: "Application CV attached as .js file", sender: "candidate@outlook-mail.co", clue: "Executable attachment disguised as a CV", isThreat: true, role: "HR", coaching: "Applicant files should be opened only in approved formats and systems." },
+        { type: "TRIAGE_SCENARIO", id: "hr-approved-candidate", subject: "Candidate interview confirmation", sender: "recruitment@institution.edu", clue: "Expected internal recruitment sender and calendar context", isThreat: false, role: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-private-id-request", subject: "Send all ID copies to private mailbox", sender: "hr-director@instltution.edu", clue: "Personal data request from a misspelled domain", isThreat: true, role: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-benefits-update", subject: "Benefits policy update published", sender: "people@institution.edu", clue: "Internal sender linking to approved HR portal", isThreat: false, role: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-reference-rar", subject: "Reference checks packed in encrypted RAR", sender: "agency@talent-fast.net", clue: "Encrypted archive blocks normal scanning", isThreat: true, role: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-training-roster", subject: "Training roster for onboarding", sender: "learning@institution.edu", clue: "Normal onboarding context and internal sender", isThreat: false, role: "HR" },
+        { type: "TRIAGE_SCENARIO", id: "hr-payroll-correction", subject: "Correct employee tax numbers now", sender: "payroll@institution-forms.com", clue: "Sensitive staff data request from external lookalike", isThreat: true, role: "HR" },
+        { type: "REPORT_TILE", tile: "DATA_FILE", count: 9 }
+      ]
+    },
+    {
+      id: "it-identity-reset-001",
+      title: "IT Identity Reset",
+      world: "Cyber Nexus",
+      topic: "Access Control",
+      levelNumber: 13,
+      difficulty: "ADVANCED",
+      maxMoves: 5,
+      chipCostOnFail: 1,
+      xpReward: 430,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 5, timeLimitSec: 70, audienceRole: "IT" },
+        { type: "SEQUENCE_STEP", id: "verify-ticket", position: 1, label: "Verify Ticket", detail: "Confirm the reset came through the approved service desk queue." },
+        { type: "SEQUENCE_STEP", id: "confirm-identity", position: 2, label: "Confirm Identity", detail: "Use the approved identity proofing method before touching credentials." },
+        { type: "SEQUENCE_STEP", id: "check-device-risk", position: 3, label: "Check Device", detail: "Review device health, location, and recent sign-in risk." },
+        { type: "SEQUENCE_STEP", id: "reset-with-mfa", position: 4, label: "Reset + MFA", detail: "Reset credentials and require MFA re-registration if risk is high." },
+        { type: "SEQUENCE_STEP", id: "close-and-monitor", position: 5, label: "Monitor", detail: "Close the ticket with evidence and watch for follow-up alerts." },
+        { type: "ORDER_PROTOCOL", tile: "MFA", count: 5 }
+      ]
+    },
+    {
+      id: "student-portal-watch-001",
+      title: "Student Portal Watch",
+      world: "Cyber Nexus",
+      topic: "Student Phishing",
+      levelNumber: 14,
+      difficulty: "MEDIUM",
+      maxMoves: 9,
+      chipCostOnFail: 1,
+      xpReward: 300,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 78, audienceRole: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-results-portal", subject: "Final results released early", sender: "results@institution-portal.net", clue: "Fake results portal using an external domain", isThreat: true, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-library", subject: "Library book due tomorrow", sender: "library@institution.edu", clue: "Expected service notice from official domain", isThreat: false, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-bursary", subject: "Bursary payment needs bank confirmation", sender: "funding@campus-grants.info", clue: "Financial lure asking for banking details", isThreat: true, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-classroom", subject: "Assignment feedback available", sender: "no-reply@classroom.institution.edu", clue: "Approved learning subdomain and normal academic action", isThreat: false, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-qr-wifi", subject: "Scan QR to keep campus Wi-Fi", sender: "wifi-help@campus-access.co", clue: "Unverified QR flow threatening account loss", isThreat: true, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-security-training", subject: "CyberAw3h mission reminder", sender: "training@institution.edu", clue: "Internal training sender and expected content", isThreat: false, role: "Students" },
+        { type: "TRIAGE_SCENARIO", id: "student-whatsapp-admin", subject: "Admin moved fee query to WhatsApp", sender: "fees-office@instltution.edu", clue: "Misspelled domain and move to unofficial channel", isThreat: true, role: "Students" },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
+      ]
+    },
+    {
+      id: "executive-pressure-room-001",
+      title: "Executive Pressure Room",
+      world: "Cyber Nexus",
+      topic: "Executive Social Engineering",
+      levelNumber: 15,
+      difficulty: "CRITICAL",
+      maxMoves: 8,
+      chipCostOnFail: 1,
+      xpReward: 520,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 62, audienceRole: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-board-pack", subject: "Board pack uploaded to secure portal", sender: "governance@institution.edu", clue: "Expected governance sender and approved portal", isThreat: false, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-supplier-exception", subject: "Approve supplier exception in private", sender: "procurement-chair@institution-approvals.co", clue: "Bypasses normal approval with external lookalike domain", isThreat: true, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-media-request", subject: "Media office briefing at 11:00", sender: "communications@institution.edu", clue: "Normal internal communications request", isThreat: false, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-legal-secrecy", subject: "Legal settlement: do not tell IT", sender: "legal-office@institution-securemail.com", clue: "Secrecy pressure and external securemail domain", isThreat: true, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-travel-vip", subject: "VIP travel profile expired", sender: "travel-desk@institution.travel-help.net", clue: "Credential lure through a third-party lookalike", isThreat: true, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-audit-confirm", subject: "Audit committee minutes approved", sender: "audit@institution.edu", clue: "Internal audit sender and normal governance context", isThreat: false, role: "Executives" },
+        { type: "TRIAGE_SCENARIO", id: "exec-gift-card", subject: "Need gift cards for visiting delegates", sender: "vc.office@instltution.edu", clue: "Gift-card request plus misspelled institution domain", isThreat: true, role: "Executives" },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 }
       ]
     }
   ];

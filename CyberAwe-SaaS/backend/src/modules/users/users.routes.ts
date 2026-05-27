@@ -48,6 +48,15 @@ usersRouter.get("/", requirePermission("users.read"), async (request, response, 
   }
 });
 
+function formatZodIssues(error: ZodError) {
+  return error.issues
+    .map((issue) => {
+      const path = issue.path.join(".");
+      return path ? `${path}: ${issue.message}` : issue.message;
+    })
+    .join(" ");
+}
+
 usersRouter.post("/", requirePermission("users.create"), async (request, response, next) => {
   try {
     const auth = request.auth;
@@ -102,7 +111,10 @@ usersRouter.post("/", requirePermission("users.create"), async (request, respons
     response.status(201).json({ user: result.user });
   } catch (error) {
     if (error instanceof ZodError) {
-      response.status(400).json({ message: "Invalid user payload.", issues: error.issues });
+      response.status(400).json({
+        message: `Invalid user payload. ${formatZodIssues(error)}`,
+        issues: error.issues
+      });
       return;
     }
 
