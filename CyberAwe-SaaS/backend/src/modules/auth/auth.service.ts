@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { Prisma, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
@@ -19,9 +19,13 @@ const authUserInclude = {
       branding: true
     }
   }
-} satisfies Prisma.UserInclude;
+} satisfies any;
 
-type AuthUser = Prisma.UserGetPayload<{ include: typeof authUserInclude }>;
+type AuthUser = any;
+type RoleAssignmentLike = {
+  tenantId: string | null;
+  role: Role;
+};
 type SessionIssueContext = {
   sourceIp?: string | null;
   userAgent?: string | null;
@@ -349,8 +353,7 @@ export function getExpiredRefreshTokenCookieOptions() {
     httpOnly: true,
     secure: env.isProduction,
     sameSite: "strict" as const,
-    path: "/api/auth",
-    expires: new Date(0)
+    path: "/api/auth"
   };
 }
 
@@ -469,7 +472,7 @@ function defaultUserPreferences() {
   };
 }
 
-function getRolesForTenant(user: AuthUser, tenantId: string) {
+function getRolesForTenant(user: { roleAssignments: RoleAssignmentLike[] }, tenantId: string) {
   return user.roleAssignments
     .filter((assignment) => assignment.tenantId === tenantId || assignment.tenantId === null)
     .map((assignment) => assignment.role);

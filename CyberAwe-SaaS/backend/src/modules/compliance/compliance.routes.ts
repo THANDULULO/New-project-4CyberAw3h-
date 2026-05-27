@@ -504,8 +504,8 @@ function monthKey(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}`;
 }
 
-complianceRouter.get("/reports/:reportId/export", requirePermission("compliance.reports.export"), exportComplianceReport);
-complianceRouter.get("/reports/:reportId/export/:format", requirePermission("compliance.reports.export"), exportComplianceReport);
+complianceRouter.get("/reports/:reportId/export", requireAuth, requirePermission("compliance.reports.export"), exportComplianceReport);
+complianceRouter.get("/reports/:reportId/export/:format", requireAuth, requirePermission("compliance.reports.export"), exportComplianceReport);
 
 async function exportComplianceReport(request: Request, response: Response, next: NextFunction) {
   try {

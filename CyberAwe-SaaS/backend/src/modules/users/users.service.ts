@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
+import { AuthProvider, InstitutionCategory, Prisma, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
@@ -10,9 +10,12 @@ export const createDepartmentSchema = z.object({
 });
 
 export const createUserSchema = z.object({
-  email: z.string().email(),
-  displayName: z.string().min(2).max(120),
-  departmentId: z.string().optional().nullable(),
+  email: z.string().trim().email().max(180),
+  displayName: z.string().trim().min(2).max(120),
+  departmentId: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z.string().optional().nullable()
+  ),
   institutionCategory: z.nativeEnum(InstitutionCategory).default(InstitutionCategory.STUDENT),
   role: z.nativeEnum(Role).default(Role.LEARNER),
   password: z.string().min(8).default("CyberAweUser!2026")
@@ -183,30 +186,42 @@ export async function createUser({
 
   const passwordHash = await bcrypt.hash(input.password, 12);
 
-  const user = await prisma.user.create({
-    data: {
-      tenantId,
-      email: input.email.toLowerCase(),
-      displayName: input.displayName,
-      departmentId: input.departmentId || null,
-      institutionCategory: input.institutionCategory,
-      authProvider: AuthProvider.PASSWORD,
-      passwordHash,
-      status: UserStatus.ACTIVE,
-      roleAssignments: {
-        create: {
-          tenantId,
-          role: input.role
+  try {
+    const user = await prisma.user.create({
+      data: {
+        tenantId,
+        email: input.email.toLowerCase(),
+        displayName: input.displayName,
+        departmentId: input.departmentId || null,
+        institutionCategory: input.institutionCategory,
+        authProvider: AuthProvider.PASSWORD,
+        passwordHash,
+        status: UserStatus.ACTIVE,
+        roleAssignments: {
+          create: {
+            tenantId,
+            role: input.role
+          }
         }
+      },
+      include: {
+        department: true,
+        roleAssignments: true
       }
-    },
-    include: {
-      department: true,
-      roleAssignments: true
-    }
-  });
+    });
 
-  return { ok: true as const, user };
+    return { ok: true as const, user };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return {
+        ok: false as const,
+        status: 409,
+        reason: "A user with this email already exists in this workspace."
+      };
+    }
+
+    throw error;
+  }
 }
 
 export async function listUserImports(

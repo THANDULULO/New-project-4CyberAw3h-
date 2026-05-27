@@ -21,6 +21,7 @@ threatsRouter.get("/feed", requirePermission("threats.read"), (request, response
 
 threatsRouter.post(
   "/controls",
+  requireAuth,
   requirePermission("threats.controls.update"),
   (request, response) => {
     try {

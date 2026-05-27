@@ -589,6 +589,7 @@ export type GameStage = {
   chipCostOnFail: number;
   xpReward: number;
   isPlatform: boolean;
+  audienceRole?: string | null;
   best: {
     stars: number;
     score: number;
@@ -619,6 +620,35 @@ export type GameSession = {
   telemetryEvents?: unknown;
   riskSignals?: unknown;
   completedAt: string | null;
+};
+
+export type GameCoachingFeedback = {
+  summary: string;
+  microLesson: {
+    title: string;
+    durationSeconds: number;
+    bullets: string[];
+    retryPrompt: string;
+  };
+  mistakeInsights: Array<{
+    type: string;
+    title: string;
+    detail: string;
+    severity: "LOW" | "MEDIUM" | "HIGH";
+  }>;
+  adaptiveNextStep: {
+    label: string;
+    reason: string;
+    difficulty: "EASIER_RETRY" | "SAME_RETRY" | "NEXT_MISSION" | "ADVANCED_CHALLENGE";
+  };
+  rolePractice: Array<{
+    role: string;
+    scenario: string;
+  }>;
+  teamSignal: {
+    label: string;
+    metric: string;
+  };
 };
 
 export type GameLeaderboardScope = "global" | "department";
@@ -1688,7 +1718,12 @@ export function completeGameSession(
     telemetryEvents?: Record<string, unknown>[];
   }
 ) {
-  return request<{ session: GameSession; chipState: GameChipState; alreadyCompleted: boolean }>(
+  return request<{
+    session: GameSession;
+    chipState: GameChipState;
+    coachingFeedback: GameCoachingFeedback;
+    alreadyCompleted: boolean;
+  }>(
     "/game/session/complete",
     token,
     {
