@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   AuthProvider,
+  CampaignStatus,
   ContentStatus,
   ContentType,
   GameOutcome,
@@ -258,7 +259,7 @@ async function main() {
     }
   });
 
-  const departmentNames = ["ICT", "Finance", "Human Resources", "Student Support"];
+  const departmentNames = ["ICT", "Finance", "Human Resources", "Student Support", "Executive Leadership"];
   const departmentsByName = new Map<string, { id: string; name: string }>();
 
   for (const name of departmentNames) {
@@ -276,6 +277,88 @@ async function main() {
       }
     });
     departmentsByName.set(name, department);
+  }
+
+  await prisma.user.update({
+    where: { id: admin.id },
+    data: { departmentId: departmentsByName.get("Executive Leadership")?.id ?? null }
+  });
+
+  await prisma.user.update({
+    where: { id: learner.id },
+    data: { departmentId: departmentsByName.get("Student Support")?.id ?? null }
+  });
+
+  const departmentDemoUsers = [
+    {
+      email: "ict.user@ump.ac.za",
+      displayName: "ICT Helpdesk Analyst",
+      departmentName: "ICT",
+      institutionCategory: InstitutionCategory.IT_STAFF
+    },
+    {
+      email: "finance.user@ump.ac.za",
+      displayName: "Finance Payments Officer",
+      departmentName: "Finance",
+      institutionCategory: InstitutionCategory.ADMIN_STAFF
+    },
+    {
+      email: "hr.user@ump.ac.za",
+      displayName: "HR Records Coordinator",
+      departmentName: "Human Resources",
+      institutionCategory: InstitutionCategory.ADMIN_STAFF
+    },
+    {
+      email: "executive.user@ump.ac.za",
+      displayName: "Executive Office Manager",
+      departmentName: "Executive Leadership",
+      institutionCategory: InstitutionCategory.EXECUTIVE
+    }
+  ];
+
+  const demoLearnerPasswordHash = await bcrypt.hash("CyberAw3hUser!2026", 12);
+
+  for (const demoUser of departmentDemoUsers) {
+    const user = await prisma.user.upsert({
+      where: {
+        tenantId_email: {
+          tenantId: tenant.id,
+          email: demoUser.email
+        }
+      },
+      update: {
+        displayName: demoUser.displayName,
+        passwordHash: demoLearnerPasswordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: demoUser.institutionCategory,
+        departmentId: departmentsByName.get(demoUser.departmentName)?.id ?? null
+      },
+      create: {
+        tenantId: tenant.id,
+        email: demoUser.email,
+        displayName: demoUser.displayName,
+        passwordHash: demoLearnerPasswordHash,
+        status: UserStatus.ACTIVE,
+        institutionCategory: demoUser.institutionCategory,
+        departmentId: departmentsByName.get(demoUser.departmentName)?.id ?? null
+      }
+    });
+
+    await prisma.roleAssignment.upsert({
+      where: {
+        userId_role_tenantId: {
+          userId: user.id,
+          role: Role.LEARNER,
+          tenantId: tenant.id
+        }
+      },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        userId: user.id,
+        role: Role.LEARNER
+      }
+    });
   }
 
   const cleanPilotTenant = await seedCleanPilotTenant({
@@ -718,6 +801,180 @@ async function main() {
     data: { status: ContentStatus.ARCHIVED }
   });
 
+  const departmentLearningPaths = [
+    {
+      key: "finance",
+      departmentName: "Finance",
+      campaignName: "Finance Payment Fraud Week",
+      title: "Finance Payment Fraud Path",
+      topic: "Finance Phishing",
+      summary: "Finance-only path for invoice fraud, supplier banking changes, payroll lures, and payment approval pressure.",
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 14,
+      targetCategories: [InstitutionCategory.ADMIN_STAFF, InstitutionCategory.MANAGEMENT],
+      riskTags: ["department:finance", "invoice fraud", "supplier banking change", "payroll scam", "payment approval"],
+      quiz: awarenessQuiz({
+        topic: "Finance Phishing",
+        riskTag: "supplier banking change",
+        scenario: "A supplier emails new banking details and asks Finance to pay the next invoice urgently.",
+        safeAction: "Pause the payment and verify the banking change through the approved procurement callback process.",
+        unsafeAction: "Update the banking details because the supplier name looks familiar.",
+        evidence: "supplier domain, purchase order, callback record, approval route, and payment-change history",
+        improvement: "recommend the Finance payment-fraud path and replay the Finance Fraud Desk mission"
+      })
+    },
+    {
+      key: "ict",
+      departmentName: "ICT",
+      campaignName: "ICT Identity Reset Drill",
+      title: "ICT Identity Reset Path",
+      topic: "Access Control",
+      summary: "ICT-only path for MFA resets, device health checks, helpdesk identity proofing, and least-privilege access.",
+      difficulty: "ADVANCED",
+      estimatedMinutes: 16,
+      targetCategories: [InstitutionCategory.IT_STAFF],
+      riskTags: ["department:ict", "department:it", "mfa reset", "device health", "least privilege", "helpdesk"],
+      quiz: awarenessQuiz({
+        topic: "Access Control",
+        riskTag: "helpdesk identity proofing",
+        scenario: "A user asks ICT to reset MFA from a phone number that is not on the ticket.",
+        safeAction: "Verify the ticket, confirm identity through the approved method, check device risk, then reset MFA.",
+        unsafeAction: "Reset MFA immediately because the user sounds stressed.",
+        evidence: "service desk ticket, identity proofing result, device posture, sign-in risk, and MFA change log",
+        improvement: "recommend the ICT identity-reset path and replay the IT Identity Reset mission"
+      })
+    },
+    {
+      key: "hr",
+      departmentName: "Human Resources",
+      campaignName: "HR Personal Data Protection Sprint",
+      title: "HR Personal Data Protection Path",
+      topic: "HR Data Protection",
+      summary: "HR-only path for CV malware, staff data requests, onboarding documents, and personal-information handling.",
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 13,
+      targetCategories: [InstitutionCategory.ADMIN_STAFF, InstitutionCategory.MANAGEMENT],
+      riskTags: ["department:hr", "personal data", "cv malware", "staff records", "onboarding"],
+      quiz: awarenessQuiz({
+        topic: "HR Data Protection",
+        riskTag: "candidate file handling",
+        scenario: "A candidate sends an unusual CV attachment and asks HR to open it outside the recruitment portal.",
+        safeAction: "Use the approved recruitment system and reject executable or encrypted attachments.",
+        unsafeAction: "Open the file locally because applicants often use different formats.",
+        evidence: "file type, sender context, recruitment portal record, malware scan result, and data classification",
+        improvement: "recommend the HR data-protection path and replay the HR Intake Screen mission"
+      })
+    },
+    {
+      key: "students",
+      departmentName: "Student Support",
+      campaignName: "Student Portal Safety Challenge",
+      title: "Student Portal Safety Path",
+      topic: "Student Phishing",
+      summary: "Student-only path for fake portals, bursary scams, QR phishing, classroom account safety, and account recovery.",
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 11,
+      targetCategories: [InstitutionCategory.STUDENT],
+      riskTags: ["department:students", "student portal", "bursary scam", "qr phishing", "account safety"],
+      quiz: awarenessQuiz({
+        topic: "Student Phishing",
+        riskTag: "fake portal",
+        scenario: "A student receives a message claiming final results are available through an external portal.",
+        safeAction: "Go directly to the official student portal and report the suspicious message.",
+        unsafeAction: "Use the link quickly before the result window closes.",
+        evidence: "portal domain, sender address, QR/link destination, urgency language, and official announcement status",
+        improvement: "recommend the Student portal-safety path and replay the Student Portal Watch mission"
+      })
+    },
+    {
+      key: "executives",
+      departmentName: "Executive Leadership",
+      campaignName: "Executive Pressure Test",
+      title: "Executive Social Engineering Path",
+      topic: "Executive Social Engineering",
+      summary: "Executive-only path for authority pressure, supplier exceptions, confidential requests, and high-value fraud.",
+      difficulty: "ADVANCED",
+      estimatedMinutes: 15,
+      targetCategories: [InstitutionCategory.EXECUTIVE, InstitutionCategory.MANAGEMENT],
+      riskTags: ["department:executives", "authority pressure", "supplier exception", "confidential request", "high-value fraud"],
+      quiz: awarenessQuiz({
+        topic: "Executive Social Engineering",
+        riskTag: "authority pressure",
+        scenario: "An executive office receives a confidential supplier exception request that says not to involve ICT.",
+        safeAction: "Verify through approved governance and procurement channels before approving anything.",
+        unsafeAction: "Approve quietly because the message claims the matter is confidential.",
+        evidence: "sender domain, approval channel, supplier record, urgency language, and exception history",
+        improvement: "recommend the Executive pressure path and replay the Executive Pressure Room mission"
+      })
+    }
+  ];
+
+  const departmentModulesByKey = new Map<string, { id: string }>();
+
+  for (const path of departmentLearningPaths) {
+    const existing = await prisma.contentModule.findFirst({
+      where: {
+        tenantId: tenant.id,
+        title: path.title
+      }
+    });
+    const contentModule = existing
+      ? await prisma.contentModule.update({
+          where: { id: existing.id },
+          data: {
+            title: path.title,
+            topic: path.topic,
+            summary: path.summary,
+            contentType: ContentType.MODULE,
+            difficulty: path.difficulty,
+            estimatedMinutes: path.estimatedMinutes,
+            targetCategories: path.targetCategories,
+            riskTags: path.riskTags,
+            status: ContentStatus.PUBLISHED,
+            isPlatform: false
+          }
+        })
+      : await prisma.contentModule.create({
+          data: {
+            tenantId: tenant.id,
+            title: path.title,
+            topic: path.topic,
+            summary: path.summary,
+            contentType: ContentType.MODULE,
+            difficulty: path.difficulty,
+            estimatedMinutes: path.estimatedMinutes,
+            targetCategories: path.targetCategories,
+            riskTags: path.riskTags,
+            status: ContentStatus.PUBLISHED,
+            isPlatform: false,
+            createdById: admin.id
+          }
+        });
+
+    await prisma.contentQuizQuestion.deleteMany({
+      where: {
+        moduleId: contentModule.id,
+        tenantId: tenant.id
+      }
+    });
+
+    await prisma.contentQuizQuestion.createMany({
+      data: path.quiz.map((question, index) => ({
+        tenantId: tenant.id,
+        moduleId: contentModule.id,
+        topic: question.topic,
+        riskTag: question.riskTag,
+        prompt: question.prompt,
+        options: question.options as Prisma.InputJsonValue,
+        correctOptionId: question.correctOptionId,
+        explanation: question.explanation,
+        sortOrder: index
+      }))
+    });
+
+    departmentModulesByKey.set(path.key, { id: contentModule.id });
+  }
+
   const simulationTemplates = [
     {
       id: "invoice-lure",
@@ -1134,6 +1391,67 @@ async function main() {
         ...stage,
         isPlatform: true
       }
+    });
+  }
+
+  const campaignStart = new Date();
+  const campaignDue = new Date(campaignStart.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+  for (const path of departmentLearningPaths) {
+    const module = departmentModulesByKey.get(path.key);
+    const department = departmentsByName.get(path.departmentName);
+
+    if (!module || !department) continue;
+
+    const existingCampaign = await prisma.campaign.findFirst({
+      where: {
+        tenantId: tenant.id,
+        name: path.campaignName
+      }
+    });
+    const campaign = existingCampaign
+      ? await prisma.campaign.update({
+          where: { id: existingCampaign.id },
+          data: {
+            contentModuleId: module.id,
+            description: `${path.departmentName} learning path: ${path.summary}`,
+            status: CampaignStatus.ACTIVE,
+            startDate: campaignStart,
+            dueDate: campaignDue,
+            audienceDepartmentId: department.id,
+            audienceRole: null,
+            audienceCategory: null
+          }
+        })
+      : await prisma.campaign.create({
+          data: {
+            tenantId: tenant.id,
+            contentModuleId: module.id,
+            name: path.campaignName,
+            description: `${path.departmentName} learning path: ${path.summary}`,
+            status: CampaignStatus.ACTIVE,
+            startDate: campaignStart,
+            dueDate: campaignDue,
+            audienceDepartmentId: department.id
+          }
+        });
+
+    const departmentUsers = await prisma.user.findMany({
+      where: {
+        tenantId: tenant.id,
+        status: UserStatus.ACTIVE,
+        departmentId: department.id
+      },
+      select: { id: true }
+    });
+
+    await prisma.campaignAssignment.createMany({
+      data: departmentUsers.map((user) => ({
+        tenantId: tenant.id,
+        campaignId: campaign.id,
+        userId: user.id
+      })),
+      skipDuplicates: true
     });
   }
 
