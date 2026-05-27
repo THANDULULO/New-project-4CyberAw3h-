@@ -11,6 +11,7 @@ import {
   writeAuditLog
 } from "../audit/audit.service.js";
 import { requirePermission } from "../security/authorization.js";
+import { resetUserPassword, resetUserPasswordSchema } from "../users/users.service.js";
 
 export const tenantsRouter = Router();
 
@@ -42,11 +43,32 @@ const createInstitutionSchema = z.object({
   cyberChipRegenMinutes: z.coerce.number().int().min(5).max(240).default(30)
 });
 
+const updateInstitutionSchema = createInstitutionSchema
+  .omit({ institutionId: true })
+  .partial()
+  .extend({
+    institutionId: z
+      .string()
+      .min(2)
+      .max(40)
+      .regex(/^[a-z0-9-]+$/i)
+      .transform((value) => value.trim().toLowerCase())
+      .optional()
+  });
+
 const createInstitutionAdminSchema = z.object({
   email: z.string().email(),
   displayName: z.string().min(2).max(120),
   password: z.string().min(8).default("CyberAw3hAdmin!2026"),
   departmentName: z.string().min(2).max(80).default("Administration")
+});
+
+const platformAdminPasswordResetSchema = resetUserPasswordSchema.extend({
+  email: z.string().email().optional(),
+  userId: z.string().uuid().optional()
+}).refine((input) => input.email || input.userId, {
+  message: "Provide either an admin email or user ID.",
+  path: ["email"]
 });
 
 tenantsRouter.get("/resolve/:institutionId", async (request, response, next) => {
@@ -199,6 +221,101 @@ tenantsRouter.post(
   }
 );
 
+tenantsRouter.patch(
+  "/:tenantId",
+  requireAuth,
+  requirePermission("platform.tenants.create"),
+  async (request, response, next) => {
+    try {
+      const input = updateInstitutionSchema.parse(request.body);
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: request.params.tenantId }
+      });
+
+      if (!tenant || tenant.slug === operationsWorkspaceSlug) {
+        response.status(404).json({ message: "Organization not found." });
+        return;
+      }
+
+      const institution = await prisma.tenant.update({
+        where: { id: tenant.id },
+        data: {
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.institutionId ? { slug: input.institutionId } : {}),
+          ...(input.maxCyberChips ? { maxCyberChips: input.maxCyberChips } : {}),
+          ...(input.cyberChipRegenMinutes ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes } : {}),
+          ...(input.productName || input.logoUrl !== undefined || input.primaryColor || input.accentColor
+            ? {
+                branding: {
+                  upsert: {
+                    create: {
+                      productName: input.productName ?? "CyberAw3h",
+                      logoUrl: input.logoUrl || null,
+                      primaryColor: input.primaryColor ?? "#2563eb",
+                      accentColor: input.accentColor ?? "#7c3aed"
+                    },
+                    update: {
+                      ...(input.productName ? { productName: input.productName } : {}),
+                      ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl || null } : {}),
+                      ...(input.primaryColor ? { primaryColor: input.primaryColor } : {}),
+                      ...(input.accentColor ? { accentColor: input.accentColor } : {})
+                    }
+                  }
+                }
+              }
+            : {})
+        },
+        include: {
+          branding: true,
+          _count: {
+            select: {
+              users: true,
+              departments: true,
+              campaigns: true,
+              modules: true
+            }
+          }
+        }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: institution.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_UPDATED",
+        targetType: "Tenant",
+        targetId: institution.id,
+        metadata: input
+      });
+
+      response.json({
+        institution: {
+          id: institution.id,
+          name: institution.name,
+          institutionId: institution.slug,
+          isPilot: institution.isPilot,
+          maxCyberChips: institution.maxCyberChips,
+          cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
+          branding: institution.branding,
+          counts: {
+            ...institution._count,
+            auditLogs: await countAuditEvents(institution.id)
+          }
+        }
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid organization update payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
 tenantsRouter.post(
   "/:tenantId/admins",
   requireAuth,
@@ -292,6 +409,85 @@ tenantsRouter.post(
     } catch (error) {
       if (error instanceof ZodError) {
         response.status(400).json({ message: "Invalid workspace manager payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.post(
+  "/:tenantId/admins/password-reset",
+  requireAuth,
+  requirePermission("platform.tenants.admin.create"),
+  async (request, response, next) => {
+    try {
+      const input = platformAdminPasswordResetSchema.parse(request.body);
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: request.params.tenantId }
+      });
+
+      if (!tenant || tenant.slug === operationsWorkspaceSlug) {
+        response.status(404).json({ message: "Organization not found." });
+        return;
+      }
+
+      const admin = await prisma.user.findFirst({
+        where: {
+          tenantId: tenant.id,
+          ...(input.userId ? { id: input.userId } : { email: input.email?.toLowerCase() }),
+          roleAssignments: {
+            some: {
+              tenantId: tenant.id,
+              role: Role.TENANT_ADMIN
+            }
+          }
+        }
+      });
+
+      if (!admin) {
+        response.status(404).json({ message: "Workspace manager not found for this organization." });
+        return;
+      }
+
+      const result = await resetUserPassword({
+        tenantId: tenant.id,
+        userId: admin.id,
+        password: input.password
+      });
+
+      if (!result.ok) {
+        response.status(result.status).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId: tenant.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_ADMIN_PASSWORD_RESET",
+        targetType: "User",
+        targetId: admin.id,
+        metadata: {
+          email: admin.email,
+          institutionId: tenant.slug
+        }
+      });
+
+      response.json({
+        message: "Workspace manager password reset and active sessions revoked.",
+        admin: {
+          id: admin.id,
+          email: admin.email,
+          displayName: admin.displayName
+        }
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid manager password reset payload.", issues: error.issues });
         return;
       }
 

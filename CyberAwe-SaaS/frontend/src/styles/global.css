@@ -3302,6 +3302,31 @@ textarea {
   cursor: default;
 }
 
+.danger-action {
+  align-items: center;
+  background: rgba(255, 87, 87, 0.1);
+  border: 1px solid rgba(255, 87, 87, 0.28);
+  border-radius: 8px;
+  color: #ffb4b4;
+  display: inline-flex;
+  font-weight: 900;
+  gap: 8px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+}
+
+.danger-action:disabled {
+  cursor: default;
+  filter: grayscale(0.25);
+  opacity: 0.62;
+}
+
+.compact-action {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
 .draft-list {
   display: grid;
   gap: 12px;
@@ -6989,7 +7014,8 @@ body[data-theme="light"] .game-department-row span {
     minmax(0, 0.8fr)
     minmax(0, 1fr)
     minmax(0, 0.75fr)
-    minmax(0, 0.55fr);
+    minmax(0, 0.55fr)
+    auto;
 }
 
 .metric-button:disabled,
@@ -7976,6 +8002,47 @@ body[data-theme="light"] .enterprise-shell textarea {
   gap: 9px;
   min-height: 48px;
   padding: 12px;
+}
+
+.admin-user-editor {
+  background: rgba(7, 12, 22, 0.46);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+}
+
+.compact-heading {
+  margin-bottom: 0;
+}
+
+.account-action-strip {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+}
+
+.account-action-strip label {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.account-action-strip label input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  min-height: 38px;
+  padding: 0;
+  width: 100%;
 }
 
 .simulation-ops-summary div,
