@@ -21,6 +21,24 @@ export const createUserSchema = z.object({
   password: z.string().min(8).default("CyberAweUser!2026")
 });
 
+const nullableDepartmentId = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.string().optional().nullable()
+);
+
+export const updateUserSchema = z.object({
+  email: z.string().trim().email().max(180).optional(),
+  displayName: z.string().trim().min(2).max(120).optional(),
+  departmentId: nullableDepartmentId,
+  institutionCategory: z.nativeEnum(InstitutionCategory).optional(),
+  role: z.nativeEnum(Role).optional(),
+  status: z.nativeEnum(UserStatus).optional()
+});
+
+export const resetUserPasswordSchema = z.object({
+  password: z.string().min(8)
+});
+
 const importUserRowSchema = z
   .object({
     email: z.string().trim().min(1).max(180),
@@ -121,26 +139,7 @@ export async function getTenantPeople(
 
   return {
     departments,
-    users: users.map((user) => ({
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      status: user.status,
-      institutionCategory: user.institutionCategory,
-      authProvider: user.authProvider,
-      externalId: user.externalId,
-      lastLoginAt: user.lastLoginAt,
-      department: user.department,
-      roles: user.roleAssignments.map((assignment) => assignment.role),
-      averageRisk:
-        user.riskScores.length === 0
-          ? null
-          : Math.round(
-              user.riskScores.reduce((total, risk) => total + risk.score, 0) /
-                user.riskScores.length
-            ),
-      createdAt: user.createdAt
-    })),
+    users: users.map(serializeTenantUser),
     pagination: buildPaginationMeta(totalUsers, paginationInput)
   };
 }
@@ -222,6 +221,205 @@ export async function createUser({
 
     throw error;
   }
+}
+
+export async function updateUser({
+  tenantId,
+  userId,
+  actor,
+  input
+}: {
+  tenantId: string;
+  userId: string;
+  actor: AuthContext;
+  input: z.infer<typeof updateUserSchema>;
+}) {
+  const existingUser = await prisma.user.findFirst({
+    where: { id: userId, tenantId },
+    include: { roleAssignments: true }
+  });
+
+  if (!existingUser) {
+    return { ok: false as const, status: 404, reason: "User not found in this workspace." };
+  }
+
+  if (input.role && !canAssignTenantRole(actor, input.role)) {
+    return {
+      ok: false as const,
+      status: 403,
+      reason: `You cannot assign the ${input.role} role from this workspace.`
+    };
+  }
+
+  if (input.departmentId) {
+    const department = await prisma.department.findFirst({
+      where: { id: input.departmentId, tenantId }
+    });
+
+    if (!department) {
+      return { ok: false as const, status: 400, reason: "Department does not belong to this workspace." };
+    }
+  }
+
+  try {
+    const user = await prisma.$transaction(async (transaction) => {
+      const updatedUser = await transaction.user.update({
+        where: { id: userId },
+        data: {
+          ...(input.email ? { email: input.email.toLowerCase() } : {}),
+          ...(input.displayName ? { displayName: input.displayName } : {}),
+          ...(input.departmentId !== undefined ? { departmentId: input.departmentId || null } : {}),
+          ...(input.institutionCategory ? { institutionCategory: input.institutionCategory } : {}),
+          ...(input.status ? { status: input.status } : {})
+        }
+      });
+
+      if (input.role) {
+        await transaction.roleAssignment.deleteMany({
+          where: { userId, tenantId }
+        });
+        await transaction.roleAssignment.create({
+          data: { userId, tenantId, role: input.role }
+        });
+      }
+
+      return transaction.user.findUniqueOrThrow({
+        where: { id: updatedUser.id },
+        include: {
+          department: true,
+          roleAssignments: true,
+          riskScores: true
+        }
+      });
+    });
+
+    return { ok: true as const, user: serializeTenantUser(user) };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return {
+        ok: false as const,
+        status: 409,
+        reason: "A user with this email already exists in this workspace."
+      };
+    }
+
+    throw error;
+  }
+}
+
+export async function resetUserPassword({
+  tenantId,
+  userId,
+  password
+}: {
+  tenantId: string;
+  userId: string;
+  password: string;
+}) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, tenantId },
+    include: { roleAssignments: true }
+  });
+
+  if (!user) {
+    return { ok: false as const, status: 404, reason: "User not found in this workspace." };
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const now = new Date();
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        authProvider: AuthProvider.PASSWORD,
+        status: UserStatus.ACTIVE
+      }
+    }),
+    prisma.refreshToken.updateMany({
+      where: {
+        revokedAt: null,
+        session: {
+          is: {
+            tenantId,
+            userId
+          }
+        }
+      },
+      data: { revokedAt: now }
+    }),
+    prisma.userSession.updateMany({
+      where: { tenantId, userId, revokedAt: null },
+      data: {
+        revokedAt: now,
+        revokedReason: "password_reset_by_admin"
+      }
+    })
+  ]);
+
+  return { ok: true as const, user };
+}
+
+export async function deactivateUser({
+  tenantId,
+  userId,
+  actorUserId
+}: {
+  tenantId: string;
+  userId: string;
+  actorUserId?: string;
+}) {
+  if (actorUserId === userId) {
+    return { ok: false as const, status: 400, reason: "You cannot deactivate your own active session account." };
+  }
+
+  const user = await prisma.user.findFirst({
+    where: { id: userId, tenantId }
+  });
+
+  if (!user) {
+    return { ok: false as const, status: 404, reason: "User not found in this workspace." };
+  }
+
+  const now = new Date();
+  const updatedUser = await prisma.$transaction(async (transaction) => {
+    const deactivated = await transaction.user.update({
+      where: { id: userId },
+      data: { status: UserStatus.DEACTIVATED }
+    });
+
+    await transaction.refreshToken.updateMany({
+      where: {
+        revokedAt: null,
+        session: {
+          is: {
+            tenantId,
+            userId
+          }
+        }
+      },
+      data: { revokedAt: now }
+    });
+    await transaction.userSession.updateMany({
+      where: { tenantId, userId, revokedAt: null },
+      data: {
+        revokedAt: now,
+        revokedReason: "user_deactivated_by_admin"
+      }
+    });
+
+    return transaction.user.findUniqueOrThrow({
+      where: { id: deactivated.id },
+      include: {
+        department: true,
+        roleAssignments: true,
+        riskScores: true
+      }
+    });
+  });
+
+  return { ok: true as const, user: serializeTenantUser(updatedUser) };
 }
 
 export async function listUserImports(
@@ -600,4 +798,37 @@ function normalizeDomain(domain?: string | null) {
 
 function normalizeToken(value: string) {
   return value.trim().toUpperCase().replace(/[\s-]+/g, "_");
+}
+
+function serializeTenantUser(user: {
+  id: string;
+  email: string;
+  displayName: string;
+  status: UserStatus;
+  institutionCategory: InstitutionCategory;
+  authProvider: AuthProvider;
+  externalId: string | null;
+  lastLoginAt: Date | null;
+  department: { id: string; name: string; tenantId: string; createdAt: Date; updatedAt: Date } | null;
+  roleAssignments: Array<{ role: Role }>;
+  riskScores: Array<{ score: number }>;
+  createdAt: Date;
+}) {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    status: user.status,
+    institutionCategory: user.institutionCategory,
+    authProvider: user.authProvider,
+    externalId: user.externalId,
+    lastLoginAt: user.lastLoginAt,
+    department: user.department,
+    roles: user.roleAssignments.map((assignment) => assignment.role),
+    averageRisk:
+      user.riskScores.length === 0
+        ? null
+        : Math.round(user.riskScores.reduce((total, risk) => total + risk.score, 0) / user.riskScores.length),
+    createdAt: user.createdAt
+  };
 }
