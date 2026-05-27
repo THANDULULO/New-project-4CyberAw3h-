@@ -64,6 +64,7 @@ analyticsRouter.post("/me/events", async (request, response, next) => {
 
 analyticsRouter.get(
   "/dashboard",
+  requireAuth,
   requirePermission("analytics.read"),
   async (request, response, next) => {
     try {

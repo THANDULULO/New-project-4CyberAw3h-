@@ -1829,6 +1829,9 @@ textarea {
 
 .mission-result-metrics div,
 .mission-result-learning div,
+.mission-remediation-panel,
+.mission-mistake-panel,
+.mission-role-practice,
 .leaderboard-current-rank {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1867,6 +1870,124 @@ textarea {
   gap: 10px;
   grid-column: 1 / 3;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mission-remediation-panel,
+.mission-mistake-panel,
+.mission-role-practice {
+  align-self: stretch;
+  color: #d9e8ec;
+  display: grid;
+  gap: 10px;
+}
+
+.mission-remediation-panel {
+  border-color: rgba(245, 208, 97, 0.22);
+  grid-column: 1 / 2;
+}
+
+.mission-remediation-panel span,
+.mission-mistake-panel > strong,
+.mission-role-practice > strong {
+  color: #98aeb5;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mission-remediation-panel strong {
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.mission-remediation-panel ul {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mission-remediation-panel li {
+  color: #c6d5da;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  padding-left: 14px;
+  position: relative;
+}
+
+.mission-remediation-panel li::before {
+  background: var(--nexus-amber);
+  border-radius: 999px;
+  content: "";
+  height: 5px;
+  left: 0;
+  position: absolute;
+  top: 0.55em;
+  width: 5px;
+}
+
+.mission-mistake-panel {
+  grid-column: 2 / 4;
+}
+
+.mistake-insight {
+  border-left: 3px solid rgba(245, 208, 97, 0.62);
+  display: grid;
+  gap: 3px;
+  padding-left: 10px;
+}
+
+.mistake-insight.severity-high {
+  border-left-color: #ff7a7a;
+}
+
+.mistake-insight.severity-medium {
+  border-left-color: var(--nexus-amber);
+}
+
+.mistake-insight.severity-low {
+  border-left-color: var(--nexus-teal);
+}
+
+.mistake-insight span {
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.mistake-insight p {
+  color: #b9c8ce;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.mission-role-practice {
+  grid-column: 1 / 4;
+}
+
+.mission-role-practice div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.mission-role-practice span {
+  background: rgba(95, 208, 197, 0.08);
+  border: 1px solid rgba(95, 208, 197, 0.14);
+  border-radius: 8px;
+  color: #bed1d6;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  padding: 10px;
+}
+
+.mission-role-practice b {
+  color: #ffffff;
+  display: block;
+  margin-bottom: 4px;
 }
 
 .mission-result-actions {
@@ -2120,6 +2241,11 @@ textarea {
   border-color: rgba(95, 208, 197, 0.72);
 }
 
+.map-stage-node.is-role-drill {
+  border-color: rgba(178, 140, 255, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(178, 140, 255, 0.08);
+}
+
 .map-stage-node.is-locked {
   opacity: 0.58;
 }
@@ -2196,6 +2322,18 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.stage-node-audience {
+  background: rgba(178, 140, 255, 0.14);
+  border: 1px solid rgba(178, 140, 255, 0.24);
+  border-radius: 999px;
+  color: #decfff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 5px 8px;
+  text-transform: uppercase;
+}
+
 .stage-node-stars {
   align-items: center;
   display: flex;
@@ -2236,7 +2374,8 @@ textarea {
 }
 
 .stage-objective-list,
-.stage-instruction-list {
+.stage-instruction-list,
+.department-challenge-panel {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
@@ -2244,16 +2383,51 @@ textarea {
 }
 
 .stage-objective-list strong,
-.stage-instruction-list strong {
+.stage-instruction-list strong,
+.department-challenge-panel strong {
   color: #ffffff;
 }
 
 .stage-objective-list span,
 .stage-instruction-list span,
+.department-challenge-panel span,
 .briefing-instructions span {
   color: #b9c8ce;
   display: block;
   font-size: 0.9rem;
+}
+
+.department-challenge-panel {
+  border-color: rgba(178, 140, 255, 0.2);
+  display: grid;
+  gap: 12px;
+}
+
+.department-challenge-panel > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.department-challenge-metrics {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.department-challenge-metrics span {
+  color: #98aeb5;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.department-challenge-metrics strong {
+  background: rgba(178, 140, 255, 0.1);
+  border: 1px solid rgba(178, 140, 255, 0.16);
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 9px;
 }
 
 .stage-lockout {
@@ -2536,8 +2710,15 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .mission-result-learning {
+  .mission-result-learning,
+  .mission-remediation-panel,
+  .mission-mistake-panel,
+  .mission-role-practice {
     grid-column: auto;
+  }
+
+  .mission-role-practice div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .game-command-panel,
@@ -2581,6 +2762,8 @@ textarea {
 
   .mission-result-metrics,
   .mission-result-learning,
+  .mission-role-practice div,
+  .department-challenge-metrics,
   .leaderboard-controls {
     grid-template-columns: 1fr;
   }
