@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
@@ -19,9 +20,9 @@ const authUserInclude = {
       branding: true
     }
   }
-} satisfies any;
+} satisfies Prisma.UserInclude;
 
-type AuthUser = any;
+type AuthUser = Prisma.UserGetPayload<{ include: typeof authUserInclude }>;
 type RoleAssignmentLike = {
   tenantId: string | null;
   role: Role;

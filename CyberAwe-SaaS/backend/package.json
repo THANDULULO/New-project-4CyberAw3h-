@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "eslint src --ext ts",
-    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test": "node --env-file=.env.test --import tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "config:check": "tsx src/config/validate.ts",
     "db:migrate": "prisma migrate dev",
