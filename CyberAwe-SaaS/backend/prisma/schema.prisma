@@ -104,6 +104,11 @@ enum NotificationType {
   SYSTEM
 }
 
+enum EmailDeliveryStatus {
+  SENT
+  FAILED
+}
+
 enum SimulationAction {
   CLICKED_LINK
   REPORTED
@@ -162,6 +167,7 @@ model Tenant {
   auditLogs           AuditLog[]
   authSessions        UserSession[]
   notifications       Notification[]
+  emailDeliveryLogs   EmailDeliveryLog[]
 }
 
 model TenantBranding {
@@ -232,6 +238,7 @@ model User {
   feedbackTickets     FeedbackTicket[]
   authSessions        UserSession[]
   notifications       Notification[]
+  emailDeliveryLogs   EmailDeliveryLog[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -312,11 +319,36 @@ model Notification {
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailDeliveryLogs EmailDeliveryLog[]
 
   @@unique([tenantId, userId, dedupeKey])
   @@index([tenantId, userId, readAt, createdAt])
   @@index([tenantId, userId, dismissedAt, createdAt])
   @@index([tenantId, type, createdAt])
+}
+
+model EmailDeliveryLog {
+  id             String              @id @default(uuid())
+  tenantId       String
+  userId         String?
+  notificationId String?
+  recipientEmail String
+  subject        String
+  status         EmailDeliveryStatus
+  provider       String              @default("smtp")
+  providerMessageId String?
+  errorMessage   String?
+  createdAt      DateTime            @default(now())
+  sentAt         DateTime?
+  failedAt       DateTime?
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  notification Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, userId, createdAt])
+  @@index([notificationId])
 }
 
 model RoleAssignment {

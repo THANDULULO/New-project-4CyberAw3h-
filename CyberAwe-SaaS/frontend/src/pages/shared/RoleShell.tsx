@@ -9,7 +9,10 @@ import {
   GraduationCap,
   HelpCircle,
   Home,
+  Library,
+  ListChecks,
   LogOut,
+  Mail,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -17,6 +20,7 @@ import {
   ShieldCheck,
   Siren,
   Store,
+  UploadCloud,
   UserRound,
   UsersRound,
   X
@@ -465,6 +469,7 @@ function formatNotificationType(type: string) {
 function getMobileLabel(label: string) {
   const labels: Record<string, string> = {
     "Audit Trail": "Audit",
+    "Announcements": "Comms",
     "Content Library": "Content",
     "Cyber Game": "Game",
     "Departments": "Depts",
@@ -512,14 +517,18 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
         title: "People",
         items: [
           { path: "/admin/users", label: "People", icon: UsersRound, requiredPermission: "users.read" },
-          { path: "/admin/departments", label: "Departments", icon: Building2, requiredPermission: "users.read" }
+          { path: "/admin/departments", label: "Departments", icon: Building2, requiredPermission: "users.read" },
+          { path: "/admin/imports", label: "Imports", icon: UploadCloud, requiredPermission: "users.import" }
         ]
       },
       {
         title: "Program",
         items: [
-          { path: "/admin/cybermodstore", label: "Content Library", icon: Store, requiredPermission: "content.cybermodstore.read" },
+          { path: "/admin/cybermodstore", label: "Content Store", icon: Store, requiredPermission: "content.cybermodstore.read" },
+          { path: "/admin/cybermodstore/library", label: "Workspace Library", icon: Library, requiredPermission: "content.tenant.read" },
+          { path: "/admin/cybermodstore/quiz", label: "Quiz Builder", icon: ListChecks, requiredPermission: "content.tenant.write" },
           { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap, requiredPermission: "campaigns.read" },
+          { path: "/admin/announcements", label: "Announcements", icon: Mail, requiredPermission: "campaigns.create" },
           { path: "/admin/reports", label: "Reports", icon: FileText, requiredPermission: "compliance.reports.read" }
         ]
       },

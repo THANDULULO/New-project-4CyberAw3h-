@@ -12,7 +12,6 @@ import {
   Rocket,
   Search,
   ShieldCheck,
-  Sparkles,
   Store,
   Target,
   Trash2
@@ -54,10 +53,14 @@ const audienceLabels: Record<string, string> = {
   EXTERNAL_AUDITOR: "Auditors"
 };
 
+export type CyberModStoreMode = "marketplace" | "library" | "quiz" | "ai";
+
 export function CyberModStorePage({
+  mode = "marketplace",
   token,
   onNavigate
 }: {
+  mode?: CyberModStoreMode;
   token: string;
   onNavigate: (path: string) => void;
 }) {
@@ -155,9 +158,7 @@ export function CyberModStorePage({
   const selectedModule =
     tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
   const extractedCount = storeModules.filter((module) => module.isExtracted).length;
-  const recommendedModules = storeModules
-    .filter((module) => !module.isExtracted)
-    .slice(0, 4);
+  const headerCopy = getModeCopy(mode);
 
   async function refresh() {
     const [storeResponse, tenantResponse, draftsResponse] = await Promise.all([
@@ -250,9 +251,27 @@ export function CyberModStorePage({
     <>
       <PageHeader
         eyebrow="CyberModStore"
-        title="Curate, tailor, and assign awareness content"
-        description="Browse reviewed platform modules, preview their training value, extract them into your workspace, and launch campaigns from the same flow."
+        title={headerCopy.title}
+        description={headerCopy.description}
       />
+
+      <div className="admin-tab-strip" aria-label="CyberModStore sections">
+        {[
+          { path: "/admin/cybermodstore", label: "Marketplace" },
+          { path: "/admin/cybermodstore/library", label: "Workspace Library" },
+          { path: "/admin/cybermodstore/quiz", label: "Quiz Builder" },
+          { path: "/admin/cybermodstore/ai", label: "AI Drafts" }
+        ].map((item) => (
+          <button
+            className={isActiveCyberModStoreTab(mode, item.path) ? "is-active" : ""}
+            key={item.path}
+            type="button"
+            onClick={() => onNavigate(item.path)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       <section className="metric-grid">
         <article className="metric-card cyan">
@@ -279,6 +298,7 @@ export function CyberModStorePage({
 
       {notice ? <div className="notice">{notice}</div> : null}
 
+      {mode === "marketplace" ? (
       <section className="modstore-hero-panel">
         <div className="modstore-hero-copy">
           <span className="kicker">Featured Content</span>
@@ -306,7 +326,9 @@ export function CyberModStorePage({
           <ModuleArtwork module={featuredModule} size="large" />
         </div>
       </section>
+      ) : null}
 
+      {mode === "marketplace" ? (
       <section className="modstore-workbench">
         <article className="glass-panel wide-panel modstore-market-panel">
           <div className="panel-heading">
@@ -406,31 +428,10 @@ export function CyberModStorePage({
           />
         </aside>
       </section>
+      ) : null}
 
+      {mode === "library" ? (
       <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Recommended Next</span>
-              <h2>Content gaps to consider</h2>
-            </div>
-            <Sparkles size={22} />
-          </div>
-          <div className="modstore-recommendation-list">
-            {recommendedModules.length === 0 ? (
-              <p className="panel-copy">Your workspace has extracted all available store modules.</p>
-            ) : (
-              recommendedModules.map((module) => (
-                <button key={module.id} type="button" onClick={() => setPreviewModuleId(module.id)}>
-                  <ModuleArtwork module={module} size="small" />
-                  <span>{module.topic}</span>
-                  <strong>{module.title}</strong>
-                </button>
-              ))
-            )}
-          </div>
-        </article>
-
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -458,7 +459,9 @@ export function CyberModStorePage({
           </div>
         </article>
       </section>
+      ) : null}
 
+      {mode === "library" ? (
       <section className="content-grid stack-section">
         <TenantTailoringPanel
           module={selectedModule}
@@ -470,13 +473,21 @@ export function CyberModStorePage({
           }}
           token={token}
         />
+      </section>
+      ) : null}
 
+      {mode === "quiz" ? (
+      <section className="content-grid stack-section">
         <QuizAuthoringPanel
           module={selectedModule}
           onSaved={setNotice}
           token={token}
         />
+      </section>
+      ) : null}
 
+      {mode === "ai" ? (
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -655,7 +666,45 @@ export function CyberModStorePage({
           </div>
         </article>
       </section>
+      ) : null}
     </>
+  );
+}
+
+function getModeCopy(mode: CyberModStoreMode) {
+  if (mode === "library") {
+    return {
+      title: "Manage workspace content",
+      description: "Review extracted modules, tailor the local copy, and keep workspace-owned drafts focused."
+    };
+  }
+
+  if (mode === "quiz") {
+    return {
+      title: "Author reviewed quizzes",
+      description: "Edit the assessment questions learners receive after a module without the marketplace noise."
+    };
+  }
+
+  if (mode === "ai") {
+    return {
+      title: "Review AI draft requests",
+      description: "Create tailoring, quiz, and simulation drafts, then approve only the content that is ready."
+    };
+  }
+
+  return {
+    title: "Browse reviewed awareness content",
+    description: "Find platform-reviewed modules, preview their fit, extract them, or hand one to Campaigns."
+  };
+}
+
+function isActiveCyberModStoreTab(mode: CyberModStoreMode, path: string) {
+  return (
+    (mode === "marketplace" && path === "/admin/cybermodstore") ||
+    (mode === "library" && path.endsWith("/library")) ||
+    (mode === "quiz" && path.endsWith("/quiz")) ||
+    (mode === "ai" && path.endsWith("/ai"))
   );
 }
 

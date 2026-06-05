@@ -1,13 +1,16 @@
 import {
   CampaignStatus,
   ContentStatus,
+  EmailDeliveryStatus,
   NotificationType,
   Prisma,
   Role,
   UserStatus
 } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
+import { env } from "../../config/env.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
+import { isEmailDeliveryEnabled, sendNotificationEmail } from "./email.service.js";
 
 const DUE_REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -20,6 +23,22 @@ type NotificationSeed = {
   targetUrl?: string;
   dedupeKeyPrefix?: string;
   metadata?: Prisma.InputJsonObject;
+};
+
+export type AnnouncementInput = {
+  subject: string;
+  message: string;
+  audience: "all" | "department" | "role" | "campaign" | "overdue";
+  departmentId?: string;
+  role?: Role;
+  campaignId?: string;
+  targetUrl?: string;
+};
+
+export type WeeklyDigestInput = {
+  audience: "all" | "department" | "role";
+  departmentId?: string;
+  role?: Role;
 };
 
 export function getNotificationStatus(notification: { dismissedAt: Date | null; readAt: Date | null }) {
@@ -49,17 +68,23 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
     },
     select: {
       id: true,
+      email: true,
+      displayName: true,
       preferences: {
         select: {
+          notificationsEmail: true,
           notificationsInApp: true
         }
       }
     }
   });
 
-  const notificationRows: Prisma.NotificationCreateManyInput[] = recipients
-    .filter((recipient) => recipient.preferences?.notificationsInApp !== false)
-    .map((recipient) => ({
+  const activeRecipients = recipients.filter(
+    (recipient) =>
+      recipient.preferences?.notificationsInApp !== false || recipient.preferences?.notificationsEmail !== false
+  );
+
+  const notificationRows: Prisma.NotificationCreateManyInput[] = activeRecipients.map((recipient) => ({
       tenantId: input.tenantId,
       userId: recipient.id,
       type: input.type,
@@ -72,12 +97,124 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
 
   if (notificationRows.length === 0) return 0;
 
-  const result = await prisma.notification.createMany({
-    data: notificationRows,
-    skipDuplicates: true
-  });
+  let created = 0;
+  let localEmailsSent = 0;
+  for (const row of notificationRows) {
+    try {
+      const notification = await prisma.notification.create({ data: row });
+      created += 1;
 
-  return result.count;
+      const recipient = activeRecipients.find((candidate) => candidate.id === row.userId);
+      if (recipient && recipient.preferences?.notificationsEmail !== false) {
+        if (!shouldSendLocalEmail(localEmailsSent)) {
+          continue;
+        }
+
+        await sendNotificationEmailSafely({
+          tenantId: input.tenantId,
+          userId: recipient.id,
+          notificationId: notification.id,
+          to: recipient.email,
+          displayName: recipient.displayName,
+          title: input.title,
+          message: input.message,
+          targetUrl: input.targetUrl
+        });
+        localEmailsSent += 1;
+      }
+    } catch (error) {
+      if (!isPrismaUniqueConstraintError(error)) throw error;
+    }
+  }
+
+  return created;
+}
+
+function shouldSendLocalEmail(alreadySent: number) {
+  if (env.isProduction) return true;
+  return alreadySent < env.emailLocalMaxRecipients;
+}
+
+async function sendNotificationEmailSafely(
+  input: Parameters<typeof sendNotificationEmail>[0] & {
+    tenantId: string;
+    userId: string;
+    notificationId: string;
+  }
+) {
+  if (!isEmailDeliveryEnabled()) return;
+
+  try {
+    const result = await sendNotificationEmail(input);
+    await recordEmailDelivery({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      notificationId: input.notificationId,
+      recipientEmail: input.to,
+      subject: input.title,
+      status: EmailDeliveryStatus.SENT,
+      providerMessageId: result ? result.messageId : null,
+      sentAt: new Date()
+    });
+  } catch (error) {
+    await recordEmailDelivery({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      notificationId: input.notificationId,
+      recipientEmail: input.to,
+      subject: input.title,
+      status: EmailDeliveryStatus.FAILED,
+      errorMessage: error instanceof Error ? error.message : "Email delivery failed.",
+      failedAt: new Date()
+    });
+    console.warn("CyberAw3h email notification could not be sent.", error);
+  }
+}
+
+async function recordEmailDelivery(input: {
+  tenantId: string;
+  userId: string;
+  notificationId: string;
+  recipientEmail: string;
+  subject: string;
+  status: EmailDeliveryStatus;
+  providerMessageId?: string | null;
+  errorMessage?: string | null;
+  sentAt?: Date;
+  failedAt?: Date;
+}) {
+  try {
+    await prisma.emailDeliveryLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.userId,
+        notificationId: input.notificationId,
+        recipientEmail: input.recipientEmail,
+        subject: input.subject,
+        status: input.status,
+        provider: "smtp",
+        providerMessageId: input.providerMessageId ?? null,
+        errorMessage: input.errorMessage ?? null,
+        sentAt: input.sentAt,
+        failedAt: input.failedAt
+      }
+    });
+  } catch (error) {
+    if (isMissingEmailDeliveryLogTableError(error)) return;
+    throw error;
+  }
+}
+
+function isPrismaUniqueConstraintError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function isMissingEmailDeliveryLogTableError(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2021" &&
+    String(error.meta?.modelName ?? "") === "EmailDeliveryLog"
+  );
 }
 
 export async function notifyCampaignAssigned(tenantId: string, campaignId: string) {
@@ -192,6 +329,278 @@ export async function notifyTenantAdminsOfPlatformContent(moduleId: string) {
   }
 
   return created;
+}
+
+export async function sendAdminAnnouncement(tenantId: string, actorUserId: string, input: AnnouncementInput) {
+  const recipients = await resolveAnnouncementRecipients(tenantId, input);
+
+  if (recipients.length === 0) {
+    return {
+      ok: false as const,
+      status: 400,
+      reason: "No active users match this announcement audience."
+    };
+  }
+
+  const created = await createNotificationsForUsers({
+    tenantId,
+    userIds: recipients.map((recipient) => recipient.id),
+    type: NotificationType.SYSTEM,
+    title: input.subject,
+    message: input.message,
+    targetUrl: input.targetUrl || "/app/notifications",
+    dedupeKeyPrefix: `admin-announcement:${actorUserId}:${Date.now()}`,
+    metadata: {
+      sentBy: actorUserId,
+      audience: input.audience,
+      departmentId: input.departmentId ?? "",
+      role: input.role ?? "",
+      campaignId: input.campaignId ?? ""
+    }
+  });
+
+  return {
+    ok: true as const,
+    matchedUsers: recipients.length,
+    notificationCount: created
+  };
+}
+
+export async function getTenantEmailDeliveryLogs(tenantId: string, paginationInput: PaginationInput = { page: 1, pageSize: 20 }) {
+  const pagination = getPagination(paginationInput);
+  const where = { tenantId };
+
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  try {
+    const [logs, total, sent, failed, recentRecipients] = await Promise.all([
+      prisma.emailDeliveryLog.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: pagination.skip,
+        take: pagination.take,
+        include: {
+          user: {
+            select: {
+              displayName: true,
+              email: true
+            }
+          }
+        }
+      }),
+      prisma.emailDeliveryLog.count({ where }),
+      prisma.emailDeliveryLog.count({ where: { ...where, status: EmailDeliveryStatus.SENT, createdAt: { gte: since } } }),
+      prisma.emailDeliveryLog.count({ where: { ...where, status: EmailDeliveryStatus.FAILED, createdAt: { gte: since } } }),
+      prisma.emailDeliveryLog.findMany({
+        where: { ...where, createdAt: { gte: since } },
+        distinct: ["recipientEmail"],
+        select: { recipientEmail: true }
+      })
+    ]);
+
+    return {
+      logs,
+      summary: {
+        total,
+        sentLast30Days: sent,
+        failedLast30Days: failed,
+        uniqueRecipientsLast30Days: recentRecipients.length,
+        failureRateLast30Days: sent + failed === 0 ? 0 : Math.round((failed / (sent + failed)) * 100)
+      },
+      pagination: buildPaginationMeta(total, paginationInput)
+    };
+  } catch (error) {
+    if (!isMissingEmailDeliveryLogTableError(error)) throw error;
+
+    return {
+      logs: [],
+      summary: {
+        total: 0,
+        sentLast30Days: 0,
+        failedLast30Days: 0,
+        uniqueRecipientsLast30Days: 0,
+        failureRateLast30Days: 0
+      },
+      pagination: buildPaginationMeta(0, paginationInput)
+    };
+  }
+}
+
+export async function sendWeeklyDigest(tenantId: string, actorUserId: string, input: WeeklyDigestInput) {
+  const recipients = await resolveDigestRecipients(tenantId, input);
+
+  if (recipients.length === 0) {
+    return {
+      ok: false as const,
+      status: 400,
+      reason: "No active users match this digest audience."
+    };
+  }
+
+  const dueBefore = new Date(Date.now() + DUE_REMINDER_WINDOW_MS);
+  let created = 0;
+
+  for (const recipient of recipients) {
+    const [pendingAssignments, dueAssignments, assignedSimulations, recentQuizAttempts] = await Promise.all([
+      prisma.campaignAssignment.count({
+        where: {
+          tenantId,
+          userId: recipient.id,
+          completedAt: null
+        }
+      }),
+      prisma.campaignAssignment.count({
+        where: {
+          tenantId,
+          userId: recipient.id,
+          completedAt: null,
+          campaign: {
+            dueDate: {
+              not: null,
+              lte: dueBefore
+            }
+          }
+        }
+      }),
+      prisma.simulationAttempt.count({
+        where: {
+          tenantId,
+          userId: recipient.id,
+          completedAt: null
+        }
+      }),
+      prisma.quizAttempt.count({
+        where: {
+          tenantId,
+          userId: recipient.id,
+          createdAt: {
+            gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+          }
+        }
+      })
+    ]);
+
+    const message = [
+      `Hi ${recipient.displayName}, here is your CyberAw3h weekly summary.`,
+      `${pendingAssignments} training item(s) are still open.`,
+      `${dueAssignments} item(s) are due within the next 7 days.`,
+      `${assignedSimulations} simulation(s) are available for practice.`,
+      `${recentQuizAttempts} quiz attempt(s) were recorded this week.`
+    ].join(" ");
+
+    created += await createNotificationsForUsers({
+      tenantId,
+      userIds: [recipient.id],
+      type: NotificationType.SYSTEM,
+      title: "Your weekly CyberAw3h summary",
+      message,
+      targetUrl: "/app/dashboard",
+      dedupeKeyPrefix: `weekly-digest:${getWeeklySimulationDedupePeriod()}:${actorUserId}`,
+      metadata: {
+        sentBy: actorUserId,
+        audience: input.audience,
+        departmentId: input.departmentId ?? "",
+        role: input.role ?? "",
+        pendingAssignments,
+        dueAssignments,
+        assignedSimulations,
+        recentQuizAttempts
+      }
+    });
+  }
+
+  return {
+    ok: true as const,
+    matchedUsers: recipients.length,
+    notificationCount: created
+  };
+}
+
+async function resolveAnnouncementRecipients(tenantId: string, input: AnnouncementInput) {
+  const baseWhere: Prisma.UserWhereInput = {
+    tenantId,
+    status: UserStatus.ACTIVE
+  };
+
+  if (input.audience === "department") {
+    if (!input.departmentId) return [];
+    baseWhere.departmentId = input.departmentId;
+  }
+
+  if (input.audience === "role") {
+    if (!input.role) return [];
+    baseWhere.roleAssignments = {
+      some: {
+        tenantId,
+        role: input.role
+      }
+    };
+  }
+
+  if (input.audience === "campaign" || input.audience === "overdue") {
+    if (!input.campaignId) return [];
+    const now = new Date();
+    const assignments = await prisma.campaignAssignment.findMany({
+      where: {
+        tenantId,
+        campaignId: input.campaignId,
+        ...(input.audience === "overdue"
+          ? {
+              completedAt: null,
+              campaign: {
+                dueDate: {
+                  not: null,
+                  lt: now
+                }
+              }
+            }
+          : {})
+      },
+      select: {
+        userId: true
+      }
+    });
+
+    const userIds = assignments.map((assignment) => assignment.userId);
+    if (userIds.length === 0) return [];
+    baseWhere.id = { in: userIds };
+  }
+
+  return prisma.user.findMany({
+    where: baseWhere,
+    select: {
+      id: true
+    }
+  });
+}
+
+async function resolveDigestRecipients(tenantId: string, input: WeeklyDigestInput) {
+  const where: Prisma.UserWhereInput = {
+    tenantId,
+    status: UserStatus.ACTIVE
+  };
+
+  if (input.audience === "department") {
+    if (!input.departmentId) return [];
+    where.departmentId = input.departmentId;
+  }
+
+  if (input.audience === "role") {
+    if (!input.role) return [];
+    where.roleAssignments = {
+      some: {
+        tenantId,
+        role: input.role
+      }
+    };
+  }
+
+  return prisma.user.findMany({
+    where,
+    select: {
+      id: true,
+      displayName: true
+    }
+  });
 }
 
 export async function getMyNotifications(
