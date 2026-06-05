@@ -15,6 +15,7 @@ jobs:
   verify:
     name: Typecheck, test, build, smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: CyberAwe-SaaS
@@ -44,14 +45,17 @@ jobs:
     env:
       API_PORT: 4000
       DATABASE_URL: postgresql://cyberawe:cyberawe@localhost:5432/cyberawe
+      EMAIL_DELIVERY: disabled
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: CyberAwe-SaaS/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -78,6 +82,7 @@ jobs:
           FRONTEND_URL: https://app.cyberaw3h.example
           JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
           REDIS_URL: redis://localhost:6379
+          EMAIL_DELIVERY: disabled
         run: npm run config:check
 
       - name: Apply database migrations and seed data
@@ -93,6 +98,7 @@ jobs:
           FRONTEND_URL: https://app.cyberaw3h.example
           JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
           REDIS_URL: redis://localhost:6379
+          EMAIL_DELIVERY: disabled
         run: |
           npm run start --workspace backend > backend-ci.log 2>&1 &
           echo $! > backend-ci.pid

@@ -165,6 +165,64 @@ export function TrainingPage({
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
+              <span className="kicker">Module Brief</span>
+              <h2>{priorityAssignment?.campaign.contentModule?.title ?? "No active lesson"}</h2>
+            </div>
+            <BookOpen size={22} />
+          </div>
+          {priorityAssignment ? (
+            <div className="module-list">
+              <div className="content-module-row has-artwork">
+                <ModuleArtwork module={priorityAssignment.campaign.contentModule} size="small" />
+                <div className="content-module-copy">
+                  <strong>{priorityAssignment.campaign.contentModule?.topic ?? priorityAssignment.campaign.name}</strong>
+                  <span>{priorityAssignment.campaign.contentModule?.difficulty ?? "Assigned"} / {formatDueLabel(priorityAssignment.campaign.dueDate)}</span>
+                  <p>
+                    {priorityAssignment.campaign.contentModule?.summary ??
+                      priorityAssignment.campaign.description ??
+                      "Read this assigned briefing, then complete the quiz to record your evidence."}
+                  </p>
+                </div>
+                <div className="content-module-meta">
+                  <span>{priorityAssignment.campaign.contentModule?.estimatedMinutes ?? 10} min</span>
+                  <button
+                    className="gradient-button"
+                    onClick={() => onNavigate(`/app/training/${priorityAssignment.id}/quiz`)}
+                    type="button"
+                  >
+                    Start Quiz
+                  </button>
+                </div>
+              </div>
+              <div className="timeline-list horizontal">
+                <div className="timeline-item">
+                  <strong>1. Read the brief</strong>
+                  <span>Focus on the risky behavior and the safe action.</span>
+                </div>
+                <div className="timeline-item">
+                  <strong>2. Apply the scenario</strong>
+                  <span>Think through how this shows up in your role.</span>
+                </div>
+                <div className="timeline-item">
+                  <strong>3. Take the quiz</strong>
+                  <span>Your score feeds your personal risk evidence.</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="empty-state compact">
+              <CheckCircle2 size={24} />
+              <strong>No active lesson</strong>
+              <span>Your workspace team has not assigned another module yet.</span>
+            </div>
+          )}
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
               <span className="kicker">Learning Operations</span>
               <h2>Priority training queue</h2>
             </div>
@@ -233,7 +291,7 @@ export function TrainingPage({
                 onClick={() => onNavigate(`/app/training/${priorityAssignment.id}/quiz`)}
                 type="button"
               >
-                Start Priority Quiz
+                Start Quiz
               </button>
             </div>
           ) : (
@@ -413,7 +471,7 @@ function TrainingRow({
         </span>
         <span>{latestAttempt ? `Last score ${latestAttempt.score}%` : "No attempt"}</span>
         <button onClick={() => onNavigate(`/app/training/${assignment.id}/quiz`)} type="button">
-          {isComplete ? "Review" : "Open"}
+          {isComplete ? "Review Quiz" : "Open Lesson"}
         </button>
       </div>
     </div>

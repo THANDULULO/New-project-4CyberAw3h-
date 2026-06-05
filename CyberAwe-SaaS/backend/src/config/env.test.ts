@@ -27,6 +27,7 @@ describe("createEnv", () => {
     assert.equal(env.isProduction, true);
     assert.equal(env.authThrottleStore, "redis");
     assert.equal(env.aiProvider, "local-rules");
+    assert.equal(env.emailDelivery, "disabled");
   });
 
   it("requires DATABASE_URL in production", () => {
@@ -85,5 +86,54 @@ describe("createEnv", () => {
 
     assert.equal(env.aiProvider, "external");
     assert.equal(env.hasAiProviderApiKey, true);
+  });
+
+  it("requires complete SMTP settings when email delivery is enabled", () => {
+    assert.throws(
+      () => createEnv({ ...validProductionEnv, EMAIL_DELIVERY: "smtp" }),
+      /SMTP_HOST is required/
+    );
+
+    assert.throws(
+      () =>
+        createEnv({
+          ...validProductionEnv,
+          EMAIL_DELIVERY: "smtp",
+          SMTP_HOST: "smtp.gmail.com",
+          SMTP_USER: "sender@gmail.com",
+          SMTP_PASSWORD: "replace-with-gmail-app-password",
+          EMAIL_FROM: "sender@gmail.com"
+        }),
+      /SMTP_PASSWORD must not use/
+    );
+
+    const env = createEnv({
+      ...validProductionEnv,
+      EMAIL_DELIVERY: "smtp",
+      SMTP_HOST: "smtp.gmail.com",
+      SMTP_PORT: "587",
+      SMTP_SECURE: "false",
+      SMTP_USER: "sender@gmail.com",
+      SMTP_PASSWORD: "gmail-app-password-value",
+      EMAIL_FROM: "sender@gmail.com"
+    });
+
+    assert.equal(env.emailDelivery, "smtp");
+    assert.equal(env.smtpHost, "smtp.gmail.com");
+    assert.equal(env.smtpPort, 587);
+    assert.equal(env.smtpSecure, false);
+  });
+
+  it("accepts a local email recipient override", () => {
+    const env = createEnv({
+      EMAIL_DEV_RECIPIENT_OVERRIDE: "developer@example.com"
+    });
+
+    assert.equal(env.emailDevRecipientOverride, "developer@example.com");
+  });
+
+  it("caps local email batches by default and accepts an override", () => {
+    assert.equal(createEnv({}).emailLocalMaxRecipients, 3);
+    assert.equal(createEnv({ EMAIL_LOCAL_MAX_RECIPIENTS: "1" }).emailLocalMaxRecipients, 1);
   });
 });

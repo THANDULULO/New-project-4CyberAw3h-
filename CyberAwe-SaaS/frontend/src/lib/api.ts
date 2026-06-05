@@ -973,6 +973,34 @@ export type NotificationRecord = {
   createdAt: string;
 };
 
+export type EmailDeliveryLogRecord = {
+  id: string;
+  tenantId: string;
+  userId: string | null;
+  notificationId: string | null;
+  recipientEmail: string;
+  subject: string;
+  status: "SENT" | "FAILED";
+  provider: string;
+  providerMessageId: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  failedAt: string | null;
+  user: {
+    displayName: string;
+    email: string;
+  } | null;
+};
+
+export type EmailDeliverySummary = {
+  total: number;
+  sentLast30Days: number;
+  failedLast30Days: number;
+  uniqueRecipientsLast30Days: number;
+  failureRateLast30Days: number;
+};
+
 export type TenantSessionRecord = {
   id: string;
   sourceIp: string | null;
@@ -1266,6 +1294,48 @@ export function dismissNotification(token: string, notificationId: string) {
     `/notifications/${encodeURIComponent(notificationId)}/dismiss`,
     token,
     { method: "POST" }
+  );
+}
+
+export function sendAdminAnnouncement(
+  token: string,
+  payload: {
+    subject: string;
+    message: string;
+    audience: "all" | "department" | "role" | "campaign" | "overdue";
+    departmentId?: string;
+    role?: string;
+    campaignId?: string;
+    targetUrl?: string;
+  }
+) {
+  return request<{ matchedUsers: number; notificationCount: number }>("/notifications/admin/announcements", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function sendWeeklyDigest(
+  token: string,
+  payload: {
+    audience: "all" | "department" | "role";
+    departmentId?: string;
+    role?: string;
+  }
+) {
+  return request<{ matchedUsers: number; notificationCount: number }>("/notifications/admin/weekly-digest", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getEmailDeliveryLogs(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 20;
+
+  return request<{ logs: EmailDeliveryLogRecord[]; summary: EmailDeliverySummary; pagination: PaginationMeta }>(
+    `/notifications/admin/email-deliveries?page=${page}&pageSize=${pageSize}`,
+    token
   );
 }
 

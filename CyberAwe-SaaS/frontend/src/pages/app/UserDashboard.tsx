@@ -2,18 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Brain,
-  CheckCircle2,
   Clock,
   Gamepad2,
   Gauge,
   MailWarning,
   Radar,
   RefreshCw,
-  ShieldAlert,
-  Sparkles,
-  Target,
-  Trophy,
-  Volume2
+  Trophy
 } from "lucide-react";
 import {
   type AdaptiveFeed,
@@ -22,8 +17,7 @@ import {
   type TrainingAssignment,
   getAdaptiveFeed,
   getGameProfile,
-  getMyTrainingAssignments,
-  recordLearnerEvent
+  getMyTrainingAssignments
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -74,38 +68,8 @@ export function UserDashboard({
   const completionRate = assignments.length
     ? Math.round((completedAssignments / assignments.length) * 100)
     : 0;
-  const recommendations = feed?.recommendations ?? [];
-  const personalizedInsights = feed?.personalizedInsights ?? [];
-  const learningPlan = feed?.learningPlan;
   const nextAssignment = assignments.find((assignment) => !assignment.completedAt);
-  const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
   const firstName = getPersonalGreetingName(session.user.displayName);
-  const audioBriefingReady = Boolean(feed?.audioBriefing);
-
-  function playAudioBriefing() {
-    if (!feed?.audioBriefing || typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setNotice("Audio briefing is not available in this browser.");
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-    window.speechSynthesis.speak(utterance);
-    void recordLearnerEvent(token, {
-      eventType: "AUDIO_BRIEFING_PLAYED",
-      targetType: "AudioBriefing",
-      targetId: feed.audioBriefing.title,
-      topic: feed.learningPlan?.focusTopic ?? feed.profile.highestRisk?.topic ?? "Adaptive Briefing",
-      durationSeconds: feed.audioBriefing.durationSeconds,
-      metadata: {
-        surface: "learner_dashboard",
-        voice: feed.audioBriefing.voice,
-        checkpoints: feed.audioBriefing.checkpoints
-      }
-    }).catch(() => undefined);
-  }
 
   return (
     <>
@@ -200,117 +164,16 @@ export function UserDashboard({
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Audio Briefing</span>
-              <h2>{feed?.audioBriefing?.title ?? "Audio briefing"}</h2>
-            </div>
-            <Volume2 size={22} />
-          </div>
-          <p className="panel-copy">
-            {feed?.audioBriefing?.transcript ??
-              "CyberAw3h can read a short browser-based briefing once your adaptive feed loads."}
-          </p>
-          <button
-            className="gradient-button"
-            disabled={!audioBriefingReady}
-            onClick={playAudioBriefing}
-            type="button"
-          >
-            {audioBriefingReady ? "Play Audio Briefing" : "Briefing Loading"}
-          </button>
-        </article>
-      </section>
-
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Personalized Insights</span>
-              <h2>What your evidence is saying</h2>
-            </div>
-            <Sparkles size={22} />
-          </div>
-          <div className="insight-card-grid">
-            {(personalizedInsights.length
-              ? personalizedInsights
-              : [
-                  {
-                    id: "evidence-baseline",
-                    title: "Start building your evidence trail",
-                    detail: "Complete a quiz, simulation, audio briefing, or game mission so CyberAw3h can personalize your path.",
-                    signal: "no_learning_events_yet",
-                    priority: "high" as const,
-                    topic: "Baseline Awareness",
-                    actionLabel: "Start first activity"
-                  }
-                ]
-            ).map((insight) => (
-              <div className={`insight-card priority-${insight.priority}`} key={insight.id}>
-                <span>{insight.topic}</span>
-                <strong>{insight.title}</strong>
-                <p>{insight.detail}</p>
-                <small>{insight.actionLabel} / {formatInsightSignal(insight.signal)}</small>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="content-grid">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Focus</span>
-              <h2>Recommended next actions</h2>
-            </div>
-            <Target size={22} />
-          </div>
-          <div className="task-list">
-            {(recommendations.length
-              ? recommendations
-              : [
-                  {
-                    id: "baseline",
-                    title: "Complete your baseline assessment",
-                    reason: "CyberAw3h needs your first awareness signal before it can personalize your path.",
-                    source: "assessment",
-                    priority: "high",
-                    topic: "Baseline"
-                  }
-                ]
-            ).map((recommendation) => (
-              <div className="task-row" key={recommendation.id}>
-                {recommendation.priority === "high" ? <ShieldAlert size={20} /> : <CheckCircle2 size={20} />}
-                <div>
-                  <strong>{recommendation.title}</strong>
-                  <span>{recommendation.reason}</span>
-                  {"topic" in recommendation ? <small>{recommendation.topic} / {recommendation.source}</small> : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Learning Plan</span>
-              <h2>{learningPlan?.focusTopic ?? "Adaptive path"}</h2>
+              <span className="kicker">Next Action</span>
+              <h2>{nextAssignment ? "Training due" : "Queue clear"}</h2>
             </div>
             <Brain size={22} />
           </div>
           <div className="timeline-list">
-            {(learningPlan?.steps ?? []).slice(0, 4).map((step) => (
-              <div className="timeline-item" key={step.id}>
-                <strong>{step.title}</strong>
-                <span>{step.mode} / {step.estimatedMinutes} min / {step.priority}</span>
-              </div>
-            ))}
-            {!learningPlan ? (
-              <div className="timeline-item">
-                <strong>Learning plan loading</strong>
-                <span>Recommendations adapt after assessment, quiz, game, or simulation signals.</span>
-              </div>
-            ) : null}
+            <div className="timeline-item">
+              <strong>{nextAssignment?.campaign.contentModule?.title ?? "No assigned training waiting"}</strong>
+              <span>{nextAssignment?.campaign.contentModule?.topic ?? "Check simulations or practice game next."}</span>
+            </div>
           </div>
         </article>
       </section>
@@ -363,59 +226,6 @@ export function UserDashboard({
         </article>
       </section>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Risk Topics</span>
-              <h2>What the engine is watching</h2>
-            </div>
-            <ShieldAlert size={22} />
-          </div>
-          <div className="risk-list">
-            {(topRiskTopics.length ? topRiskTopics : []).map((risk) => (
-              <div className="risk-item" key={risk.topic}>
-                <span>{risk.topic}</span>
-                <strong>{risk.score}</strong>
-              </div>
-            ))}
-            {topRiskTopics.length === 0 ? (
-              <p className="panel-copy">Risk topics appear after an assessment, quiz, game session, or simulation event.</p>
-            ) : null}
-          </div>
-        </article>
-
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Threat Pulse</span>
-              <h2>Current awareness context</h2>
-            </div>
-            <Radar size={22} />
-          </div>
-          <div className="module-list">
-            {(feed?.threatFeed ?? []).slice(0, 3).map((item) => (
-              <div className="content-module-row" key={item.id}>
-                <div>
-                  <strong>{item.title}</strong>
-                  <span>{item.topic}</span>
-                  <p>{item.trainingNudge}</p>
-                </div>
-                <div className="content-module-meta">
-                  <span className="status-pill">{item.severity}</span>
-                </div>
-              </div>
-            ))}
-            {feed && feed.threatFeed.length === 0 ? (
-              <div className="empty-state">
-                <Radar size={24} />
-                <strong>No threat items yet</strong>
-                <span>Threat context appears once your adaptive feed receives a topic signal.</span>
-              </div>
-            ) : null}
-          </div>
-        </article>
-      </section>
     </>
   );
 }
@@ -475,9 +285,3 @@ function getDepartmentPathCopy(pathLabel: string) {
   return "CyberAw3h uses your department, role, and behavior evidence to choose the most relevant next activity.";
 }
 
-function formatInsightSignal(signal: string) {
-  return signal
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join(" ");
-}

@@ -17,7 +17,8 @@ import {
   refreshSession as refreshAuthSession,
   updateUserPreferences
 } from "../lib/api";
-import { AdminRoute, viewSubtitle, viewTitle } from "./admin/AdminRoute";
+import { AdminRoute } from "./admin/AdminRoute";
+import { viewSubtitle, viewTitle } from "./admin/adminViewMeta";
 import { UserRoute } from "./app/UserRoute";
 import { PlatformRoute } from "./platform/PlatformRoute";
 import { LoginPage } from "./public/LoginPage";
@@ -259,6 +260,13 @@ export function App() {
   useEffect(() => {
     if (!session) return;
 
+    if (getRouteArea(path) === "public" || getRouteArea(path) === "login") {
+      const defaultRoute = normalizePath(session.user.defaultRoute);
+      window.history.replaceState({}, "", defaultRoute);
+      setPath(defaultRoute);
+      return;
+    }
+
     let cancelled = false;
     async function rotateSession() {
       try {
@@ -280,7 +288,7 @@ export function App() {
       window.clearInterval(intervalId);
       window.removeEventListener("focus", rotateSession);
     };
-  }, [session?.session.id]);
+  }, [path, session?.session.id, session?.user.defaultRoute]);
 
   function handleSession(nextSession: LoginResponse) {
     const preferredTheme = themeFromPreference(nextSession.user.preferences?.theme);
@@ -359,6 +367,9 @@ export function App() {
   }
 
   const routeArea = getRouteArea(path);
+  const activePath = session && (routeArea === "public" || routeArea === "login")
+    ? normalizePath(session.user.defaultRoute)
+    : path;
 
   if (!session && routeArea === "public") {
     return (
@@ -378,10 +389,7 @@ export function App() {
   }
 
   const allowedArea = getAllowedArea(session.user.roles);
-  const activeArea =
-    routeArea === "public" || routeArea === "login"
-      ? getRouteArea(session.user.defaultRoute)
-      : routeArea;
+  const activeArea = getRouteArea(activePath);
 
   if (!canAccessArea(activeArea, allowedArea)) {
     return (
@@ -402,10 +410,10 @@ export function App() {
   }
 
   if (activeArea === "app") {
-    if (path === "/app/game") {
+    if (activePath === "/app/game") {
       return (
         <UserRoute
-          path={path}
+          path={activePath}
           session={session}
           onNavigate={navigate}
           theme={theme}
@@ -417,13 +425,13 @@ export function App() {
     return (
       <RoleShell
         area="app"
-        path={path.startsWith("/app") ? path : "/app/dashboard"}
+        path={activePath.startsWith("/app") ? activePath : "/app/dashboard"}
         session={session}
         onNavigate={navigate}
         onLogout={logout}
       >
         <UserRoute
-          path={path}
+          path={activePath}
           session={session}
           onNavigate={navigate}
           theme={theme}
@@ -437,22 +445,23 @@ export function App() {
     return (
       <RoleShell
         area="platform"
-        path={path.startsWith("/platform") ? path : "/platform/tenants"}
+        path={activePath.startsWith("/platform") ? activePath : "/platform/tenants"}
         session={session}
         onNavigate={navigate}
         onLogout={logout}
       >
-        <PlatformRoute path={path} token={session.accessToken} />
+        <PlatformRoute path={activePath} token={session.accessToken} />
       </RoleShell>
     );
   }
 
-  const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(path);
+  const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(activePath);
+  const headerView = getAdminHeaderView(activePath, view);
 
   return (
     <RoleShell
       area="admin"
-      path={path.startsWith("/admin") ? path : "/admin/analytics"}
+      path={activePath.startsWith("/admin") ? activePath : "/admin/analytics"}
       session={session}
       onNavigate={navigate}
       onLogout={logout}
@@ -461,8 +470,8 @@ export function App() {
         <header className="workspace-header">
           <div>
             <span className="kicker">{session.tenant.name} Management</span>
-            <h1>{viewTitle(view)}</h1>
-            <p>{viewSubtitle(view)}</p>
+            <h1>{viewTitle(headerView)}</h1>
+            <p>{viewSubtitle(headerView)}</p>
           </div>
           <div className="user-chip">
             <ShieldCheck size={18} />
@@ -474,7 +483,7 @@ export function App() {
       {notice ? <div className="notice">{notice}</div> : null}
 
       <AdminRoute
-        path={path}
+        path={activePath}
         view={view}
         setView={setView}
         metrics={metrics}
@@ -499,7 +508,13 @@ function canLoadAdminWorkspace(roles: string[]) {
 }
 
 function shouldShowAdminWorkspaceHeader(path: string) {
-  return path === "/admin/analytics" || path === "/admin/users" || path === "/admin/departments";
+  return path === "/admin/analytics" || path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports";
+}
+
+function getAdminHeaderView(path: string, fallback: View): View {
+  if (path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports") return "people";
+  if (path === "/admin/analytics") return "dashboard";
+  return fallback;
 }
 
 function themeFromPreference(preference?: string | null): Theme {

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CheckCircle2,
@@ -194,20 +194,7 @@ export function ReportsPage({
               </div>
               <BarChart3 size={22} />
             </div>
-            <div className="risk-trend-line" aria-label="Risk score trend">
-              {riskTrendPoints.map((point, index) => (
-                <span
-                  key={`${point.label}-${index}`}
-                  style={{ "--point": point.value, "--index": index } as CSSProperties}
-                >
-                  {point.value}
-                </span>
-              ))}
-            </div>
-            <div className="trend-axis">
-              <span>{riskTrendPoints[0]?.label ?? "Baseline"}</span>
-              <span>{riskTrendPoints[riskTrendPoints.length - 1]?.label ?? "Current"}</span>
-            </div>
+            <RiskTrendLineChart points={riskTrendPoints} />
           </article>
 
           <article className="executive-chart-card">
@@ -558,6 +545,82 @@ export function ReportsPage({
         </article>
       </section>
     </>
+  );
+}
+
+function RiskTrendLineChart({
+  points
+}: {
+  points: Array<{ label: string; value: number; evidenceCount: number }>;
+}) {
+  const width = 640;
+  const height = 194;
+  const padding = { top: 20, right: 22, bottom: 34, left: 34 };
+  const chartWidth = width - padding.left - padding.right;
+  const chartHeight = height - padding.top - padding.bottom;
+  const safePoints = points.length ? points : [{ label: "Current", value: 0, evidenceCount: 0 }];
+  const pointGap = safePoints.length > 1 ? chartWidth / (safePoints.length - 1) : chartWidth;
+  const chartPoints = safePoints.map((point, index) => {
+    const value = Math.max(0, Math.min(100, point.value));
+
+    return {
+      ...point,
+      x: padding.left + (safePoints.length > 1 ? index * pointGap : chartWidth / 2),
+      y: padding.top + chartHeight - (value / 100) * chartHeight
+    };
+  });
+  const path = chartPoints.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  const firstPoint = chartPoints[0];
+  const lastPoint = chartPoints[chartPoints.length - 1];
+  const delta = Math.round(lastPoint.value - firstPoint.value);
+  const deltaLabel = delta === 0 ? "Flat" : delta > 0 ? `+${delta}` : `${delta}`;
+
+  return (
+    <div className="risk-trend-modern" aria-label="Risk score trend">
+      <svg className="risk-trend-svg" viewBox={`0 0 ${width} ${height}`} role="img">
+        <defs>
+          <linearGradient id="riskTrendStroke" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#00ff9c" />
+          </linearGradient>
+          <linearGradient id="riskTrendFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {[0, 0.33, 0.66, 1].map((line) => {
+          const y = padding.top + chartHeight * line;
+
+          return <line className="risk-trend-grid-line" key={line} x1={padding.left} x2={width - padding.right} y1={y} y2={y} />;
+        })}
+
+        {chartPoints.length > 1 ? (
+          <path
+            className="risk-trend-area"
+            d={`${path} L ${width - padding.right} ${height - padding.bottom} L ${padding.left} ${height - padding.bottom} Z`}
+          />
+        ) : null}
+        <path className="risk-trend-path" d={path} fill="none" />
+
+        {chartPoints.map((point, index) => (
+          <g key={`${point.label}-${index}`}>
+            <circle className="risk-trend-dot" cx={point.x} cy={point.y} r="6" />
+            <text className="risk-trend-value" x={point.x} y={point.y - 12} textAnchor="middle">
+              {point.value}
+            </text>
+            <text className="risk-trend-label" x={point.x} y={height - 10} textAnchor="middle">
+              {point.label}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div className="risk-trend-summary">
+        <span>Start <strong>{Math.round(firstPoint.value)}</strong></span>
+        <span>Movement <strong>{deltaLabel}</strong></span>
+        <span>Current <strong>{Math.round(lastPoint.value)}</strong></span>
+      </div>
+    </div>
   );
 }
 

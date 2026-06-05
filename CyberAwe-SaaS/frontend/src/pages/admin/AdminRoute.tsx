@@ -59,19 +59,25 @@ import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
 import { AdminSettingsPage } from "./AdminSettingsPage";
+import { AdminAnnouncementsPage } from "./AdminAnnouncementsPage";
 import { AdminSessionsPage } from "./AdminSessionsPage";
 import { AdminAuditPage } from "./AdminAuditPage";
 import { CampaignDetailPage } from "./CampaignDetailPage";
 import { CampaignsPage } from "./CampaignsPage";
-import { CyberModStorePage } from "./CyberModStorePage";
+import { CyberModStorePage, type CyberModStoreMode } from "./CyberModStorePage";
 import { ReportsPage } from "./ReportsPage";
 
 const knownAdminRoutes = new Set([
   "/admin/analytics",
   "/admin/users",
   "/admin/departments",
+  "/admin/imports",
   "/admin/cybermodstore",
+  "/admin/cybermodstore/library",
+  "/admin/cybermodstore/quiz",
+  "/admin/cybermodstore/ai",
   "/admin/campaigns",
+  "/admin/announcements",
   "/admin/notifications",
   "/admin/settings",
   "/admin/reports",
@@ -108,8 +114,10 @@ export function AdminRoute({
   refreshWorkspace: () => void;
   onNavigate: (path: string) => void;
 }) {
+  const effectiveView = getAdminViewForPath(path, view);
+
   useEffect(() => {
-    if (path === "/admin/users" || path === "/admin/departments") setView("people");
+    if (path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports") setView("people");
     else if (path === "/admin/analytics") setView("dashboard");
   }, [path, setView]);
 
@@ -125,8 +133,14 @@ export function AdminRoute({
     );
   }
 
-  if (path === "/admin/cybermodstore") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} />;
+  if (path.startsWith("/admin/cybermodstore")) {
+    return (
+      <CyberModStorePage
+        mode={getCyberModStoreMode(path)}
+        token={token}
+        onNavigate={onNavigate}
+      />
+    );
   }
 
   if (campaignDetailMatch) {
@@ -141,6 +155,10 @@ export function AdminRoute({
 
   if (path === "/admin/campaigns") {
     return <CampaignsPage token={token} onNavigate={onNavigate} />;
+  }
+
+  if (path === "/admin/announcements") {
+    return <AdminAnnouncementsPage token={token} />;
   }
 
   if (path === "/admin/settings") {
@@ -163,9 +181,10 @@ export function AdminRoute({
     return <AdminSessionsPage token={token} />;
   }
 
-  if (view === "people") {
+  if (effectiveView === "people") {
     return (
       <PeopleView
+        mode={getPeopleMode(path)}
         token={token}
         departments={departments}
         users={users}
@@ -174,7 +193,7 @@ export function AdminRoute({
     );
   }
 
-  if (view === "assessment") {
+  if (effectiveView === "assessment") {
     return (
       <AssessmentView
         token={token}
@@ -190,39 +209,36 @@ export function AdminRoute({
     <DashboardView
       analyticsInsights={analyticsInsights}
       metrics={metrics}
-      risks={risks}
-      users={users}
     />
   );
 }
 
-export function viewTitle(view: View) {
-  if (view === "people") return "Users & Departments";
-  if (view === "assessment") return "Baseline Risk Scoring";
-  return "Program Overview";
+function getAdminViewForPath(path: string, fallback: View): View {
+  if (path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports") return "people";
+  if (path === "/admin/analytics") return "dashboard";
+  return fallback;
 }
 
-export function viewSubtitle(view: View) {
-  if (view === "people") return "Provision users, assign departments, and control institution roles.";
-  if (view === "assessment") return "Capture awareness signals and generate adaptive topic weaknesses.";
-  return "Institution-wide awareness posture, compliance metrics, and cyber risk indicators.";
+function getCyberModStoreMode(path: string): CyberModStoreMode {
+  if (path === "/admin/cybermodstore/library") return "library";
+  if (path === "/admin/cybermodstore/quiz") return "quiz";
+  if (path === "/admin/cybermodstore/ai") return "ai";
+  return "marketplace";
+}
+
+function getPeopleMode(path: string): "users" | "departments" | "imports" {
+  if (path === "/admin/departments") return "departments";
+  if (path === "/admin/imports") return "imports";
+  return "users";
 }
 
 function DashboardView({
   metrics,
-  risks,
-  users,
   analyticsInsights
 }: {
   metrics: DashboardMetrics;
-  risks: RiskScore[];
-  users: TenantUser[];
   analyticsInsights: AdminAnalyticsInsights;
 }) {
-  const topRisks = risks.slice(0, 4);
-  const topInstitutionRisks = analyticsInsights.topRiskTopics?.length
-    ? analyticsInsights.topRiskTopics
-    : topRisks;
   const behavioralForecast = analyticsInsights.behavioralRiskForecast;
   const forecastDrivers = behavioralForecast?.drivers.length
     ? behavioralForecast.drivers
@@ -232,9 +248,6 @@ function DashboardView({
     1,
     ...analyticsInsights.trainingTrend.map((month) => Math.max(month.assigned, month.completed))
   );
-  const strongestDepartmentSignal =
-    analyticsInsights.departmentRisk.find((department) => department.averageRisk !== null) ??
-    analyticsInsights.departmentRisk[0];
 
   return (
     <>
@@ -454,80 +467,98 @@ function DashboardView({
             </div>
             <FileText size={22} />
           </div>
-          <div className="trend-chart">
-            {analyticsInsights.trainingTrend.map((month) => (
-              <div className="trend-column" key={month.key}>
-                <div>
-                  <i style={{ height: `${Math.max(4, (month.assigned / maxTrend) * 100)}%` }} />
-                  <b style={{ height: `${Math.max(4, (month.completed / maxTrend) * 100)}%` }} />
-                </div>
-                <span>{month.label}</span>
-              </div>
-            ))}
-          </div>
+          <ProgramMovementLineChart maxTrend={maxTrend} trend={analyticsInsights.trainingTrend} />
         </article>
       </section>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Content Effectiveness</span>
-              <h2>Campaign evidence</h2>
-            </div>
-            <GraduationCap size={22} />
-          </div>
-          <div className="module-list">
-            {analyticsInsights.contentEffectiveness.length === 0 ? (
-              <p className="panel-copy">
-                Campaign effectiveness appears after content is assigned to users.
-              </p>
-            ) : (
-              analyticsInsights.contentEffectiveness.map((campaign) => (
-                <div className="content-module-row" key={campaign.campaignId}>
-                  <div>
-                    <strong>{campaign.campaign}</strong>
-                    <span>
-                      {campaign.topic} / {campaign.status}
-                    </span>
-                    <p>{campaign.module}</p>
-                  </div>
-                  <div className="content-module-meta">
-                    <span>{campaign.assigned} assigned</span>
-                    <span>{campaign.completed} completed</span>
-                    <strong>{campaign.completionRate}%</strong>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </article>
-
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Signals</span>
-              <h2>{strongestDepartmentSignal?.department ?? "Training priorities"}</h2>
-            </div>
-            <Siren size={22} />
-          </div>
-          <div className="risk-list">
-            {(topInstitutionRisks.length ? topInstitutionRisks : seedRiskList()).map((risk) => (
-              <div className="risk-item" key={risk.topic}>
-                <span>
-                  {risk.topic}
-                  {risk.sources?.length ? <small>{risk.sources.join(" / ")}</small> : null}
-                </span>
-                <strong>{risk.score}</strong>
-              </div>
-            ))}
-          </div>
-          <p className="panel-copy">
-            {users.length} active user(s) are currently contributing data to this institution view.
-          </p>
-        </article>
-      </section>
     </>
+  );
+}
+
+function ProgramMovementLineChart({
+  maxTrend,
+  trend
+}: {
+  maxTrend: number;
+  trend: AdminAnalyticsInsights["trainingTrend"];
+}) {
+  const width = 640;
+  const height = 248;
+  const padding = { top: 22, right: 22, bottom: 42, left: 40 };
+  const chartWidth = width - padding.left - padding.right;
+  const chartHeight = height - padding.top - padding.bottom;
+  const safeMax = Math.max(1, maxTrend);
+  const pointGap = trend.length > 1 ? chartWidth / (trend.length - 1) : chartWidth;
+  const toPoint = (value: number, index: number) => {
+    const x = padding.left + (trend.length > 1 ? index * pointGap : chartWidth / 2);
+    const y = padding.top + chartHeight - (Math.max(0, value) / safeMax) * chartHeight;
+
+    return { x, y };
+  };
+  const assignedPoints = trend.map((month, index) => toPoint(month.assigned, index));
+  const completedPoints = trend.map((month, index) => toPoint(month.completed, index));
+  const toPath = (points: Array<{ x: number; y: number }>) =>
+    points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  const assignedTotal = trend.reduce((total, month) => total + month.assigned, 0);
+  const completedTotal = trend.reduce((total, month) => total + month.completed, 0);
+
+  return (
+    <div className="line-trend-chart" aria-label="Training assigned versus completed">
+      <div className="line-chart-stage">
+        <svg className="line-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img">
+          <defs>
+            <linearGradient id="programAssignedLine" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stopColor="#2563eb" />
+              <stop offset="100%" stopColor="#38bdf8" />
+            </linearGradient>
+            <linearGradient id="programCompletedLine" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stopColor="#059669" />
+              <stop offset="100%" stopColor="#00ff9c" />
+            </linearGradient>
+            <linearGradient id="programAssignedFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {[0, 0.25, 0.5, 0.75, 1].map((line) => {
+            const y = padding.top + chartHeight * line;
+
+            return <line className="line-chart-grid-line" key={line} x1={padding.left} x2={width - padding.right} y1={y} y2={y} />;
+          })}
+
+          {assignedPoints.length > 1 ? (
+            <path
+              className="line-chart-area"
+              d={`${toPath(assignedPoints)} L ${width - padding.right} ${height - padding.bottom} L ${padding.left} ${height - padding.bottom} Z`}
+              fill="url(#programAssignedFill)"
+            />
+          ) : null}
+
+          <path className="line-chart-line assigned" d={toPath(assignedPoints)} fill="none" />
+          <path className="line-chart-line completed" d={toPath(completedPoints)} fill="none" />
+
+          {trend.map((month, index) => {
+            const assigned = assignedPoints[index];
+            const completed = completedPoints[index];
+
+            return (
+              <g key={month.key}>
+                <circle className="line-chart-dot assigned" cx={assigned.x} cy={assigned.y} r="5" />
+                <circle className="line-chart-dot completed" cx={completed.x} cy={completed.y} r="5" />
+                <text className="line-chart-label" x={assigned.x} y={height - 14} textAnchor="middle">
+                  {month.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="line-chart-legend">
+        <span><i className="assigned" /> Assigned <strong>{assignedTotal}</strong></span>
+        <span><i className="completed" /> Completed <strong>{completedTotal}</strong></span>
+      </div>
+    </div>
   );
 }
 
@@ -949,11 +980,13 @@ const userImportTemplateCsv = [
 ].join("\n");
 
 function PeopleView({
+  mode,
   token,
   departments,
   users,
   onChanged
 }: {
+  mode: "users" | "departments" | "imports";
   token: string;
   departments: Department[];
   users: TenantUser[];
@@ -980,7 +1013,7 @@ function PeopleView({
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
-  const [peopleTab, setPeopleTab] = useState<"users" | "departments" | "imports">("users");
+  const [peopleTab, setPeopleTab] = useState<"users" | "departments" | "imports">(mode);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [editUserForm, setEditUserForm] = useState({
     displayName: "",
@@ -1038,6 +1071,10 @@ function PeopleView({
   useEffect(() => {
     void loadImportHistory();
   }, [token]);
+
+  useEffect(() => {
+    setPeopleTab(mode);
+  }, [mode]);
 
   useEffect(() => {
     if (!selectedUser) return;
@@ -1222,8 +1259,11 @@ function PeopleView({
         <MetricCard label="Dept Coverage" value={`${departmentCoverage}%`} icon={Building2} tone="blue" />
       </section>
 
-      <section className="content-grid">
-      <article className={peopleTab === "departments" ? "glass-panel" : "glass-panel people-secondary-panel"}>
+      <section className="content-grid people-management-grid">
+      <article
+        className={peopleTab === "departments" ? "glass-panel wide-panel people-focus-panel" : "glass-panel people-focus-panel people-secondary-panel"}
+        hidden={peopleTab !== "departments"}
+      >
         <div className="panel-heading">
           <div>
             <span className="kicker">Provisioning</span>
@@ -1257,7 +1297,7 @@ function PeopleView({
       </div>
     </article>
 
-      <article className="glass-panel wide-panel">
+      <article className="glass-panel wide-panel people-focus-panel identity-control-panel" hidden={peopleTab !== "users"}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Identity Control</span>
@@ -1532,7 +1572,10 @@ function PeopleView({
         ) : null}
       </article>
 
-      <article className={peopleTab === "imports" ? "glass-panel wide-panel" : "glass-panel wide-panel people-secondary-panel"}>
+      <article
+        className={peopleTab === "imports" ? "glass-panel wide-panel people-focus-panel import-control-panel" : "glass-panel wide-panel people-focus-panel people-secondary-panel"}
+        hidden={peopleTab !== "imports"}
+      >
         <div className="panel-heading">
           <div>
             <span className="kicker">Bulk Import</span>
