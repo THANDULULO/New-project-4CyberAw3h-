@@ -14,6 +14,14 @@ type QuizQuestion = {
   explanation: string;
 };
 
+type QuizMicroLesson = {
+  title: string;
+  missedSignal: string;
+  watchFor: string[];
+  safeAction: string;
+  nextPractice: string;
+};
+
 type AuthoredQuizQuestion = {
   id: string;
   topic: string;
@@ -137,6 +145,8 @@ export async function submitAssignmentQuiz({
   const gradedQuestions = questions.map((question) => {
     const selectedOptionId = input.answers[question.id] ?? "";
     const isCorrect = selectedOptionId === question.correctOptionId;
+    const selectedOptionText = question.options.find((option) => option.id === selectedOptionId)?.text ?? "";
+    const correctOptionText = question.options.find((option) => option.id === question.correctOptionId)?.text ?? "";
 
     return {
       id: question.id,
@@ -144,9 +154,18 @@ export async function submitAssignmentQuiz({
       riskTag: question.riskTag,
       prompt: question.prompt,
       selectedOptionId,
+      selectedOptionText,
       correctOptionId: question.correctOptionId,
+      correctOptionText,
       isCorrect,
-      explanation: question.explanation
+      explanation: question.explanation,
+      microLesson: isCorrect
+        ? null
+        : buildQuizMicroLesson({
+            topic: question.topic,
+            riskTag: question.riskTag,
+            moduleTitle: assignment.campaign.contentModule?.title ?? assignment.campaign.name
+          })
     };
   });
 
@@ -209,6 +228,76 @@ export async function submitAssignmentQuiz({
       weakTopics,
       questions: gradedQuestions
     }
+  };
+}
+
+function buildQuizMicroLesson({
+  topic,
+  riskTag,
+  moduleTitle
+}: {
+  topic: string;
+  riskTag: string;
+  moduleTitle: string;
+}): QuizMicroLesson {
+  const normalized = `${topic} ${riskTag}`.toLowerCase();
+
+  if (normalized.includes("student") || normalized.includes("portal") || normalized.includes("qr")) {
+    return {
+      title: "Student portal safety reset",
+      missedSignal: "External links and urgency around student results, bursaries, or account recovery.",
+      watchFor: ["unofficial domains", "QR codes that bypass the portal", "WhatsApp or SMS urgency", "credential requests"],
+      safeAction: "Open the official student portal yourself, then report the suspicious message with the link and sender details.",
+      nextPractice: "Replay Fake Results Portal or QR Code Checkpoint in the game."
+    };
+  }
+
+  if (normalized.includes("finance") || normalized.includes("payment") || normalized.includes("invoice")) {
+    return {
+      title: "Payment-change verification reset",
+      missedSignal: "Supplier banking changes, urgent invoices, or approval pressure outside the normal finance workflow.",
+      watchFor: ["new banking details", "last-minute urgency", "changed reply-to addresses", "requests to bypass approvers"],
+      safeAction: "Verify the change through an approved supplier contact and keep the evidence with the payment record.",
+      nextPractice: "Run a finance payment-fraud simulation."
+    };
+  }
+
+  if (normalized.includes("hr") || normalized.includes("personal data") || normalized.includes("cv")) {
+    return {
+      title: "HR data handling reset",
+      missedSignal: "Unusual attachments or personal-information requests that sit outside the approved HR process.",
+      watchFor: ["unexpected file types", "requests for staff records", "off-portal applicant files", "pressure to share quickly"],
+      safeAction: "Use the recruitment or HR system of record and escalate suspicious files before opening or sharing.",
+      nextPractice: "Try an HR intake-screen scenario."
+    };
+  }
+
+  if (normalized.includes("mfa") || normalized.includes("access") || normalized.includes("password")) {
+    return {
+      title: "Identity verification reset",
+      missedSignal: "Requests to reset access, approve MFA, or share credentials without enough identity proof.",
+      watchFor: ["unknown phone numbers", "push fatigue", "password reset links", "requests to skip ticket checks"],
+      safeAction: "Verify identity through the approved support process and never approve access from pressure alone.",
+      nextPractice: "Replay an identity reset mission."
+    };
+  }
+
+  if (normalized.includes("executive") || normalized.includes("social")) {
+    return {
+      title: "Authority pressure reset",
+      missedSignal: "Secrecy, urgency, and senior-name pressure used to push risky action.",
+      watchFor: ["do-not-tell instructions", "confidential payment changes", "unusual supplier exceptions", "voice or email impersonation"],
+      safeAction: "Slow down, verify through a second channel, and involve the approved owner before acting.",
+      nextPractice: "Practice the authority pressure game mission."
+    };
+  }
+
+  return {
+    title: `${moduleTitle} reset`,
+    missedSignal: "An unusual request needed more verification before action.",
+    watchFor: ["urgency", "unverified source", "policy bypass", "missing evidence"],
+    safeAction: "Pause, verify through an approved channel, and report when the request remains suspicious.",
+    nextPractice: `Review ${moduleTitle}, then retry the quiz.`
   };
 }
 

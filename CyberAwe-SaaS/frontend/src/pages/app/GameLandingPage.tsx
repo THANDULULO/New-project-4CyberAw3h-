@@ -111,10 +111,11 @@ export function GameLandingPage({
       getGameStages(token),
       getGameLeaderboard(token, { scope: leaderboardScope, period: leaderboardPeriod })
     ]);
+    const campaignStages = normalizeCampaignStages(stagesResponse.stages);
     setProfile(profileResponse.profile);
-    setStages(stagesResponse.stages);
+    setStages(campaignStages);
     setLeaderboard(leaderboardResponse.leaderboard);
-    return { profile: profileResponse.profile, stages: stagesResponse.stages };
+    return { profile: profileResponse.profile, stages: campaignStages };
   }, [leaderboardPeriod, leaderboardScope, token]);
 
   useEffect(() => {
@@ -462,6 +463,32 @@ function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string;
       <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
+}
+
+function normalizeCampaignStages(stages: GameStage[]) {
+  const byLevel = new Map<number, GameStage>();
+
+  for (const stage of [...stages].sort(compareStagesForCampaign)) {
+    const current = byLevel.get(stage.levelNumber);
+    if (!current || shouldPreferStage(stage, current)) {
+      byLevel.set(stage.levelNumber, stage);
+    }
+  }
+
+  return [...byLevel.values()]
+    .sort(compareStagesForCampaign)
+    .map((stage, index) => ({ ...stage, levelNumber: index + 1 }));
+}
+
+function compareStagesForCampaign(left: GameStage, right: GameStage) {
+  return left.levelNumber - right.levelNumber || left.title.localeCompare(right.title) || left.id.localeCompare(right.id);
+}
+
+function shouldPreferStage(candidate: GameStage, current: GameStage) {
+  if (candidate.best.stars !== current.best.stars) return candidate.best.stars > current.best.stars;
+  if (candidate.unlocked !== current.unlocked) return candidate.unlocked;
+  if (candidate.isPlatform !== current.isPlatform) return candidate.isPlatform;
+  return candidate.id.localeCompare(current.id) < 0;
 }
 
 function MissionResultPanel({
