@@ -564,9 +564,18 @@ export type QuizResult = {
     riskTag: string;
     prompt: string;
     selectedOptionId: string;
+    selectedOptionText: string;
     correctOptionId: string;
+    correctOptionText: string;
     isCorrect: boolean;
     explanation: string;
+    microLesson: null | {
+      title: string;
+      missedSignal: string;
+      watchFor: string[];
+      safeAction: string;
+      nextPractice: string;
+    };
   }[];
 };
 
