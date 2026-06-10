@@ -2736,6 +2736,10 @@ textarea {
 }
 
 @media (max-width: 760px) {
+  .micro-lesson-grid {
+    grid-template-columns: 1fr;
+  }
+
   .game-world-page {
     min-height: 100vh;
     padding: 10px;
@@ -2914,6 +2918,10 @@ textarea {
 
 .wide-panel {
   grid-column: span 1;
+}
+
+.full-panel {
+  grid-column: 1 / -1;
 }
 
 .glass-panel {
@@ -3163,6 +3171,66 @@ textarea {
   margin: 0;
 }
 
+.micro-lesson-panel {
+  background:
+    linear-gradient(180deg, rgba(10, 32, 56, 0.96), rgba(7, 21, 38, 0.94));
+  border: 1px solid rgba(161, 228, 255, 0.16);
+  border-radius: 8px;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.16);
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 18px;
+}
+
+.micro-lesson-scenario {
+  display: grid;
+  gap: 8px;
+}
+
+.micro-lesson-scenario strong {
+  color: #ffffff;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.micro-lesson-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.micro-lesson-grid div {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(161, 228, 255, 0.12);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.micro-lesson-grid span,
+.micro-lesson-grid small {
+  color: #9fb6cc;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.micro-lesson-grid small {
+  color: #dbeafe;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.micro-lesson-grid strong,
+.micro-lesson-panel p {
+  color: #eaf7ff;
+  line-height: 1.55;
+  margin: 0;
+}
+
 .quiz-question-list,
 .quiz-feedback-list {
   display: grid;
@@ -3223,6 +3291,16 @@ textarea {
   border-color: rgba(0, 207, 255, 0.36);
 }
 
+.quiz-option.is-correct {
+  background: rgba(0, 255, 156, 0.12);
+  border-color: rgba(0, 255, 156, 0.48);
+}
+
+.quiz-option.is-incorrect {
+  background: rgba(255, 97, 109, 0.12);
+  border-color: rgba(255, 97, 109, 0.5);
+}
+
 .quiz-option input {
   accent-color: #00cfff;
   margin-top: 3px;
@@ -3243,6 +3321,71 @@ textarea {
 .quiz-feedback p {
   color: #b0b8d3;
   margin: 6px 0 0;
+}
+
+.quiz-answer-comparison {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.quiz-answer-comparison span {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  color: #dce8f8;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  padding: 8px 10px;
+}
+
+.quiz-remediation-grid {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.quiz-remediation-card {
+  background: rgba(0, 207, 255, 0.07);
+  border: 1px solid rgba(0, 207, 255, 0.24);
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.quiz-remediation-card span,
+.quiz-remediation-card small {
+  color: #8bdfff;
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.quiz-remediation-card p,
+.quiz-remediation-card em {
+  color: #b9c7dd;
+  font-style: normal;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.quiz-remediation-card div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quiz-remediation-card small {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  padding: 6px 9px;
+}
+
+.quiz-remediation-card b {
+  color: #ffffff;
+  line-height: 1.5;
 }
 
 .result-panel.passed svg {
@@ -3921,6 +4064,34 @@ body[data-theme="light"] .user-row strong,
 body[data-theme="light"] .login-card h1,
 body[data-theme="light"] .workspace-header h1 {
   color: #111827;
+}
+
+body[data-theme="light"] .department-path-banner,
+body[data-theme="light"] .micro-lesson-panel {
+  background: linear-gradient(180deg, #ffffff, #f8fbff);
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+}
+
+body[data-theme="light"] .department-path-banner > div:last-child,
+body[data-theme="light"] .micro-lesson-grid div {
+  background: #f8fafc;
+  border-color: #dbeafe;
+}
+
+body[data-theme="light"] .department-path-banner h2,
+body[data-theme="light"] .department-path-banner strong,
+body[data-theme="light"] .micro-lesson-scenario strong,
+body[data-theme="light"] .micro-lesson-grid strong,
+body[data-theme="light"] .micro-lesson-panel p {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .department-path-banner p,
+body[data-theme="light"] .department-path-banner span,
+body[data-theme="light"] .micro-lesson-grid span,
+body[data-theme="light"] .micro-lesson-grid small {
+  color: #475569;
 }
 
 body[data-theme="light"] .gradient-button {
@@ -6502,15 +6673,50 @@ body[data-theme="light"] .notification-dismiss {
   gap: 14px;
 }
 
+.line-chart-callout {
+  align-items: center;
+  background:
+    linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(5, 150, 105, 0.1));
+  border: 1px solid rgba(161, 228, 255, 0.16);
+  border-radius: 8px;
+  display: grid;
+  gap: 2px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  padding: 12px 14px;
+}
+
+.line-chart-callout span,
+.line-chart-callout small {
+  color: #9fb6cc;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.line-chart-callout strong {
+  color: #ffffff;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.line-chart-callout small {
+  justify-self: end;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .line-chart-stage {
   background:
-    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.14), transparent 34%),
-    linear-gradient(180deg, rgba(161, 228, 255, 0.08), rgba(161, 228, 255, 0.02));
-  border: 1px solid rgba(161, 228, 255, 0.14);
+    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.18), transparent 34%),
+    radial-gradient(circle at 80% 18%, rgba(5, 150, 105, 0.16), transparent 32%),
+    linear-gradient(180deg, rgba(8, 18, 34, 0.72), rgba(8, 18, 34, 0.42));
+  border: 1px solid rgba(161, 228, 255, 0.18);
   border-radius: 8px;
-  min-height: 248px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  min-height: 292px;
   overflow: hidden;
-  padding: 6px;
+  padding: 8px;
 }
 
 .line-chart-svg,
@@ -6523,12 +6729,23 @@ body[data-theme="light"] .notification-dismiss {
 
 .line-chart-grid-line,
 .risk-trend-grid-line {
-  stroke: rgba(161, 228, 255, 0.14);
+  stroke: rgba(161, 228, 255, 0.12);
+  stroke-width: 1;
+}
+
+.line-chart-guide {
+  opacity: 0.35;
+  stroke: rgba(161, 228, 255, 0.08);
+  stroke-dasharray: 4 8;
   stroke-width: 1;
 }
 
 .line-chart-area {
-  opacity: 0.9;
+  opacity: 0.82;
+}
+
+.line-chart-area.completed {
+  opacity: 0.68;
 }
 
 .line-chart-line,
@@ -6550,7 +6767,7 @@ body[data-theme="light"] .notification-dismiss {
 .line-chart-dot,
 .risk-trend-dot {
   stroke: rgba(2, 6, 23, 0.88);
-  stroke-width: 3;
+  stroke-width: 4;
 }
 
 .line-chart-dot.assigned {
@@ -6570,6 +6787,28 @@ body[data-theme="light"] .notification-dismiss {
   text-transform: uppercase;
 }
 
+.line-chart-axis-value {
+  fill: #71839d;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.line-chart-value {
+  paint-order: stroke;
+  stroke: rgba(8, 18, 34, 0.78);
+  stroke-width: 5px;
+  font-size: 13px;
+  font-weight: 950;
+}
+
+.line-chart-value.assigned {
+  fill: #bfdbfe;
+}
+
+.line-chart-value.completed {
+  fill: #bbf7d0;
+}
+
 .line-chart-legend,
 .risk-trend-summary {
   display: flex;
@@ -6580,8 +6819,8 @@ body[data-theme="light"] .notification-dismiss {
 .line-chart-legend span,
 .risk-trend-summary span {
   align-items: center;
-  background: rgba(161, 228, 255, 0.08);
-  border: 1px solid rgba(161, 228, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(161, 228, 255, 0.16);
   border-radius: 999px;
   color: #b0b8d3;
   display: inline-flex;
@@ -6698,14 +6937,34 @@ body[data-theme="light"] .trend-column b {
 
 body[data-theme="light"] .line-chart-stage {
   background:
-    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.11), transparent 34%),
+    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.12), transparent 34%),
+    radial-gradient(circle at 80% 18%, rgba(5, 150, 105, 0.1), transparent 32%),
     linear-gradient(180deg, #ffffff, #f8fafc);
   border-color: #cbd5e1;
+}
+
+body[data-theme="light"] .line-chart-callout {
+  background: linear-gradient(135deg, #eff6ff, #ecfdf5);
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+body[data-theme="light"] .line-chart-callout strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .line-chart-callout span,
+body[data-theme="light"] .line-chart-callout small {
+  color: #475569;
 }
 
 body[data-theme="light"] .line-chart-grid-line,
 body[data-theme="light"] .risk-trend-grid-line {
   stroke: #dbe4ef;
+}
+
+body[data-theme="light"] .line-chart-guide {
+  stroke: #cbd5e1;
 }
 
 body[data-theme="light"] .line-chart-dot,
@@ -6716,6 +6975,22 @@ body[data-theme="light"] .risk-trend-dot {
 body[data-theme="light"] .line-chart-label,
 body[data-theme="light"] .risk-trend-label {
   fill: #64748b;
+}
+
+body[data-theme="light"] .line-chart-axis-value {
+  fill: #64748b;
+}
+
+body[data-theme="light"] .line-chart-value {
+  stroke: rgba(255, 255, 255, 0.88);
+}
+
+body[data-theme="light"] .line-chart-value.assigned {
+  fill: #1d4ed8;
+}
+
+body[data-theme="light"] .line-chart-value.completed {
+  fill: #047857;
 }
 
 body[data-theme="light"] .line-chart-legend span,
@@ -8320,9 +8595,11 @@ body[data-theme="light"] .enterprise-shell textarea {
 
 .department-path-banner {
   align-items: stretch;
-  background: linear-gradient(135deg, rgba(0, 207, 255, 0.12), rgba(0, 255, 156, 0.08));
+  background:
+    linear-gradient(135deg, rgba(10, 32, 56, 0.96), rgba(7, 21, 38, 0.94));
   border: 1px solid rgba(161, 228, 255, 0.18);
   border-radius: 8px;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.16);
   display: grid;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr) minmax(180px, 0.28fr);
@@ -8337,12 +8614,12 @@ body[data-theme="light"] .enterprise-shell textarea {
 
 .department-path-banner p,
 .department-path-banner span {
-  color: #91a4bd;
+  color: #a9bdd1;
 }
 
 .department-path-banner > div:last-child {
-  background: rgba(7, 12, 22, 0.34);
-  border: 1px solid rgba(161, 228, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(161, 228, 255, 0.14);
   border-radius: 8px;
   display: grid;
   gap: 6px;
@@ -9034,6 +9311,29 @@ body[data-theme="light"] .enterprise-shell textarea {
 
 .modstore-library-grid {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.modstore-centered-section {
+  grid-template-columns: minmax(0, min(100%, 920px));
+  justify-content: center;
+}
+
+.modstore-centered-section > .glass-panel,
+.modstore-centered-section > .modstore-tailoring-panel,
+.modstore-centered-section > .quiz-author-panel {
+  grid-column: 1;
+  width: 100%;
+}
+
+.modstore-library-panel {
+  justify-self: center;
+  width: min(100%, 920px);
+}
+
+.modstore-tailoring-panel,
+.quiz-author-panel {
+  justify-self: center;
+  width: min(100%, 860px);
 }
 
 .modstore-library-grid button.is-selected,
@@ -10210,6 +10510,170 @@ body[data-theme="light"] .enterprise-shell .quiz-author-summary span {
   overflow-x: hidden;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* Light-mode admin contrast: keep one readable UMP tenant palette. */
+body[data-theme="light"] .enterprise-shell {
+  --admin-accent: #2563eb;
+  --admin-accent-strong: #1d4ed8;
+  --admin-accent-soft: #eff6ff;
+  --admin-border: #bfdbfe;
+  --admin-ink: #0f172a;
+  --admin-muted: #475569;
+  --admin-panel: #ffffff;
+}
+
+body[data-theme="light"] .enterprise-shell .kicker,
+body[data-theme="light"] .enterprise-shell .metric-card svg,
+body[data-theme="light"] .enterprise-shell .panel-heading svg,
+body[data-theme="light"] .enterprise-shell .topbar-actions svg {
+  color: var(--admin-accent-strong);
+}
+
+body[data-theme="light"] .enterprise-shell .admin-tab-strip button,
+body[data-theme="light"] .enterprise-shell .section-toolbar button,
+body[data-theme="light"] .enterprise-shell .notification-filter-tabs button,
+body[data-theme="light"] .enterprise-shell .modstore-hero-actions button,
+body[data-theme="light"] .enterprise-shell .modstore-card-actions button,
+body[data-theme="light"] .enterprise-shell .saved-filter-strip button {
+  background: var(--admin-panel);
+  border-color: var(--admin-border);
+  color: #1e3a8a;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+}
+
+body[data-theme="light"] .enterprise-shell .admin-tab-strip button:hover,
+body[data-theme="light"] .enterprise-shell .admin-tab-strip button.is-active,
+body[data-theme="light"] .enterprise-shell .section-toolbar button:hover,
+body[data-theme="light"] .enterprise-shell .section-toolbar button.is-active,
+body[data-theme="light"] .enterprise-shell .notification-filter-tabs button:hover,
+body[data-theme="light"] .enterprise-shell .notification-filter-tabs button.is-active,
+body[data-theme="light"] .enterprise-shell .modstore-hero-actions button:hover,
+body[data-theme="light"] .enterprise-shell .modstore-card-actions button:hover,
+body[data-theme="light"] .enterprise-shell .saved-filter-strip button:hover,
+body[data-theme="light"] .enterprise-shell .saved-filter-strip button.is-active {
+  background: var(--admin-accent-soft);
+  border-color: var(--admin-accent);
+  color: var(--admin-accent-strong);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-hero-panel {
+  background:
+    linear-gradient(135deg, rgba(239, 246, 255, 0.96), rgba(255, 255, 255, 0.98));
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.1);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-hero-copy h2,
+body[data-theme="light"] .enterprise-shell .modstore-card h3,
+body[data-theme="light"] .enterprise-shell .modstore-preview h2,
+body[data-theme="light"] .enterprise-shell .modstore-preview-metrics strong,
+body[data-theme="light"] .enterprise-shell .modstore-audience-list strong,
+body[data-theme="light"] .enterprise-shell .modstore-recommendation-list button strong {
+  color: var(--admin-ink);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-hero-copy p,
+body[data-theme="light"] .enterprise-shell .modstore-preview p,
+body[data-theme="light"] .enterprise-shell .modstore-card p,
+body[data-theme="light"] .enterprise-shell .modstore-preview-metrics span,
+body[data-theme="light"] .enterprise-shell .modstore-audience-list span,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid span,
+body[data-theme="light"] .enterprise-shell .modstore-recommendation-list button span {
+  color: var(--admin-muted);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-card,
+body[data-theme="light"] .enterprise-shell .modstore-preview-metrics div,
+body[data-theme="light"] .enterprise-shell .modstore-audience-list,
+body[data-theme="light"] .enterprise-shell .modstore-recommendation-list button,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button {
+  background: var(--admin-panel);
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-card.is-selected,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button.is-selected,
+body[data-theme="light"] .enterprise-shell .modstore-recommendation-list button:hover,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button:hover {
+  background: var(--admin-accent-soft);
+  border-color: var(--admin-accent);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-card-title span,
+body[data-theme="light"] .enterprise-shell .modstore-card-meta span,
+body[data-theme="light"] .enterprise-shell .modstore-tag-cloud span {
+  background: var(--admin-accent-soft);
+  border-color: var(--admin-border);
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-card-title strong {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-filter-bar label,
+body[data-theme="light"] .enterprise-shell .modstore-filter-bar select,
+body[data-theme="light"] .enterprise-shell .modstore-filter-bar input {
+  background: var(--admin-panel);
+  border-color: var(--admin-border);
+  color: var(--admin-ink);
+}
+
+body[data-theme="light"] .enterprise-shell .modstore-filter-bar input::placeholder {
+  color: #64748b;
+}
+
+body[data-theme="light"] .enterprise-shell .executive-analytics-board {
+  background:
+    linear-gradient(135deg, rgba(239, 246, 255, 0.96), rgba(255, 255, 255, 0.98));
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.1);
+}
+
+body[data-theme="light"] .enterprise-shell .executive-chart-card,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid button {
+  background: #ffffff;
+  border-color: rgba(148, 163, 184, 0.32);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+body[data-theme="light"] .enterprise-shell .executive-chart-card .panel-heading h2,
+body[data-theme="light"] .enterprise-shell .executive-chart-card h2,
+body[data-theme="light"] .enterprise-shell .benchmark-bars strong,
+body[data-theme="light"] .enterprise-shell .clicked-template-table strong,
+body[data-theme="light"] .enterprise-shell .failure-radar strong,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid strong,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button strong {
+  color: var(--admin-ink);
+}
+
+body[data-theme="light"] .enterprise-shell .trend-axis span,
+body[data-theme="light"] .enterprise-shell .clicked-template-table span,
+body[data-theme="light"] .enterprise-shell .benchmark-bars span,
+body[data-theme="light"] .enterprise-shell .failure-radar span,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid span,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid p,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid em,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button span {
+  color: var(--admin-muted);
+}
+
+body[data-theme="light"] .enterprise-shell .failure-radar div,
+body[data-theme="light"] .enterprise-shell .clicked-template-table div,
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid small {
+  background: #f8fafc;
+  border-color: #dbeafe;
+}
+
+body[data-theme="light"] .enterprise-shell .report-drilldown-grid button:hover,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button:hover,
+body[data-theme="light"] .enterprise-shell .modstore-library-grid button.is-selected {
+  background: var(--admin-accent-soft);
+  border-color: var(--admin-accent);
 }
 
 .enterprise-shell .form-grid,

@@ -482,12 +482,12 @@ function ProgramMovementLineChart({
   maxTrend: number;
   trend: AdminAnalyticsInsights["trainingTrend"];
 }) {
-  const width = 640;
-  const height = 248;
-  const padding = { top: 22, right: 22, bottom: 42, left: 40 };
+  const width = 680;
+  const height = 292;
+  const padding = { top: 34, right: 28, bottom: 52, left: 58 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
-  const safeMax = Math.max(1, maxTrend);
+  const safeMax = Math.max(1, Math.ceil(maxTrend / 5) * 5);
   const pointGap = trend.length > 1 ? chartWidth / (trend.length - 1) : chartWidth;
   const toPoint = (value: number, index: number) => {
     const x = padding.left + (trend.length > 1 ? index * pointGap : chartWidth / 2);
@@ -501,9 +501,21 @@ function ProgramMovementLineChart({
     points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
   const assignedTotal = trend.reduce((total, month) => total + month.assigned, 0);
   const completedTotal = trend.reduce((total, month) => total + month.completed, 0);
+  const completionRate = assignedTotal === 0 ? 0 : Math.round((completedTotal / assignedTotal) * 100);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((line) => {
+    const value = Math.round(safeMax * (1 - line));
+    const y = padding.top + chartHeight * line;
+
+    return { line, value, y };
+  });
 
   return (
     <div className="line-trend-chart" aria-label="Training assigned versus completed">
+      <div className="line-chart-callout">
+        <span>Completion rate</span>
+        <strong>{completionRate}%</strong>
+        <small>{completedTotal} of {assignedTotal} assignments complete</small>
+      </div>
       <div className="line-chart-stage">
         <svg className="line-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img">
           <defs>
@@ -516,22 +528,36 @@ function ProgramMovementLineChart({
               <stop offset="100%" stopColor="#00ff9c" />
             </linearGradient>
             <linearGradient id="programAssignedFill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.02" />
+            </linearGradient>
+            <linearGradient id="programCompletedFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#059669" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#059669" stopOpacity="0" />
             </linearGradient>
           </defs>
 
-          {[0, 0.25, 0.5, 0.75, 1].map((line) => {
-            const y = padding.top + chartHeight * line;
-
-            return <line className="line-chart-grid-line" key={line} x1={padding.left} x2={width - padding.right} y1={y} y2={y} />;
-          })}
+          {yTicks.map((tick) => (
+            <g key={tick.line}>
+              <line className="line-chart-grid-line" x1={padding.left} x2={width - padding.right} y1={tick.y} y2={tick.y} />
+              <text className="line-chart-axis-value" x={padding.left - 14} y={tick.y + 4} textAnchor="end">
+                {tick.value}
+              </text>
+            </g>
+          ))}
 
           {assignedPoints.length > 1 ? (
             <path
               className="line-chart-area"
               d={`${toPath(assignedPoints)} L ${width - padding.right} ${height - padding.bottom} L ${padding.left} ${height - padding.bottom} Z`}
               fill="url(#programAssignedFill)"
+            />
+          ) : null}
+          {completedPoints.length > 1 ? (
+            <path
+              className="line-chart-area completed"
+              d={`${toPath(completedPoints)} L ${width - padding.right} ${height - padding.bottom} L ${padding.left} ${height - padding.bottom} Z`}
+              fill="url(#programCompletedFill)"
             />
           ) : null}
 
@@ -544,8 +570,15 @@ function ProgramMovementLineChart({
 
             return (
               <g key={month.key}>
-                <circle className="line-chart-dot assigned" cx={assigned.x} cy={assigned.y} r="5" />
-                <circle className="line-chart-dot completed" cx={completed.x} cy={completed.y} r="5" />
+                <line className="line-chart-guide" x1={assigned.x} x2={assigned.x} y1={padding.top} y2={height - padding.bottom} />
+                <circle className="line-chart-dot assigned" cx={assigned.x} cy={assigned.y} r="6" />
+                <circle className="line-chart-dot completed" cx={completed.x} cy={completed.y} r="6" />
+                <text className="line-chart-value assigned" x={assigned.x} y={assigned.y - 14} textAnchor="middle">
+                  {month.assigned}
+                </text>
+                <text className="line-chart-value completed" x={completed.x} y={completed.y + 24} textAnchor="middle">
+                  {month.completed}
+                </text>
                 <text className="line-chart-label" x={assigned.x} y={height - 14} textAnchor="middle">
                   {month.label}
                 </text>

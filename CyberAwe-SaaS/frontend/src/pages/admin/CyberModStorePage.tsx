@@ -431,8 +431,8 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "library" ? (
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+      <section className="content-grid stack-section modstore-centered-section">
+        <article className="glass-panel wide-panel modstore-library-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Workspace Library</span>
@@ -462,7 +462,7 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "library" ? (
-      <section className="content-grid stack-section">
+      <section className="content-grid stack-section modstore-centered-section">
         <TenantTailoringPanel
           module={selectedModule}
           modules={tenantModules}
@@ -477,7 +477,7 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "quiz" ? (
-      <section className="content-grid stack-section">
+      <section className="content-grid stack-section modstore-centered-section">
         <QuizAuthoringPanel
           module={selectedModule}
           onSaved={setNotice}
@@ -1186,7 +1186,7 @@ function TenantTailoringPanel({
   }
 
   return (
-    <article className="glass-panel wide-panel">
+    <article className="glass-panel wide-panel modstore-tailoring-panel">
       <div className="panel-heading">
         <div>
           <span className="kicker">Workspace Tailoring</span>

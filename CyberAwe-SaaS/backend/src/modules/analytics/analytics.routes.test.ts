@@ -87,7 +87,7 @@ describe("buildAdaptiveLearningPlan", () => {
           }
         }
       ],
-      latestFailedGame: { topic: "Password Fortress" }
+      latestFailedGame: { topic: "Fake Results Portal" }
     });
 
     assert.equal(plan.model, "adaptive-learning-recommender-v1");
@@ -99,7 +99,7 @@ describe("buildAdaptiveLearningPlan", () => {
     );
     assert.equal(plan.steps[1].priority, "high");
     assert.match(plan.steps[2].reason, /due/);
-    assert.equal(plan.steps[3].title, "Replay Password Fortress");
+    assert.equal(plan.steps[3].title, "Replay Fake Results Portal");
   });
 
   it("falls back to baseline assessment and simulation practice without enough evidence", () => {
