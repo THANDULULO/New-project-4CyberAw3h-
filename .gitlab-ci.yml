@@ -1,5 +1,14 @@
+include:
+  - template: Security/SAST.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
+
 stages:
   - verify
+  - test
+  - secret-detection
+
+variables:
+  SECRET_DETECTION_ENABLED: "true"
 
 verify:
   stage: verify
@@ -45,3 +54,9 @@ verify:
   after_script:
     - cd CyberAwe-SaaS
     - if [ -f backend-ci.log ]; then tail -n 200 backend-ci.log; fi
+
+sast:
+  stage: test
+
+secret_detection:
+  stage: secret-detection
