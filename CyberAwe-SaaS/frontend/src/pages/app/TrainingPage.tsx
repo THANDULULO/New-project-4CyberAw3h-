@@ -8,8 +8,7 @@ import {
   ListChecks,
   RefreshCw,
   Sparkles,
-  Target,
-  Volume2
+  Target
 } from "lucide-react";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
@@ -18,7 +17,6 @@ import {
   type TrainingAssignment,
   getAdaptiveFeed,
   getMyTrainingAssignments,
-  recordLearnerEvent
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -74,8 +72,15 @@ export function TrainingPage({
     if (filter === "priority") return priorityAssignment ? [priorityAssignment] : [];
     return assignments;
   }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
-  const audioBriefingReady = Boolean(feed?.audioBriefing);
   const personalizedInsights = feed?.personalizedInsights ?? [];
+  const priorityMicroLesson = priorityAssignment
+    ? buildModuleMicroLesson({
+        title: priorityAssignment.campaign.contentModule?.title ?? priorityAssignment.campaign.name,
+        topic: priorityAssignment.campaign.contentModule?.topic ?? priorityAssignment.campaign.name,
+        summary: priorityAssignment.campaign.contentModule?.summary ?? priorityAssignment.campaign.description,
+        departmentPath: getDepartmentPathLabel(feed?.profile.department ?? session.user.department, session.user.institutionCategory)
+      })
+    : null;
 
   async function refresh() {
     setIsLoading(true);
@@ -92,30 +97,6 @@ export function TrainingPage({
     } finally {
       setIsLoading(false);
     }
-  }
-
-  function playTrainingBriefing() {
-    if (!feed?.audioBriefing || typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setNotice("Audio briefing is not available in this browser.");
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
-    utterance.rate = 0.95;
-    window.speechSynthesis.speak(utterance);
-    void recordLearnerEvent(token, {
-      eventType: "AUDIO_BRIEFING_PLAYED",
-      targetType: "AudioBriefing",
-      targetId: feed.audioBriefing.title,
-      topic: feed.learningPlan?.focusTopic ?? feed.profile.highestRisk?.topic ?? "Adaptive Briefing",
-      durationSeconds: feed.audioBriefing.durationSeconds,
-      metadata: {
-        surface: "training_page",
-        voice: feed.audioBriefing.voice,
-        checkpoints: feed.audioBriefing.checkpoints
-      }
-    }).catch(() => undefined);
   }
 
   useEffect(() => {
@@ -162,7 +143,7 @@ export function TrainingPage({
       </section>
 
       <section className="content-grid">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel full-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Module Brief</span>
@@ -208,6 +189,7 @@ export function TrainingPage({
                   <span>Your score feeds your personal risk evidence.</span>
                 </div>
               </div>
+              {priorityMicroLesson ? <ModuleMicroLesson lesson={priorityMicroLesson} /> : null}
             </div>
           ) : (
             <div className="empty-state compact">
@@ -220,7 +202,7 @@ export function TrainingPage({
       </section>
 
       <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel full-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Learning Operations</span>
@@ -305,7 +287,7 @@ export function TrainingPage({
       </section>
 
       <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel full-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Adaptive Recommendations</span>
@@ -335,31 +317,10 @@ export function TrainingPage({
           </div>
         </article>
 
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Browser Audio</span>
-              <h2>{feed?.audioBriefing?.title ?? "Spoken briefing"}</h2>
-            </div>
-            <Volume2 size={22} />
-          </div>
-          <p className="panel-copy">
-            {feed?.audioBriefing?.transcript ??
-              "A short spoken briefing will be read from your adaptive learning path when available."}
-          </p>
-          <button
-            className="gradient-button"
-            disabled={!audioBriefingReady}
-            onClick={playTrainingBriefing}
-            type="button"
-          >
-            {audioBriefingReady ? "Play Voice Briefing" : "Briefing Loading"}
-          </button>
-        </article>
       </section>
 
       <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel full-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Personalized Insight Cards</span>
@@ -444,6 +405,112 @@ export function TrainingPage({
       </section>
     </>
   );
+}
+
+type ModuleMicroLessonModel = {
+  scenario: string;
+  redFlags: string[];
+  safeAction: string;
+  reportEvidence: string[];
+  takeaway: string;
+};
+
+function ModuleMicroLesson({ lesson }: { lesson: ModuleMicroLessonModel }) {
+  return (
+    <div className="micro-lesson-panel">
+      <div className="micro-lesson-scenario">
+        <span className="kicker">Scenario Practice</span>
+        <strong>{lesson.scenario}</strong>
+      </div>
+      <div className="micro-lesson-grid">
+        <div>
+          <span>Red flags</span>
+          {lesson.redFlags.map((flag) => <small key={flag}>{flag}</small>)}
+        </div>
+        <div>
+          <span>Safe action</span>
+          <strong>{lesson.safeAction}</strong>
+        </div>
+        <div>
+          <span>What to report</span>
+          {lesson.reportEvidence.map((item) => <small key={item}>{item}</small>)}
+        </div>
+      </div>
+      <p>{lesson.takeaway}</p>
+    </div>
+  );
+}
+
+function buildModuleMicroLesson({
+  title,
+  topic,
+  summary,
+  departmentPath
+}: {
+  title: string;
+  topic: string;
+  summary: string | null | undefined;
+  departmentPath: string;
+}): ModuleMicroLessonModel {
+  const normalized = `${title} ${topic} ${summary ?? ""} ${departmentPath}`.toLowerCase();
+
+  if (normalized.includes("student") || normalized.includes("portal") || normalized.includes("bursary")) {
+    return {
+      scenario: "A WhatsApp message says your final results or bursary status are locked unless you verify through a new portal within 30 minutes.",
+      redFlags: ["unofficial channel", "external portal", "urgent deadline", "credential request"],
+      safeAction: "Open the official student portal yourself or ask student support through the approved channel.",
+      reportEvidence: ["sender number", "link or QR destination", "screenshot", "time received"],
+      takeaway: "Do not trust result, bursary, or account-recovery links that arrive outside official university channels."
+    };
+  }
+
+  if (normalized.includes("finance") || normalized.includes("invoice") || normalized.includes("payment")) {
+    return {
+      scenario: "A supplier asks Finance to change banking details before an urgent invoice run.",
+      redFlags: ["new bank account", "urgency", "changed email domain", "pressure to bypass approval"],
+      safeAction: "Verify the banking change with an approved supplier contact before payment is released.",
+      reportEvidence: ["email headers", "invoice number", "requested bank details", "approval trail"],
+      takeaway: "Payment-change requests need independent verification, even when the invoice looks familiar."
+    };
+  }
+
+  if (normalized.includes("hr") || normalized.includes("cv") || normalized.includes("personal data")) {
+    return {
+      scenario: "An applicant sends an unusual CV attachment and asks HR to open it outside the recruitment portal.",
+      redFlags: ["unexpected file type", "off-portal request", "personal data pressure", "unknown sender"],
+      safeAction: "Use the recruitment system and escalate unusual attachments before opening them.",
+      reportEvidence: ["file name", "sender address", "message text", "requested action"],
+      takeaway: "HR workflows protect personal data only when files and requests stay inside approved systems."
+    };
+  }
+
+  if (normalized.includes("ict") || normalized.includes("access") || normalized.includes("mfa")) {
+    return {
+      scenario: "A caller asks ICT to reset MFA from a phone number that is not on the support ticket.",
+      redFlags: ["identity mismatch", "MFA reset", "unknown phone number", "pressure to skip ticket checks"],
+      safeAction: "Verify identity through the approved support process before changing access.",
+      reportEvidence: ["ticket ID", "caller details", "requested reset", "verification gaps"],
+      takeaway: "Access resets are high-risk moments; identity proofing matters more than speed."
+    };
+  }
+
+  if (normalized.includes("executive") || normalized.includes("social engineering")) {
+    return {
+      scenario: "A confidential supplier exception request claims an executive approved it and asks you not to involve ICT.",
+      redFlags: ["secrecy", "authority pressure", "supplier exception", "bypassed verification"],
+      safeAction: "Confirm through a second approved channel and involve the normal approval owner.",
+      reportEvidence: ["request channel", "claimed approver", "supplier details", "requested exception"],
+      takeaway: "High-authority pressure is a signal to slow down, not a reason to skip controls."
+    };
+  }
+
+  return {
+    scenario: `A request related to ${title} asks you to act quickly outside the normal process.`,
+    redFlags: ["urgency", "unverified source", "policy bypass", "missing evidence"],
+    safeAction: "Pause, verify through an approved channel, and report the request if it remains suspicious.",
+    reportEvidence: ["sender", "link or attachment", "requested action", "time received"],
+    takeaway: "The secure habit is simple: slow down, verify, and preserve evidence."
+  };
 }
 
 function TrainingRow({

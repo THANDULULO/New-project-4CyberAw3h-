@@ -883,7 +883,7 @@ async function main() {
         safeAction: "Go directly to the official student portal and report the suspicious message.",
         unsafeAction: "Use the link quickly before the result window closes.",
         evidence: "portal domain, sender address, QR/link destination, urgency language, and official announcement status",
-        improvement: "recommend the Student portal-safety path and replay the Student Portal Watch mission"
+        improvement: "recommend the Student portal-safety path and replay Fake Results Portal or QR Code Checkpoint"
       })
     },
     {
@@ -1110,160 +1110,133 @@ async function main() {
 
   const gameStages = [
     {
+      id: "student-fake-results-001",
+      title: "Fake Results Portal",
+      world: "Cyber Nexus",
+      topic: "Student Phishing",
+      levelNumber: 1,
+      difficulty: "EASY",
+      maxMoves: 6,
+      chipCostOnFail: 1,
+      xpReward: 90,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 4, timeLimitSec: 80 },
+        { type: "TRIAGE_SCENARIO", id: "results-fake-link", subject: "Final results released early", sender: "results@institution-portal.net", clue: "Fake results portal using an external domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "results-official-notice", subject: "Results release schedule", sender: "registrar@institution.edu", clue: "Official registrar sender with no login link", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "results-password-check", subject: "Verify password to unlock marks", sender: "student-admin@campus-results.info", clue: "Credential request from an unknown domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "library-safe", subject: "Library book due tomorrow", sender: "library@institution.edu", clue: "Expected service notice from official domain", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "results-whatsapp", subject: "Marks link moved to WhatsApp", sender: "registrar-office@instltution.edu", clue: "Misspelled domain and unofficial channel", isThreat: true },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 6 }
+      ]
+    },
+    {
+      id: "student-bursary-scam-001",
+      title: "Bursary Scam Alert",
+      world: "Cyber Nexus",
+      topic: "Student Phishing",
+      levelNumber: 2,
+      difficulty: "EASY",
+      maxMoves: 6,
+      chipCostOnFail: 1,
+      xpReward: 105,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 78 },
+        { type: "TRIAGE_SCENARIO", id: "bursary-bank-confirm", subject: "Bursary payment needs bank confirmation", sender: "funding@campus-grants.info", clue: "Financial lure asking for banking details", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "bursary-office-safe", subject: "Financial aid appointment reminder", sender: "financialaid@institution.edu", clue: "Official sender and normal appointment context", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "bursary-fee-refund", subject: "Claim your fee refund today", sender: "refunds@student-cashout.co", clue: "Urgent money lure from unknown domain", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "bursary-portal-safe", subject: "Application status available", sender: "no-reply@portal.institution.edu", clue: "Approved portal subdomain", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "bursary-id-copy", subject: "Send ID copy to secure payment agent", sender: "agent@funding-release.net", clue: "Sensitive data request outside official channels", isThreat: true },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 6 }
+      ]
+    },
+    {
+      id: "student-qr-checkpoint-001",
+      title: "QR Code Checkpoint",
+      world: "Cyber Nexus",
+      topic: "Student Phishing",
+      levelNumber: 3,
+      difficulty: "MEDIUM",
+      maxMoves: 7,
+      chipCostOnFail: 1,
+      xpReward: 125,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 72 },
+        { type: "TRIAGE_SCENARIO", id: "qr-wifi-threat", subject: "Scan QR to keep campus Wi-Fi", sender: "wifi-help@campus-access.co", clue: "Unverified QR flow threatening account loss", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "qr-library-safe", subject: "Library event QR check-in", sender: "library@institution.edu", clue: "Expected event from official service", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "qr-parking-fine", subject: "Pay campus fine by QR now", sender: "parking@campus-payments.info", clue: "Payment pressure through unknown QR link", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "qr-training-safe", subject: "CyberAw3h workshop attendance", sender: "training@institution.edu", clue: "Internal training sender and expected context", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "qr-result-poster", subject: "Noticeboard QR for exam marks", sender: "student-services@campus-alerts.info", clue: "Marks access through unverified QR path", isThreat: true },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 7 }
+      ]
+    },
+    {
+      id: "student-whatsapp-trap-001",
+      title: "WhatsApp Class Group Trap",
+      world: "Cyber Nexus",
+      topic: "Student Phishing",
+      levelNumber: 4,
+      difficulty: "MEDIUM",
+      maxMoves: 7,
+      chipCostOnFail: 1,
+      xpReward: 140,
+      objectives: [
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 70 },
+        { type: "TRIAGE_SCENARIO", id: "whatsapp-lecturer-fake", subject: "Lecturer moved quiz link to WhatsApp", sender: "module-admin@instltution.edu", clue: "Misspelled domain and unofficial channel", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "classroom-safe", subject: "Assignment feedback available", sender: "no-reply@classroom.institution.edu", clue: "Approved learning subdomain", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "whatsapp-fees", subject: "Fees office now accepts WhatsApp proof", sender: "fees-office@institution-payments.co", clue: "External payment domain and informal process", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "advisor-safe", subject: "Consultation slot confirmed", sender: "advisor@institution.edu", clue: "Known academic sender and normal request", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "group-admin-code", subject: "Send OTP to join class group", sender: "class-admin@campus-group.net", clue: "One-time codes should never be shared", isThreat: true },
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 7 }
+      ]
+    },
+    {
       id: "phishing-bay-001",
       title: "Inbox Triage Drill",
       world: "Cyber Nexus",
       topic: "Phishing Awareness",
-      levelNumber: 4,
-      difficulty: "EASY",
+      levelNumber: 5,
+      difficulty: "MEDIUM",
       maxMoves: 8,
       chipCostOnFail: 1,
-      xpReward: 130,
+      xpReward: 150,
       objectives: [
-        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 90 },
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 6, timeLimitSec: 75 },
         { type: "TRIAGE_SCENARIO", id: "inbox-vendor-invoice", subject: "Invoice overdue: action required today", sender: "accounts-payable@micros0ft-billing.co", clue: "Spoofed domain and urgency pressure", isThreat: true },
         { type: "TRIAGE_SCENARIO", id: "inbox-maintenance", subject: "Scheduled portal maintenance notice", sender: "ict-notices@institution.edu", clue: "Expected sender, no credential request", isThreat: false },
         { type: "TRIAGE_SCENARIO", id: "inbox-mfa-reset", subject: "MFA reset required before 17:00", sender: "security-helpdesk@verify-now-login.com", clue: "External reset link for identity controls", isThreat: true },
         { type: "TRIAGE_SCENARIO", id: "inbox-research-folder", subject: "Shared research folder access", sender: "prof.mokoena@institution.edu", clue: "Known sender using approved storage", isThreat: false },
         { type: "TRIAGE_SCENARIO", id: "inbox-payroll-change", subject: "Confirm new payroll banking details", sender: "hr-payroll@institution-careers.net", clue: "Financial change request from a lookalike domain", isThreat: true },
         { type: "TRIAGE_SCENARIO", id: "inbox-policy-brief", subject: "Cyber policy refresh pack", sender: "compliance@institution.edu", clue: "Internal sender and no suspicious action", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "inbox-qr-suspension", subject: "Scan QR to avoid account suspension", sender: "student-services@campus-alerts.info", clue: "Threatening message plus unverified QR flow", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "inbox-vendor-doc", subject: "Updated vendor proposal attached", sender: "procurement@institution.edu", clue: "Expected team, normal procurement context", isThreat: false },
-        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 },
-        { type: "PROTECT", tile: "INBOX", minRemaining: 3 }
+        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 8 }
       ]
     },
     {
-      id: "phishing-bay-002",
-      title: "Lookalike Domain Chase",
+      id: "identity-mfa-fatigue-001",
+      title: "MFA Push Fatigue",
       world: "Cyber Nexus",
-      topic: "Phishing Awareness",
-      levelNumber: 5,
-      difficulty: "MEDIUM",
-      maxMoves: 9,
-      chipCostOnFail: 1,
-      xpReward: 155,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 78 },
-        { type: "TRIAGE_SCENARIO", id: "domain-microsoft-zero", subject: "Microsoft 365 storage warning", sender: "support@micros0ft-storage.com", clue: "The letter o is replaced with zero in the domain", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "domain-real-ict", subject: "VPN maintenance window", sender: "ict@institution.edu", clue: "Uses the official institution domain", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "domain-payroll-careers", subject: "Payroll form returned", sender: "payroll@institution-careers.net", clue: "Looks official but is outside the institution domain", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "domain-library", subject: "Book reservation ready", sender: "library@institution.edu", clue: "Expected service from the correct domain", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "domain-sharepoint-app", subject: "Shared document requires sign-in", sender: "no-reply@sharepoint-review.app", clue: "Unapproved app domain requesting access", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "domain-training", subject: "Security awareness session reminder", sender: "training@institution.edu", clue: "Approved training account and no credential request", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "domain-helpdesk-hyphen", subject: "Helpdesk password reset queue", sender: "helpdesk@institution-reset.com", clue: "External reset domain trying to look official", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "domain-compliance", subject: "Policy acknowledgement received", sender: "compliance@institution.edu", clue: "Normal confirmation from internal compliance", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "domain-google-doc", subject: "Google Doc: salary adjustment", sender: "drive-share@gooogle-docs.net", clue: "Misspelled brand and sensitive lure", isThreat: true },
-        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
-      ]
-    },
-    {
-      id: "data-breach-zone-001",
-      title: "Encrypt or Lose It",
-      world: "Cyber Nexus",
-      topic: "Data Protection",
+      topic: "Passwords and MFA",
       levelNumber: 6,
-      difficulty: "HARD",
-      maxMoves: 4,
+      difficulty: "MEDIUM",
+      maxMoves: 7,
       chipCostOnFail: 1,
-      xpReward: 280,
+      xpReward: 170,
       objectives: [
-        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 80 },
-        { type: "SEQUENCE_STEP", id: "classify-data", position: 1, label: "Classify", detail: "Decide whether the file contains personal, financial, or confidential data." },
-        { type: "SEQUENCE_STEP", id: "choose-approved-store", position: 2, label: "Store Safely", detail: "Move it to approved encrypted storage instead of personal apps." },
-        { type: "SEQUENCE_STEP", id: "limit-sharing", position: 3, label: "Limit Access", detail: "Share only with the people who genuinely need it." },
-        { type: "SEQUENCE_STEP", id: "verify-encryption", position: 4, label: "Verify", detail: "Confirm encryption and audit history before sending or archiving." },
-        { type: "ORDER_PROTOCOL", tile: "DATA_FILE", count: 4 }
-      ]
-    },
-    {
-      id: "firewall-forge-001",
-      title: "Firewall Rule Stack",
-      world: "Cyber Nexus",
-      topic: "Network Security",
-      levelNumber: 7,
-      difficulty: "HARD",
-      maxMoves: 4,
-      chipCostOnFail: 1,
-      xpReward: 310,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 75 },
-        { type: "SEQUENCE_STEP", id: "define-source", position: 1, label: "Source", detail: "Identify the trusted source network or user group first." },
-        { type: "SEQUENCE_STEP", id: "set-destination", position: 2, label: "Destination", detail: "Specify the exact service or system that should be reached." },
-        { type: "SEQUENCE_STEP", id: "least-access", position: 3, label: "Least Access", detail: "Allow only the required port, protocol, and time window." },
-        { type: "SEQUENCE_STEP", id: "log-review", position: 4, label: "Log & Review", detail: "Enable logging and schedule a rule review after deployment." },
-        { type: "ORDER_PROTOCOL", tile: "SHIELD", count: 4 }
-      ]
-    },
-    {
-      id: "social-engineering-001",
-      title: "Authority Pressure Test",
-      world: "Cyber Nexus",
-      topic: "Social Engineering",
-      levelNumber: 8,
-      difficulty: "HARD",
-      maxMoves: 10,
-      chipCostOnFail: 1,
-      xpReward: 340,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 8, timeLimitSec: 70 },
-        { type: "TRIAGE_SCENARIO", id: "authority-dean-gift", subject: "Dean needs gift cards within 20 minutes", sender: "office-of-dean@instltution.edu", clue: "Authority pressure plus misspelled domain", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "authority-manager-policy", subject: "Department policy review meeting", sender: "manager@institution.edu", clue: "Normal internal meeting request", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "authority-ceo-bank", subject: "Confidential banking update for supplier", sender: "executive-office@institution-vip.com", clue: "Secrecy pressure and external domain", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "authority-it-audit", subject: "Approved access audit starts Monday", sender: "audit@institution.edu", clue: "Internal audit notice with no rushed action", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "authority-whatsapp", subject: "Move this request to WhatsApp now", sender: "director.office@campus-urgent.info", clue: "Pushes conversation outside approved channels", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "authority-hr-townhall", subject: "All-staff town hall reminder", sender: "hr@institution.edu", clue: "Expected sender and normal announcement", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "authority-vendor-exception", subject: "Approve vendor exception without review", sender: "procurement-lead@institution-approvals.co", clue: "Bypasses normal approval process", isThreat: true },
-        { type: "TRIAGE_SCENARIO", id: "authority-security-test", subject: "Security drill starts at 14:00", sender: "security@institution.edu", clue: "Internal security sender and clear context", isThreat: false },
-        { type: "TRIAGE_SCENARIO", id: "authority-marks-release", subject: "Release marks list to private address", sender: "registrar-office@instltution.edu", clue: "Sensitive data request from a lookalike domain", isThreat: true },
-        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 10 }
-      ]
-    },
-    {
-      id: "zero-trust-gate-001",
-      title: "Zero Trust Gate",
-      world: "Cyber Nexus",
-      topic: "Zero Trust",
-      levelNumber: 9,
-      difficulty: "ADVANCED",
-      maxMoves: 4,
-      chipCostOnFail: 1,
-      xpReward: 440,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 65 },
-        { type: "SEQUENCE_STEP", id: "verify-user", position: 1, label: "Verify User", detail: "Check identity, MFA strength, and recent sign-in risk." },
-        { type: "SEQUENCE_STEP", id: "verify-device", position: 2, label: "Verify Device", detail: "Confirm the device is managed, healthy, and encrypted." },
-        { type: "SEQUENCE_STEP", id: "grant-minimum", position: 3, label: "Minimum Access", detail: "Grant the smallest access needed for this task." },
-        { type: "SEQUENCE_STEP", id: "continuous-check", position: 4, label: "Keep Checking", detail: "Monitor behavior and revoke access when risk changes." },
-        { type: "ORDER_PROTOCOL", tile: "MFA", count: 4 },
+        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 5, timeLimitSec: 70 },
+        { type: "TRIAGE_SCENARIO", id: "mfa-known-login", subject: "MFA sign-in request from your laptop", sender: "security@institution.edu", clue: "Matches the sign-in you just started", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "mfa-random-approve", subject: "Approve MFA to stop account lock", sender: "identity@urgent-verify.net", clue: "Unexpected MFA pressure from an external sender", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "mfa-shared-code", subject: "Send your one-time code to verify attendance", sender: "attendance@campus-checkin.info", clue: "One-time codes should never be shared", isThreat: true },
+        { type: "TRIAGE_SCENARIO", id: "mfa-ticket-safe", subject: "Ticket closed: MFA reset completed", sender: "helpdesk@institution.edu", clue: "Expected ticket update after a request", isThreat: false },
+        { type: "TRIAGE_SCENARIO", id: "mfa-new-device", subject: "New device added to your account", sender: "security-alert@institution-verify.co", clue: "Lookalike security alert asking for login", isThreat: true },
+        { type: "REPORT_TILE", tile: "MFA", count: 7 },
         { type: "MILESTONE_REWARD", reward: "POWER_MOVES_UNLOCKED" }
       ]
     },
     {
-      id: "incident-command-001",
-      title: "Incident Command Chain",
-      world: "Cyber Nexus",
-      topic: "Incident Response",
-      levelNumber: 10,
-      difficulty: "CRITICAL",
-      maxMoves: 4,
-      chipCostOnFail: 1,
-      xpReward: 500,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "SEQUENCE", targetCorrect: 4, timeLimitSec: 55 },
-        { type: "SEQUENCE_STEP", id: "contain", position: 1, label: "Contain", detail: "Disconnect affected access paths without destroying evidence." },
-        { type: "SEQUENCE_STEP", id: "preserve", position: 2, label: "Preserve", detail: "Capture screenshots, headers, timestamps, and affected assets." },
-        { type: "SEQUENCE_STEP", id: "report", position: 3, label: "Report", detail: "Escalate to the approved security contact immediately." },
-        { type: "SEQUENCE_STEP", id: "recover", position: 4, label: "Recover", detail: "Reset credentials, patch gaps, and restore only trusted services." },
-        { type: "ORDER_PROTOCOL", tile: "WARN", count: 4 }
-      ]
-    },
-    {
       id: "finance-fraud-desk-001",
-      title: "Finance Fraud Desk",
+      title: "Supplier Banking Change",
       world: "Cyber Nexus",
       topic: "Finance Phishing",
-      levelNumber: 11,
+      levelNumber: 7,
       difficulty: "HARD",
       maxMoves: 9,
       chipCostOnFail: 1,
@@ -1282,10 +1255,10 @@ async function main() {
     },
     {
       id: "hr-intake-screen-001",
-      title: "HR Intake Screen",
+      title: "Malicious CV Attachment",
       world: "Cyber Nexus",
       topic: "HR Data Protection",
-      levelNumber: 12,
+      levelNumber: 8,
       difficulty: "HARD",
       maxMoves: 9,
       chipCostOnFail: 1,
@@ -1304,10 +1277,10 @@ async function main() {
     },
     {
       id: "it-identity-reset-001",
-      title: "IT Identity Reset",
+      title: "Helpdesk Impersonation",
       world: "Cyber Nexus",
       topic: "Access Control",
-      levelNumber: 13,
+      levelNumber: 9,
       difficulty: "ADVANCED",
       maxMoves: 5,
       chipCostOnFail: 1,
@@ -1323,33 +1296,11 @@ async function main() {
       ]
     },
     {
-      id: "student-portal-watch-001",
-      title: "Student Portal Watch",
-      world: "Cyber Nexus",
-      topic: "Student Phishing",
-      levelNumber: 14,
-      difficulty: "MEDIUM",
-      maxMoves: 9,
-      chipCostOnFail: 1,
-      xpReward: 300,
-      objectives: [
-        { type: "MISSION_CONFIG", mode: "TRIAGE", targetCorrect: 7, timeLimitSec: 78, audienceRole: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-results-portal", subject: "Final results released early", sender: "results@institution-portal.net", clue: "Fake results portal using an external domain", isThreat: true, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-library", subject: "Library book due tomorrow", sender: "library@institution.edu", clue: "Expected service notice from official domain", isThreat: false, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-bursary", subject: "Bursary payment needs bank confirmation", sender: "funding@campus-grants.info", clue: "Financial lure asking for banking details", isThreat: true, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-classroom", subject: "Assignment feedback available", sender: "no-reply@classroom.institution.edu", clue: "Approved learning subdomain and normal academic action", isThreat: false, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-qr-wifi", subject: "Scan QR to keep campus Wi-Fi", sender: "wifi-help@campus-access.co", clue: "Unverified QR flow threatening account loss", isThreat: true, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-security-training", subject: "CyberAw3h mission reminder", sender: "training@institution.edu", clue: "Internal training sender and expected content", isThreat: false, role: "Students" },
-        { type: "TRIAGE_SCENARIO", id: "student-whatsapp-admin", subject: "Admin moved fee query to WhatsApp", sender: "fees-office@instltution.edu", clue: "Misspelled domain and move to unofficial channel", isThreat: true, role: "Students" },
-        { type: "REPORT_TILE", tile: "SUSPICIOUS_EMAIL", count: 9 }
-      ]
-    },
-    {
       id: "executive-pressure-room-001",
-      title: "Executive Pressure Room",
+      title: "Confidential Payment Pressure",
       world: "Cyber Nexus",
       topic: "Executive Social Engineering",
-      levelNumber: 15,
+      levelNumber: 10,
       difficulty: "CRITICAL",
       maxMoves: 8,
       chipCostOnFail: 1,
@@ -1369,6 +1320,8 @@ async function main() {
   ];
 
   await cleanupRemovedMatchSymbolGameStages();
+  await cleanupLegacyAdaptiveGameStages();
+  await cleanupRetiredPlatformGameStages(gameStages.map((stage) => stage.id));
   await cleanupDuplicatePlatformGameStages();
   await preparePlatformGameStageReorder(gameStages.map((stage) => stage.id));
 
@@ -1998,18 +1951,16 @@ async function cleanupDuplicatePlatformGameStages() {
           ORDER BY
             CASE
               WHEN id IN (
-                'password-fortress-001',
-                'password-fortress-002',
+                'student-fake-results-001',
+                'student-bursary-scam-001',
+                'student-qr-checkpoint-001',
+                'student-whatsapp-trap-001',
                 'phishing-bay-001',
-                'phishing-bay-002',
-                'malware-mines-001',
-                'data-breach-zone-001',
-                'firewall-forge-001',
-                'social-engineering-001',
-                'cloud-vault-001',
-                'zero-trust-gate-001',
-                'incident-command-001',
-                'breach-storm-001'
+                'identity-mfa-fatigue-001',
+                'finance-fraud-desk-001',
+                'hr-intake-screen-001',
+                'it-identity-reset-001',
+                'executive-pressure-room-001'
               ) THEN 0
               ELSE 1
             END,
@@ -2026,6 +1977,65 @@ async function cleanupDuplicatePlatformGameStages() {
       WHERE rank > 1
     )
   `;
+}
+
+async function cleanupRetiredPlatformGameStages(activeStageIds: string[]) {
+  const retiredStages = await prisma.gameStage.findMany({
+    where: {
+      tenantId: null,
+      isPlatform: true,
+      world: "Cyber Nexus",
+      id: { notIn: activeStageIds }
+    },
+    select: { id: true }
+  });
+  const retiredStageIds = retiredStages.map((stage) => stage.id);
+
+  if (retiredStageIds.length === 0) return;
+
+  await prisma.gameSession.updateMany({
+    where: { stageId: { in: retiredStageIds } },
+    data: { stageId: null }
+  });
+
+  await prisma.gameTelemetryEvent.updateMany({
+    where: { stageId: { in: retiredStageIds } },
+    data: { stageId: null }
+  });
+
+  await prisma.gameStage.deleteMany({
+    where: { id: { in: retiredStageIds } }
+  });
+}
+
+async function cleanupLegacyAdaptiveGameStages() {
+  const retiredStages = await prisma.gameStage.findMany({
+    where: {
+      isPlatform: false,
+      OR: [
+        { world: "Adaptive" },
+        { title: { startsWith: "Adaptive Practice" } }
+      ]
+    },
+    select: { id: true }
+  });
+  const retiredStageIds = retiredStages.map((stage) => stage.id);
+
+  if (retiredStageIds.length === 0) return;
+
+  await prisma.gameSession.updateMany({
+    where: { stageId: { in: retiredStageIds } },
+    data: { stageId: null }
+  });
+
+  await prisma.gameTelemetryEvent.updateMany({
+    where: { stageId: { in: retiredStageIds } },
+    data: { stageId: null }
+  });
+
+  await prisma.gameStage.deleteMany({
+    where: { id: { in: retiredStageIds } }
+  });
 }
 
 async function cleanupRemovedMatchSymbolGameStages() {

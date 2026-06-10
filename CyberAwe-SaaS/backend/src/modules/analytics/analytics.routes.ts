@@ -629,7 +629,7 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
       threatFeed: buildThreatFeed(highestRisk?.topic),
       gamePlan: {
         topic: practiceTopic,
-        stageTitle: latestFailedGame ? `${latestFailedGame.topic} Replay` : "Password Fortress",
+        stageTitle: latestFailedGame ? `${latestFailedGame.topic} Replay` : "Fake Results Portal",
         chipCostOnFail: 1,
         xpReward: highestRisk && highestRisk.score >= 60 ? 100 : 70
       },
