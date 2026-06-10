@@ -1,0 +1,47 @@
+stages:
+  - verify
+
+verify:
+  stage: verify
+  image: node:22.12.0-bookworm
+  timeout: 30m
+  services:
+    - name: postgres:16
+      alias: postgres
+    - name: redis:7-alpine
+      alias: redis
+  variables:
+    POSTGRES_DB: cyberawe
+    POSTGRES_USER: cyberawe
+    POSTGRES_PASSWORD: cyberawe
+    API_PORT: "4000"
+    DATABASE_URL: postgresql://cyberawe:cyberawe@postgres:5432/cyberawe
+    REDIS_URL: redis://redis:6379
+    EMAIL_DELIVERY: disabled
+    npm_config_cache: "$CI_PROJECT_DIR/CyberAwe-SaaS/.npm"
+  cache:
+    key:
+      files:
+        - CyberAwe-SaaS/package-lock.json
+    paths:
+      - CyberAwe-SaaS/.npm/
+  before_script:
+    - cd CyberAwe-SaaS
+    - npm ci --prefer-offline
+    - node -e "const net=require('net'); const wait=(host,port)=>new Promise((resolve,reject)=>{let n=0; const tryOnce=()=>{const s=net.connect(port,host,()=>{s.end(); resolve();}); s.on('error',()=>{s.destroy(); if(++n>=30) reject(new Error(host+':'+port+' not ready')); else setTimeout(tryOnce,2000);});}; tryOnce();}); Promise.all([wait('postgres',5432), wait('redis',6379)]).then(()=>console.log('Services ready')).catch((error)=>{console.error(error); process.exit(1);});"
+  script:
+    - npm run db:generate --workspace backend
+    - npm run typecheck
+    - npm run lint
+    - npm run test
+    - npm run build
+    - NODE_ENV=production AUTH_THROTTLE_STORE=redis FRONTEND_URL=https://app.cyberaw3h.example JWT_SECRET=cyberaw3h-ci-production-secret-change-before-real-deploy npm run config:check
+    - cd backend && npx prisma migrate deploy && npm run db:seed && cd ..
+    - NODE_ENV=production AUTH_THROTTLE_STORE=redis FRONTEND_URL=https://app.cyberaw3h.example JWT_SECRET=cyberaw3h-ci-production-secret-change-before-real-deploy npm run start --workspace backend > backend-ci.log 2>&1 &
+    - echo $! > backend-ci.pid
+    - node -e "const wait=async()=>{for(let i=0;i<30;i++){try{const r=await fetch('http://localhost:4000/api/health/ready'); if(r.ok) return;}catch{} await new Promise(r=>setTimeout(r,2000));} const fs=require('fs'); if(fs.existsSync('backend-ci.log')) console.error(fs.readFileSync('backend-ci.log','utf8')); process.exit(1);}; wait();"
+    - CYBERAW3H_API_BASE=http://localhost:4000/api npm run smoke:production
+    - CYBERAW3H_API_BASE=http://localhost:4000/api npm run smoke:security
+  after_script:
+    - cd CyberAwe-SaaS
+    - if [ -f backend-ci.log ]; then tail -n 200 backend-ci.log; fi
