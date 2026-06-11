@@ -9,10 +9,15 @@ import {
   createDepartmentSchema,
   createUser,
   createUserSchema,
+  deactivateUser,
   getTenantPeople,
   importUsers,
   importUsersSchema,
-  listUserImports
+  listUserImports,
+  resetUserPassword,
+  resetUserPasswordSchema,
+  updateUser,
+  updateUserSchema
 } from "./users.service.js";
 
 export const usersRouter = Router();
@@ -47,6 +52,15 @@ usersRouter.get("/", requirePermission("users.read"), async (request, response, 
     next(error);
   }
 });
+
+function formatZodIssues(error: ZodError) {
+  return error.issues
+    .map((issue) => {
+      const path = issue.path.join(".");
+      return path ? `${path}: ${issue.message}` : issue.message;
+    })
+    .join(" ");
+}
 
 usersRouter.post("/", requirePermission("users.create"), async (request, response, next) => {
   try {
@@ -102,10 +116,154 @@ usersRouter.post("/", requirePermission("users.create"), async (request, respons
     response.status(201).json({ user: result.user, temporaryPassword: result.temporaryPassword });
   } catch (error) {
     if (error instanceof ZodError) {
-      response.status(400).json({ message: "Invalid user payload.", issues: error.issues });
+      response.status(400).json({
+        message: `Invalid user payload. ${formatZodIssues(error)}`,
+        issues: error.issues
+      });
       return;
     }
 
+    next(error);
+  }
+});
+
+usersRouter.patch("/:userId", requirePermission("users.update"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const result = await updateUser({
+      tenantId: auth.tenantId,
+      userId: request.params.userId,
+      actor: auth,
+      input: updateUserSchema.parse(request.body)
+    });
+
+    if (!result.ok) {
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_UPDATED",
+      targetType: "User",
+      targetId: result.user.id,
+      metadata: {
+        email: result.user.email,
+        roles: result.user.roles,
+        status: result.user.status,
+        departmentId: result.user.department?.id ?? null
+      }
+    });
+
+    response.json({ user: result.user });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({
+        message: `Invalid user update payload. ${formatZodIssues(error)}`,
+        issues: error.issues
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+usersRouter.post("/:userId/password-reset", requirePermission("users.password.reset"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const input = resetUserPasswordSchema.parse(request.body);
+    const result = await resetUserPassword({
+      tenantId: auth.tenantId,
+      userId: request.params.userId,
+      password: input.password
+    });
+
+    if (!result.ok) {
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_PASSWORD_RESET",
+      targetType: "User",
+      targetId: request.params.userId,
+      metadata: {
+        email: result.user.email
+      }
+    });
+
+    response.json({ message: "Password reset and active sessions revoked." });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({
+        message: `Invalid password reset payload. ${formatZodIssues(error)}`,
+        issues: error.issues
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+usersRouter.delete("/:userId", requirePermission("users.delete"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const result = await deactivateUser({
+      tenantId: auth.tenantId,
+      userId: request.params.userId,
+      actorUserId: auth.userId
+    });
+
+    if (!result.ok) {
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_DEACTIVATED",
+      targetType: "User",
+      targetId: result.user.id,
+      metadata: {
+        email: result.user.email
+      }
+    });
+
+    response.json({ user: result.user });
+  } catch (error) {
     next(error);
   }
 });

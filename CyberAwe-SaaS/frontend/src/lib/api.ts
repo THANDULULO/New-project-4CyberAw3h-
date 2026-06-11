@@ -589,6 +589,7 @@ export type GameStage = {
   chipCostOnFail: number;
   xpReward: number;
   isPlatform: boolean;
+  audienceRole?: string | null;
   best: {
     stars: number;
     score: number;
@@ -619,6 +620,35 @@ export type GameSession = {
   telemetryEvents?: unknown;
   riskSignals?: unknown;
   completedAt: string | null;
+};
+
+export type GameCoachingFeedback = {
+  summary: string;
+  microLesson: {
+    title: string;
+    durationSeconds: number;
+    bullets: string[];
+    retryPrompt: string;
+  };
+  mistakeInsights: Array<{
+    type: string;
+    title: string;
+    detail: string;
+    severity: "LOW" | "MEDIUM" | "HIGH";
+  }>;
+  adaptiveNextStep: {
+    label: string;
+    reason: string;
+    difficulty: "EASIER_RETRY" | "SAME_RETRY" | "NEXT_MISSION" | "ADVANCED_CHALLENGE";
+  };
+  rolePractice: Array<{
+    role: string;
+    scenario: string;
+  }>;
+  teamSignal: {
+    label: string;
+    metric: string;
+  };
 };
 
 export type GameLeaderboardScope = "global" | "department";
@@ -1098,6 +1128,25 @@ export function createPlatformInstitution(
   });
 }
 
+export function updatePlatformInstitution(
+  token: string,
+  tenantId: string,
+  payload: Partial<{
+    name: string;
+    institutionId: string;
+    productName: string;
+    primaryColor: string;
+    accentColor: string;
+    maxCyberChips: number;
+    cyberChipRegenMinutes: number;
+  }>
+) {
+  return request<{ institution: PlatformInstitution }>(`/tenants/${encodeURIComponent(tenantId)}`, token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function createInstitutionAdmin(
   token: string,
   tenantId: string,
@@ -1117,6 +1166,27 @@ export function createInstitutionAdmin(
       roles: string[];
     };
   }>(`/tenants/${encodeURIComponent(tenantId)}/admins`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetInstitutionAdminPassword(
+  token: string,
+  tenantId: string,
+  payload: {
+    email: string;
+    password: string;
+  }
+) {
+  return request<{
+    message: string;
+    admin: {
+      id: string;
+      email: string;
+      displayName: string;
+    };
+  }>(`/tenants/${encodeURIComponent(tenantId)}/admins/password-reset`, token, {
     method: "POST",
     body: JSON.stringify(payload)
   });
@@ -1251,6 +1321,37 @@ export function createUser(
   return request<{ user: TenantUser; temporaryPassword?: string }>("/users", token, {
     method: "POST",
     body: JSON.stringify(payload)
+  });
+}
+
+export function updateUser(
+  token: string,
+  userId: string,
+  payload: Partial<{
+    email: string;
+    displayName: string;
+    departmentId: string | null;
+    institutionCategory: string;
+    role: string;
+    status: string;
+  }>
+) {
+  return request<{ user: TenantUser }>(`/users/${encodeURIComponent(userId)}`, token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetTenantUserPassword(token: string, userId: string, password: string) {
+  return request<{ message: string }>(`/users/${encodeURIComponent(userId)}/password-reset`, token, {
+    method: "POST",
+    body: JSON.stringify({ password })
+  });
+}
+
+export function deactivateTenantUser(token: string, userId: string) {
+  return request<{ user: TenantUser }>(`/users/${encodeURIComponent(userId)}`, token, {
+    method: "DELETE"
   });
 }
 
@@ -1761,7 +1862,12 @@ export function completeGameSession(
     telemetryEvents?: Record<string, unknown>[];
   }
 ) {
-  return request<{ session: GameSession; chipState: GameChipState; alreadyCompleted: boolean }>(
+  return request<{
+    session: GameSession;
+    chipState: GameChipState;
+    coachingFeedback: GameCoachingFeedback;
+    alreadyCompleted: boolean;
+  }>(
     "/game/session/complete",
     token,
     {

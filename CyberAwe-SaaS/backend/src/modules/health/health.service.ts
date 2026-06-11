@@ -2,7 +2,7 @@ import { prisma } from "../../config/prisma.js";
 import { getThrottleStoreHealth } from "../security/throttleStore.js";
 
 type HealthCheck = {
-  status: "ok" | "error";
+  status: "ok" | "degraded" | "error";
   latencyMs?: number;
   mode?: string;
   message?: string;

@@ -24,10 +24,12 @@ import {
   GraduationCap,
   KeyRound,
   Plus,
+  Save,
   Search,
   ShieldCheck,
   Siren,
   SlidersHorizontal,
+  Trash2,
   UploadCloud,
   UsersRound
 } from "lucide-react";
@@ -43,9 +45,12 @@ import {
   type UserImportRow,
   createDepartment,
   createUser,
+  deactivateTenantUser,
   getUserImports,
   importUsers as importInstitutionUsers,
-  submitBaseline
+  resetTenantUserPassword,
+  submitBaseline,
+  updateUser
 } from "../../lib/api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { formatCategory, formatRole } from "../routeUtils";
@@ -1003,8 +1008,28 @@ function PeopleView({
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
+  const [peopleTab, setPeopleTab] = useState<"users" | "departments" | "imports">("users");
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [editUserForm, setEditUserForm] = useState({
+    displayName: "",
+    email: "",
+    departmentId: "",
+    institutionCategory: "STUDENT",
+    role: "LEARNER",
+    status: "ACTIVE"
+  });
+  const [resetPassword, setResetPassword] = useState("CyberAw3hReset!2026");
+  const [isUpdatingUser, setIsUpdatingUser] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [isDeactivatingUser, setIsDeactivatingUser] = useState(false);
+  const [pendingDeactivateUser, setPendingDeactivateUser] = useState<TenantUser | null>(null);
+  const [copiedPassword, setCopiedPassword] = useState(false);
   const parsedImportRows = useMemo(() => parseUserImportCsv(importText), [importText]);
   const importPreview = useMemo(() => buildImportPreview(importText, parsedImportRows), [importText, parsedImportRows]);
+  const selectedUser = useMemo(
+    () => users.find((user) => user.id === selectedUserId) ?? null,
+    [selectedUserId, users]
+  );
   const activeUsers = users.filter((user) => user.status === "ACTIVE").length;
   const unassignedUsers = users.filter((user) => !user.department).length;
   const highRiskUsers = users.filter((user) => (user.averageRisk ?? 0) >= 60).length;
@@ -1041,6 +1066,19 @@ function PeopleView({
   useEffect(() => {
     void loadImportHistory();
   }, [token]);
+
+  useEffect(() => {
+    if (!selectedUser) return;
+
+    setEditUserForm({
+      displayName: selectedUser.displayName,
+      email: selectedUser.email,
+      departmentId: selectedUser.department?.id ?? "",
+      institutionCategory: selectedUser.institutionCategory,
+      role: selectedUser.roles[0] ?? "LEARNER",
+      status: selectedUser.status
+    });
+  }, [selectedUser]);
 
   async function loadImportHistory() {
     setIsLoadingImports(true);
@@ -1124,6 +1162,81 @@ function PeopleView({
     }
   }
 
+  async function saveUserChanges(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedUser) return;
+
+    setMessage("");
+    setIsUpdatingUser(true);
+
+    try {
+      await updateUser(token, selectedUser.id, {
+        displayName: editUserForm.displayName,
+        email: editUserForm.email,
+        departmentId: editUserForm.departmentId || null,
+        institutionCategory: editUserForm.institutionCategory,
+        role: editUserForm.role,
+        status: editUserForm.status
+      });
+      setMessage("User updated.");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to update this user right now.");
+    } finally {
+      setIsUpdatingUser(false);
+    }
+  }
+
+  async function resetSelectedUserPassword() {
+    if (!selectedUser) return;
+
+    setMessage("");
+    setIsResettingPassword(true);
+
+    try {
+      await resetTenantUserPassword(token, selectedUser.id, resetPassword);
+      setResetPassword("CyberAw3hReset!2026");
+      setMessage(`Password reset for ${selectedUser.displayName}. Active sessions were revoked.`);
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to reset this password right now.");
+    } finally {
+      setIsResettingPassword(false);
+    }
+  }
+
+  async function copyResetPassword() {
+    if (!resetPassword.trim()) return;
+
+    try {
+      await navigator.clipboard.writeText(resetPassword);
+      setCopiedPassword(true);
+      setMessage("Temporary password copied.");
+      window.setTimeout(() => setCopiedPassword(false), 2500);
+    } catch {
+      setMessage("Unable to copy password in this browser.");
+    }
+  }
+
+  async function deactivateSelectedUser(user = pendingDeactivateUser) {
+    if (!user) return;
+
+    setMessage("");
+    setIsDeactivatingUser(true);
+
+    try {
+      await deactivateTenantUser(token, user.id);
+      setSelectedUserId("");
+      setPendingDeactivateUser(null);
+      setMessage(`${user.displayName} was deactivated and signed out.`);
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to deactivate this user right now.");
+    } finally {
+      setIsDeactivatingUser(false);
+    }
+  }
+
   async function loadImportFile(file: File) {
     setImportFileName(file.name);
     setImportText(await file.text());
@@ -1139,7 +1252,7 @@ function PeopleView({
       </section>
 
       <section className="content-grid">
-      <article className="glass-panel">
+      <article className={peopleTab === "departments" ? "glass-panel" : "glass-panel people-secondary-panel"}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Provisioning</span>
@@ -1259,7 +1372,26 @@ function PeopleView({
           </div>
         ) : null}
 
-        <div className="people-command-bar">
+        <div className="admin-tab-strip" aria-label="People management sections">
+          {[
+            { id: "users", label: "Users" },
+            { id: "departments", label: "Departments" },
+            { id: "imports", label: "Imports" }
+          ].map((item) => (
+            <button
+              className={peopleTab === item.id ? "is-active" : ""}
+              key={item.id}
+              onClick={() => setPeopleTab(item.id as typeof peopleTab)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {peopleTab === "users" ? (
+        <>
+          <div className="people-command-bar">
           <label>
             <Search size={16} />
             <input
@@ -1301,9 +1433,105 @@ function PeopleView({
           </div>
         </div>
 
+        {selectedUser ? (
+          <div className="admin-user-editor">
+            <div className="panel-heading compact-heading">
+              <div>
+                <span className="kicker">Selected Account</span>
+                <h2>{selectedUser.displayName}</h2>
+              </div>
+              <span className="identity-provider-pill">{selectedUser.status}</span>
+            </div>
+            <form className="form-grid" onSubmit={saveUserChanges}>
+              <input
+                placeholder="Display name"
+                value={editUserForm.displayName}
+                onChange={(event) => setEditUserForm({ ...editUserForm, displayName: event.target.value })}
+              />
+              <input
+                placeholder="Email"
+                value={editUserForm.email}
+                onChange={(event) => setEditUserForm({ ...editUserForm, email: event.target.value })}
+              />
+              <select
+                value={editUserForm.departmentId}
+                onChange={(event) => setEditUserForm({ ...editUserForm, departmentId: event.target.value })}
+              >
+                <option value="">No department</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={editUserForm.institutionCategory}
+                onChange={(event) => setEditUserForm({ ...editUserForm, institutionCategory: event.target.value })}
+              >
+                <option value="STUDENT">Student</option>
+                <option value="LECTURER">Lecturer</option>
+                <option value="ADMIN_STAFF">Administrative Staff</option>
+                <option value="IT_STAFF">IT Staff</option>
+                <option value="MANAGEMENT">Management</option>
+                <option value="EXECUTIVE">Executive</option>
+                <option value="EXTERNAL_AUDITOR">External Auditor</option>
+              </select>
+              <select value={editUserForm.role} onChange={(event) => setEditUserForm({ ...editUserForm, role: event.target.value })}>
+                <option value="LEARNER">Member</option>
+                <option value="DEPARTMENT_MANAGER">Department Manager</option>
+                <option value="CONTENT_AUTHOR">Content Author</option>
+                <option value="AUDITOR">Auditor</option>
+                <option value="TENANT_ADMIN">Workspace Manager</option>
+              </select>
+              <select value={editUserForm.status} onChange={(event) => setEditUserForm({ ...editUserForm, status: event.target.value })}>
+                <option value="ACTIVE">Active</option>
+                <option value="INVITED">Invited</option>
+                <option value="DEACTIVATED">Deactivated</option>
+              </select>
+              <button className="secondary-action" disabled={isUpdatingUser} type="submit">
+                <Save size={16} /> {isUpdatingUser ? "Saving..." : "Save Changes"}
+              </button>
+            </form>
+            <div className="account-action-strip">
+              <label>
+                <KeyRound size={16} />
+                <input
+                  placeholder="New temporary password"
+                  value={resetPassword}
+                  onChange={(event) => setResetPassword(event.target.value)}
+                />
+              </label>
+              <button
+                className="secondary-action"
+                disabled={!resetPassword.trim()}
+                type="button"
+                onClick={() => void copyResetPassword()}
+              >
+                <KeyRound size={16} /> {copiedPassword ? "Copied" : "Copy Password"}
+              </button>
+              <button
+                className="secondary-action"
+                disabled={isResettingPassword || resetPassword.trim().length < 8}
+                type="button"
+                onClick={resetSelectedUserPassword}
+              >
+                <KeyRound size={16} /> {isResettingPassword ? "Resetting..." : "Reset Password"}
+              </button>
+              <button
+                className="danger-action"
+                disabled={isDeactivatingUser || selectedUser.status === "DEACTIVATED"}
+                type="button"
+                onClick={() => setPendingDeactivateUser(selectedUser)}
+              >
+                <Trash2 size={16} /> {isDeactivatingUser ? "Deactivating..." : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <div className="user-table enterprise-user-table">
           {filteredUsers.map((user) => (
-            <div className="user-row" key={user.id}>
+            <div className={selectedUserId === user.id ? "user-row is-selected" : "user-row"} key={user.id}>
               <div>
                 <strong>{user.displayName}</strong>
                 <span>{user.email}</span>
@@ -1313,6 +1541,9 @@ function PeopleView({
               <span>{user.roles.map(formatRole).join(", ")}</span>
               <span className="identity-provider-pill">{formatAuthProvider(user.authProvider)}</span>
               <strong className={riskTone(user.averageRisk)}>{user.averageRisk ?? "No risk"}</strong>
+              <button className="secondary-action compact-action" type="button" onClick={() => setSelectedUserId(user.id)}>
+                Manage
+              </button>
             </div>
           ))}
           {filteredUsers.length === 0 ? (
@@ -1323,9 +1554,27 @@ function PeopleView({
             </div>
           ) : null}
         </div>
+        </>
+        ) : null}
+
+        {peopleTab === "departments" ? (
+          <div className="empty-state compact admin-tab-empty">
+            <Building2 size={24} />
+            <strong>Department controls are on the left</strong>
+            <span>Create departments, then return to Users to assign each person to the right path.</span>
+          </div>
+        ) : null}
+
+        {peopleTab === "imports" ? (
+          <div className="empty-state compact admin-tab-empty">
+            <UploadCloud size={24} />
+            <strong>Bulk import is below</strong>
+            <span>Use the SSO-ready CSV importer when you need to provision many learners or staff.</span>
+          </div>
+        ) : null}
       </article>
 
-      <article className="glass-panel wide-panel">
+      <article className={peopleTab === "imports" ? "glass-panel wide-panel" : "glass-panel wide-panel people-secondary-panel"}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Bulk Import</span>
@@ -1451,7 +1700,25 @@ function PeopleView({
           ))}
         </div>
       </article>
-    </section>
+      </section>
+
+      {pendingDeactivateUser ? (
+        <div className="confirmation-backdrop" role="dialog" aria-modal="true" aria-label="Confirm user deactivation">
+          <div className="confirmation-modal">
+            <Trash2 size={22} />
+            <h2>Deactivate {pendingDeactivateUser.displayName}?</h2>
+            <p>This signs the user out and prevents access, while keeping training, game, and audit evidence intact.</p>
+            <div className="confirmation-actions">
+              <button className="secondary-action" type="button" onClick={() => setPendingDeactivateUser(null)}>
+                Cancel
+              </button>
+              <button className="danger-action" disabled={isDeactivatingUser} type="button" onClick={() => void deactivateSelectedUser()}>
+                {isDeactivatingUser ? "Deactivating..." : "Deactivate User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   Gauge,
   MailWarning,
   Radar,
+  RefreshCw,
   ShieldAlert,
   Sparkles,
   Target,
@@ -41,19 +42,29 @@ export function UserDashboard({
   const [gameProfile, setGameProfile] = useState<GameProfile | null>(null);
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
   const [notice, setNotice] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([
+  async function refreshDashboard() {
+    setIsLoading(true);
+    setNotice("");
+    try {
+      const [feedResponse, gameResponse, trainingResponse] = await Promise.all([
       getAdaptiveFeed(token),
       getGameProfile(token),
       getMyTrainingAssignments(token)
-    ])
-      .then(([feedResponse, gameResponse, trainingResponse]) => {
-        setFeed(feedResponse);
-        setGameProfile(gameResponse.profile);
-        setAssignments(trainingResponse.assignments);
-      })
-      .catch((error: Error) => setNotice(error.message));
+      ]);
+      setFeed(feedResponse);
+      setGameProfile(gameResponse.profile);
+      setAssignments(trainingResponse.assignments);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to load your dashboard.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refreshDashboard();
   }, [token]);
 
   const completedAssignments = useMemo(
@@ -126,6 +137,18 @@ export function UserDashboard({
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
+      {isLoading ? <div className="notice">Loading your department path and learning evidence...</div> : null}
+      {notice ? (
+        <button className="secondary-action retry-action" type="button" onClick={() => void refreshDashboard()}>
+          <RefreshCw size={16} /> Retry
+        </button>
+      ) : null}
+
+      <DepartmentPathBanner
+        category={session.user.institutionCategory}
+        department={feed?.profile.department ?? session.user.department}
+        focusTopic={feed?.learningPlan?.focusTopic ?? feed?.profile.highestRisk?.topic ?? null}
+      />
 
       <section className="quick-action-row dashboard-quick-actions" aria-label="Workspace quick actions">
         <button type="button" onClick={() => onNavigate("/app/training")}>
@@ -405,6 +428,51 @@ function getPersonalGreetingName(displayName: string) {
     .trim();
 
   return cleaned.split(/\s+/).filter(Boolean)[0] ?? "";
+}
+
+function DepartmentPathBanner({
+  category,
+  department,
+  focusTopic
+}: {
+  category: string;
+  department: string | null | undefined;
+  focusTopic: string | null;
+}) {
+  const pathLabel = getDepartmentPathLabel(department, category);
+
+  return (
+    <section className="department-path-banner">
+      <div>
+        <span className="kicker">Assigned Learning Path</span>
+        <h2>{pathLabel}</h2>
+        <p>{getDepartmentPathCopy(pathLabel)}</p>
+      </div>
+      <div>
+        <span>Current focus</span>
+        <strong>{focusTopic ?? "Baseline awareness"}</strong>
+      </div>
+    </section>
+  );
+}
+
+function getDepartmentPathLabel(department: string | null | undefined, category: string) {
+  const normalized = `${department ?? ""} ${category}`.toUpperCase();
+  if (normalized.includes("ICT") || normalized.includes("IT_STAFF")) return "ICT Identity Reset Path";
+  if (normalized.includes("FINANCE")) return "Finance Payment Fraud Path";
+  if (normalized.includes("HR") || normalized.includes("HUMAN")) return "HR Personal Data Protection Path";
+  if (normalized.includes("EXECUTIVE") || normalized.includes("MANAGEMENT")) return "Executive Pressure Defense Path";
+  if (normalized.includes("STUDENT")) return "Student Portal Safety Path";
+  return `${department ?? formatCategory(category)} Awareness Path`;
+}
+
+function getDepartmentPathCopy(pathLabel: string) {
+  if (pathLabel.includes("ICT")) return "Missions and modules emphasize MFA resets, helpdesk proofing, device health, and access control.";
+  if (pathLabel.includes("Finance")) return "Your queue prioritizes invoice fraud, payment-change verification, payroll lures, and approval pressure.";
+  if (pathLabel.includes("HR")) return "Your path focuses on CV malware, onboarding documents, personal data handling, and staff requests.";
+  if (pathLabel.includes("Executive")) return "Your path covers authority pressure, supplier exceptions, confidential requests, and high-value fraud.";
+  if (pathLabel.includes("Student")) return "Your path focuses on fake portals, bursary scams, QR phishing, and account safety.";
+  return "CyberAw3h uses your department, role, and behavior evidence to choose the most relevant next activity.";
 }
 
 function formatInsightSignal(signal: string) {
