@@ -55,6 +55,7 @@ threatsRouter.get("/controls", requirePermission("threats.controls.update"), asy
 
 threatsRouter.post(
   "/controls",
+  requireAuth,
   requirePermission("threats.controls.update"),
   async (request, response, next) => {
     try {

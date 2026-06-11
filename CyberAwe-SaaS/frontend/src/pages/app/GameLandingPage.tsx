@@ -28,6 +28,7 @@ import {
   type GameLeaderboardEntry,
   type GameLeaderboardPeriod,
   type GameLeaderboardScope,
+  type GameCoachingFeedback,
   type GameProfile,
   type GameSession,
   type GameStage,
@@ -55,6 +56,7 @@ type MissionResultState = {
   behavior: string;
   recommendation: string;
   badgeLabel: string;
+  coachingFeedback: GameCoachingFeedback | null;
   nextStageId: string | null;
   nextStageTitle: string | null;
 };
@@ -186,8 +188,11 @@ export function GameLandingPage({
         outcome: result.outcome,
         mistakes: result.mistakes.length,
         behavior: getBehaviorTested(completedStage),
-        recommendation: getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
+        recommendation:
+          response.coachingFeedback?.summary ??
+          getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
         badgeLabel: getBadgeLabel(completedStage, response.session.stars),
+        coachingFeedback: response.coachingFeedback,
         nextStageId: nextStage?.id ?? null,
         nextStageTitle: nextStage?.title ?? null
       });
@@ -258,6 +263,11 @@ export function GameLandingPage({
       </header>
 
       {notice ? <div className="game-world-notice">{notice}</div> : null}
+      {!stages.length && !activeSession ? (
+        <div className="game-world-notice">
+          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
+        </div>
+      ) : null}
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
@@ -380,7 +390,15 @@ export function GameLandingPage({
                     <span className="skeleton skeleton-line medium" />
                   </div>
                 ))
-              : stages.map((stage) => (
+              : stages.length === 0
+                ? (
+                  <div className="game-map-empty">
+                    <MapIcon size={24} />
+                    <strong>Mission map loading</strong>
+                    <span>CyberAw3h is checking your department and role before showing playable stages.</span>
+                  </div>
+                )
+                : stages.map((stage) => (
                   <StageNode
                     isSelected={selectedStage?.id === stage.id}
                     key={stage.id}
@@ -483,6 +501,15 @@ function MissionResultPanel({
         </div>
       </div>
 
+      <div className={passed ? "mission-verdict-strip is-passed" : "mission-verdict-strip"}>
+        <strong>{passed ? "Behavior evidence improved" : "Behavior gap found"}</strong>
+        <span>
+          {passed
+            ? "This result strengthens your department score and unlocks harder practice."
+            : "The next replay should focus on the specific decision mistakes listed below."}
+        </span>
+      </div>
+
       <div className="mission-result-metrics">
         <ResultMetric label="Score" value={result.session.score.toString()} />
         <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
@@ -493,14 +520,41 @@ function MissionResultPanel({
       <div className="mission-result-reward">
         <BadgeCheck size={18} />
         <div>
-          <strong>{passed ? "Reward feedback captured" : "Practice signal captured"}</strong>
+          <strong>{passed ? "Reward feedback captured" : "Micro-remediation unlocked"}</strong>
           <span>
             {passed
               ? `You earned ${result.session.stars} star(s), ${result.session.xpEarned} XP, and ${result.badgeLabel}.`
-              : "Mistakes were logged as coaching evidence so the next recommendation can target the weak behavior."}
+              : result.coachingFeedback?.microLesson.retryPrompt ??
+                "Mistakes were logged as coaching evidence so the next recommendation can target the weak behavior."}
           </span>
         </div>
       </div>
+
+      {!passed && result.coachingFeedback ? (
+        <div className="mission-remediation-panel">
+          <div>
+            <span>{result.coachingFeedback.microLesson.durationSeconds}s reset</span>
+            <strong>{result.coachingFeedback.microLesson.title}</strong>
+          </div>
+          <ul>
+            {result.coachingFeedback.microLesson.bullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {result.coachingFeedback?.mistakeInsights.length ? (
+        <div className="mission-mistake-panel">
+          <strong>Decision feedback</strong>
+          {result.coachingFeedback.mistakeInsights.slice(0, 3).map((insight, index) => (
+            <div className={`mistake-insight severity-${insight.severity.toLowerCase()}`} key={`${insight.type}-${index}`}>
+              <span>{insight.title}</span>
+              <p>{insight.detail}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mission-result-learning">
         <div>
@@ -517,13 +571,38 @@ function MissionResultPanel({
         </div>
         <div>
           <span>Recommended module</span>
-          <strong>{result.stage.topic}</strong>
+          <strong>{result.coachingFeedback?.adaptiveNextStep.label ?? result.stage.topic}</strong>
         </div>
         <div>
           <span>Next unlock</span>
           <strong>{result.nextStageTitle ?? "Replay for more stars"}</strong>
         </div>
+        {result.coachingFeedback ? (
+          <>
+            <div>
+              <span>Adaptive reason</span>
+              <strong>{result.coachingFeedback.adaptiveNextStep.reason}</strong>
+            </div>
+            <div>
+              <span>Team signal</span>
+              <strong>{result.coachingFeedback.teamSignal.label}</strong>
+            </div>
+          </>
+        ) : null}
       </div>
+
+      {result.coachingFeedback?.rolePractice.length ? (
+        <div className="mission-role-practice">
+          <strong>Role-based practice ideas</strong>
+          <div>
+            {result.coachingFeedback.rolePractice.slice(0, 4).map((practice) => (
+              <span key={`${practice.role}-${practice.scenario}`}>
+                <b>{practice.role}</b> {practice.scenario}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mission-result-actions">
         <button className="game-primary-action" disabled={!result.nextStageId} onClick={onNext} type="button">
@@ -674,10 +753,12 @@ function StageNode({
   const modeCopy = getModeCopy(mode);
   const Icon = getModeIcon(mode);
   const canPlay = canPlayStage(stage, profile);
+  const audienceRole = getStageAudienceRole(stage);
   const className = [
     "map-stage-node",
     `is-${status}`,
     `difficulty-${normalizeClassName(stage.difficulty)}`,
+    audienceRole ? "is-role-drill" : "",
     isSelected ? "is-selected" : "",
     canPlay ? "can-play" : ""
   ]
@@ -687,7 +768,7 @@ function StageNode({
   return (
     <button className={className} onClick={onSelect} type="button">
       <span className="stage-node-level">Level {stage.levelNumber}</span>
-      <span className="stage-node-status">{formatStageStatus(status)}</span>
+      <span className="stage-node-status">{audienceRole ? `${formatAudienceRole(audienceRole)} Drill` : formatStageStatus(status)}</span>
       <span className="stage-node-emblem">
         {status === "locked" ? <Lock size={24} /> : <Icon size={24} />}
       </span>
@@ -695,6 +776,7 @@ function StageNode({
         <strong>{stage.title}</strong>
         <small>{modeCopy.mapLabel}</small>
       </span>
+      {audienceRole ? <span className="stage-node-audience">Assigned to {formatAudienceRole(audienceRole)}</span> : null}
       <span className="stage-node-stars" aria-label={`${stage.best.stars} stars`}>
         {renderStars(stage.best.stars)}
       </span>
@@ -719,6 +801,7 @@ function SelectedStagePanel({
   const previousStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber - 1);
   const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
   const isCleared = selectedStage.best.stars >= 1;
+  const audienceRole = getStageAudienceRole(selectedStage);
 
   return (
     <div className="selected-stage-panel">
@@ -730,9 +813,17 @@ function SelectedStagePanel({
 
       <div className="selected-stage-meta">
         <SystemRow label="Mode" value={modeCopy.label} />
+        <SystemRow label="Audience" value={audienceRole ? formatAudienceRole(audienceRole) : "All users"} />
         <SystemRow label="Difficulty" value={selectedStage.difficulty} />
         <SystemRow label="XP reward" value={selectedStage.xpReward.toString()} />
         <SystemRow label="Best score" value={selectedStage.best.score.toString()} />
+      </div>
+
+      {audienceRole ? <DepartmentChallengePanel audienceRole={audienceRole} stage={selectedStage} /> : null}
+
+      <div className="mission-scenario-card">
+        <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} realism layer` : "Realistic mission context"}</strong>
+        <span>{getRoleMissionStory(audienceRole, selectedStage)}</span>
       </div>
 
       <div className="stage-objective-list">
@@ -778,6 +869,25 @@ function SelectedStagePanel({
           <span>Wait for a Cyber Chip before deploying.</span>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function DepartmentChallengePanel({ audienceRole, stage }: { audienceRole: string; stage: GameStage }) {
+  const label = formatAudienceRole(audienceRole);
+
+  return (
+    <div className="department-challenge-panel">
+      <div>
+        <strong>{label} department challenge</strong>
+        <span>{getAudienceChallengeCopy(audienceRole)}</span>
+      </div>
+      <div className="department-challenge-metrics">
+        <span>Team score source</span>
+        <strong>Department leaderboard</strong>
+        <span>Mission focus</span>
+        <strong>{stage.topic}</strong>
+      </div>
     </div>
   );
 }
@@ -833,6 +943,7 @@ function MissionBriefing({
 }) {
   const config = getMissionConfig(stage);
   const modeCopy = getModeCopy(config.mode);
+  const audienceRole = getStageAudienceRole(stage);
 
   return (
     <div className="mission-briefing">
@@ -840,6 +951,10 @@ function MissionBriefing({
         <span className="kicker">{modeCopy.label}</span>
         <h2>{modeCopy.title}</h2>
         <p>{modeCopy.description}</p>
+        <div className="mission-scenario-card">
+          <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} scenario` : "General awareness scenario"}</strong>
+          <span>{getRoleMissionStory(audienceRole, stage)}</span>
+        </div>
         <div className="briefing-grid">
           <div>
             <span>Cyber Chip Rule</span>
@@ -852,6 +967,10 @@ function MissionBriefing({
           <div>
             <span>XP Reward</span>
             <strong>{stage.xpReward}</strong>
+          </div>
+          <div>
+            <span>Audience</span>
+            <strong>{audienceRole ? formatAudienceRole(audienceRole) : "All users"}</strong>
           </div>
           <div>
             <span>Power Move</span>
@@ -962,6 +1081,82 @@ function formatStageStatus(status: ReturnType<typeof getStageStatus>) {
   if (status === "current") return "Current";
   if (status === "locked") return "Locked";
   return "Ready";
+}
+
+function getStageAudienceRole(stage: GameStage) {
+  if (stage.audienceRole) return stage.audienceRole;
+  if (!Array.isArray(stage.objectives)) return null;
+
+  for (const objective of stage.objectives) {
+    if (typeof objective !== "object" || objective === null) continue;
+    const item = objective as { type?: string; audienceRole?: string };
+    if (item.type === "MISSION_CONFIG" && item.audienceRole) return item.audienceRole;
+  }
+
+  return null;
+}
+
+function formatAudienceRole(value: string) {
+  const normalized = value.trim().toUpperCase();
+  if (normalized === "IT" || normalized === "ICT") return "ICT";
+  if (normalized === "HR") return "HR";
+  return normalized
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function getAudienceChallengeCopy(value: string) {
+  const normalized = value.trim().toUpperCase();
+
+  if (normalized === "FINANCE") {
+    return "Invoice fraud, supplier banking changes, payroll lures, and payment approval pressure.";
+  }
+
+  if (normalized === "HR") {
+    return "CV malware, staff data requests, onboarding files, and personal-information handling.";
+  }
+
+  if (normalized === "IT" || normalized === "ICT") {
+    return "MFA resets, device health, helpdesk identity proofing, and least-privilege access.";
+  }
+
+  if (normalized === "STUDENTS" || normalized === "STUDENT") {
+    return "Fake portals, bursary scams, QR phishing, and classroom account safety.";
+  }
+
+  if (normalized === "EXECUTIVES" || normalized === "EXECUTIVE") {
+    return "Authority pressure, supplier exceptions, confidential requests, and high-value fraud.";
+  }
+
+  return "Department-specific practice based on the learner profile and team risk evidence.";
+}
+
+function getRoleMissionStory(audienceRole: string | null, stage: GameStage) {
+  const normalized = audienceRole?.trim().toUpperCase() ?? "";
+
+  if (normalized === "FINANCE") {
+    return `You are reviewing a finance request tied to ${stage.topic}. Verify banking details, urgency pressure, and approval evidence before acting.`;
+  }
+
+  if (normalized === "HR") {
+    return `You are handling staff or applicant information tied to ${stage.topic}. Check attachments, data requests, and identity context before sharing.`;
+  }
+
+  if (normalized === "IT" || normalized === "ICT") {
+    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, MFA context, and identity proofing before granting access.`;
+  }
+
+  if (normalized === "STUDENTS" || normalized === "STUDENT") {
+    return `You are navigating a student-facing account or portal issue tied to ${stage.topic}. Watch for fake login pages, QR lures, and scholarship pressure.`;
+  }
+
+  if (normalized === "EXECUTIVES" || normalized === "EXECUTIVE") {
+    return `You are responding to a high-authority request tied to ${stage.topic}. Slow down supplier exceptions, confidential asks, and urgent approvals.`;
+  }
+
+  return `This mission turns ${stage.topic} into a practical decision drill, then records choices as behavior evidence.`;
 }
 
 function formatLeaderboardPeriod(period: GameLeaderboardPeriod) {

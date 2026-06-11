@@ -4,7 +4,9 @@ import {
   type PlatformInstitution,
   createInstitutionAdmin,
   createPlatformInstitution,
-  getPlatformInstitutions
+  getPlatformInstitutions,
+  resetInstitutionAdminPassword,
+  updatePlatformInstitution
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
@@ -14,6 +16,9 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
   const [notice, setNotice] = useState("");
   const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
   const [isCreatingManager, setIsCreatingManager] = useState(false);
+  const [isUpdatingOrganization, setIsUpdatingOrganization] = useState(false);
+  const [isResettingManager, setIsResettingManager] = useState(false);
+  const [workspaceIdWarning, setWorkspaceIdWarning] = useState("");
   const [form, setForm] = useState({
     name: "",
     institutionId: "",
@@ -29,6 +34,21 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     email: "",
     password: "CyberAw3hAdmin!2026",
     departmentName: "Administration"
+  });
+  const [editForm, setEditForm] = useState({
+    tenantId: "",
+    name: "",
+    institutionId: "",
+    productName: "CyberAw3h",
+    primaryColor: "#2563eb",
+    accentColor: "#7c3aed",
+    maxCyberChips: 5,
+    cyberChipRegenMinutes: 30
+  });
+  const [resetForm, setResetForm] = useState({
+    tenantId: "",
+    email: "",
+    password: "CyberAw3hReset!2026"
   });
 
   async function refresh() {
@@ -84,6 +104,86 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     } finally {
       setIsCreatingManager(false);
     }
+  }
+
+  async function submitOrganizationUpdate(event: FormEvent) {
+    event.preventDefault();
+    if (!editForm.tenantId) {
+      setNotice("Choose an organization before saving changes.");
+      return;
+    }
+
+    const currentInstitution = institutions.find((institution) => institution.id === editForm.tenantId);
+    if (currentInstitution && currentInstitution.institutionId !== editForm.institutionId && !workspaceIdWarning) {
+      setWorkspaceIdWarning(
+        `Changing ${currentInstitution.institutionId} to ${editForm.institutionId} changes the sign-in workspace ID.`
+      );
+      return;
+    }
+
+    setNotice("");
+    setWorkspaceIdWarning("");
+    setIsUpdatingOrganization(true);
+
+    try {
+      const response = await updatePlatformInstitution(token, editForm.tenantId, {
+        name: editForm.name,
+        institutionId: editForm.institutionId,
+        productName: editForm.productName,
+        primaryColor: editForm.primaryColor,
+        accentColor: editForm.accentColor,
+        maxCyberChips: editForm.maxCyberChips,
+        cyberChipRegenMinutes: editForm.cyberChipRegenMinutes
+      });
+      setInstitutions((current) =>
+        current.map((institution) =>
+          institution.id === response.institution.id ? response.institution : institution
+        )
+      );
+      setNotice(`${response.institution.name} organization settings updated.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update organization right now.");
+    } finally {
+      setIsUpdatingOrganization(false);
+    }
+  }
+
+  async function submitManagerPasswordReset(event: FormEvent) {
+    event.preventDefault();
+    if (!resetForm.tenantId) {
+      setNotice("Choose an organization before resetting a manager password.");
+      return;
+    }
+
+    setNotice("");
+    setIsResettingManager(true);
+
+    try {
+      const result = await resetInstitutionAdminPassword(token, resetForm.tenantId, {
+        email: resetForm.email,
+        password: resetForm.password
+      });
+      setResetForm({ tenantId: resetForm.tenantId, email: "", password: "CyberAw3hReset!2026" });
+      setNotice(`${result.admin.displayName}'s password was reset and active sessions were revoked.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to reset manager password right now.");
+    } finally {
+      setIsResettingManager(false);
+    }
+  }
+
+  function chooseInstitutionForEdit(institution: PlatformInstitution) {
+    setEditForm({
+      tenantId: institution.id,
+      name: institution.name,
+      institutionId: institution.institutionId,
+      productName: institution.branding?.productName ?? "CyberAw3h",
+      primaryColor: institution.branding?.primaryColor ?? "#2563eb",
+      accentColor: institution.branding?.accentColor ?? "#7c3aed",
+      maxCyberChips: institution.maxCyberChips,
+      cyberChipRegenMinutes: institution.cyberChipRegenMinutes
+    });
+    setResetForm((current) => ({ ...current, tenantId: institution.id }));
   }
 
   const totalUsers = institutions.reduce((total, institution) => total + institution.counts.users, 0);
@@ -155,6 +255,129 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               type="submit"
             >
               {isCreatingOrganization ? "Creating Organization..." : "Create Organization"}
+            </button>
+          </form>
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Organization CRUD</span>
+              <h2>Edit registry record</h2>
+            </div>
+            <Building2 size={22} />
+          </div>
+          <form className="form-stack" onSubmit={submitOrganizationUpdate}>
+            <select
+              value={editForm.tenantId}
+              onChange={(event) => {
+                const institution = institutions.find((item) => item.id === event.target.value);
+                if (institution) chooseInstitutionForEdit(institution);
+              }}
+            >
+              <option value="">Choose organization</option>
+              {institutions.map((institution) => (
+                <option key={institution.id} value={institution.id}>
+                  {institution.name} ({institution.institutionId})
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="Organization name"
+              value={editForm.name}
+              onChange={(event) => setEditForm({ ...editForm, name: event.target.value })}
+            />
+            <input
+              placeholder="Workspace ID"
+              value={editForm.institutionId}
+              onChange={(event) => {
+                setWorkspaceIdWarning("");
+                setEditForm({ ...editForm, institutionId: event.target.value.toLowerCase() });
+              }}
+            />
+            <input
+              placeholder="Workspace product name"
+              value={editForm.productName}
+              onChange={(event) => setEditForm({ ...editForm, productName: event.target.value })}
+            />
+            <div className="form-grid compact-form-grid">
+              <input
+                type="color"
+                value={editForm.primaryColor}
+                onChange={(event) => setEditForm({ ...editForm, primaryColor: event.target.value })}
+              />
+              <input
+                type="color"
+                value={editForm.accentColor}
+                onChange={(event) => setEditForm({ ...editForm, accentColor: event.target.value })}
+              />
+            </div>
+            <button
+              aria-busy={isUpdatingOrganization}
+              className="secondary-action"
+              disabled={isUpdatingOrganization || !editForm.tenantId || !editForm.name.trim()}
+              type="submit"
+            >
+              {isUpdatingOrganization ? "Saving Organization..." : "Save Organization"}
+            </button>
+          </form>
+          {workspaceIdWarning ? (
+            <div className="notice warning">
+              {workspaceIdWarning}
+              <div className="confirmation-actions inline-actions">
+                <button className="secondary-action" type="button" onClick={() => setWorkspaceIdWarning("")}>
+                  Cancel
+                </button>
+                <button className="danger-action" type="button" onClick={submitOrganizationUpdate}>
+                  Save Workspace ID
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Manager Recovery</span>
+              <h2>Reset workspace manager</h2>
+            </div>
+            <KeyRound size={22} />
+          </div>
+          <form className="form-stack" onSubmit={submitManagerPasswordReset}>
+            <select
+              value={resetForm.tenantId}
+              onChange={(event) => setResetForm({ ...resetForm, tenantId: event.target.value })}
+            >
+              <option value="">Choose organization</option>
+              {institutions.map((institution) => (
+                <option key={institution.id} value={institution.id}>
+                  {institution.name} ({institution.institutionId})
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="Workspace manager email"
+              value={resetForm.email}
+              onChange={(event) => setResetForm({ ...resetForm, email: event.target.value })}
+            />
+            <input
+              placeholder="New temporary password"
+              value={resetForm.password}
+              onChange={(event) => setResetForm({ ...resetForm, password: event.target.value })}
+            />
+            <button
+              aria-busy={isResettingManager}
+              className="secondary-action"
+              disabled={
+                isResettingManager ||
+                !resetForm.tenantId ||
+                !resetForm.email.trim() ||
+                resetForm.password.trim().length < 8
+              }
+              type="submit"
+            >
+              {isResettingManager ? "Resetting Manager..." : "Reset Manager Password"}
             </button>
           </form>
         </article>
@@ -239,6 +462,9 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                 <div className="content-module-meta">
                   <span>{institution.branding?.productName ?? "CyberAw3h"}</span>
                   <strong>{institution.isPilot ? "PILOT" : "ACTIVE"}</strong>
+                  <button className="secondary-action compact-action" type="button" onClick={() => chooseInstitutionForEdit(institution)}>
+                    Manage
+                  </button>
                 </div>
               </div>
             ))}
