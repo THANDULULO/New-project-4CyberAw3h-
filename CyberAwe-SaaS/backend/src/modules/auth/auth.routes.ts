@@ -18,6 +18,12 @@ import {
   refreshTokenCookieName,
   revokeSessionByRefreshToken
 } from "./auth.service.js";
+import {
+  forgotPasswordSchema,
+  requestPasswordReset,
+  resetPassword,
+  resetPasswordSchema
+} from "./passwordReset.service.js";
 
 export const authRouter = Router();
 
@@ -242,6 +248,58 @@ authRouter.post("/logout", logoutRateLimiter, async (request, response, next) =>
     response.clearCookie(refreshTokenCookieName, getExpiredRefreshTokenCookieOptions());
     response.json({ message: "Session revoked." });
   } catch (error) {
+    next(error);
+  }
+});
+
+const passwordResetRateLimiter = createRateLimiter({
+  name: "auth-password-reset",
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 5,
+  keyGenerator: (request) => getClientIp(request),
+  auditAction: "AUTH_RATE_LIMITED",
+  reason: "Too many password reset requests.",
+  message: "Too many password reset requests. Please wait before trying again."
+});
+
+authRouter.post("/forgot-password", passwordResetRateLimiter, async (request, response, next) => {
+  try {
+    const { institutionId, email } = forgotPasswordSchema.parse(request.body);
+    await requestPasswordReset(institutionId, email);
+    // Always return success to prevent email enumeration
+    response.json({ message: "If that account exists, a reset link has been sent." });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid request.", issues: error.issues });
+      return;
+    }
+    next(error);
+  }
+});
+
+authRouter.post("/reset-password", passwordResetRateLimiter, async (request, response, next) => {
+  try {
+    const { token, newPassword } = resetPasswordSchema.parse(request.body);
+    const result = await resetPassword(token, newPassword);
+
+    if (!result.ok) {
+      response.status(400).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      action: "PASSWORD_RESET",
+      targetType: "User",
+      outcome: "SUCCESS"
+    });
+
+    response.json({ message: "Password updated. You can now sign in with your new password." });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid request.", issues: error.issues });
+      return;
+    }
     next(error);
   }
 });

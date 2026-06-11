@@ -22,6 +22,7 @@ import { UserRoute } from "./app/UserRoute";
 import { PlatformRoute } from "./platform/PlatformRoute";
 import { LoginPage } from "./public/LoginPage";
 import { PublicLanding } from "./public/PublicLanding";
+import { ResetPasswordPage } from "./public/ResetPasswordPage";
 import {
   canAccessArea,
   formatRole,
@@ -171,6 +172,7 @@ export function App() {
   const [risks, setRisks] = useState<RiskScore[]>([]);
   const [overallRisk, setOverallRisk] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
 
   const token = session?.accessToken;
 
@@ -197,6 +199,7 @@ export function App() {
     if (!activeToken) return;
     if (!canLoadAdminWorkspace(activeRoles)) return;
 
+    setIsLoadingWorkspace(true);
     const [dashboardData, peopleData, baselineData, riskData] = await Promise.allSettled([
       getDashboard(activeToken),
       getPeople(activeToken, { pageSize: 100 }),
@@ -233,10 +236,15 @@ export function App() {
     if (unexpectedError?.status === "rejected" && unexpectedError.reason instanceof Error) {
       setNotice(unexpectedError.reason.message);
     }
+
+    setIsLoadingWorkspace(false);
   }
 
   useEffect(() => {
-    refreshWorkspace(token, session?.user.roles).catch((error: Error) => setNotice(error.message));
+    refreshWorkspace(token, session?.user.roles).catch((error: Error) => {
+      setNotice(error.message);
+      setIsLoadingWorkspace(false);
+    });
   }, [session?.user.roles, token]);
 
   useEffect(() => {
@@ -359,6 +367,10 @@ export function App() {
   }
 
   const routeArea = getRouteArea(path);
+
+  if (path.startsWith("/reset-password")) {
+    return <ResetPasswordPage onNavigate={navigate} />;
+  }
 
   if (!session && routeArea === "public") {
     return (
@@ -486,6 +498,7 @@ export function App() {
         analyticsInsights={analyticsInsights}
         token={session.accessToken}
         refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
+        isLoadingWorkspace={isLoadingWorkspace}
         onNavigate={navigate}
       />
     </RoleShell>

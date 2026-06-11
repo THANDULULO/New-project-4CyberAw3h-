@@ -12,6 +12,7 @@ export function normalizePath(rawPath: string) {
 export function getRouteArea(path: string): RouteArea {
   if (path === "/") return "public";
   if (path.startsWith("/login")) return "login";
+  if (path.startsWith("/reset-password")) return "login";
   if (path.startsWith("/platform")) return "platform";
   if (path.startsWith("/admin")) return "admin";
   return "app";

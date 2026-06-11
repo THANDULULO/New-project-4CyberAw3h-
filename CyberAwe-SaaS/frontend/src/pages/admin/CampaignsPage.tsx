@@ -52,6 +52,7 @@ export function CampaignsPage({
   const [simulationTemplates, setSimulationTemplates] = useState<SimulationTemplateRecord[]>([]);
   const [simulationAttempts, setSimulationAttempts] = useState<SimulationCampaignAttempt[]>([]);
   const [notice, setNotice] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAssigningSimulation, setIsAssigningSimulation] = useState(false);
   const [form, setForm] = useState({
@@ -117,6 +118,7 @@ export function CampaignsPage({
   const completedSimulationAttempts = simulationAttempts.filter((attempt) => attempt.status === "COMPLETED").length;
 
   async function refresh() {
+    setIsLoading(true);
     const workspace = await getCampaignWorkspace(token);
     setCampaigns(workspace.campaigns);
     setContentModules(workspace.contentModules);
@@ -146,10 +148,12 @@ export function CampaignsPage({
     if (!simulationForm.templateId && workspace.simulationTemplates.length > 0) {
       setSimulationForm((current) => ({ ...current, templateId: workspace.simulationTemplates[0].id }));
     }
+
+    setIsLoading(false);
   }
 
   useEffect(() => {
-    refresh().catch((error: Error) => setNotice(error.message));
+    refresh().catch((error: Error) => { setNotice(error.message); setIsLoading(false); });
   }, [token]);
 
   async function submit(event: FormEvent) {
@@ -225,9 +229,14 @@ export function CampaignsPage({
           </div>
 
           {contentModules.length === 0 ? (
-            <p className="panel-copy">
-              Extract and tailor CyberModStore content first. Campaigns need institution-owned content.
-            </p>
+            <div className="empty-state compact">
+              <GraduationCap size={24} />
+              <strong>No content modules available</strong>
+              <span>Extract and tailor content from the CyberModStore first. Campaigns need institution-owned modules.</span>
+              <button className="gradient-button" type="button" onClick={() => onNavigate("/admin/cybermodstore")}>
+                Go to CyberModStore
+              </button>
+            </div>
           ) : (
             <form className="form-stack" onSubmit={submit}>
               <input
@@ -336,8 +345,18 @@ export function CampaignsPage({
           </div>
 
           <div className="module-list">
-            {campaigns.length === 0 ? (
-              <p className="panel-copy">Created campaigns will appear here with assignment counts.</p>
+            {isLoading ? (
+              <div aria-label="Loading campaigns" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span className="skeleton skeleton-line full" />
+                <span className="skeleton skeleton-line medium" />
+                <span className="skeleton skeleton-line full" />
+              </div>
+            ) : campaigns.length === 0 ? (
+              <div className="empty-state compact">
+                <GraduationCap size={24} />
+                <strong>No campaigns yet</strong>
+                <span>Create your first campaign above to start assigning training to your team.</span>
+              </div>
             ) : (
               campaigns.map((campaign) => (
                 <CampaignRow
@@ -480,7 +499,11 @@ export function CampaignsPage({
           </div>
           <div className="module-list">
             {simulationAttempts.length === 0 ? (
-              <p className="panel-copy">Assigned simulation attempts will appear here with learner status.</p>
+              <div className="empty-state compact">
+                <Bell size={22} />
+                <strong>No simulation activity yet</strong>
+                <span>Assign behavior checks to your team above. Results and learner responses will appear here.</span>
+              </div>
             ) : (
               simulationAttempts.slice(0, 8).map((attempt) => (
                 <div className="content-module-row" key={attempt.id}>

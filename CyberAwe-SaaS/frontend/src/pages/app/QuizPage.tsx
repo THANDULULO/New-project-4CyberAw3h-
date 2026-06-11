@@ -78,6 +78,14 @@ export function QuizPage({
     }
   }
 
+  function retakeQuiz() {
+    setResult(null);
+    setAnswers({});
+    setNotice("");
+    quizStartedAtRef.current = Date.now();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
     <>
       <PageHeader
@@ -160,38 +168,65 @@ export function QuizPage({
         </button>
       </section>
 
-      {result ? <QuizResultPanel result={result} /> : null}
+      {result ? <QuizResultPanel onRetake={retakeQuiz} questions={questions} result={result} /> : null}
     </>
   );
 }
 
-function QuizResultPanel({ result }: { result: QuizResult }) {
+function QuizResultPanel({
+  result,
+  questions,
+  onRetake
+}: {
+  result: QuizResult;
+  questions: QuizQuestion[];
+  onRetake: () => void;
+}) {
   return (
     <section className={result.passed ? "glass-panel result-panel passed" : "glass-panel result-panel failed"}>
       <div className="panel-heading">
         <div>
           <span className="kicker">{result.passed ? "Passed" : "More Practice Needed"}</span>
-          <h2>{result.score}% score</h2>
+          <h2>{result.score}% — {result.correctAnswers}/{result.totalQuestions} correct</h2>
         </div>
         {result.passed ? <CheckCircle2 size={24} /> : <AlertTriangle size={24} />}
       </div>
 
-      {result.weakTopics.length ? (
-        <p className="panel-copy">Adaptive signals captured: {result.weakTopics.join(", ")}.</p>
+      {result.weakTopics.length > 0 ? (
+        <p className="panel-copy">Weak areas flagged: {result.weakTopics.join(", ")}. These feed your adaptive risk model.</p>
       ) : (
-        <p className="panel-copy">No weak topic signals were captured in this attempt.</p>
+        <p className="panel-copy">No weak topic signals captured. Strong performance across all areas.</p>
       )}
 
+      {!result.passed ? (
+        <button className="gradient-button" onClick={onRetake} type="button">
+          <RotateCcw size={16} />
+          Retake Quiz
+        </button>
+      ) : null}
+
       <div className="quiz-feedback-list">
-        {result.questions.map((question) => (
-          <article className="quiz-feedback" key={question.id}>
-            {question.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
-            <div>
-              <strong>{question.prompt}</strong>
-              <p>{question.explanation}</p>
-            </div>
-          </article>
-        ))}
+        {result.questions.map((question) => {
+          const original = questions.find((q) => q.id === question.id);
+          const correctOption = original?.options.find((opt) => opt.id === question.correctOptionId);
+          const selectedOption = original?.options.find((opt) => opt.id === question.selectedOptionId);
+
+          return (
+            <article className="quiz-feedback" key={question.id}>
+              {question.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+              <div>
+                <strong>{question.prompt}</strong>
+                {!question.isCorrect && selectedOption ? (
+                  <p className="quiz-wrong-answer">Your answer: {selectedOption.text}</p>
+                ) : null}
+                {!question.isCorrect && correctOption ? (
+                  <p className="quiz-correct-answer">Correct answer: {correctOption.text}</p>
+                ) : null}
+                <p>{question.explanation}</p>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

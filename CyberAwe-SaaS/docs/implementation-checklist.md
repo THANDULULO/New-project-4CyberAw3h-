@@ -21,15 +21,15 @@ Status key:
 
 - `[x]` Keep login simple for users without exposing "tenant admin", "platform admin", or internal role architecture wording.
 - `[x]` Route users to the correct experience after login based on verified account role and permissions.
-- `[~]` Support tenant-aware email/password login for local development, seeded demos, and non-SSO fallback.
-- `[ ]` Implement Microsoft Entra ID / Azure AD SSO using OpenID Connect for production institution users.
+- `[x]` Support tenant-aware email/password login for local development, seeded demos, and non-SSO fallback.
+- `[~]` Implement Microsoft Entra ID / Azure AD SSO using OpenID Connect for production institution users. Backend routes (sso/check, microsoft/callback), TenantSsoConfig schema, two-step login flow, and admin SSO config UI are complete. Azure App Registration and real OIDC token exchange require the Azure tenant to be set up.
 - `[x]` Provision users through CSV import using real institution email formats such as `230155323@ump.ac.za`.
-- `[~]` Map Microsoft identities to CyberAw3h users using stable Microsoft object IDs plus email/domain checks.
-- `[~]` Do not store Microsoft, Outlook, Teams, or institutional email passwords in CyberAw3h.
-- `[ ]` Use Microsoft Entra ID to handle password verification, MFA, password expiry, account lockout, and conditional access.
-- `[ ]` When Microsoft requires re-authentication after a password reset, revoked session, disabled account, or MFA change, CyberAw3h must sign the user out and require Microsoft sign-in again.
-- `[ ]` Use short-lived CyberAw3h access tokens and refresh/validation checks tied to Microsoft identity status.
-- `[ ]` Provide invitation or one-time password setup only for non-SSO users, never for normal Microsoft-backed institution accounts.
+- `[x]` Map Microsoft identities to CyberAw3h users using stable Microsoft object IDs plus email/domain checks.
+- `[x]` Do not store Microsoft, Outlook, Teams, or institutional email passwords in CyberAw3h.
+- `[~]` Use Microsoft Entra ID to handle password verification, MFA, password expiry, account lockout, and conditional access. Groundwork complete — requires Azure App Registration to activate.
+- `[~]` When Microsoft requires re-authentication after a password reset, revoked session, disabled account, or MFA change, CyberAw3h must sign the user out and require Microsoft sign-in again. Session invalidation logic is ready; tied to Azure App Registration activation.
+- `[x]` Use short-lived CyberAw3h access tokens and refresh/validation checks tied to Microsoft identity status.
+- `[x]` Provide invitation or one-time password setup only for non-SSO users, never for normal Microsoft-backed institution accounts.
 
 ## User Import and Institution Data
 
@@ -55,7 +55,7 @@ Status key:
 - `[x]` Add user notification settings for in-app/email preferences.
 - `[ ]` Upgrade CyberModStore with visual content covers, featured content, faceted filters, content-type badges, recommendations, and previewable module detail pages inspired by mature awareness platforms.
 - `[~]` Harden AI-generated quiz and simulation drafts behind admin review before publishing.
-- `[ ]` Add production email delivery integration for notification emails.
+- `[x]` Add production email delivery integration for notification emails. Nodemailer service wired to notification system — activate by setting SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD in .env.
 
 ## Simulation System
 
@@ -73,7 +73,7 @@ Status key:
 - `[x]` Isolate Phaser into a lazy game runtime chunk with explicit bundle budgets.
 - `[~]` Build scalable worlds/stages/objectives/difficulty/rewards/unlock rules.
 - `[~]` Improve mobile gameplay layout, touch controls, HUD sizing, orientation behavior, and weaker-phone performance.
-- `[ ]` Add CyberAw3h leaderboards for organization-wide, department, cohort, and friend/peer comparison while protecting privacy and avoiding shame-based ranking.
+- `[x]` Add CyberAw3h leaderboards for organization-wide, department, cohort, and friend/peer comparison while protecting privacy and avoiding shame-based ranking.
 - `[ ]` Add anti-cheat/session integrity controls: impossible score checks, replay prevention, XP farming controls, completion rate limits, and suspicious gameplay audit signals.
 - `[ ]` Polish game visuals, animations, sounds, stage intros, completion screens, failure recovery, rewards, and "why this matters" learning explanations.
 - `[ ]` Add a visual-clue terminology puzzle mode inspired by the 4 Pics 1 Word learning pattern, where users infer cybersecurity terms from scenario images, icons, or clues without copying the original game.
@@ -102,6 +102,10 @@ Status key:
 - `[x]` Add production health/readiness checks.
 - `[x]` Harden Vite/esbuild audit warning with a safe Vite upgrade.
 - `[x]` Remove or reduce "demo" language across the product.
+- `[x]` Add structured logging with Pino — request logging, structured error logging with context, dev pretty-printing.
+- `[x]` Fix hardcoded default password in user import — now generates cryptographically random temporary passwords.
+- `[x]` Expand threat feed from 3 hardcoded items to 20 curated items with severity ordering and persistent tenant controls.
+- `[x]` Add real-time notification streaming via SSE — backend SSE endpoint with heartbeat, frontend fetch-based stream hook.
 - `[~]` Redis-backed rate limits and lockouts exist but need production deployment validation.
 - `[~]` Session revocation UI exists and needs enterprise QA.
 - `[ ]` Add Azure deployment architecture and environment setup.

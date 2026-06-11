@@ -95,6 +95,33 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
   };
 }
 
+export async function loginWithSso(userId: string, tenantId: string, context: SessionIssueContext = {}) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: authUserInclude
+  });
+
+  if (!user || user.tenantId !== tenantId || user.status !== "ACTIVE") {
+    return { ok: false as const, reason: "This account is not available for sign-in." };
+  }
+
+  const session = await createSession(user, context);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() }
+  });
+
+  return {
+    ok: true as const,
+    ...buildAuthResponse({
+      user,
+      sessionId: session.id,
+      refreshToken: session.refreshToken,
+      refreshTokenExpiresAt: session.expiresAt
+    })
+  };
+}
+
 export async function refreshSession(refreshToken: string | null | undefined, context: SessionIssueContext = {}) {
   if (!refreshToken) {
     return { ok: false as const, reason: "Refresh token is required.", code: "MISSING_REFRESH_TOKEN" };

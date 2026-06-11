@@ -34,6 +34,19 @@ export const createPlatformModuleSchema = z.object({
 
 export type CreatePlatformModuleInput = z.infer<typeof createPlatformModuleSchema>;
 
+export const createTenantModuleSchema = z.object({
+  title: z.string().min(3).max(160),
+  topic: z.string().min(2).max(80),
+  summary: z.string().min(10).max(900),
+  contentType: z.nativeEnum(ContentType).default(ContentType.MODULE),
+  difficulty: z.string().min(3).max(40).default("FOUNDATIONAL"),
+  estimatedMinutes: z.coerce.number().int().min(1).max(240).optional(),
+  targetCategories: z.array(z.nativeEnum(InstitutionCategory)).default([]),
+  riskTags: riskTagSchema.default([])
+});
+
+export type CreateTenantModuleInput = z.infer<typeof createTenantModuleSchema>;
+
 export const updateTenantModuleSchema = z.object({
   title: z.string().min(3).max(160),
   topic: z.string().min(2).max(80),
@@ -139,6 +152,35 @@ export async function getTenantModules(tenantId: string) {
     },
     orderBy: { updatedAt: "desc" }
   });
+}
+
+export async function createTenantModule({
+  tenantId,
+  createdById,
+  input
+}: {
+  tenantId: string;
+  createdById?: string;
+  input: CreateTenantModuleInput;
+}) {
+  const module = await prisma.contentModule.create({
+    data: {
+      tenantId,
+      isPlatform: false,
+      title: input.title,
+      topic: input.topic,
+      summary: input.summary,
+      contentType: input.contentType,
+      difficulty: input.difficulty,
+      estimatedMinutes: input.estimatedMinutes,
+      targetCategories: input.targetCategories,
+      riskTags: input.riskTags,
+      status: ContentStatus.DRAFT,
+      createdById: createdById ?? null
+    }
+  });
+
+  return { ok: true as const, module };
 }
 
 export async function updateTenantModule({

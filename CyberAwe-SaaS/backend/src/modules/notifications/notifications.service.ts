@@ -7,7 +7,15 @@ import {
   UserStatus
 } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
+import { logger } from "../../config/logger.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
+import { buildNotificationEmail, sendEmail } from "./email.service.js";
+
+let _broadcast: ((userId: string, payload: Record<string, unknown>) => void) | null = null;
+
+export function registerNotificationBroadcast(fn: (userId: string, payload: Record<string, unknown>) => void) {
+  _broadcast = fn;
+}
 
 const DUE_REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -49,9 +57,12 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
     },
     select: {
       id: true,
+      email: true,
+      displayName: true,
       preferences: {
         select: {
-          notificationsInApp: true
+          notificationsInApp: true,
+          notificationsEmail: true
         }
       }
     }
@@ -76,6 +87,55 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
     data: notificationRows,
     skipDuplicates: true
   });
+
+  if (_broadcast && result.count > 0) {
+    for (const row of notificationRows) {
+      if (row.userId) {
+        _broadcast(row.userId, { type: "notification", title: input.title, notificationType: input.type });
+      }
+    }
+  }
+
+  const emailRecipients = recipients.filter(
+    (recipient) => recipient.preferences?.notificationsEmail !== false
+  );
+
+  if (emailRecipients.length > 0) {
+    const emailContent = buildNotificationEmail({
+      recipientName: "Team",
+      subject: input.title,
+      heading: input.title,
+      body: input.message,
+      ctaLabel: input.targetUrl ? "Open in CyberAw3h" : undefined,
+      ctaUrl: input.targetUrl
+    });
+
+    const emailResults = await Promise.allSettled(
+      emailRecipients.map((recipient) =>
+        sendEmail({
+          to: recipient.email,
+          subject: input.title,
+          tenantId: input.tenantId,
+          template: "notification",
+          ...buildNotificationEmail({
+            recipientName: recipient.displayName.split(" ")[0] ?? recipient.displayName,
+            subject: input.title,
+            heading: input.title,
+            body: input.message,
+            ctaLabel: input.targetUrl ? "Open in CyberAw3h" : undefined,
+            ctaUrl: input.targetUrl
+          })
+        })
+      )
+    );
+
+    const sent = emailResults.filter((r) => r.status === "fulfilled" && r.value).length;
+    if (sent > 0) {
+      logger.debug({ sent, total: emailRecipients.length, type: input.type }, "Notification emails sent");
+    }
+
+    void emailContent;
+  }
 
   return result.count;
 }

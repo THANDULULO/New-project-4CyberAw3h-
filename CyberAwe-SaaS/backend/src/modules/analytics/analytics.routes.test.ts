@@ -12,16 +12,18 @@ describe("buildThreatFeed", () => {
     const feed = buildThreatFeed("Phishing Awareness");
 
     assert.equal(feed[0].topic, "Phishing Awareness");
-    assert.equal(feed.length, 3);
+    assert.equal(feed.length, 20);
+    assert.ok(feed.every((item) => typeof item.id === "string" && item.id.length > 0));
   });
 
   it("keeps a stable feed when there is no primary topic", () => {
     const feed = buildThreatFeed();
 
-    assert.deepEqual(
-      feed.map((item) => item.id),
-      ["credential-theft", "invoice-phishing", "data-sharing"]
-    );
+    assert.equal(feed.length, 20);
+    assert.equal(feed[0].id, "credential-theft-2026");
+    assert.equal(feed[0].severity, "HIGH");
+    assert.equal(feed[1].id, "invoice-phishing-2026");
+    assert.equal(feed[2].id, "ransomware-edu-spike");
   });
 });
 

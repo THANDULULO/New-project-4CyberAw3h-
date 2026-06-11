@@ -26,7 +26,16 @@ const envSchema = z.object({
   REQUEST_BODY_LIMIT: z.string().regex(/^\d+(b|kb|mb)$/i).default("100kb"),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   AI_PROVIDER: z.enum(["local-rules", "external"]).default("local-rules"),
-  AI_PROVIDER_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional())
+  AI_PROVIDER_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  SMTP_HOST: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  SMTP_FROM: z.string().default("CyberAw3h <noreply@cyberaw3h.com>"),
+  EMAIL_DELIVERY_ENABLED: z
+    .preprocess(emptyStringToUndefined, z.enum(["true", "false"]).optional())
+    .transform((value) => value === "true"),
+  MICROSOFT_REDIRECT_URI: z.preprocess(emptyStringToUndefined, z.string().url().optional())
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -101,7 +110,14 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     trustProxyHops: parsed.TRUST_PROXY_HOPS,
     aiProvider: parsed.AI_PROVIDER,
     hasAiProviderApiKey: Boolean(parsed.AI_PROVIDER_API_KEY),
-    isProduction: parsed.NODE_ENV === "production"
+    isProduction: parsed.NODE_ENV === "production",
+    smtpHost: parsed.SMTP_HOST,
+    smtpPort: parsed.SMTP_PORT,
+    smtpUser: parsed.SMTP_USER,
+    smtpPassword: parsed.SMTP_PASSWORD,
+    smtpFrom: parsed.SMTP_FROM,
+    emailDeliveryEnabled: parsed.EMAIL_DELIVERY_ENABLED,
+    microsoftRedirectUri: parsed.MICROSOFT_REDIRECT_URI
   };
 }
 

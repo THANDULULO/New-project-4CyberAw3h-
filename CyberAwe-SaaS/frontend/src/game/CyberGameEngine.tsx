@@ -75,6 +75,7 @@ function TriageMission({
   const [usedHint, setUsedHint] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [decisionFeedback, setDecisionFeedback] = useState<"correct" | "wrong" | null>(null);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -129,6 +130,9 @@ function TriageMission({
     if (finished || !scenario) return;
 
     const isCorrect = reportAsThreat === scenario.isThreat;
+    setDecisionFeedback(isCorrect ? "correct" : "wrong");
+    window.setTimeout(() => setDecisionFeedback(null), 650);
+
     const decisionEvent = telemetryEvent(
       isCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
       stage.topic,
@@ -174,6 +178,12 @@ function TriageMission({
 
   return (
     <div className="mini-game-surface">
+      {decisionFeedback !== null ? (
+        <div className={`triage-decision-flash is-${decisionFeedback}`} aria-live="assertive">
+          {decisionFeedback === "correct" ? "✓ Correct" : "✗ Wrong"}
+        </div>
+      ) : null}
+
       <div className="mini-game-hud">
         <div>
           <span>Correct</span>
@@ -185,11 +195,11 @@ function TriageMission({
         </div>
         <div>
           <span>Timer</span>
-          <strong>{timeLeft}s</strong>
+          <strong className={timeLeft < 10 ? "is-urgent" : ""}>{timeLeft}s</strong>
         </div>
         <div>
           <span>Mistakes</span>
-          <strong>{mistakes.length}</strong>
+          <strong className={mistakes.length >= 2 ? "is-urgent" : ""}>{mistakes.length}</strong>
         </div>
       </div>
 
@@ -202,10 +212,10 @@ function TriageMission({
         </div>
         <p>{usedHint || !powerMovesUnlocked ? scenario.clue : "Use your judgement or spend one hint to reveal the strongest clue."}</p>
         <div className="triage-actions">
-          <button disabled={Boolean(finished)} onClick={() => decide(true)} type="button">
+          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(true)} type="button">
             Report
           </button>
-          <button disabled={Boolean(finished)} onClick={() => decide(false)} type="button">
+          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(false)} type="button">
             Allow
           </button>
           <button
@@ -245,6 +255,7 @@ function SequenceMission({
   const [usedHint, setUsedHint] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [wrongStepId, setWrongStepId] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const expected = steps[selected.length];
 
@@ -297,6 +308,8 @@ function SequenceMission({
       const nextTelemetry = [...telemetryEvents, mistakeEvent];
       setTelemetryEvents(nextTelemetry);
       setMistakes(nextMistakes);
+      setWrongStepId(step.id);
+      window.setTimeout(() => setWrongStepId(null), 700);
 
       if (nextMistakes.length >= 3) finish("FAILED", nextMistakes, selected.length, nextTelemetry);
       return;
@@ -323,8 +336,8 @@ function SequenceMission({
           <strong>{selected.length}/{steps.length}</strong>
         </div>
         <div>
-          <span>Allowed Errors</span>
-          <strong>{Math.max(0, 3 - mistakes.length)}</strong>
+          <span>Errors Left</span>
+          <strong className={mistakes.length >= 2 ? "is-urgent" : ""}>{Math.max(0, 3 - mistakes.length)}</strong>
         </div>
         <div>
           <span>Next Signal</span>
@@ -335,7 +348,7 @@ function SequenceMission({
       <section className="sequence-board">
         <div className="sequence-lane">
           {steps.map((step, position) => (
-            <div className="sequence-slot" key={step.id}>
+            <div className={selected[position] ? "sequence-slot is-filled" : "sequence-slot"} key={step.id}>
               <span>{position + 1}</span>
               <strong>{selected[position]?.label ?? "Awaiting step"}</strong>
             </div>
@@ -345,10 +358,15 @@ function SequenceMission({
         <div className="sequence-card-grid">
           {shuffledSteps.map((step) => {
             const isSelected = selected.some((item) => item.id === step.id);
+            const isWrong = wrongStepId === step.id;
 
             return (
               <button
-                className={isSelected ? "sequence-card is-selected" : "sequence-card"}
+                className={[
+                  "sequence-card",
+                  isSelected ? "is-selected" : "",
+                  isWrong ? "is-wrong" : ""
+                ].filter(Boolean).join(" ")}
                 disabled={isSelected || Boolean(finished)}
                 key={step.id}
                 onClick={() => choose(step)}

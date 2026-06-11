@@ -32,7 +32,11 @@ export const permissions = [
   "compliance.reports.read",
   "compliance.reports.export",
   "audit.read",
-  "audit.export"
+  "audit.export",
+  "settings.sso.read",
+  "settings.sso.update",
+  "communications.read",
+  "communications.send"
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -70,7 +74,11 @@ const tenantAdminPermissions: Permission[] = [
   "compliance.reports.read",
   "compliance.reports.export",
   "audit.read",
-  "audit.export"
+  "audit.export",
+  "settings.sso.read",
+  "settings.sso.update",
+  "communications.read",
+  "communications.send"
 ];
 
 const departmentManagerPermissions: Permission[] = [
