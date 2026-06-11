@@ -13,6 +13,8 @@ import {
   createAiTailoringDraftSchema,
   createPlatformModule,
   createPlatformModuleSchema,
+  createTenantModule,
+  createTenantModuleSchema,
   extractPlatformModule,
   getModuleQuizQuestions,
   getTenantAiDrafts,
@@ -72,6 +74,53 @@ contentRouter.post("/platform/modules", requireAuth, requirePermission("platform
     next(error);
   }
 });
+
+contentRouter.post(
+  "/modules",
+  requireAuth,
+  requirePermission("content.tenant.write"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await createTenantModule({
+        tenantId,
+        createdById: request.auth?.userId,
+        input: createTenantModuleSchema.parse(request.body)
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "TENANT_CONTENT_CREATED",
+        targetType: "ContentModule",
+        targetId: result.module.id,
+        metadata: {
+          title: result.module.title,
+          topic: result.module.topic,
+          status: result.module.status
+        }
+      });
+
+      response.status(201).json({ module: result.module });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid institution content payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
 
 contentRouter.get("/modules", requireAuth, requirePermission("content.tenant.read"), async (request, response) => {
   const tenantId = request.auth?.tenantId;

@@ -31,6 +31,7 @@ export function SimulationsPage({ token }: { token: string }) {
   } | null>(null);
   const [notice, setNotice] = useState("");
   const [recordingAction, setRecordingAction] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const openedSimulationsRef = useRef(new Set<string>());
 
   useEffect(() => {
@@ -38,8 +39,12 @@ export function SimulationsPage({ token }: { token: string }) {
       .then((response) => {
         setSimulations(response.simulations);
         setActiveSimulationId(response.simulations[0]?.id ?? null);
+        setIsLoading(false);
       })
-      .catch((error: Error) => setNotice(error.message));
+      .catch((error: Error) => {
+        setNotice(error.message);
+        setIsLoading(false);
+      });
   }, [token]);
 
   const activeSimulation =
@@ -48,9 +53,12 @@ export function SimulationsPage({ token }: { token: string }) {
     () => simulations.filter((simulation) => simulation.status === "ASSIGNED").length,
     [simulations]
   );
-  const advancedCount = useMemo(
-    () => simulations.filter((simulation) => ["INTERMEDIATE", "ADVANCED", "HARD"].includes(simulation.difficulty)).length,
+  const completedCount = useMemo(
+    () => simulations.filter((simulation) => simulation.status === "COMPLETED" || simulation.completedAt).length,
     [simulations]
+  );
+  const isActiveCompleted = Boolean(
+    activeSimulation?.completedAt || activeSimulation?.status === "COMPLETED"
   );
 
   useEffect(() => {
@@ -102,8 +110,10 @@ export function SimulationsPage({ token }: { token: string }) {
         score: result.risk.score,
         recommendation: result.recommendation
       });
-      setSimulations((current) =>
-        current.map((simulation) =>
+
+      let updatedSimulations: PhishingSimulation[] = [];
+      setSimulations((current) => {
+        updatedSimulations = current.map((simulation) =>
           simulation.id === simulationId
             ? {
                 ...simulation,
@@ -112,9 +122,21 @@ export function SimulationsPage({ token }: { token: string }) {
                 completedAt: result.attempt.completedAt
               }
             : simulation
-        )
-      );
+        );
+        return updatedSimulations;
+      });
+
       setNotice(`${result.recommendation} ${result.risk.topic} risk is now ${result.risk.score}/100.`);
+
+      window.setTimeout(() => {
+        const nextUnresolved = updatedSimulations.find(
+          (sim) =>
+            sim.id !== simulationId &&
+            sim.status !== "COMPLETED" &&
+            !sim.completedAt
+        );
+        if (nextUnresolved) setActiveSimulationId(nextUnresolved.id);
+      }, 1400);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to record this simulation action right now.");
     } finally {
@@ -132,10 +154,21 @@ export function SimulationsPage({ token }: { token: string }) {
       {notice ? <div className="notice">{notice}</div> : null}
 
       <section className="metric-grid">
-        <MetricCard label="Scenarios" value={simulations.length.toString()} icon={MailWarning} tone="cyan" />
-        <MetricCard label="Assigned" value={assignedCount.toString()} icon={Target} tone="green" />
-        <MetricCard label="Advanced" value={advancedCount.toString()} icon={ShieldAlert} tone="violet" />
-        <MetricCard label="Last Score" value={lastResult ? `${lastResult.score}/100` : "Pending"} icon={TimerReset} tone="blue" />
+        {isLoading ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <div className="metric-card skeleton-card" key={i} aria-hidden="true">
+              <span className="skeleton skeleton-line short" />
+              <span className="skeleton skeleton-line medium" />
+            </div>
+          ))
+        ) : (
+          <>
+            <MetricCard label="Scenarios" value={simulations.length.toString()} icon={MailWarning} tone="cyan" />
+            <MetricCard label="Assigned" value={assignedCount.toString()} icon={Target} tone="green" />
+            <MetricCard label="Completed" value={completedCount.toString()} icon={CheckCircle2} tone="violet" />
+            <MetricCard label="Last Score" value={lastResult ? `${lastResult.score}/100` : "Pending"} icon={TimerReset} tone="blue" />
+          </>
+        )}
       </section>
 
       <section className="content-grid">
@@ -203,41 +236,54 @@ export function SimulationsPage({ token }: { token: string }) {
                 <Volume2 size={16} />
                 Play Scenario Briefing
               </button>
-              <div className="simulation-actions stacked">
-                <button
-                  aria-busy={recordingAction === "REPORTED"}
-                  disabled={recordingAction !== null}
-                  type="button"
-                  onClick={() => record(activeSimulation.id, "REPORTED")}
-                >
-                  <CheckCircle2 size={16} /> {recordingAction === "REPORTED" ? "Recording..." : "Reported"}
-                </button>
-                <button
-                  aria-busy={recordingAction === "CLICKED_LINK"}
-                  disabled={recordingAction !== null}
-                  type="button"
-                  onClick={() => record(activeSimulation.id, "CLICKED_LINK")}
-                >
-                  <MousePointerClick size={16} /> {recordingAction === "CLICKED_LINK" ? "Recording..." : "Clicked"}
-                </button>
-                <button
-                  aria-busy={recordingAction === "IGNORED"}
-                  disabled={recordingAction !== null}
-                  type="button"
-                  onClick={() => record(activeSimulation.id, "IGNORED")}
-                >
-                  <ShieldAlert size={16} /> {recordingAction === "IGNORED" ? "Recording..." : "Ignored"}
-                </button>
-                <button
-                  aria-busy={recordingAction === "SUBMITTED_CREDENTIALS"}
-                  disabled={recordingAction !== null}
-                  type="button"
-                  onClick={() => record(activeSimulation.id, "SUBMITTED_CREDENTIALS")}
-                >
-                  <AlertTriangle size={16} />{" "}
-                  {recordingAction === "SUBMITTED_CREDENTIALS" ? "Recording..." : "Submitted"}
-                </button>
-              </div>
+              {isActiveCompleted ? (
+                <div className="simulation-completed-state">
+                  <CheckCircle2 size={20} />
+                  <div>
+                    <strong>Scenario recorded</strong>
+                    <span>Your response to this scenario has been captured as a risk signal.</span>
+                    {activeSimulation.lastAction ? (
+                      <small>Your choice: {formatAction(activeSimulation.lastAction)}</small>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <div className="simulation-actions stacked">
+                  <button
+                    aria-busy={recordingAction === "REPORTED"}
+                    disabled={recordingAction !== null}
+                    type="button"
+                    onClick={() => record(activeSimulation.id, "REPORTED")}
+                  >
+                    <CheckCircle2 size={16} /> {recordingAction === "REPORTED" ? "Recording..." : "Reported"}
+                  </button>
+                  <button
+                    aria-busy={recordingAction === "CLICKED_LINK"}
+                    disabled={recordingAction !== null}
+                    type="button"
+                    onClick={() => record(activeSimulation.id, "CLICKED_LINK")}
+                  >
+                    <MousePointerClick size={16} /> {recordingAction === "CLICKED_LINK" ? "Recording..." : "Clicked"}
+                  </button>
+                  <button
+                    aria-busy={recordingAction === "IGNORED"}
+                    disabled={recordingAction !== null}
+                    type="button"
+                    onClick={() => record(activeSimulation.id, "IGNORED")}
+                  >
+                    <ShieldAlert size={16} /> {recordingAction === "IGNORED" ? "Recording..." : "Ignored"}
+                  </button>
+                  <button
+                    aria-busy={recordingAction === "SUBMITTED_CREDENTIALS"}
+                    disabled={recordingAction !== null}
+                    type="button"
+                    onClick={() => record(activeSimulation.id, "SUBMITTED_CREDENTIALS")}
+                  >
+                    <AlertTriangle size={16} />{" "}
+                    {recordingAction === "SUBMITTED_CREDENTIALS" ? "Recording..." : "Submitted"}
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <div className="empty-state compact">

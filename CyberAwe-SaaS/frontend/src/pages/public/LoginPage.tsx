@@ -1,8 +1,17 @@
-import { type FormEvent, useState } from "react";
-import { Building2, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
-import { type LoginResponse, login, resolveInstitution } from "../../lib/api";
+import { type FormEvent, useEffect, useState } from "react";
+import { Building2, CheckCircle2, ExternalLink, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  type LoginResponse,
+  type SsoCheckResult,
+  checkSsoProvider,
+  forgotPassword,
+  login,
+  refreshSession,
+  resolveInstitution
+} from "../../lib/api";
 
 type TenantBranding = NonNullable<LoginResponse["tenant"]["branding"]>;
+type LoginStep = "workspace" | "email" | "password" | "microsoft";
 
 export function LoginPage({
   onLogin,
@@ -11,28 +20,55 @@ export function LoginPage({
   onLogin: (session: LoginResponse) => void;
   onNavigate: (path: string) => void;
 }) {
+  const [step, setStep] = useState<LoginStep>("workspace");
   const [institutionId, setInstitutionId] = useState("");
   const [institutionName, setInstitutionName] = useState("");
   const [institutionBranding, setInstitutionBranding] = useState<TenantBranding | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [ssoResult, setSsoResult] = useState<SsoCheckResult | null>(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const [isCompletingSso, setIsCompletingSso] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ssoError = params.get("error");
+    const reason = params.get("reason");
+    const ssoStatus = params.get("sso");
+
+    if (ssoError) {
+      setError(reason ?? "Microsoft sign-in failed. Please try again or contact your IT administrator.");
+      window.history.replaceState({}, "", window.location.pathname);
+      return;
+    }
+
+    if (ssoStatus === "complete") {
+      window.history.replaceState({}, "", window.location.pathname);
+      setIsCompletingSso(true);
+      refreshSession()
+        .then((session) => {
+          onLogin(session);
+        })
+        .catch(() => {
+          setError("Microsoft sign-in could not be completed. Please try again.");
+          setIsCompletingSso(false);
+        });
+    }
+  }, []);
 
   async function verifyInstitution() {
     const cleanId = institutionId.trim();
-
-    if (!cleanId) {
-      setInstitutionName("");
-      return;
-    }
+    if (!cleanId) return;
 
     try {
       const result = await resolveInstitution(cleanId);
       setInstitutionName(result.institution.name);
       setInstitutionBranding(result.institution.branding);
       setError("");
+      setStep("email");
     } catch {
       setInstitutionName("");
       setInstitutionBranding(null);
@@ -40,7 +76,46 @@ export function LoginPage({
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleWorkspaceSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!institutionId.trim()) return;
+    setIsLoading(true);
+    setError("");
+    await verifyInstitution();
+    setIsLoading(false);
+  }
+
+  async function handleEmailSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!email.trim()) return;
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const result = await checkSsoProvider(institutionId.trim(), email.trim());
+      setSsoResult(result);
+
+      if (result.type === "not_found") {
+        setError("No account found for this email in this workspace.");
+        setIsLoading(false);
+        return;
+      }
+
+      if (result.type === "microsoft") {
+        setStep("microsoft");
+        setIsLoading(false);
+        return;
+      }
+
+      setStep("password");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify your account. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handlePasswordSubmit(event: FormEvent) {
     event.preventDefault();
     setIsLoading(true);
     setError("");
@@ -54,9 +129,41 @@ export function LoginPage({
     }
   }
 
+  function handleMicrosoftSignIn() {
+    if (ssoResult?.type !== "microsoft") return;
+    window.location.href = ssoResult.authUrl;
+  }
+
+  async function handleForgotPassword() {
+    if (!email.trim()) return;
+    setIsLoading(true);
+    setError("");
+    try {
+      await forgotPassword({ institutionId, email });
+      setForgotSent(true);
+    } catch {
+      setForgotSent(true); // Always show success to prevent enumeration
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function goBack() {
+    setError("");
+    setForgotSent(false);
+    if (step === "password" || step === "microsoft") setStep("email");
+    else if (step === "email") { setStep("workspace"); setInstitutionName(""); setInstitutionBranding(null); }
+  }
+
+  const displayBranding = (ssoResult?.type === "microsoft" || ssoResult?.type === "password")
+    ? ssoResult.branding
+    : institutionBranding;
+  const displayName = (ssoResult?.type === "microsoft" || ssoResult?.type === "password")
+    ? ssoResult.tenantName
+    : institutionName;
   const workspaceCode = institutionId.trim() ? institutionId.trim().toUpperCase() : "Workspace";
-  const institutionLabel = institutionName || workspaceCode;
-  const institutionLogoUrl = institutionBranding?.logoUrl ?? null;
+  const institutionLabel = displayName || workspaceCode;
+  const institutionLogoUrl = displayBranding?.logoUrl ?? null;
 
   return (
     <main className="access-page">
@@ -101,77 +208,151 @@ export function LoginPage({
           </div>
         </div>
 
-        <form className="access-card" onSubmit={handleSubmit}>
+        <div className="access-card">
           {institutionLogoUrl ? (
             <div className="access-institution-logo">
               <img alt={`${institutionLabel} logo`} src={institutionLogoUrl} />
             </div>
           ) : null}
-          <span className="kicker">{institutionName ? "Workspace Verified" : "Single Sign-In"}</span>
-          <h2>{institutionName ? institutionLabel : "Continue securely"}</h2>
-          <p>
-            Your account determines the correct workspace after authentication. No separate access
-            selection is required.
-          </p>
 
-          <label>
-            Workspace ID
-            <input
-              autoComplete="organization"
-              placeholder="Example: ump"
-              value={institutionId}
-              onBlur={verifyInstitution}
-              onChange={(event) => {
-                setInstitutionId(event.target.value);
-                setInstitutionName("");
-                setInstitutionBranding(null);
-              }}
-            />
-          </label>
-          <label>
-            Email
-            <input
-              autoComplete="email"
-              placeholder="name@your-organization.edu"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label>
-            Password
-            <span className="password-input-shell">
-              <input
-                autoComplete="current-password"
-                placeholder="Your password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                className="password-toggle"
-                type="button"
-                onClick={() => setShowPassword((current) => !current)}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          {isCompletingSso ? (
+            <div className="access-sso-completing">
+              <ShieldCheck size={28} />
+              <h2>Finishing Microsoft sign-in…</h2>
+              <p>Hold on while we confirm your Microsoft account and open your workspace.</p>
+            </div>
+          ) : null}
+
+          {!isCompletingSso && step === "workspace" && (
+            <form onSubmit={handleWorkspaceSubmit}>
+              <span className="kicker">Single Sign-In</span>
+              <h2>Continue securely</h2>
+              <p>Enter your organization's workspace ID to get started.</p>
+              <label>
+                Workspace ID
+                <input
+                  autoComplete="organization"
+                  autoFocus
+                  placeholder="Example: ump"
+                  value={institutionId}
+                  onChange={(e) => setInstitutionId(e.target.value)}
+                />
+              </label>
+              {error ? <div className="notice error">{error}</div> : null}
+              <button className="gradient-button" disabled={isLoading || !institutionId.trim()} type="submit">
+                {isLoading ? "Verifying..." : "Continue"}
               </button>
-            </span>
-          </label>
+              <button className="link-button" type="button" onClick={() => onNavigate("/")}>
+                Back to CyberAw3h overview
+              </button>
+            </form>
+          )}
 
-          {error ? <div className="notice error">{error}</div> : null}
+          {!isCompletingSso && step === "email" && (
+            <form onSubmit={handleEmailSubmit}>
+              <span className="kicker">{institutionName ? "Workspace Verified" : "Step 2 of 3"}</span>
+              <h2>{institutionLabel}</h2>
+              <p>Enter your institutional email address to continue.</p>
+              <label>
+                Email
+                <input
+                  autoComplete="email"
+                  autoFocus
+                  placeholder="name@your-organization.edu"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              {error ? <div className="notice error">{error}</div> : null}
+              <button className="gradient-button" disabled={isLoading || !email.trim()} type="submit">
+                {isLoading ? "Checking account..." : "Continue"}
+              </button>
+              <button className="link-button" type="button" onClick={goBack}>
+                Back
+              </button>
+            </form>
+          )}
 
-          <button className="gradient-button" disabled={isLoading} type="submit">
-            {isLoading ? "Signing in..." : "Continue"}
-          </button>
-          <div className="access-footnote">
-            <CheckCircle2 size={16} />
-            <span>CyberAw3h opens the right workspace based on your verified account.</span>
-          </div>
-          <button className="link-button" type="button" onClick={() => onNavigate("/")}>
-            Back to CyberAw3h overview
-          </button>
-        </form>
+          {!isCompletingSso && step === "password" && (
+            <form onSubmit={handlePasswordSubmit}>
+              <span className="kicker">Password Sign-In</span>
+              <h2>Enter your password</h2>
+              <p>Signing in as <strong>{email}</strong></p>
+              <label>
+                Password
+                <span className="password-input-shell">
+                  <input
+                    autoComplete="current-password"
+                    autoFocus
+                    placeholder="Your password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="password-toggle"
+                    type="button"
+                    onClick={() => setShowPassword((c) => !c)}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </span>
+              </label>
+              {error ? <div className="notice error">{error}</div> : null}
+              {forgotSent ? (
+                <div className="notice">If that account exists, a reset link has been sent to your email.</div>
+              ) : null}
+              <button className="gradient-button" disabled={isLoading || !password} type="submit">
+                {isLoading ? "Signing in..." : "Sign in"}
+              </button>
+              <div className="login-footer-links">
+                <button className="link-button" type="button" onClick={goBack}>
+                  Back
+                </button>
+                <button
+                  className="link-button"
+                  disabled={isLoading || forgotSent}
+                  type="button"
+                  onClick={() => void handleForgotPassword()}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            </form>
+          )}
+
+          {!isCompletingSso && step === "microsoft" && (
+            <div className="access-sso-panel">
+              <span className="kicker">Microsoft Sign-In</span>
+              <h2>Continue with Microsoft</h2>
+              <p>
+                Your account <strong>{email}</strong> is managed by your organization's Microsoft identity provider.
+                You will be redirected to Microsoft to sign in securely.
+              </p>
+              <p className="panel-copy">
+                Your password is handled entirely by Microsoft. CyberAw3h never sees or stores it.
+              </p>
+              {error ? <div className="notice error">{error}</div> : null}
+              <button className="gradient-button" type="button" onClick={handleMicrosoftSignIn}>
+                <ExternalLink size={16} />
+                Sign in with Microsoft
+              </button>
+              <button className="link-button" type="button" onClick={goBack}>
+                Back
+              </button>
+            </div>
+          )}
+
+          {step === "workspace" || step === "microsoft" ? null : (
+            <div className="access-footnote">
+              <CheckCircle2 size={16} />
+              <span>CyberAw3h opens the right workspace based on your verified account.</span>
+            </div>
+          )}
+        </div>
       </section>
     </main>
   );

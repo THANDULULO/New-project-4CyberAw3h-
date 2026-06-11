@@ -142,6 +142,9 @@ model Tenant {
   updatedAt             DateTime @updatedAt
 
   branding            TenantBranding?
+  ssoConfig           TenantSsoConfig?
+  ssoStates           SsoState[]
+  threatSettings      TenantThreatSettings?
   departments         Department[]
   users               User[]
   modules             ContentModule[]
@@ -173,6 +176,42 @@ model TenantBranding {
   accentColor  String   @default("#f0b429")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model TenantSsoConfig {
+  id                String   @id @default(uuid())
+  tenantId          String   @unique
+  provider          String   @default("MICROSOFT_ENTRA")
+  azureTenantId     String
+  azureClientId     String
+  azureClientSecret String
+  enabled           Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model SsoState {
+  id        String   @id @default(uuid())
+  state     String   @unique
+  tenantId  String
+  email     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model TenantThreatSettings {
+  id              String   @id @default(uuid())
+  tenantId        String   @unique
+  enabled         Boolean  @default(true)
+  preferredTopics String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
@@ -230,8 +269,9 @@ model User {
   cyberChipLedger     CyberChipLedger[]
   userImports         UserImport[]         @relation("UserImportCreatedBy")
   feedbackTickets     FeedbackTicket[]
-  authSessions        UserSession[]
-  notifications       Notification[]
+  authSessions         UserSession[]
+  notifications        Notification[]
+  passwordResetTokens  PasswordResetToken[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -780,4 +820,33 @@ model AuditLog {
   tenant Tenant? @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId, createdAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailDelivery {
+  id          String   @id @default(uuid())
+  tenantId    String?
+  toEmail     String
+  subject     String
+  template    String
+  status      String
+  sentAt      DateTime?
+  errorDetail String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([toEmail, createdAt])
 }

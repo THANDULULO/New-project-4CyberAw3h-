@@ -1020,6 +1020,20 @@ export function login(payload: { institutionId: string; email: string; password:
   });
 }
 
+export function forgotPassword(payload: { institutionId: string; email: string }) {
+  return request<{ message: string }>("/auth/forgot-password", undefined, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetPassword(payload: { token: string; newPassword: string }) {
+  return request<{ message: string }>("/auth/reset-password", undefined, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function refreshSession() {
   return request<LoginResponse>("/auth/refresh", undefined, {
     method: "POST"
@@ -1232,10 +1246,9 @@ export function createUser(
     departmentId?: string;
     institutionCategory?: string;
     role: string;
-    password: string;
   }
 ) {
-  return request<{ user: TenantUser }>("/users", token, {
+  return request<{ user: TenantUser; temporaryPassword?: string }>("/users", token, {
     method: "POST",
     body: JSON.stringify(payload)
   });
@@ -1362,6 +1375,47 @@ export function submitPhishingSimulationEvent(
   });
 }
 
+export function getAdminSimulationTemplates(token: string) {
+  return request<{ templates: SimulationTemplateRecord[] }>("/phishing/admin/templates", token);
+}
+
+export function createAdminSimulationTemplate(
+  token: string,
+  payload: {
+    title: string;
+    topic: string;
+    difficulty: string;
+    scenario: string;
+    reason: string;
+    riskTags: string;
+    status: string;
+  }
+) {
+  return request<{ template: SimulationTemplateRecord }>("/phishing/admin/templates", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateAdminSimulationTemplate(
+  token: string,
+  templateId: string,
+  payload: {
+    title: string;
+    topic: string;
+    difficulty: string;
+    scenario: string;
+    reason: string;
+    riskTags: string;
+    status: string;
+  }
+) {
+  return request<{ template: SimulationTemplateRecord }>(`/phishing/admin/templates/${templateId}`, token, {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function getPlatformModules(token: string) {
   return request<{ modules: PlatformContentModule[] }>("/content/platform/modules", token);
 }
@@ -1402,6 +1456,25 @@ export function extractCyberModStoreModule(token: string, moduleId: string) {
     token,
     { method: "POST" }
   );
+}
+
+export function createTenantContentModule(
+  token: string,
+  payload: {
+    title: string;
+    topic: string;
+    summary: string;
+    contentType?: string;
+    difficulty: string;
+    estimatedMinutes?: number;
+    targetCategories: string[];
+    riskTags: string[];
+  }
+) {
+  return request<{ module: PlatformContentModule }>("/content/modules", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
 }
 
 export function updateTenantContentModule(
@@ -1695,5 +1768,130 @@ export function completeGameSession(
       method: "POST",
       body: JSON.stringify(payload)
     }
+  );
+}
+
+export type SsoCheckResult =
+  | { type: "not_found" }
+  | { type: "password"; tenantName: string; branding: TenantBranding | null }
+  | { type: "microsoft"; tenantName: string; branding: TenantBranding | null; authUrl: string; state: string };
+
+type TenantBranding = {
+  productName: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  accentColor: string;
+};
+
+export async function checkSsoProvider(institutionId: string, email: string): Promise<SsoCheckResult> {
+  const response = await fetch(`${API_BASE}/auth/sso/check`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ institutionId, email })
+  });
+
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { message?: string };
+    throw new Error(data.message ?? "SSO check failed.");
+  }
+
+  return response.json() as Promise<SsoCheckResult>;
+}
+
+export type SsoConfig = {
+  azureTenantId: string;
+  azureClientId: string;
+  hasClientSecret: boolean;
+  enabled: boolean;
+  provider: string;
+};
+
+export async function getSsoConfig(token: string) {
+  return request<{ config: SsoConfig | null }>("/auth/sso/config", token);
+}
+
+export async function updateSsoConfig(
+  token: string,
+  config: { azureTenantId: string; azureClientId: string; azureClientSecret?: string; enabled: boolean }
+) {
+  return request<{ config: SsoConfig }>("/auth/sso/config", token, {
+    method: "PUT",
+    body: JSON.stringify(config)
+  });
+}
+
+export type EmailDelivery = {
+  id: string;
+  tenantId: string | null;
+  toEmail: string;
+  subject: string;
+  template: string;
+  status: "SENT" | "FAILED" | "SKIPPED_DISABLED" | "SKIPPED_NOT_CONFIGURED";
+  sentAt: string | null;
+  errorDetail: string | null;
+  createdAt: string;
+};
+
+export type AnnouncementAudience = "all" | "admins" | "learners";
+
+export type AnnouncementResult = {
+  audience: AnnouncementAudience;
+  recipientCount: number;
+  sentCount: number;
+};
+
+export type DigestResult = {
+  recipientCount: number;
+  sentCount: number;
+  stats: {
+    activeCampaigns: number;
+    completedThisWeek: number;
+    overdueAssignments: number;
+  };
+};
+
+export function getEmailDeliveries(token: string, pagination: { page?: number; pageSize?: number } = {}) {
+  const page = pagination.page ?? 1;
+  const pageSize = pagination.pageSize ?? 50;
+
+  return request<{ deliveries: EmailDelivery[]; pagination: PaginationMeta }>(
+    `/communications/deliveries?page=${page}&pageSize=${pageSize}`,
+    token
+  );
+}
+
+export function sendAnnouncement(
+  token: string,
+  input: {
+    subject: string;
+    heading: string;
+    body: string;
+    ctaLabel?: string;
+    ctaUrl?: string;
+    audience: AnnouncementAudience;
+  }
+) {
+  return request<{ result: AnnouncementResult }>("/communications/announce", token, {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export function sendWeeklyDigest(token: string) {
+  return request<{ result: DigestResult }>("/communications/digest", token, { method: "POST" });
+}
+
+export async function getThreatFeedControls(token: string) {
+  return request<{ controls: { enabled: boolean; preferredTopics: string[] } }>("/threats/controls", token);
+}
+
+export async function updateThreatFeedControls(
+  token: string,
+  controls: { enabled: boolean; preferredTopics: string[] }
+) {
+  return request<{ controls: { enabled: boolean; preferredTopics: string[] }; message: string }>(
+    "/threats/controls",
+    token,
+    { method: "POST", body: JSON.stringify(controls) }
   );
 }

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
@@ -15,8 +16,14 @@ export const createUserSchema = z.object({
   departmentId: z.string().optional().nullable(),
   institutionCategory: z.nativeEnum(InstitutionCategory).default(InstitutionCategory.STUDENT),
   role: z.nativeEnum(Role).default(Role.LEARNER),
-  password: z.string().min(8).default("CyberAweUser!2026")
+  password: z.string().min(8).optional()
 });
+
+function generateTemporaryPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$";
+  const bytes = randomBytes(16);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
 
 const importUserRowSchema = z
   .object({
@@ -181,7 +188,8 @@ export async function createUser({
     }
   }
 
-  const passwordHash = await bcrypt.hash(input.password, 12);
+  const temporaryPassword = input.password ?? generateTemporaryPassword();
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
   const user = await prisma.user.create({
     data: {
@@ -192,7 +200,7 @@ export async function createUser({
       institutionCategory: input.institutionCategory,
       authProvider: AuthProvider.PASSWORD,
       passwordHash,
-      status: UserStatus.ACTIVE,
+      status: UserStatus.INVITED,
       roleAssignments: {
         create: {
           tenantId,
@@ -206,7 +214,7 @@ export async function createUser({
     }
   });
 
-  return { ok: true as const, user };
+  return { ok: true as const, user, temporaryPassword };
 }
 
 export async function listUserImports(

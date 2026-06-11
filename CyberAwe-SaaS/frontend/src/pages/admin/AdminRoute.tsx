@@ -22,6 +22,7 @@ import {
   Gauge,
   Gamepad2,
   GraduationCap,
+  KeyRound,
   Plus,
   Search,
   ShieldCheck,
@@ -86,6 +87,7 @@ export function AdminRoute({
   analyticsInsights,
   token,
   refreshWorkspace,
+  isLoadingWorkspace,
   onNavigate
 }: {
   path: string;
@@ -100,6 +102,7 @@ export function AdminRoute({
   analyticsInsights: AdminAnalyticsInsights;
   token: string;
   refreshWorkspace: () => void;
+  isLoadingWorkspace: boolean;
   onNavigate: (path: string) => void;
 }) {
   useEffect(() => {
@@ -183,6 +186,7 @@ export function AdminRoute({
   return (
     <DashboardView
       analyticsInsights={analyticsInsights}
+      isLoading={isLoadingWorkspace}
       metrics={metrics}
       risks={risks}
       users={users}
@@ -206,12 +210,14 @@ function DashboardView({
   metrics,
   risks,
   users,
-  analyticsInsights
+  analyticsInsights,
+  isLoading
 }: {
   metrics: DashboardMetrics;
   risks: RiskScore[];
   users: TenantUser[];
   analyticsInsights: AdminAnalyticsInsights;
+  isLoading: boolean;
 }) {
   const topRisks = risks.slice(0, 4);
   const topInstitutionRisks = analyticsInsights.topRiskTopics?.length
@@ -229,6 +235,29 @@ function DashboardView({
   const strongestDepartmentSignal =
     analyticsInsights.departmentRisk.find((department) => department.averageRisk !== null) ??
     analyticsInsights.departmentRisk[0];
+
+  if (isLoading) {
+    return (
+      <>
+        <section className="metric-grid">
+          {[1, 2, 3, 4].map((i) => (
+            <div className="glass-panel" key={i} style={{ minHeight: 80, padding: "18px 16px" }}>
+              <span className="skeleton skeleton-line short" />
+              <span className="skeleton skeleton-line medium" style={{ marginTop: 10 }} />
+            </div>
+          ))}
+        </section>
+        <section className="content-grid">
+          <div className="glass-panel wide-panel" style={{ minHeight: 200, padding: "28px 24px" }}>
+            <span className="skeleton skeleton-line medium" />
+            <span className="skeleton skeleton-line full" style={{ marginTop: 12 }} />
+            <span className="skeleton skeleton-line full" style={{ marginTop: 8 }} />
+            <span className="skeleton skeleton-line short" style={{ marginTop: 8 }} />
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
@@ -959,10 +988,10 @@ function PeopleView({
     email: "",
     departmentId: "",
     institutionCategory: "STUDENT",
-    role: "LEARNER",
-    password: "CyberAw3hUser!2026"
+    role: "LEARNER"
   });
   const [message, setMessage] = useState("");
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [importText, setImportText] = useState(userImportTemplateCsv);
   const [importFileName, setImportFileName] = useState("institution-users.csv");
   const [importErrors, setImportErrors] = useState<UserImportError[]>([]);
@@ -1046,18 +1075,19 @@ function PeopleView({
   async function addUser(event: FormEvent) {
     event.preventDefault();
     setMessage("");
+    setTempPassword(null);
     setIsCreatingUser(true);
 
     try {
-      await createUser(token, userForm);
+      const result = await createUser(token, userForm);
       setUserForm({
         displayName: "",
         email: "",
         departmentId: "",
         institutionCategory: "STUDENT",
-        role: "LEARNER",
-        password: "CyberAw3hUser!2026"
+        role: "LEARNER"
       });
+      setTempPassword(result.temporaryPassword ?? null);
       setMessage("User provisioned.");
       onChanged();
     } catch (error) {
@@ -1195,19 +1225,13 @@ function PeopleView({
             <option value="AUDITOR">Auditor</option>
             <option value="TENANT_ADMIN">Workspace Manager</option>
           </select>
-          <input
-            placeholder="Temporary password"
-            value={userForm.password}
-            onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
-          />
           <button
             aria-busy={isCreatingUser}
             className="gradient-button"
             disabled={
               isCreatingUser ||
               !userForm.displayName.trim() ||
-              !userForm.email.trim() ||
-              !userForm.password.trim()
+              !userForm.email.trim()
             }
             type="submit"
           >
@@ -1215,6 +1239,25 @@ function PeopleView({
           </button>
         </form>
         {message ? <div className="notice">{message}</div> : null}
+        {tempPassword ? (
+          <div className="temp-password-reveal">
+            <div className="temp-password-header">
+              <KeyRound size={16} />
+              <strong>Temporary password — share securely with the user</strong>
+            </div>
+            <div className="temp-password-value">
+              <code>{tempPassword}</code>
+              <button
+                type="button"
+                className="secondary-action"
+                onClick={() => { void navigator.clipboard.writeText(tempPassword); }}
+              >
+                Copy
+              </button>
+            </div>
+            <p className="temp-password-note">This password will not be shown again. The user must change it on first login.</p>
+          </div>
+        ) : null}
 
         <div className="people-command-bar">
           <label>

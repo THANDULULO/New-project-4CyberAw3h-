@@ -9459,3 +9459,415 @@ body[data-theme="light"] .notification-priority-pill {
     justify-content: flex-start;
   }
 }
+
+/* ─── Loading spinner ────────────────────────────────────────────── */
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-spinner {
+  animation: spin 0.75s linear infinite;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  border-top-color: var(--accent-cyan, #22d3ee);
+  display: inline-block;
+  height: 20px;
+  width: 20px;
+}
+
+.loading-spinner.large {
+  height: 36px;
+  width: 36px;
+}
+
+/* ─── Skeleton shimmer ───────────────────────────────────────────── */
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.skeleton {
+  animation: shimmer 1.4s ease infinite;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2, rgba(255,255,255,0.05)) 25%,
+    var(--surface-3, rgba(255,255,255,0.12)) 50%,
+    var(--surface-2, rgba(255,255,255,0.05)) 75%
+  );
+  background-size: 800px 100%;
+  border-radius: 6px;
+  display: block;
+}
+
+.skeleton-line {
+  border-radius: 4px;
+  height: 14px;
+  margin-bottom: 10px;
+}
+
+.skeleton-line.short { width: 40%; }
+.skeleton-line.medium { width: 65%; }
+.skeleton-line.full { width: 100%; }
+
+/* ─── SSO access panel ───────────────────────────────────────────── */
+
+.access-sso-completing {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.access-sso-completing svg {
+  color: var(--accent-violet, #818cf8);
+  animation: hud-pulse 1.6s ease-in-out infinite;
+}
+
+.access-sso-completing h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.access-sso-completing p {
+  color: var(--text-secondary, rgba(255,255,255,0.55));
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 320px;
+}
+
+.access-sso-panel {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.06) 0%, rgba(99, 102, 241, 0.06) 100%);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px 24px;
+}
+
+.access-sso-panel .sso-brand {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.access-sso-panel .sso-brand svg {
+  color: var(--accent-violet, #818cf8);
+  flex-shrink: 0;
+}
+
+.access-sso-panel h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.access-sso-panel p {
+  color: var(--text-secondary, rgba(255,255,255,0.55));
+  font-size: 0.88rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.microsoft-signin-btn {
+  align-items: center;
+  background: #2f2f2f;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.9rem;
+  font-weight: 500;
+  gap: 10px;
+  justify-content: center;
+  padding: 12px 20px;
+  transition: background 0.2s;
+  width: 100%;
+}
+
+.microsoft-signin-btn:hover {
+  background: #3a3a3a;
+}
+
+.microsoft-signin-btn img {
+  height: 18px;
+  width: 18px;
+}
+
+/* ─── Tag grid / tag buttons ─────────────────────────────────────── */
+
+.tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tag-button {
+  background: var(--surface-2, rgba(255,255,255,0.06));
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  color: var(--text-secondary, rgba(255,255,255,0.6));
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 5px 12px;
+  transition: all 0.15s;
+}
+
+.tag-button:hover {
+  background: rgba(34, 211, 238, 0.1);
+  border-color: rgba(34, 211, 238, 0.35);
+  color: var(--accent-cyan, #22d3ee);
+}
+
+.tag-button.is-active {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.5);
+  color: var(--accent-cyan, #22d3ee);
+  font-weight: 600;
+}
+
+/* ─── Temporary password reveal ─────────────────────────────────── */
+
+.temp-password-reveal {
+  background: rgba(34, 197, 94, 0.07);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px 18px;
+}
+
+.temp-password-header {
+  align-items: center;
+  color: #4ade80;
+  display: flex;
+  font-size: 0.85rem;
+  gap: 8px;
+}
+
+.temp-password-header strong {
+  font-weight: 600;
+}
+
+.temp-password-value {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.temp-password-value code {
+  color: #86efac;
+  flex: 1;
+  font-family: "Fira Code", "Cascadia Code", monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.temp-password-note {
+  color: rgba(255,255,255,0.45);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+/* ─── Login footer links / reset password flow ───────────────────── */
+
+.login-footer-links {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.login-success-state {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.login-success-state .success-icon {
+  color: #4ade80;
+}
+
+.login-success-state h2 {
+  margin: 0;
+}
+
+.login-success-state p {
+  margin: 0;
+}
+
+.login-brand {
+  align-items: center;
+  display: flex;
+  font-size: 1.1rem;
+  font-weight: 700;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+/* ─── Game engine: decision feedback flash ─────────────────────────────────── */
+
+.mini-game-surface {
+  position: relative;
+}
+
+@keyframes feedback-flash {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  60% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); }
+}
+
+.triage-decision-flash {
+  animation: feedback-flash 0.65s ease forwards;
+  font-size: clamp(1.6rem, 4vw, 2.8rem);
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  position: absolute;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+  top: 40%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+}
+
+.triage-decision-flash.is-correct {
+  color: #4ade80;
+  text-shadow: 0 0 24px rgba(74, 222, 128, 0.5);
+}
+
+.triage-decision-flash.is-wrong {
+  color: #f87171;
+  text-shadow: 0 0 24px rgba(248, 113, 113, 0.5);
+}
+
+/* ─── Game HUD: urgency signals ─────────────────────────────────────────────── */
+
+@keyframes hud-pulse {
+  from { color: #f87171; }
+  to { color: #fca5a5; }
+}
+
+.mini-game-hud strong.is-urgent {
+  animation: hud-pulse 0.5s ease-in-out infinite alternate;
+  color: #f87171;
+}
+
+/* ─── Sequence card: wrong choice flash ─────────────────────────────────────── */
+
+@keyframes shake-wrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.sequence-card.is-wrong {
+  animation: shake-wrong 0.4s ease;
+  background: rgba(248, 113, 113, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #f87171;
+}
+
+.sequence-slot.is-filled {
+  background: rgba(74, 222, 128, 0.06);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.sequence-slot.is-filled strong {
+  color: #4ade80;
+}
+
+/* ─── Game map: loading skeleton nodes ──────────────────────────────────────── */
+
+.map-stage-node.is-loading {
+  align-items: center;
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+  min-height: 110px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* ─── Quiz result: correct/wrong answer highlighting ────────────────────────── */
+
+.quiz-correct-answer {
+  background: rgba(74, 222, 128, 0.08);
+  border-left: 3px solid #4ade80;
+  border-radius: 0 4px 4px 0;
+  color: #86efac;
+  font-size: 0.88rem;
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+}
+
+.quiz-wrong-answer {
+  background: rgba(248, 113, 113, 0.08);
+  border-left: 3px solid #f87171;
+  border-radius: 0 4px 4px 0;
+  color: #fca5a5;
+  font-size: 0.88rem;
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+}
+
+/* ─── Simulation: completed scenario state ──────────────────────────────────── */
+
+.simulation-completed-state {
+  align-items: flex-start;
+  background: rgba(74, 222, 128, 0.07);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  border-radius: 10px;
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+}
+
+.simulation-completed-state svg {
+  color: #4ade80;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.simulation-completed-state strong {
+  color: #4ade80;
+  display: block;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.simulation-completed-state span {
+  color: #94a3b8;
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.simulation-completed-state small {
+  color: #64748b;
+  display: block;
+  font-size: 0.78rem;
+  margin-top: 6px;
+}

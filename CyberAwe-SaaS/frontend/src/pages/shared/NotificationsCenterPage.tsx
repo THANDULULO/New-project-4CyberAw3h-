@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   CheckCheck,
@@ -15,6 +15,7 @@ import {
   markNotificationRead,
   type NotificationRecord
 } from "../../lib/api";
+import { useNotificationStream } from "../../lib/useNotificationStream";
 import { MetricCard } from "./MetricCard";
 import { PageHeader } from "./PageHeader";
 
@@ -46,7 +47,7 @@ export function NotificationsCenterPage({
     [filter, notifications]
   );
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setIsLoading(true);
     setNotice("");
 
@@ -59,11 +60,13 @@ export function NotificationsCenterPage({
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [token]);
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
-  }, [token]);
+  }, [refresh]);
+
+  useNotificationStream(token, refresh);
 
   async function markAllRead() {
     setNotifications((current) =>

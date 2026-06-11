@@ -99,7 +99,7 @@ usersRouter.post("/", requirePermission("users.create"), async (request, respons
       }
     });
 
-    response.status(201).json({ user: result.user });
+    response.status(201).json({ user: result.user, temporaryPassword: result.temporaryPassword });
   } catch (error) {
     if (error instanceof ZodError) {
       response.status(400).json({ message: "Invalid user payload.", issues: error.issues });

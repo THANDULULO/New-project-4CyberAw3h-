@@ -80,6 +80,7 @@ export function GameLandingPage({
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<GameLeaderboardPeriod>("weekly");
   const [notice, setNotice] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
   const totalStars = useMemo(
     () => Object.values(profile?.stars ?? {}).reduce((total, stars) => total + stars, 0),
@@ -101,7 +102,7 @@ export function GameLandingPage({
   );
   const progressPercent = stages.length ? Math.round((clearedStageCount / stages.length) * 100) : 0;
   const averageStars = clearedStageCount ? (totalStars / clearedStageCount).toFixed(1) : "0.0";
-  const powerMovesUnlocked = clearedStageCount >= 10;
+  const powerMovesUnlocked = clearedStageCount >= 4;
 
   const refresh = useCallback(async () => {
     const [profileResponse, stagesResponse, leaderboardResponse] = await Promise.all([
@@ -112,6 +113,7 @@ export function GameLandingPage({
     setProfile(profileResponse.profile);
     setStages(stagesResponse.stages);
     setLeaderboard(leaderboardResponse.leaderboard);
+    setIsLoadingProfile(false);
     return { profile: profileResponse.profile, stages: stagesResponse.stages };
   }, [leaderboardPeriod, leaderboardScope, token]);
 
@@ -371,16 +373,23 @@ export function GameLandingPage({
           </div>
 
           <div className="cyber-map-route">
-            {stages.map((stage) => (
-              <StageNode
-                isSelected={selectedStage?.id === stage.id}
-                key={stage.id}
-                onSelect={() => setSelectedStageId(stage.id)}
-                profile={profile}
-                stage={stage}
-                status={getStageStatus(stage, continueStage)}
-              />
-            ))}
+            {isLoadingProfile
+              ? Array.from({ length: 6 }, (_, i) => (
+                  <div className="map-stage-node is-loading" key={i} aria-hidden="true">
+                    <span className="skeleton skeleton-line short" />
+                    <span className="skeleton skeleton-line medium" />
+                  </div>
+                ))
+              : stages.map((stage) => (
+                  <StageNode
+                    isSelected={selectedStage?.id === stage.id}
+                    key={stage.id}
+                    onSelect={() => setSelectedStageId(stage.id)}
+                    profile={profile}
+                    stage={stage}
+                    status={getStageStatus(stage, continueStage)}
+                  />
+                ))}
           </div>
         </section>
 
