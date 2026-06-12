@@ -1,7 +1,7 @@
 import { CampaignStatus, Role, UserStatus } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { env } from "../../config/env.js";
-import { buildNotificationEmail, getEmailDeliveries, sendEmail } from "../notifications/email.service.js";
+import { sendNotificationEmail } from "../notifications/email.service.js";
 import { getThreatFeed } from "../threats/threats.service.js";
 import type { PaginationInput } from "../shared/pagination.js";
 
@@ -34,15 +34,13 @@ async function getEmailableRecipients(tenantId: string, roles?: Role[]) {
 
 async function dispatchToRecipients(
   recipients: Awaited<ReturnType<typeof getEmailableRecipients>>,
-  build: (recipient: { displayName: string }) => { subject: string; tenantId: string; template: string } & Pick<
-    Parameters<typeof sendEmail>[0],
-    "html" | "text"
-  >
+  build: (recipient: { displayName: string }) => { title: string; message: string; targetUrl?: string }
 ) {
   const results = await Promise.allSettled(
     recipients.map((recipient) =>
-      sendEmail({
+      sendNotificationEmail({
         to: recipient.email,
+        displayName: recipient.displayName,
         ...build(recipient)
       })
     )
@@ -62,18 +60,10 @@ export async function sendTenantAnnouncement(input: {
 }) {
   const recipients = await getEmailableRecipients(input.tenantId, AUDIENCE_ROLES[input.audience]);
 
-  const sentCount = await dispatchToRecipients(recipients, (recipient) => ({
-    subject: input.subject,
-    tenantId: input.tenantId,
-    template: "announcement",
-    ...buildNotificationEmail({
-      recipientName: recipient.displayName.split(" ")[0] ?? recipient.displayName,
-      subject: input.subject,
-      heading: input.heading,
-      body: input.body,
-      ctaLabel: input.ctaLabel,
-      ctaUrl: input.ctaUrl
-    })
+  const sentCount = await dispatchToRecipients(recipients, () => ({
+    title: input.subject,
+    message: `${input.heading}\n\n${input.body}`,
+    targetUrl: input.ctaUrl
   }));
 
   return { audience: input.audience, recipientCount: recipients.length, sentCount };
@@ -108,22 +98,14 @@ export async function sendWeeklyDigest(tenantId: string) {
     topThreat ? `Top threat to brief your teams on: ${topThreat.title}` : null
   ]
     .filter((line): line is string => Boolean(line))
-    .join("<br />");
+    .join("\n");
 
   const recipients = await getEmailableRecipients(tenantId, [Role.TENANT_ADMIN, Role.DEPARTMENT_MANAGER]);
 
-  const sentCount = await dispatchToRecipients(recipients, (recipient) => ({
-    subject: heading,
-    tenantId,
-    template: "weekly_digest",
-    ...buildNotificationEmail({
-      recipientName: recipient.displayName.split(" ")[0] ?? recipient.displayName,
-      subject: heading,
-      heading,
-      body,
-      ctaLabel: "Open admin dashboard",
-      ctaUrl: `${env.frontendUrl}/admin`
-    })
+  const sentCount = await dispatchToRecipients(recipients, () => ({
+    title: heading,
+    message: `${heading}\n\n${body}`,
+    targetUrl: `${env.frontendUrl}/admin`
   }));
 
   return {
@@ -134,5 +116,19 @@ export async function sendWeeklyDigest(tenantId: string) {
 }
 
 export async function listEmailDeliveries(tenantId: string, pagination: PaginationInput) {
-  return getEmailDeliveries(tenantId, pagination);
+  const { page, pageSize } = pagination;
+  const skip = (page - 1) * pageSize;
+  const where = { tenantId };
+
+  const [deliveries, total] = await Promise.all([
+    prisma.emailDelivery.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: pageSize
+    }),
+    prisma.emailDelivery.count({ where })
+  ]);
+
+  return { deliveries, total };
 }
