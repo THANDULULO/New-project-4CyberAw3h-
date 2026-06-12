@@ -306,24 +306,28 @@ function enrichTriageScenario(scenario: TriageScenario): TriageScenario {
     ...generated,
     ...scenario,
     body: scenario.body?.length ? scenario.body : generated.body,
-    recipient: scenario.recipient ?? generated.recipient,
-    replyTo: scenario.replyTo ?? generated.replyTo,
-    sentAt: scenario.sentAt ?? generated.sentAt,
-    actionLabel: scenario.actionLabel ?? generated.actionLabel,
-    actionUrl: scenario.actionUrl ?? generated.actionUrl,
-    attachment: scenario.attachment ?? generated.attachment,
-    signature: scenario.signature ?? generated.signature,
-    footer: scenario.footer ?? generated.footer
+    recipient: stringOrFallback(scenario.recipient, generated.recipient),
+    replyTo: stringOrFallback(scenario.replyTo, generated.replyTo),
+    sentAt: stringOrFallback(scenario.sentAt, generated.sentAt),
+    actionLabel: stringOrFallback(scenario.actionLabel, generated.actionLabel),
+    actionUrl: stringOrFallback(scenario.actionUrl, generated.actionUrl),
+    attachment: stringOrFallback(scenario.attachment, generated.attachment),
+    signature: stringOrFallback(scenario.signature, generated.signature),
+    footer: stringOrFallback(scenario.footer, generated.footer)
   };
+}
+
+function stringOrFallback(value: string | undefined, fallback: string | undefined) {
+  return value && value.trim().length > 0 ? value : fallback;
 }
 
 function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenario> {
   const subject = scenario.subject.toLowerCase();
   const senderDomain = scenario.sender.split("@")[1] ?? "institution.edu";
   const official = !scenario.isThreat;
-  const recipient = official ? "student.user@institution.edu" : "undisclosed-recipients@institution.edu";
-  const replyTo = official ? scenario.sender : `support@${senderDomain}`;
-  const sentAt = official ? "Today, 09:18" : "Today, 08:47";
+  const recipient = chooseRecipient(subject, official);
+  const replyTo = chooseReplyTo(scenario.sender, senderDomain, official);
+  const sentAt = chooseSentAt(subject, official);
 
   if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
     return {
@@ -332,20 +336,20 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       sentAt,
       body: scenario.isThreat
         ? [
-            "Dear Accounts Team,",
-            "Our payment system shows this invoice is overdue and the supplier account will be suspended today unless payment is confirmed immediately.",
-            "Please use the secure payment link below to review the invoice and update the banking confirmation before close of business."
+            "Hi Accounts,",
+            "We still have this invoice showing as unpaid on our side.",
+            "Can someone check the attached copy and confirm whether the payment date has changed?"
           ]
         : [
             "Hi team,",
-            "The vendor review material for this week's meeting is ready.",
-            "Please review it before 14:00 if you are attending the procurement discussion."
+            "I added the updated supplier comparison to the procurement folder.",
+            "Please add comments before the 14:00 review meeting if anything is missing."
           ],
-      actionLabel: scenario.isThreat ? "Review overdue invoice" : "Open procurement workspace",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/pay/invoice-review` : "https://portal.institution.edu/procurement",
-      attachment: scenario.isThreat ? "Invoice_Review_Protected.xlsm" : "VendorProposal.pdf",
-      signature: scenario.isThreat ? "Accounts Payable Desk" : "Procurement Office",
-      footer: "This message may contain procurement information intended for institution staff."
+      actionLabel: scenario.isThreat ? "View invoice copy" : "Open supplier notes",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/invoice/ZA-1048` : "https://procurement.institution.edu/reviews/q3-suppliers",
+      attachment: scenario.isThreat ? "Invoice_1048.xlsm" : "Supplier_Comparison.pdf",
+      signature: scenario.isThreat ? "N. Maseko" : "Procurement Team",
+      footer: official ? "Procurement shared mailbox" : undefined
     };
   }
 
@@ -357,18 +361,18 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       body: scenario.isThreat
         ? [
             "Hi,",
-            "We detected a pending account verification on your profile. Your mailbox and learning portal access may be locked if this is not completed before the listed deadline.",
-            "Open the verification page below and confirm your password, MFA prompt, or one-time code so the account can remain active."
+            "A sign-in check is still waiting on your account.",
+            "Please confirm the request below before the ticket is closed."
           ]
         : [
             "Hi,",
-            "Your support ticket has been updated.",
-            "The requested identity change is now marked complete. No further action is required."
+            "Your helpdesk ticket was updated this morning.",
+            "The MFA reset request is marked complete. Reply to the ticket if the new prompt does not appear on your phone."
           ],
-      actionLabel: scenario.isThreat ? "Verify account now" : "Open security portal",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/account/verify` : "https://portal.institution.edu/security",
-      signature: scenario.isThreat ? "Identity Verification Team" : "ICT Security",
-      footer: "Never share one-time codes or approve sign-ins you did not start."
+      actionLabel: scenario.isThreat ? "Continue sign-in check" : "Open ticket",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/ticket/continue` : "https://helpdesk.institution.edu/tickets/MFA-2481",
+      signature: scenario.isThreat ? "Service Desk" : "ICT Helpdesk",
+      footer: official ? "Ticket MFA-2481" : undefined
     };
   }
 
@@ -380,18 +384,18 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       body: scenario.isThreat
         ? [
             "Dear Student,",
-            "Your academic record has a pending update. Results are available for early viewing, but your profile must be confirmed before the link expires.",
-            "Use the private access link below and sign in with your student credentials to unlock the document."
+            "A document has been released against your student number.",
+            "Use the link below to view it before the release window closes."
           ]
         : [
             "Dear Student,",
-            "An academic update has been published for your module.",
-            "Please check the student portal when you have a moment."
+            "The venue list for this week's tutorial groups has been updated.",
+            "Please check your group before the next session."
           ],
-      actionLabel: scenario.isThreat ? "Unlock academic record" : "Open student portal",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/student/secure-results` : "https://portal.institution.edu/student",
-      signature: scenario.isThreat ? "Student Records Desk" : "Registrar Office",
-      footer: "Official academic notices should match approved institution domains and portals."
+      actionLabel: scenario.isThreat ? "View document" : "Open tutorial list",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/student/document` : "https://student.institution.edu/modules/tutorial-groups",
+      signature: scenario.isThreat ? "Student Records" : "Faculty Office",
+      footer: official ? "Faculty administration" : undefined
     };
   }
 
@@ -403,19 +407,19 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       body: scenario.isThreat
         ? [
             "Good day,",
-            "Your payment profile requires urgent confirmation before the next bursary, payroll, or refund batch is released.",
-            "Submit your banking details through the secure form below. Delayed responses may cause the payment to be held."
+            "We could not match the banking details for the next payment run.",
+            "Please send the updated confirmation today so the file can be processed."
           ]
         : [
             "Good day,",
             "Your financial-aid appointment has been confirmed.",
-            "Please bring your student card and any outstanding documents listed in your portal."
+            "Please bring your student card and the documents listed on your appointment note."
           ],
-      actionLabel: scenario.isThreat ? "Confirm banking details" : "Open finance portal",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/payment-confirmation` : "https://portal.institution.edu/finance",
-      attachment: scenario.isThreat ? "Banking_Update_Form.docm" : undefined,
-      signature: scenario.isThreat ? "Payment Release Agent" : "Finance Office",
-      footer: "Payment and payroll changes must be verified through approved channels."
+      actionLabel: scenario.isThreat ? "Upload confirmation" : "View appointment",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/payment-run` : "https://finance.institution.edu/appointments",
+      attachment: scenario.isThreat ? "Banking_Update_Form.docm" : "Appointment_Notice.pdf",
+      signature: scenario.isThreat ? "Payments Office" : "Financial Aid",
+      footer: official ? "Financial Aid Office" : undefined
     };
   }
 
@@ -427,19 +431,19 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       body: scenario.isThreat
         ? [
             "Hello,",
-            "Your campus access service requires a quick mobile verification. Accounts that are not verified today may lose Wi-Fi, parking, or portal access.",
-            "Scan the QR code or open the link below to keep the service active."
+            "The parking and Wi-Fi access list is being refreshed today.",
+            "Scan the code below if your phone does not show the new pass."
           ]
         : [
             "Hello,",
             "Your check-in code for the library event is ready.",
             "Show the code at the registration desk when you arrive."
           ],
-      actionLabel: scenario.isThreat ? "Open QR verification" : "View official notice",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/qr/continue` : "https://portal.institution.edu/services",
-      attachment: scenario.isThreat ? "qr-verification.png" : undefined,
+      actionLabel: scenario.isThreat ? "Open mobile pass" : "View event code",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/qr/pass` : "https://library.institution.edu/events/check-in",
+      attachment: scenario.isThreat ? "parking-pass-qr.png" : "Library_Checkin.ics",
       signature: scenario.isThreat ? "Campus Access Support" : "Campus Services",
-      footer: "QR codes should be trusted only when the destination and sender are verified."
+      footer: official ? "Campus Services Desk" : undefined
     };
   }
 
@@ -450,19 +454,19 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
       sentAt,
       body: scenario.isThreat
         ? [
-            "I need this handled quietly before my next meeting.",
-            "Please do not route this through the normal queue because it will delay the matter. Use the link below or reply with confirmation once complete.",
-            "Treat this as confidential and do not involve IT or the service desk."
+            "I am between meetings and need this handled before 12:30.",
+            "Please use the link below and send me confirmation once it is done.",
+            "Keep this off the normal queue for now."
           ]
         : [
             "Hello,",
             "The meeting pack has been added to the shared workspace.",
             "Please review the agenda before the session starts."
           ],
-      actionLabel: scenario.isThreat ? "Complete confidential request" : "Open internal workspace",
-      actionUrl: scenario.isThreat ? `https://${senderDomain}/executive/request` : "https://portal.institution.edu/workspace",
-      signature: scenario.isThreat ? "Sent from mobile" : "Institution Office",
-      footer: "Requests that bypass normal approval or reporting channels should be verified independently."
+      actionLabel: scenario.isThreat ? "Open request" : "Open meeting pack",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/office/request` : "https://workspace.institution.edu/meetings/pack",
+      signature: scenario.isThreat ? "Sent from my phone" : "Office Administration",
+      footer: official ? "Meeting workspace notification" : undefined
     };
   }
 
@@ -473,19 +477,58 @@ function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenar
     body: scenario.isThreat
       ? [
           "Hi,",
-          "We noticed an issue that requires immediate attention on your institution account.",
-          "Please open the link below and complete the requested action so your access, document, or service is not interrupted."
+          "There is an item waiting for your account.",
+          "Please open the link below and complete the pending step."
         ]
       : [
           "Hi,",
-          "A routine institution notice has been published.",
-          "You can review the update when convenient."
+          "The requested update has been posted.",
+          "You can review it when you are back at your desk."
         ],
-    actionLabel: scenario.isThreat ? "Open secure message" : "Open official portal",
-    actionUrl: scenario.isThreat ? `https://${senderDomain}/secure-message` : "https://portal.institution.edu",
-    signature: scenario.isThreat ? "Support Team" : "Institution Team",
-    footer: "Always verify the sender, destination, and requested action before responding."
+    actionLabel: scenario.isThreat ? "Open item" : "View update",
+    actionUrl: scenario.isThreat ? `https://${senderDomain}/message` : "https://intranet.institution.edu/updates",
+    signature: scenario.isThreat ? "Support Team" : "Operations",
+    footer: official ? "Internal notice" : undefined
   };
+}
+
+function chooseRecipient(subject: string, official: boolean) {
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return official ? "procurement-review@institution.edu" : "accounts@institution.edu";
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return official ? "student.user@institution.edu" : "payments-batch@institution.edu";
+  }
+
+  if (subject.includes("gift") || subject.includes("confidential") || subject.includes("approve") || subject.includes("whatsapp")) {
+    return official ? "department-team@institution.edu" : "student.user@institution.edu";
+  }
+
+  return official ? "student.user@institution.edu" : "undisclosed-recipients@institution.edu";
+}
+
+function chooseReplyTo(sender: string, senderDomain: string, official: boolean) {
+  if (official) return sender;
+
+  const mailbox = sender.split("@")[0]?.split(/[._-]/)[0] || "support";
+  return `${mailbox}.desk@${senderDomain}`;
+}
+
+function chooseSentAt(subject: string, official: boolean) {
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return official ? "Today, 10:42" : "Today, 07:56";
+  }
+
+  if (subject.includes("mfa") || subject.includes("password") || subject.includes("device") || subject.includes("code")) {
+    return official ? "Today, 09:14" : "Today, 06:38";
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return official ? "Yesterday, 15:20" : "Today, 08:11";
+  }
+
+  return official ? "Today, 11:18" : "Today, 08:47";
 }
 
 function getConfiguredSequenceSteps(stage: GameStage): SequenceStep[] {
