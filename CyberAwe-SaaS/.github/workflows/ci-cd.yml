@@ -1,0 +1,114 @@
+name: CI / CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  BACKEND_IMAGE: ${{ secrets.ACR_NAME }}.azurecr.io/cyberaw3h-backend
+  FRONTEND_IMAGE: ${{ secrets.ACR_NAME }}.azurecr.io/cyberaw3h-frontend
+
+jobs:
+  # ── Quality gates ─────────────────────────────────────────────────────────
+  quality-gates:
+    name: Quality Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Config check (production shape)
+        run: npm run config:check
+        env:
+          NODE_ENV: production
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          FRONTEND_URL: https://cyberaw3h-placeholder.azurecontainerapps.io
+          JWT_SECRET: ci-placeholder-secret-at-least-32-chars-long
+          AUTH_THROTTLE_STORE: redis
+          REDIS_URL: redis://localhost:6379
+          API_PORT: "4000"
+
+  # ── Build & Deploy ─────────────────────────────────────────────────────────
+  # Only runs on push to main after quality gates pass.
+  deploy:
+    name: Build & Deploy to Azure
+    needs: quality-gates
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Log in to ACR
+        run: az acr login --name ${{ secrets.ACR_NAME }}
+
+      # Build backend — pass DATABASE_URL so Prisma can generate the client
+      - name: Build and push backend image
+        run: |
+          docker build \
+            --build-arg DATABASE_URL="${{ secrets.DATABASE_URL }}" \
+            -t $BACKEND_IMAGE:${{ github.sha }} \
+            -t $BACKEND_IMAGE:latest \
+            -f backend/Dockerfile .
+          docker push $BACKEND_IMAGE:${{ github.sha }}
+          docker push $BACKEND_IMAGE:latest
+
+      - name: Build and push frontend image
+        run: |
+          docker build \
+            -t $FRONTEND_IMAGE:${{ github.sha }} \
+            -t $FRONTEND_IMAGE:latest \
+            -f frontend/Dockerfile .
+          docker push $FRONTEND_IMAGE:${{ github.sha }}
+          docker push $FRONTEND_IMAGE:latest
+
+      - name: Deploy backend Container App
+        run: |
+          az containerapp update \
+            --name ${{ secrets.BACKEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --image $BACKEND_IMAGE:${{ github.sha }}
+
+      - name: Deploy frontend Container App
+        run: |
+          az containerapp update \
+            --name ${{ secrets.FRONTEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --image $FRONTEND_IMAGE:${{ github.sha }}
+
+      - name: Smoke test — health check
+        run: |
+          echo "Waiting 40s for Container Apps to stabilise..."
+          sleep 40
+          FQDN=$(az containerapp show \
+            --name ${{ secrets.BACKEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          echo "Backend FQDN: $FQDN"
+          curl --fail --silent --max-time 15 "https://${FQDN}/api/health/ready" \
+            | tee /dev/stderr | grep -q '"status":"ok"'
