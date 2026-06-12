@@ -20,7 +20,7 @@ import {
   getCampaignWorkspace,
   getEmailDeliveryLogs,
   sendAdminAnnouncement,
-  sendWeeklyDigest
+  sendAdminWeeklyDigest as sendWeeklyDigest
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
