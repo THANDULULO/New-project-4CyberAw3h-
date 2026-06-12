@@ -6,6 +6,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { inputSecurity } from "./middleware/inputSecurity.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { requestContext } from "./middleware/requestContext.js";
+import { aiRouter } from "./modules/ai/ai.routes.js";
 import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { assessmentsRouter } from "./modules/assessments/assessments.routes.js";
 import { auditRouter } from "./modules/audit/audit.routes.js";
@@ -121,6 +122,7 @@ export function createApp() {
   app.use("/api/settings", settingsRouter);
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/support", supportRouter);
+  app.use("/api/ai", aiRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/assessments", assessmentsRouter);
   app.use("/api/compliance", complianceRouter);

@@ -164,6 +164,7 @@ model Tenant {
   simulationTemplates SimulationTemplate[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
+  simulationRuns      SimulationRun[]
   cyberChipLedger     CyberChipLedger[]
   userImports         UserImport[]
   feedbackTickets     FeedbackTicket[]
@@ -730,6 +731,10 @@ model SimulationAttempt {
   tenantId    String
   userId      String
   templateId  String
+  runId       String?
+  stageIndex  Int                     @default(0)
+  clickToken  String?                 @unique
+  clickedAt   DateTime?
   status      SimulationAttemptStatus @default(ASSIGNED)
   assignedAt  DateTime                @default(now())
   startedAt   DateTime?
@@ -743,11 +748,31 @@ model SimulationAttempt {
   tenant   Tenant             @relation(fields: [tenantId], references: [id])
   user     User               @relation(fields: [userId], references: [id])
   template SimulationTemplate @relation(fields: [templateId], references: [id])
+  run      SimulationRun?     @relation(fields: [runId], references: [id])
   events   SimulationEvent[]
 
   @@index([tenantId, userId, status, assignedAt])
   @@index([tenantId, templateId, status])
   @@index([tenantId, completedAt])
+  @@index([runId])
+}
+
+model SimulationRun {
+  id        String   @id @default(uuid())
+  tenantId  String
+  pushId    String?
+  userId    String?
+  runType   String   @default("CAMPAIGN")
+  name      String
+  createdAt DateTime @default(now())
+
+  tenant   Tenant              @relation(fields: [tenantId], references: [id])
+  attempts SimulationAttempt[]
+
+  @@index([tenantId])
+  @@index([tenantId, pushId])
+  @@index([tenantId, userId])
+  @@index([tenantId, runType, createdAt])
 }
 
 model SimulationEvent {
@@ -852,6 +877,8 @@ model AuditLog {
   tenant Tenant? @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, action, createdAt])
+  @@index([tenantId, actorUserId, createdAt])
 }
 
 model PasswordResetToken {

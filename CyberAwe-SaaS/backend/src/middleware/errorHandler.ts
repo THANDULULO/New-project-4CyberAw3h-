@@ -1,5 +1,6 @@
-import type { ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler, Request } from "express";
 import { ZodError } from "zod";
+import { env } from "../config/env.js";
 
 type HttpError = Error & {
   status?: number;
@@ -7,7 +8,7 @@ type HttpError = Error & {
   type?: string;
 };
 
-export const errorHandler: ErrorRequestHandler = (error: HttpError, _request, response, _next) => {
+export const errorHandler: ErrorRequestHandler = (error: HttpError, request, response, _next) => {
   if (error instanceof ZodError) {
     response.status(400).json({
       message: "Invalid request payload.",
@@ -29,9 +30,26 @@ export const errorHandler: ErrorRequestHandler = (error: HttpError, _request, re
     return;
   }
 
-  console.error(error);
+  console.error("[500]", request.method, request.path, error);
+  fireAlert(error, request).catch(() => undefined);
 
   response.status(500).json({
     message: "CyberAw3h API encountered an unexpected error."
   });
 };
+
+async function fireAlert(error: HttpError, request: Request) {
+  if (!env.alertWebhookUrl) return;
+
+  const requestId = (request.headers["x-request-id"] as string | undefined) ?? "—";
+  const body = {
+    text: `🚨 *CyberAw3h API 500*\n*${request.method} ${request.path}*\n${error.message ?? "Unknown error"}\nRequest-ID: ${requestId}\nEnv: ${env.nodeEnv}`
+  };
+
+  await fetch(env.alertWebhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000)
+  });
+}

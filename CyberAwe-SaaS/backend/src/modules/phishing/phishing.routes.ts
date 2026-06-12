@@ -1,19 +1,184 @@
 import { Router } from "express";
-import { ContentStatus, LearningEventType, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
+import { ContentStatus, LearningEventType, NotificationType, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
 import { z, ZodError } from "zod";
+import { randomUUID } from "crypto";
 import { prisma } from "../../config/prisma.js";
+import { env } from "../../config/env.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { getSimulationActionRiskSignal, recordLearningEvent } from "../learning/learningEvents.service.js";
+import { createNotificationsForUsers } from "../notifications/notifications.service.js";
 
 export const phishingRouter = Router();
 
+// Public endpoint — no auth — logs click and redirects to app
+phishingRouter.get("/click/:clickToken", async (request, response, next) => {
+  try {
+    const { clickToken } = request.params;
+    const attempt = await prisma.simulationAttempt.findUnique({
+      where: { clickToken },
+      include: { template: true }
+    });
+
+    if (!attempt) {
+      // Redirect to app even if token is invalid — don't expose that it's a fake
+      response.redirect(`${env.frontendUrl}/app/simulations`);
+      return;
+    }
+
+    // Record the click if not already clicked
+    if (!attempt.clickedAt) {
+      await prisma.simulationAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          clickedAt: new Date(),
+          status: attempt.status === SimulationAttemptStatus.ASSIGNED
+            ? SimulationAttemptStatus.STARTED
+            : attempt.status
+        }
+      });
+
+      await recordLearningEvent({
+        tenantId: attempt.tenantId,
+        userId: attempt.userId,
+        eventType: LearningEventType.SIMULATION_OPENED,
+        targetType: "SimulationTemplate",
+        targetId: attempt.templateId,
+        topic: attempt.template.topic,
+        riskSignal: "bait_link_clicked",
+        metadata: {
+          attemptId: attempt.id,
+          clickToken,
+          title: attempt.template.title
+        }
+      });
+    }
+
+    // Auto-assign remediation run if the user doesn't already have one pending
+    if (!attempt.clickedAt) {
+      const existingRemediation = await prisma.simulationRun.findFirst({
+        where: {
+          tenantId: attempt.tenantId,
+          userId: attempt.userId,
+          runType: "REMEDIATION",
+          attempts: { some: { completedAt: null } }
+        }
+      });
+
+      if (!existingRemediation) {
+        // Prefer templates on the same topic the user got caught on, then fill with related ones
+        const sameTopicTemplates = await prisma.simulationTemplate.findMany({
+          where: {
+            status: ContentStatus.PUBLISHED,
+            isPlatform: true,
+            id: { not: attempt.templateId },
+            topic: attempt.template.topic
+          },
+          orderBy: [{ difficulty: "asc" }, { title: "asc" }],
+          take: 2
+        });
+
+        const fillCount = Math.max(0, 3 - sameTopicTemplates.length);
+        const sameTopicIds = new Set(sameTopicTemplates.map((t) => t.id));
+        const fillTemplates = fillCount > 0
+          ? await prisma.simulationTemplate.findMany({
+              where: {
+                status: ContentStatus.PUBLISHED,
+                isPlatform: true,
+                id: { notIn: [attempt.templateId, ...Array.from(sameTopicIds)] }
+              },
+              orderBy: [{ difficulty: "asc" }, { title: "asc" }],
+              take: fillCount
+            })
+          : [];
+
+        const remediationTemplates = [...sameTopicTemplates, ...fillTemplates];
+
+        if (remediationTemplates.length > 0) {
+          const remRun = await prisma.simulationRun.create({
+            data: {
+              tenantId: attempt.tenantId,
+              userId: attempt.userId,
+              runType: "REMEDIATION",
+              name: `Mandatory Training — ${attempt.template.topic}`
+            }
+          });
+
+          await prisma.simulationAttempt.createMany({
+            data: remediationTemplates.map((t, idx) => ({
+              tenantId: attempt.tenantId,
+              userId: attempt.userId,
+              templateId: t.id,
+              runId: remRun.id,
+              stageIndex: idx,
+              status: SimulationAttemptStatus.ASSIGNED,
+              assignedAt: new Date()
+            }))
+          });
+
+          await createNotificationsForUsers({
+            tenantId: attempt.tenantId,
+            userIds: [attempt.userId],
+            type: NotificationType.SIMULATION_DUE,
+            title: "Mandatory simulation training assigned",
+            message: `You clicked a simulated phishing link. Complete ${remediationTemplates.length} mandatory scenario${remediationTemplates.length > 1 ? "s" : ""} to strengthen your awareness.`,
+            targetUrl: "/app/simulations",
+            dedupeKeyPrefix: `remediation:${attempt.id}:${randomUUID()}`,
+            metadata: { runId: remRun.id, runType: "REMEDIATION", topic: attempt.template.topic }
+          });
+        }
+      }
+    }
+
+    // Redirect to app with "caught" signal
+    const redirectUrl = new URL("/app/simulations", env.frontendUrl);
+    redirectUrl.searchParams.set("caught", "1");
+    if (attempt.runId) redirectUrl.searchParams.set("run", attempt.runId);
+    response.redirect(redirectUrl.toString());
+  } catch (error) {
+    next(error);
+  }
+});
+
 const simulationEventSchema = z.object({
   simulationId: z.string().min(2),
+  attemptId: z.string().optional(),
   action: z.nativeEnum(SimulationAction)
 });
 
 phishingRouter.use(requireAuth);
+
+phishingRouter.get("/remediation-status", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const pendingRun = await prisma.simulationRun.findFirst({
+      where: {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        runType: "REMEDIATION",
+        attempts: { some: { completedAt: null } }
+      },
+      include: {
+        _count: { select: { attempts: { where: { completedAt: null } } } }
+      },
+      orderBy: { createdAt: "desc" }
+    });
+
+    response.json({
+      hasPendingRemediation: Boolean(pendingRun),
+      pendingRunId: pendingRun?.id ?? null,
+      pendingRunName: pendingRun?.name ?? null,
+      pendingStagesLeft: pendingRun?._count.attempts ?? 0
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 phishingRouter.get("/simulations", async (request, response, next) => {
   try {
@@ -24,45 +189,108 @@ phishingRouter.get("/simulations", async (request, response, next) => {
       return;
     }
 
-    const templates = await prisma.simulationTemplate.findMany({
-      where: {
-        status: ContentStatus.PUBLISHED,
-        OR: [{ tenantId: auth.tenantId }, { isPlatform: true }]
-      },
-      orderBy: [{ tenantId: "desc" }, { difficulty: "asc" }, { title: "asc" }]
-    });
+    const now = new Date();
+
+    // Load all attempts assigned to this user (including run-grouped ones)
     const attempts = await prisma.simulationAttempt.findMany({
       where: {
         tenantId: auth.tenantId,
         userId: auth.userId,
-        templateId: { in: templates.map((template) => template.id) }
+        assignedAt: { lte: now }
       },
-      orderBy: { assignedAt: "desc" }
+      include: {
+        template: true,
+        run: true
+      },
+      orderBy: [{ assignedAt: "asc" }, { stageIndex: "asc" }]
     });
-    const latestAttemptByTemplate = new Map<string, (typeof attempts)[number]>();
 
-    attempts.forEach((attempt) => {
-      if (!latestAttemptByTemplate.has(attempt.templateId)) {
-        latestAttemptByTemplate.set(attempt.templateId, attempt);
+    // Deduplicate: keep the latest attempt per templateId (user may have retried)
+    const latestByTemplate = new Map<string, typeof attempts[number]>();
+    for (const attempt of attempts) {
+      const existing = latestByTemplate.get(attempt.templateId);
+      if (!existing || attempt.assignedAt > existing.assignedAt) {
+        latestByTemplate.set(attempt.templateId, attempt);
       }
+    }
+
+    // Group by runId — null runId = standalone simulation
+    const runMap = new Map<string, typeof attempts>();
+    for (const attempt of latestByTemplate.values()) {
+      const key = attempt.runId ?? `standalone:${attempt.templateId}`;
+      if (!runMap.has(key)) runMap.set(key, []);
+      runMap.get(key)!.push(attempt);
+    }
+
+    // Sort stages within each run
+    for (const stages of runMap.values()) {
+      stages.sort((a, b) => a.stageIndex - b.stageIndex);
+    }
+
+    // Sort: remediation runs first, then by assignedAt desc
+    const runGroups = Array.from(runMap.entries()).sort(([, a], [, b]) => {
+      const aIsRem = a[0].run?.runType === "REMEDIATION" ? 0 : 1;
+      const bIsRem = b[0].run?.runType === "REMEDIATION" ? 0 : 1;
+      if (aIsRem !== bIsRem) return aIsRem - bIsRem;
+      return b[0].assignedAt.getTime() - a[0].assignedAt.getTime();
     });
+
+    const simulations = runGroups.flatMap(([, stages]) =>
+      stages.map((attempt, indexInRun) => ({
+        id: attempt.id,
+        templateId: attempt.templateId,
+        title: attempt.template.title,
+        topic: attempt.template.topic,
+        difficulty: attempt.template.difficulty,
+        status: attempt.status,
+        reason: attempt.template.reason,
+        scenario: attempt.template.scenario,
+        riskTags: attempt.template.riskTags,
+        lastAction: attempt.outcome ?? null,
+        completedAt: attempt.completedAt?.toISOString() ?? null,
+        runId: attempt.runId ?? null,
+        runName: attempt.run?.name ?? null,
+        runType: attempt.run?.runType ?? "PRACTICE",
+        stageIndex: attempt.stageIndex,
+        totalInRun: stages.length,
+        isLocked: stages.slice(0, indexInRun).some((s) => !s.completedAt)
+      }))
+    );
+
+    // Also include platform templates with no attempts for discovery (standalone mode)
+    const assignedTemplateIds = new Set(latestByTemplate.keys());
+    const platformTemplates = await prisma.simulationTemplate.findMany({
+      where: {
+        status: ContentStatus.PUBLISHED,
+        isPlatform: true,
+        id: { notIn: Array.from(assignedTemplateIds) }
+      },
+      orderBy: [{ difficulty: "asc" }, { title: "asc" }],
+      take: 6
+    });
+
+    const discovery = platformTemplates.map((template, index) => ({
+      id: template.id,
+      templateId: template.id,
+      title: template.title,
+      topic: template.topic,
+      difficulty: template.difficulty,
+      status: index === 0 ? "ASSIGNED" : "AVAILABLE",
+      reason: template.reason,
+      scenario: template.scenario,
+      riskTags: template.riskTags,
+      lastAction: null,
+      completedAt: null,
+      runId: null,
+      runName: null,
+      runType: "PRACTICE",
+      stageIndex: 0,
+      totalInRun: 1,
+      isLocked: false
+    }));
 
     response.json({
-      simulations: templates.map((template, index) => {
-        const latestAttempt = latestAttemptByTemplate.get(template.id);
-        return {
-          id: template.id,
-          title: template.title,
-          topic: template.topic,
-          difficulty: template.difficulty,
-          status: latestAttempt?.status ?? (index === 0 ? "ASSIGNED" : "AVAILABLE"),
-          reason: template.reason,
-          scenario: template.scenario,
-          riskTags: template.riskTags,
-          lastAction: latestAttempt?.outcome ?? null,
-          completedAt: latestAttempt?.completedAt ?? null
-        };
-      })
+      simulations: [...simulations, ...discovery]
     });
   } catch (error) {
     next(error);

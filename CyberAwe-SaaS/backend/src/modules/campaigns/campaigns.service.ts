@@ -14,6 +14,9 @@ import {
   createNotificationsForUsers,
   notifyCampaignAssigned
 } from "../notifications/notifications.service.js";
+import { sendBaitSimulationEmail } from "../notifications/email.service.js";
+import { env } from "../../config/env.js";
+import { randomUUID } from "crypto";
 
 const campaignAssignmentUserSelect = {
   id: true,
@@ -39,8 +42,9 @@ export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 
 export const createSimulationCampaignSchema = z.object({
   name: z.string().min(3).max(140),
-  templateId: z.string().min(1),
+  templateIds: z.array(z.string().min(1)).min(1).max(5),
   dueDate: z.string().datetime().optional().or(z.literal("")),
+  spreadDays: z.number().int().min(0).max(30).default(0),
   audienceDepartmentId: z.string().optional().or(z.literal("")),
   audienceRole: z.nativeEnum(Role).optional().or(z.literal("")),
   audienceCategory: z.nativeEnum(InstitutionCategory).optional().or(z.literal(""))
@@ -530,21 +534,85 @@ export async function createCampaign(
   return { ok: true as const, campaign, assignedUsers: users.length, notificationCount };
 }
 
+export async function listSimulationPushes(tenantId: string, departmentScopeId?: string | null) {
+  const runs = await prisma.simulationRun.findMany({
+    where: {
+      tenantId,
+      pushId: { not: null },
+      ...(departmentScopeId
+        ? { attempts: { some: { user: { departmentId: departmentScopeId } } } }
+        : {})
+    },
+    include: {
+      attempts: {
+        where: { stageIndex: 0 },
+        include: { user: { select: { id: true, displayName: true, email: true, department: { select: { name: true } } } } }
+      }
+    },
+    orderBy: { createdAt: "desc" }
+  });
+
+  const pushMap = new Map<string, {
+    pushId: string;
+    name: string;
+    createdAt: Date;
+    userCount: number;
+    clickedCount: number;
+    users: Array<{ userId: string; displayName: string; email: string; department: string | null; clickedAt: Date | null; runId: string }>;
+  }>();
+
+  for (const run of runs) {
+    if (!run.pushId) continue;
+    const firstAttempt = run.attempts[0];
+    if (!firstAttempt?.user) continue;
+
+    if (!pushMap.has(run.pushId)) {
+      pushMap.set(run.pushId, {
+        pushId: run.pushId,
+        name: run.name,
+        createdAt: run.createdAt,
+        userCount: 0,
+        clickedCount: 0,
+        users: []
+      });
+    }
+
+    const push = pushMap.get(run.pushId)!;
+    push.userCount++;
+    if (firstAttempt.clickedAt) push.clickedCount++;
+    push.users.push({
+      userId: firstAttempt.user.id,
+      displayName: firstAttempt.user.displayName,
+      email: firstAttempt.user.email,
+      department: firstAttempt.user.department?.name ?? null,
+      clickedAt: firstAttempt.clickedAt,
+      runId: run.id
+    });
+  }
+
+  return {
+    pushes: Array.from(pushMap.values()).map((push) => ({
+      ...push,
+      clickRate: push.userCount === 0 ? 0 : Math.round((push.clickedCount / push.userCount) * 100)
+    }))
+  };
+}
+
 export async function createSimulationCampaign(
   tenantId: string,
   input: CreateSimulationCampaignInput,
   departmentScopeId?: string | null
 ) {
-  const template = await prisma.simulationTemplate.findFirst({
+  const templates = await prisma.simulationTemplate.findMany({
     where: {
-      id: input.templateId,
+      id: { in: input.templateIds },
       status: ContentStatus.PUBLISHED,
       OR: [{ tenantId }, { isPlatform: true }]
     }
   });
 
-  if (!template) {
-    return { ok: false as const, status: 404, reason: "Simulation template not found." };
+  if (templates.length === 0) {
+    return { ok: false as const, status: 404, reason: "No simulation templates found." };
   }
 
   if (departmentScopeId && input.audienceDepartmentId && input.audienceDepartmentId !== departmentScopeId) {
@@ -559,10 +627,7 @@ export async function createSimulationCampaign(
 
   if (effectiveAudienceDepartmentId) {
     const department = await prisma.department.findFirst({
-      where: {
-        id: effectiveAudienceDepartmentId,
-        tenantId
-      }
+      where: { id: effectiveAudienceDepartmentId, tenantId }
     });
 
     if (!department) {
@@ -577,57 +642,147 @@ export async function createSimulationCampaign(
       ...(effectiveAudienceDepartmentId ? { departmentId: effectiveAudienceDepartmentId } : {}),
       ...(input.audienceCategory ? { institutionCategory: input.audienceCategory } : {}),
       ...(input.audienceRole
-        ? {
-            roleAssignments: {
-              some: {
-                tenantId,
-                role: input.audienceRole
-              }
-            }
-          }
+        ? { roleAssignments: { some: { tenantId, role: input.audienceRole } } }
         : {})
     },
-    select: { id: true }
+    select: { id: true, email: true, displayName: true }
   });
 
   if (users.length === 0) {
     return { ok: false as const, status: 400, reason: "No active users match this simulation audience." };
   }
 
-  const assignedAt = new Date();
-  const attempts = await prisma.simulationAttempt.createMany({
-    data: users.map((user) => ({
-      tenantId,
-      userId: user.id,
-      templateId: template.id,
-      status: SimulationAttemptStatus.ASSIGNED,
-      assignedAt
-    }))
-  });
   const dueDate = input.dueDate ? new Date(input.dueDate) : null;
-  const notificationCount = await createNotificationsForUsers({
-    tenantId,
-    userIds: users.map((user) => user.id),
-    type: NotificationType.SIMULATION_DUE,
-    title: `Simulation assigned: ${template.title}`,
-    message: `${input.name} is ready in your simulation lab${dueDate ? ` and due on ${dueDate.toLocaleDateString("en-ZA")}` : ""}.`,
-    targetUrl: "/app/simulations",
-    dedupeKeyPrefix: `simulation-campaign:${template.id}:${assignedAt.getTime()}`,
-    metadata: {
-      templateId: template.id,
-      templateTitle: template.title,
-      campaignName: input.name,
-      dueDate: dueDate?.toISOString() ?? ""
+  const spreadMs = (input.spreadDays ?? 0) * 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const primaryTemplate = templates[0];
+  const baitSender = inferBaitSender(primaryTemplate.topic, primaryTemplate.title);
+  const pushId = randomUUID(); // shared across all per-user runs in this push
+
+  let totalAttempts = 0;
+  const notifiedUserIds: string[] = [];
+  let baitEmailsSent = 0;
+
+  for (const user of users) {
+    const offsetMs = spreadMs > 0 ? Math.floor(Math.random() * spreadMs) : 0;
+    const assignedAt = new Date(now + offsetMs);
+
+    const run = await prisma.simulationRun.create({
+      data: { tenantId, pushId, userId: user.id, runType: "CAMPAIGN", name: input.name }
+    });
+
+    const orderedTemplates = input.templateIds
+      .map((id, index) => ({ id, index }))
+      .filter((item) => templates.some((t) => t.id === item.id));
+
+    // First template in the run gets the bait click token
+    const firstTemplateId = orderedTemplates[0]?.id;
+    const clickToken = firstTemplateId ? randomUUID() : undefined;
+
+    await prisma.simulationAttempt.createMany({
+      data: orderedTemplates.map(({ id, index }) => ({
+        tenantId,
+        userId: user.id,
+        templateId: id,
+        runId: run.id,
+        stageIndex: index,
+        clickToken: index === 0 ? clickToken : undefined,
+        status: SimulationAttemptStatus.ASSIGNED,
+        assignedAt
+      }))
+    });
+
+    totalAttempts += orderedTemplates.length;
+
+    const deliverNow = offsetMs < 24 * 60 * 60 * 1000;
+    if (deliverNow) {
+      notifiedUserIds.push(user.id);
+
+      // Send bait phishing email if email delivery is configured
+      if (clickToken) {
+        const clickUrl = new URL(`/api/phishing/click/${clickToken}`, env.frontendUrl).toString();
+        const baitResult = await sendBaitSimulationEmail({
+          to: user.email,
+          displayName: user.displayName,
+          senderName: baitSender.name,
+          senderDomain: baitSender.domain,
+          subject: primaryTemplate.title,
+          bodyHtml: buildBaitEmailBody(primaryTemplate.scenario ?? primaryTemplate.reason, baitSender),
+          clickUrl
+        }).catch(() => null);
+
+        if (baitResult) baitEmailsSent++;
+      }
     }
-  });
+  }
+
+  const notificationCount = notifiedUserIds.length > 0
+    ? await createNotificationsForUsers({
+        tenantId,
+        userIds: notifiedUserIds,
+        type: NotificationType.SIMULATION_DUE,
+        title: `Simulation run assigned: ${input.name}`,
+        message: `${input.name} is ready in your simulation lab — ${templates.length} scenario${templates.length > 1 ? "s" : ""} to complete${dueDate ? ` by ${dueDate.toLocaleDateString("en-ZA")}` : ""}.`,
+        targetUrl: "/app/simulations",
+        dedupeKeyPrefix: `simulation-run:${input.name}:${now}`,
+        metadata: {
+          templateIds: input.templateIds,
+          campaignName: input.name,
+          stageCount: templates.length,
+          dueDate: dueDate?.toISOString() ?? ""
+        }
+      })
+    : 0;
 
   return {
     ok: true as const,
-    template,
+    pushId,
+    template: primaryTemplate,
     assignedUsers: users.length,
-    attemptsCreated: attempts.count,
-    notificationCount
+    attemptsCreated: totalAttempts,
+    notificationCount,
+    baitEmailsSent
   };
+}
+
+function inferBaitSender(topic: string, title: string) {
+  const text = `${topic} ${title}`.toLowerCase();
+  if (text.includes("hr") || text.includes("payroll") || text.includes("leave")) {
+    return { name: "HR Department", domain: "hr-services.internal" };
+  }
+  if (text.includes("it") || text.includes("password") || text.includes("account") || text.includes("helpdesk")) {
+    return { name: "IT Security Team", domain: "it-security.internal" };
+  }
+  if (text.includes("finance") || text.includes("payment") || text.includes("invoice") || text.includes("bank")) {
+    return { name: "Finance & Accounts", domain: "finance.internal" };
+  }
+  if (text.includes("student") || text.includes("portal") || text.includes("university") || text.includes("campus")) {
+    return { name: "Student Services", domain: "student-services.internal" };
+  }
+  if (text.includes("ceo") || text.includes("executive") || text.includes("management")) {
+    return { name: "Executive Office", domain: "management.internal" };
+  }
+  return { name: "Information Security", domain: "security.internal" };
+}
+
+function buildBaitEmailBody(scenario: string, sender: { name: string; domain: string }) {
+  const escapedScenario = scenario
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
+  return `
+    <p style="color:#111827;font-size:14px;line-height:1.6;margin:0 0 16px;">
+      ${escapedScenario}
+    </p>
+    <p style="color:#111827;font-size:14px;line-height:1.6;margin:0 0 16px;">
+      Please click the button below to proceed. This action is required before the deadline.
+    </p>
+    <p style="color:#6b7280;font-size:12px;margin:16px 0 0;border-top:1px solid #e5e7eb;padding-top:12px;">
+      This message was sent by ${sender.name}. If you did not expect this message, do not click any links
+      and forward this email to your IT security team.
+    </p>
+  `;
 }
 
 function buildCampaignEvidenceSummary(campaign: CampaignWithEvidence) {

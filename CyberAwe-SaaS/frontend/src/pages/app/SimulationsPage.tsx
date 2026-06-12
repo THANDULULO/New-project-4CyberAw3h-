@@ -7,6 +7,7 @@ import {
   Flag,
   Inbox,
   Link,
+  Lock,
   MailWarning,
   MousePointerClick,
   Paperclip,
@@ -32,7 +33,35 @@ import { PageHeader } from "../shared/PageHeader";
 
 type RedFlag = { icon: typeof Zap; label: string; explanation: string };
 
+type RunGroup = {
+  runId: string | null;
+  runName: string | null;
+  runType: string;
+  stages: PhishingSimulation[];
+};
+
+function groupIntoRuns(simulations: PhishingSimulation[]): RunGroup[] {
+  const runMap = new Map<string, RunGroup>();
+  for (const sim of simulations) {
+    const key = sim.runId ?? `standalone:${sim.id}`;
+    if (!runMap.has(key)) {
+      runMap.set(key, { runId: sim.runId ?? null, runName: sim.runName ?? null, runType: sim.runType ?? "PRACTICE", stages: [] });
+    }
+    runMap.get(key)!.stages.push(sim);
+  }
+  for (const group of runMap.values()) {
+    group.stages.sort((a, b) => (a.stageIndex ?? 0) - (b.stageIndex ?? 0));
+  }
+  // Sort: REMEDIATION first, then CAMPAIGN, then PRACTICE
+  return Array.from(runMap.values()).sort((a, b) => {
+    const order = { REMEDIATION: 0, CAMPAIGN: 1, PRACTICE: 2 };
+    return (order[a.runType as keyof typeof order] ?? 2) - (order[b.runType as keyof typeof order] ?? 2);
+  });
+}
+
 export function SimulationsPage({ token }: { token: string }) {
+  const wasCaught = new URLSearchParams(window.location.search).get("caught") === "1";
+
   const [simulations, setSimulations] = useState<PhishingSimulation[]>([]);
   const [activeSimulationId, setActiveSimulationId] = useState<string | null>(null);
   const [phase, setPhase] = useState<"inbox" | "email" | "reveal">("inbox");
@@ -52,8 +81,11 @@ export function SimulationsPage({ token }: { token: string }) {
     getPhishingSimulations(token)
       .then((response) => {
         setSimulations(response.simulations);
-        const firstUnread = response.simulations.find((s) => s.status === "ASSIGNED" && !s.completedAt);
-        setActiveSimulationId(firstUnread?.id ?? response.simulations[0]?.id ?? null);
+        setNotice("");
+        const firstActive = response.simulations.find(
+          (s) => s.status === "ASSIGNED" && !s.completedAt && !s.isLocked
+        );
+        setActiveSimulationId(firstActive?.id ?? response.simulations[0]?.id ?? null);
         setIsLoading(false);
       })
       .catch((error: Error) => {
@@ -62,21 +94,38 @@ export function SimulationsPage({ token }: { token: string }) {
       });
   }, [token]);
 
+  const runs = useMemo(() => groupIntoRuns(simulations), [simulations]);
   const activeSimulation = simulations.find((s) => s.id === activeSimulationId) ?? simulations[0];
-  const assignedCount = useMemo(() => simulations.filter((s) => s.status === "ASSIGNED").length, [simulations]);
-  const completedCount = useMemo(
-    () => simulations.filter((s) => s.status === "COMPLETED" || s.completedAt).length,
+
+  const activeRun = useMemo(() => {
+    if (!activeSimulation?.runId) return null;
+    return runs.find((r) => r.runId === activeSimulation.runId) ?? null;
+  }, [activeSimulation, runs]);
+
+  const assignedCount = useMemo(
+    () => simulations.filter((s) => s.status === "ASSIGNED" && !s.completedAt && !s.isLocked).length,
     [simulations]
   );
+  const completedCount = useMemo(
+    () => simulations.filter((s) => s.completedAt).length,
+    [simulations]
+  );
+  const hasRemediation = useMemo(
+    () => runs.some((r) => r.runType === "REMEDIATION" && r.stages.some((s) => !s.completedAt)),
+    [runs]
+  );
   const isActiveCompleted = Boolean(activeSimulation?.completedAt || activeSimulation?.status === "COMPLETED");
+  const isActiveLocked = Boolean(activeSimulation?.isLocked);
+  const isActiveRemediation = activeSimulation?.runType === "REMEDIATION";
 
   useEffect(() => {
     if (!activeSimulationId || openedSimulationsRef.current.has(activeSimulationId)) return;
+    if (isActiveLocked) return;
     openedSimulationsRef.current.add(activeSimulationId);
-    openPhishingSimulation(token, activeSimulationId).catch(() => undefined);
+    openPhishingSimulation(token, activeSimulation?.templateId ?? activeSimulationId).catch(() => undefined);
     setPhase("inbox");
     setLastResult(null);
-  }, [activeSimulationId, token]);
+  }, [activeSimulationId, token, isActiveLocked, activeSimulation?.templateId]);
 
   function openEmail() {
     setPhase("email");
@@ -93,7 +142,7 @@ export function SimulationsPage({ token }: { token: string }) {
     void recordLearnerEvent(token, {
       eventType: "AUDIO_BRIEFING_PLAYED",
       targetType: "SimulationTemplate",
-      targetId: activeSimulation.id,
+      targetId: activeSimulation.templateId ?? activeSimulation.id,
       topic: activeSimulation.topic,
       durationSeconds: 35,
       metadata: { surface: "simulation_lab", difficulty: activeSimulation.difficulty }
@@ -107,7 +156,11 @@ export function SimulationsPage({ token }: { token: string }) {
     setNotice("");
     setRecordingAction(action);
     try {
-      const result = await submitPhishingSimulationEvent(token, { simulationId, action });
+      const result = await submitPhishingSimulationEvent(token, {
+        simulationId: activeSimulation?.templateId ?? simulationId,
+        attemptId: simulationId,
+        action
+      });
       const wasCorrect = action === "REPORTED";
       setLastResult({
         action,
@@ -125,15 +178,31 @@ export function SimulationsPage({ token }: { token: string }) {
             ? { ...s, status: result.attempt.status, lastAction: action, completedAt: result.attempt.completedAt }
             : s
         );
-        return updatedSimulations;
+        // Unlock next stage in the same run after completing current
+        return updatedSimulations.map((s) => {
+          if (s.runId === activeSimulation?.runId && s.isLocked) {
+            const prevStage = updatedSimulations.find(
+              (p) => p.runId === s.runId && (p.stageIndex ?? 0) === (s.stageIndex ?? 0) - 1
+            );
+            if (prevStage?.completedAt) {
+              return { ...s, isLocked: false };
+            }
+          }
+          return s;
+        });
       });
 
       window.setTimeout(() => {
-        const nextUnresolved = updatedSimulations.find(
-          (s) => s.id !== simulationId && s.status !== "COMPLETED" && !s.completedAt
+        const nextStage = updatedSimulations.find(
+          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked &&
+            s.runId === activeSimulation?.runId
         );
-        if (nextUnresolved) {
-          setActiveSimulationId(nextUnresolved.id);
+        const nextAny = updatedSimulations.find(
+          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked
+        );
+        const next = nextStage ?? nextAny;
+        if (next) {
+          setActiveSimulationId(next.id);
           setPhase("inbox");
           setLastResult(null);
         }
@@ -149,8 +218,10 @@ export function SimulationsPage({ token }: { token: string }) {
     <>
       <PageHeader
         eyebrow="Simulation Lab"
-        title="Realistic phishing & social engineering scenarios"
-        description="Each scenario is delivered as a real-looking email. Decide what you'd do — your response is measured and feeds your risk profile."
+        title={hasRemediation ? "Mandatory training active" : "Phishing Simulation Lab"}
+        description={hasRemediation
+          ? "You have mandatory training due. Complete your assigned scenarios to clear your remediation flag."
+          : "Each scenario mirrors a real threat your department faces. Make the call — report, ignore, or investigate."}
       />
 
       <section className="metric-grid">
@@ -176,6 +247,59 @@ export function SimulationsPage({ token }: { token: string }) {
 
       {notice ? <div className="notice">{notice}</div> : null}
 
+      {wasCaught && (
+        <div className="sim-caught-banner">
+          <AlertTriangle size={20} />
+          <div>
+            <strong>You clicked a simulated phishing link</strong>
+            <span>This was a controlled security simulation. No harm done — but this is exactly how real attacks start. Complete your mandatory training below.</span>
+          </div>
+        </div>
+      )}
+
+      {activeRun && (
+        <div className={`sim-run-banner${activeRun.runType === "REMEDIATION" ? " is-remediation" : ""}`}>
+          <div className="sim-run-banner-left">
+            {activeRun.runType === "REMEDIATION" ? <ShieldAlert size={16} /> : <Shield size={16} />}
+            <div>
+              <strong>{activeRun.runName}</strong>
+              <span>{activeRun.runType === "REMEDIATION" ? "Mandatory Training" : activeRun.runType === "CAMPAIGN" ? "Assigned Campaign" : "Practice Run"}</span>
+            </div>
+          </div>
+          <div className="sim-run-stages">
+            {activeRun.stages.map((stage, i) => (
+              <button
+                key={stage.id}
+                type="button"
+                className={[
+                  "sim-run-stage-pip",
+                  stage.completedAt ? "is-done" : "",
+                  stage.id === activeSimulationId ? "is-active" : "",
+                  stage.isLocked ? "is-locked" : ""
+                ].filter(Boolean).join(" ")}
+                onClick={() => {
+                  if (!stage.isLocked) {
+                    setActiveSimulationId(stage.id);
+                    setPhase("inbox");
+                    setLastResult(null);
+                  }
+                }}
+                title={stage.isLocked ? "Complete previous stage first" : stage.title}
+              >
+                {stage.completedAt
+                  ? <CheckCircle2 size={12} />
+                  : stage.isLocked
+                    ? <Lock size={12} />
+                    : <span>{i + 1}</span>}
+              </button>
+            ))}
+          </div>
+          <span className="sim-run-progress-label">
+            {activeRun.stages.filter((s) => s.completedAt).length} / {activeRun.stages.length} complete
+          </span>
+        </div>
+      )}
+
       <div className="sim-inbox-layout">
         <aside className="sim-inbox-sidebar">
           <div className="sim-inbox-header">
@@ -195,31 +319,51 @@ export function SimulationsPage({ token }: { token: string }) {
                   <strong>Inbox empty</strong>
                   <span>No simulations assigned yet.</span>
                 </div>
-              : simulations.map((sim) => (
-                  <button
-                    key={sim.id}
-                    className={[
-                      "sim-inbox-item",
-                      sim.id === activeSimulation?.id ? "is-active" : "",
-                      sim.completedAt ? "is-read" : "is-unread"
-                    ].filter(Boolean).join(" ")}
-                    type="button"
-                    onClick={() => {
-                      setActiveSimulationId(sim.id);
-                      setPhase("inbox");
-                      setLastResult(null);
-                    }}
-                  >
-                    <span className="sim-inbox-dot" />
-                    <div>
-                      <strong>{sim.title}</strong>
-                      <small>{sim.topic} · {sim.difficulty}</small>
-                    </div>
-                    {sim.completedAt
-                      ? <ShieldCheck size={14} className="sim-inbox-done" />
-                      : <ChevronRight size={14} />}
-                  </button>
-                ))}
+              : runs.flatMap((run) =>
+                  run.stages.map((sim) => (
+                    <button
+                      key={sim.id}
+                      className={[
+                        "sim-inbox-item",
+                        sim.id === activeSimulation?.id ? "is-active" : "",
+                        sim.completedAt ? "is-read" : "is-unread",
+                        sim.isLocked ? "is-locked-item" : "",
+                        run.runType === "REMEDIATION" && !sim.completedAt ? "is-mandatory" : ""
+                      ].filter(Boolean).join(" ")}
+                      type="button"
+                      disabled={sim.isLocked}
+                      onClick={() => {
+                        if (!sim.isLocked) {
+                          setActiveSimulationId(sim.id);
+                          setPhase("inbox");
+                          setLastResult(null);
+                        }
+                      }}
+                    >
+                      {sim.isLocked
+                        ? <Lock size={14} className="sim-inbox-lock" />
+                        : run.runType === "REMEDIATION" && !sim.completedAt
+                          ? <ShieldAlert size={14} className="sim-inbox-mandatory-dot" />
+                          : <span className="sim-inbox-dot" />}
+                      <div>
+                        <strong>{sim.title}</strong>
+                        <small>
+                          {run.runType === "REMEDIATION"
+                            ? `MANDATORY · Stage ${(sim.stageIndex ?? 0) + 1} of ${sim.totalInRun}`
+                            : run.runType === "CAMPAIGN" && sim.runName
+                              ? `${sim.runName} · Stage ${(sim.stageIndex ?? 0) + 1} of ${sim.totalInRun}`
+                              : sim.topic}
+                          {" · "}{sim.difficulty}
+                        </small>
+                      </div>
+                      {sim.completedAt
+                        ? <ShieldCheck size={14} className="sim-inbox-done" />
+                        : sim.isLocked
+                          ? null
+                          : <ChevronRight size={14} />}
+                    </button>
+                  ))
+                )}
         </aside>
 
         <div className="sim-email-pane">
@@ -228,37 +372,54 @@ export function SimulationsPage({ token }: { token: string }) {
                 <Inbox size={36} />
                 <strong>Select a scenario from your inbox</strong>
               </div>
-            : phase === "inbox"
-              ? <SimEmailPreview
-                  simulation={activeSimulation}
-                  isCompleted={isActiveCompleted}
-                  onOpen={openEmail}
-                  onPlayAudio={playScenarioBriefing}
-                />
-              : phase === "email"
-                ? <SimEmailBody
+            : isActiveLocked
+              ? <div className="sim-locked-pane">
+                  <Lock size={40} />
+                  <h3>Stage locked</h3>
+                  <p>Complete the previous stage in this simulation run to unlock this scenario.</p>
+                  {activeRun && (
+                    <div className="sim-run-stage-pills">
+                      {activeRun.stages.map((s, i) => (
+                        <span key={s.id} className={`sim-stage-pill ${s.completedAt ? "done" : s.id === activeSimulationId ? "current" : "locked"}`}>
+                          {s.completedAt ? <CheckCircle2 size={12} /> : <span>{i + 1}</span>}
+                          {s.title}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              : phase === "inbox"
+                ? <SimEmailPreview
                     simulation={activeSimulation}
                     isCompleted={isActiveCompleted}
-                    recordingAction={recordingAction}
-                    onRecord={(action) => void record(activeSimulation.id, action)}
+                    onOpen={openEmail}
                     onPlayAudio={playScenarioBriefing}
                   />
-                : <SimReveal
-                    simulation={activeSimulation}
-                    result={lastResult}
-                    onNext={() => {
-                      const next = simulations.find(
-                        (s) => s.id !== activeSimulation.id && s.status !== "COMPLETED" && !s.completedAt
-                      );
-                      if (next) {
-                        setActiveSimulationId(next.id);
-                        setPhase("inbox");
-                        setLastResult(null);
-                      } else {
-                        setPhase("inbox");
-                      }
-                    }}
-                  />}
+                : phase === "email"
+                  ? <SimEmailBody
+                      simulation={activeSimulation}
+                      isCompleted={isActiveCompleted}
+                      recordingAction={recordingAction}
+                      onRecord={(action) => void record(activeSimulation.id, action)}
+                      onPlayAudio={playScenarioBriefing}
+                    />
+                  : <SimReveal
+                      simulation={activeSimulation}
+                      result={lastResult}
+                      activeRun={activeRun}
+                      onNext={() => {
+                        const next = simulations.find(
+                          (s) => s.id !== activeSimulation.id && !s.completedAt && !s.isLocked
+                        );
+                        if (next) {
+                          setActiveSimulationId(next.id);
+                          setPhase("inbox");
+                          setLastResult(null);
+                        } else {
+                          setPhase("inbox");
+                        }
+                      }}
+                    />}
         </div>
       </div>
     </>
@@ -279,6 +440,20 @@ function SimEmailPreview({
   const sender = inferSender(simulation);
   return (
     <div className="sim-email-preview">
+      {simulation.runType === "REMEDIATION" && !simulation.completedAt && (
+        <div className="sim-mandatory-header">
+          <ShieldAlert size={14} />
+          <span>Mandatory training — complete all stages to clear your flag</span>
+        </div>
+      )}
+      {simulation.runName && (
+        <div className="sim-stage-breadcrumb">
+          {simulation.runType === "REMEDIATION" ? <ShieldAlert size={12} /> : <Shield size={12} />}
+          <span>{simulation.runName}</span>
+          <ChevronRight size={12} />
+          <span>Stage {(simulation.stageIndex ?? 0) + 1} of {simulation.totalInRun ?? 1}</span>
+        </div>
+      )}
       <div className="sim-email-preview-header">
         <div className="sim-sender-avatar">{sender.name.charAt(0)}</div>
         <div className="sim-email-preview-meta">
@@ -337,6 +512,12 @@ function SimEmailBody({
           <Volume2 size={14} /> Listen
         </button>
         <span className="sim-topic-tag">{simulation.topic}</span>
+        {simulation.runName && (
+          <span className="sim-run-tag">
+            <Shield size={12} />
+            {simulation.runName} · Stage {(simulation.stageIndex ?? 0) + 1}/{simulation.totalInRun ?? 1}
+          </span>
+        )}
       </div>
 
       <div className="sim-email-envelope">
@@ -457,13 +638,18 @@ function SimEmailBody({
 function SimReveal({
   simulation,
   result,
+  activeRun,
   onNext
 }: {
   simulation: PhishingSimulation;
   result: { action: string; topic: string; score: number; recommendation: string; wasCorrect: boolean } | null;
+  activeRun: RunGroup | null;
   onNext: () => void;
 }) {
   const redFlags = inferRedFlags(simulation);
+  const runCompleted = activeRun
+    ? activeRun.stages.every((s) => s.id === simulation.id || s.completedAt)
+    : false;
 
   return (
     <div className="sim-reveal">
@@ -491,6 +677,35 @@ function SimReveal({
         </div>
       </div>
 
+      {activeRun && (
+        <div className="sim-run-reveal-progress">
+          <h4><Shield size={14} /> {activeRun.runName}</h4>
+          <div className="sim-run-stage-track">
+            {activeRun.stages.map((stage, i) => (
+              <div
+                key={stage.id}
+                className={[
+                  "sim-run-stage-node",
+                  stage.completedAt || stage.id === simulation.id ? "is-done" : "is-pending"
+                ].join(" ")}
+              >
+                <div className="sim-run-stage-dot">
+                  {stage.completedAt || stage.id === simulation.id
+                    ? <CheckCircle2 size={14} />
+                    : <span>{i + 1}</span>}
+                </div>
+                <span>{stage.title}</span>
+              </div>
+            ))}
+          </div>
+          {runCompleted && (
+            <div className="sim-run-complete-badge">
+              <ShieldCheck size={16} /> Simulation run complete!
+            </div>
+          )}
+        </div>
+      )}
+
       {redFlags.length > 0 ? (
         <div className="sim-red-flags-reveal">
           <h3><ShieldAlert size={16} /> Here's what gave it away</h3>
@@ -510,7 +725,7 @@ function SimReveal({
 
       <div className="sim-reveal-actions">
         <button className="gradient-button" type="button" onClick={onNext}>
-          <Shield size={16} /> Next scenario
+          <Shield size={16} /> {runCompleted ? "Back to inbox" : "Next scenario"}
         </button>
       </div>
     </div>
