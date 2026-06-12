@@ -7,6 +7,7 @@ dotenv.config();
 const defaultJwtSecret = "development-secret-change-before-production";
 const exampleJwtSecret = "replace-with-a-long-random-secret";
 const exampleApiKey = "replace-with-provider-api-key";
+const exampleSmtpPassword = "replace-with-gmail-app-password";
 
 function emptyStringToUndefined(value: unknown) {
   return typeof value === "string" && value.trim().length === 0 ? undefined : value;
@@ -28,15 +29,17 @@ const envSchema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   AI_PROVIDER: z.enum(["local-rules", "external"]).default("local-rules"),
   AI_PROVIDER_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  EMAIL_DELIVERY: z.enum(["disabled", "smtp"]).default("disabled"),
   SMTP_HOST: z.preprocess(emptyStringToUndefined, z.string().optional()),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
-  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().optional()),
-  SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
-  SMTP_FROM: z.string().default("CyberAw3h <noreply@cyberaw3h.com>"),
-  EMAIL_DELIVERY_ENABLED: z
+  SMTP_SECURE: z
     .preprocess(emptyStringToUndefined, z.enum(["true", "false"]).optional())
     .transform((value) => value === "true"),
-  MICROSOFT_REDIRECT_URI: z.preprocess(emptyStringToUndefined, z.string().url().optional())
+  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
+  SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  EMAIL_FROM: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
+  EMAIL_DEV_RECIPIENT_OVERRIDE: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
+  EMAIL_LOCAL_MAX_RECIPIENTS: z.coerce.number().int().min(0).max(25).default(3)
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -88,6 +91,26 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     }
   }
 
+  if (parsed.EMAIL_DELIVERY === "smtp") {
+    if (!hasExplicitValue(raw, "SMTP_HOST")) {
+      issues.push("SMTP_HOST is required when EMAIL_DELIVERY=smtp.");
+    }
+
+    if (!hasExplicitValue(raw, "SMTP_USER")) {
+      issues.push("SMTP_USER is required when EMAIL_DELIVERY=smtp.");
+    }
+
+    if (!hasExplicitValue(raw, "SMTP_PASSWORD")) {
+      issues.push("SMTP_PASSWORD is required when EMAIL_DELIVERY=smtp.");
+    } else if (parsed.SMTP_PASSWORD === exampleSmtpPassword) {
+      issues.push("SMTP_PASSWORD must not use the example value when EMAIL_DELIVERY=smtp.");
+    }
+
+    if (!hasExplicitValue(raw, "EMAIL_FROM")) {
+      issues.push("EMAIL_FROM is required when EMAIL_DELIVERY=smtp.");
+    }
+  }
+
   if (issues.length > 0) {
     throw new Error(`Production configuration invalid:\n- ${issues.join("\n- ")}`);
   }
@@ -111,14 +134,16 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     trustProxyHops: parsed.TRUST_PROXY_HOPS,
     aiProvider: parsed.AI_PROVIDER,
     hasAiProviderApiKey: Boolean(parsed.AI_PROVIDER_API_KEY),
-    isProduction: parsed.NODE_ENV === "production",
+    emailDelivery: parsed.EMAIL_DELIVERY,
     smtpHost: parsed.SMTP_HOST,
     smtpPort: parsed.SMTP_PORT,
+    smtpSecure: parsed.SMTP_SECURE,
     smtpUser: parsed.SMTP_USER,
     smtpPassword: parsed.SMTP_PASSWORD,
-    smtpFrom: parsed.SMTP_FROM,
-    emailDeliveryEnabled: parsed.EMAIL_DELIVERY_ENABLED,
-    microsoftRedirectUri: parsed.MICROSOFT_REDIRECT_URI
+    emailFrom: parsed.EMAIL_FROM,
+    emailDevRecipientOverride: parsed.EMAIL_DEV_RECIPIENT_OVERRIDE,
+    emailLocalMaxRecipients: parsed.EMAIL_LOCAL_MAX_RECIPIENTS,
+    isProduction: parsed.NODE_ENV === "production"
   };
 }
 

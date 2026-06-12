@@ -128,7 +128,7 @@ export function NotificationsCenterPage({
         <MetricCard label="Priority" value={priorityCount.toString()} icon={ShieldAlert} tone="violet" />
         <MetricCard
           label="Latest"
-          value={latestNotification ? new Date(latestNotification.createdAt).toLocaleDateString() : "None"}
+          value={latestNotification ? formatNotificationDate(latestNotification.createdAt, "short") : "None"}
           icon={Clock3}
           tone="green"
         />
@@ -207,7 +207,7 @@ export function NotificationsCenterPage({
                     <span className="notification-type-pill">{formatNotificationType(notification.type)}</span>
                     <strong>{notification.title}</strong>
                     <p>{notification.message}</p>
-                    <small>{new Date(notification.createdAt).toLocaleString()}</small>
+                    <small>{formatNotificationDate(notification.createdAt, "long")}</small>
                   </button>
                   <div className="notification-row-actions">
                     {isPriorityNotification(notification) ? (
@@ -242,4 +242,25 @@ function formatNotificationType(type: string) {
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function formatNotificationDate(value: string, style: "short" | "long") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  if (style === "short") {
+    return new Intl.DateTimeFormat("en-ZA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(date);
+  }
+
+  return new Intl.DateTimeFormat("en-ZA", {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
 }

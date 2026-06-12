@@ -12,7 +12,6 @@ import {
   Rocket,
   Search,
   ShieldCheck,
-  Sparkles,
   Store,
   Target,
   Trash2
@@ -28,21 +27,16 @@ import {
   type ContentQuizQuestion,
   type CyberModStoreModule,
   type PlatformContentModule,
-  type SimulationTemplateRecord,
-  createAdminSimulationTemplate,
   createAiQuizDraft,
   createAiSimulationDraft,
   createAiTailoringDraft,
-  createTenantContentModule,
   extractCyberModStoreModule,
-  getAdminSimulationTemplates,
   getAiDrafts,
   getCyberModStoreModules,
   getModuleQuizQuestions,
   getTenantContentModules,
   reviewAiDraft,
   saveModuleQuizQuestions,
-  updateAdminSimulationTemplate,
   updateTenantContentModule
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
@@ -59,10 +53,14 @@ const audienceLabels: Record<string, string> = {
   EXTERNAL_AUDITOR: "Auditors"
 };
 
+export type CyberModStoreMode = "marketplace" | "library" | "quiz" | "ai";
+
 export function CyberModStorePage({
+  mode = "marketplace",
   token,
   onNavigate
 }: {
+  mode?: CyberModStoreMode;
   token: string;
   onNavigate: (path: string) => void;
 }) {
@@ -78,7 +76,6 @@ export function CyberModStorePage({
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
   const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
   const [assigningModuleId, setAssigningModuleId] = useState<string | null>(null);
   const [isTailoringDrafting, setIsTailoringDrafting] = useState(false);
@@ -98,14 +95,6 @@ export function CyberModStorePage({
   );
   const [simulationScenarioType, setSimulationScenarioType] = useState("Phishing email");
   const [simulationDifficulty, setSimulationDifficulty] = useState("FOUNDATIONAL");
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [isCreatingModule, setIsCreatingModule] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    title: "",
-    topic: "",
-    summary: "",
-    difficulty: "FOUNDATIONAL"
-  });
 
   const topics = useMemo(
     () => ["ALL", ...Array.from(new Set(storeModules.map((module) => module.topic))).sort()],
@@ -169,12 +158,9 @@ export function CyberModStorePage({
   const selectedModule =
     tenantModules.find((module) => module.id === selectedModuleId) ?? tenantModules[0];
   const extractedCount = storeModules.filter((module) => module.isExtracted).length;
-  const recommendedModules = storeModules
-    .filter((module) => !module.isExtracted)
-    .slice(0, 4);
+  const headerCopy = getModeCopy(mode);
 
   async function refresh() {
-    setIsLoading(true);
     const [storeResponse, tenantResponse, draftsResponse] = await Promise.all([
       getCyberModStoreModules(token),
       getTenantContentModules(token),
@@ -192,12 +178,10 @@ export function CyberModStorePage({
     if (!previewModuleId && storeResponse.modules.length > 0) {
       setPreviewModuleId(storeResponse.modules[0].id);
     }
-
-    setIsLoading(false);
   }
 
   useEffect(() => {
-    refresh().catch((error: Error) => { setNotice(error.message); setIsLoading(false); });
+    refresh().catch((error: Error) => setNotice(error.message));
   }, [token]);
 
   async function extract(moduleId: string) {
@@ -267,9 +251,27 @@ export function CyberModStorePage({
     <>
       <PageHeader
         eyebrow="CyberModStore"
-        title="Curate, tailor, and assign awareness content"
-        description="Browse reviewed platform modules, preview their training value, extract them into your workspace, and launch campaigns from the same flow."
+        title={headerCopy.title}
+        description={headerCopy.description}
       />
+
+      <div className="admin-tab-strip" aria-label="CyberModStore sections">
+        {[
+          { path: "/admin/cybermodstore", label: "Marketplace" },
+          { path: "/admin/cybermodstore/library", label: "Workspace Library" },
+          { path: "/admin/cybermodstore/quiz", label: "Quiz Builder" },
+          { path: "/admin/cybermodstore/ai", label: "AI Drafts" }
+        ].map((item) => (
+          <button
+            className={isActiveCyberModStoreTab(mode, item.path) ? "is-active" : ""}
+            key={item.path}
+            type="button"
+            onClick={() => onNavigate(item.path)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       <section className="metric-grid">
         <article className="metric-card cyan">
@@ -296,6 +298,7 @@ export function CyberModStorePage({
 
       {notice ? <div className="notice">{notice}</div> : null}
 
+      {mode === "marketplace" ? (
       <section className="modstore-hero-panel">
         <div className="modstore-hero-copy">
           <span className="kicker">Featured Content</span>
@@ -323,7 +326,9 @@ export function CyberModStorePage({
           <ModuleArtwork module={featuredModule} size="large" />
         </div>
       </section>
+      ) : null}
 
+      {mode === "marketplace" ? (
       <section className="modstore-workbench">
         <article className="glass-panel wide-panel modstore-market-panel">
           <div className="panel-heading">
@@ -390,15 +395,7 @@ export function CyberModStorePage({
           </div>
 
           <div className="modstore-card-grid">
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, index) => (
-                <div className="glass-panel" key={index} style={{ minHeight: 120, padding: "18px 16px" }}>
-                  <span className="skeleton skeleton-line medium" />
-                  <span className="skeleton skeleton-line short" style={{ marginTop: 8 }} />
-                  <span className="skeleton skeleton-line full" style={{ marginTop: 8 }} />
-                </div>
-              ))
-            ) : filteredModules.length === 0 ? (
+            {filteredModules.length === 0 ? (
               <div className="empty-state compact">
                 <Search size={24} />
                 <strong>No matching content</strong>
@@ -431,122 +428,21 @@ export function CyberModStorePage({
           />
         </aside>
       </section>
+      ) : null}
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Recommended Next</span>
-              <h2>Content gaps to consider</h2>
-            </div>
-            <Sparkles size={22} />
-          </div>
-          <div className="modstore-recommendation-list">
-            {recommendedModules.length === 0 ? (
-              <p className="panel-copy">Your workspace has extracted all available store modules.</p>
-            ) : (
-              recommendedModules.map((module) => (
-                <button key={module.id} type="button" onClick={() => setPreviewModuleId(module.id)}>
-                  <ModuleArtwork module={module} size="small" />
-                  <span>{module.topic}</span>
-                  <strong>{module.title}</strong>
-                </button>
-              ))
-            )}
-          </div>
-        </article>
-
-        <article className="glass-panel wide-panel">
+      {mode === "library" ? (
+      <section className="content-grid stack-section modstore-centered-section">
+        <article className="glass-panel wide-panel modstore-library-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Workspace Library</span>
               <h2>Extracted drafts and live modules</h2>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button
-                className="secondary-action"
-                type="button"
-                onClick={() => setShowCreateForm((c) => !c)}
-              >
-                <Plus size={15} /> {showCreateForm ? "Cancel" : "New module"}
-              </button>
-              <Library size={22} />
-            </div>
+            <Library size={22} />
           </div>
-
-          {showCreateForm && (
-            <form
-              className="form-stack"
-              style={{ marginBottom: 16 }}
-              onSubmit={async (event) => {
-                event.preventDefault();
-                setIsCreatingModule(true);
-                try {
-                  const result = await createTenantContentModule(token, {
-                    title: createForm.title,
-                    topic: createForm.topic,
-                    summary: createForm.summary,
-                    difficulty: createForm.difficulty,
-                    targetCategories: [],
-                    riskTags: []
-                  });
-                  setCreateForm({ title: "", topic: "", summary: "", difficulty: "FOUNDATIONAL" });
-                  setShowCreateForm(false);
-                  await refresh();
-                  setSelectedModuleId(result.module.id);
-                  setNotice(`Module "${result.module.title}" created as a draft.`);
-                } catch (createError) {
-                  setNotice(createError instanceof Error ? createError.message : "Unable to create module.");
-                } finally {
-                  setIsCreatingModule(false);
-                }
-              }}
-            >
-              <input
-                placeholder="Module title (e.g. Phishing Awareness for Finance Teams)"
-                required
-                value={createForm.title}
-                onChange={(event) => setCreateForm({ ...createForm, title: event.target.value })}
-              />
-              <input
-                placeholder="Topic (e.g. Phishing)"
-                required
-                value={createForm.topic}
-                onChange={(event) => setCreateForm({ ...createForm, topic: event.target.value })}
-              />
-              <textarea
-                placeholder="Summary — describe what learners will gain from this module (min 10 characters)"
-                required
-                rows={3}
-                value={createForm.summary}
-                onChange={(event) => setCreateForm({ ...createForm, summary: event.target.value })}
-              />
-              <select
-                value={createForm.difficulty}
-                onChange={(event) => setCreateForm({ ...createForm, difficulty: event.target.value })}
-              >
-                <option value="FOUNDATIONAL">Foundational</option>
-                <option value="INTERMEDIATE">Intermediate</option>
-                <option value="ADVANCED">Advanced</option>
-              </select>
-              <button
-                aria-busy={isCreatingModule}
-                className="gradient-button"
-                disabled={isCreatingModule || !createForm.title || !createForm.topic || !createForm.summary}
-                type="submit"
-              >
-                <Plus size={15} /> {isCreatingModule ? "Creating..." : "Create draft module"}
-              </button>
-            </form>
-          )}
-
           <div className="modstore-library-grid">
             {tenantModules.length === 0 ? (
-              <div className="empty-state compact">
-                <Library size={24} />
-                <strong>No modules in your library</strong>
-                <span>Extract modules from the CyberModStore above, or create your own using the "New module" button.</span>
-              </div>
+              <p className="panel-copy">Extracted modules will appear here as workspace-owned drafts.</p>
             ) : (
               tenantModules.slice(0, 8).map((module) => (
                 <button
@@ -563,8 +459,10 @@ export function CyberModStorePage({
           </div>
         </article>
       </section>
+      ) : null}
 
-      <section className="content-grid stack-section">
+      {mode === "library" ? (
+      <section className="content-grid stack-section modstore-centered-section">
         <TenantTailoringPanel
           module={selectedModule}
           modules={tenantModules}
@@ -575,13 +473,21 @@ export function CyberModStorePage({
           }}
           token={token}
         />
+      </section>
+      ) : null}
 
+      {mode === "quiz" ? (
+      <section className="content-grid stack-section modstore-centered-section">
         <QuizAuthoringPanel
           module={selectedModule}
           onSaved={setNotice}
           token={token}
         />
+      </section>
+      ) : null}
 
+      {mode === "ai" ? (
+      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -760,238 +666,45 @@ export function CyberModStorePage({
           </div>
         </article>
       </section>
-
-      <SimulationTemplatesPanel token={token} onNotice={setNotice} />
+      ) : null}
     </>
   );
 }
 
-function SimulationTemplatesPanel({
-  token,
-  onNotice
-}: {
-  token: string;
-  onNotice: (message: string) => void;
-}) {
-  const [templates, setTemplates] = useState<SimulationTemplateRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const blankForm = {
-    title: "",
-    topic: "",
-    difficulty: "FOUNDATIONAL",
-    scenario: "",
-    reason: "",
-    riskTags: "",
-    status: "DRAFT"
+function getModeCopy(mode: CyberModStoreMode) {
+  if (mode === "library") {
+    return {
+      title: "Manage workspace content",
+      description: "Review extracted modules, tailor the local copy, and keep workspace-owned drafts focused."
+    };
+  }
+
+  if (mode === "quiz") {
+    return {
+      title: "Author reviewed quizzes",
+      description: "Edit the assessment questions learners receive after a module without the marketplace noise."
+    };
+  }
+
+  if (mode === "ai") {
+    return {
+      title: "Review AI draft requests",
+      description: "Create tailoring, quiz, and simulation drafts, then approve only the content that is ready."
+    };
+  }
+
+  return {
+    title: "Browse reviewed awareness content",
+    description: "Find platform-reviewed modules, preview their fit, extract them, or hand one to Campaigns."
   };
-  const [form, setForm] = useState(blankForm);
+}
 
-  async function loadTemplates() {
-    setIsLoading(true);
-    try {
-      const result = await getAdminSimulationTemplates(token);
-      setTemplates(result.templates);
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "Unable to load simulation templates.");
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadTemplates();
-  }, [token]);
-
-  function startEdit(template: SimulationTemplateRecord) {
-    setEditingId(template.id);
-    setForm({
-      title: template.title,
-      topic: template.topic,
-      difficulty: template.difficulty,
-      scenario: template.scenario,
-      reason: template.reason,
-      riskTags: template.riskTags.join(", "),
-      status: template.status
-    });
-    setShowCreateForm(false);
-  }
-
-  function startCreate() {
-    setForm(blankForm);
-    setEditingId(null);
-    setShowCreateForm(true);
-  }
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setIsSaving(true);
-    try {
-      if (editingId) {
-        await updateAdminSimulationTemplate(token, editingId, form);
-        onNotice("Simulation template updated.");
-      } else {
-        await createAdminSimulationTemplate(token, form);
-        onNotice("Simulation template created.");
-      }
-      setShowCreateForm(false);
-      setEditingId(null);
-      setForm(blankForm);
-      await loadTemplates();
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "Unable to save simulation template.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const ownTemplates = templates.filter((t) => !t.isPlatform);
-  const platformTemplates = templates.filter((t) => t.isPlatform);
-
+function isActiveCyberModStoreTab(mode: CyberModStoreMode, path: string) {
   return (
-    <section className="content-grid stack-section">
-      <article className="glass-panel wide-panel">
-        <div className="panel-heading">
-          <div>
-            <span className="kicker">Simulation Lab</span>
-            <h2>Scenario templates</h2>
-          </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <button
-              className="secondary-action"
-              type="button"
-              onClick={startCreate}
-            >
-              <Plus size={15} /> New template
-            </button>
-            <Target size={22} />
-          </div>
-        </div>
-
-        {(showCreateForm || editingId) && (
-          <form className="form-stack" style={{ marginBottom: 24 }} onSubmit={handleSubmit}>
-            <h3 style={{ margin: "0 0 8px", fontSize: "0.9rem" }}>
-              {editingId ? "Edit template" : "Create template"}
-            </h3>
-            <input
-              placeholder="Title (e.g. CFO Impersonation Wire Transfer)"
-              required
-              value={form.title}
-              onChange={(event) => setForm({ ...form, title: event.target.value })}
-            />
-            <div className="form-grid compact-form-grid">
-              <input
-                placeholder="Topic (e.g. Phishing)"
-                required
-                value={form.topic}
-                onChange={(event) => setForm({ ...form, topic: event.target.value })}
-              />
-              <select
-                value={form.difficulty}
-                onChange={(event) => setForm({ ...form, difficulty: event.target.value })}
-              >
-                <option value="FOUNDATIONAL">Foundational</option>
-                <option value="INTERMEDIATE">Intermediate</option>
-                <option value="ADVANCED">Advanced</option>
-              </select>
-              <select
-                value={form.status}
-                onChange={(event) => setForm({ ...form, status: event.target.value })}
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
-              <input
-                placeholder="Risk tags (comma separated)"
-                value={form.riskTags}
-                onChange={(event) => setForm({ ...form, riskTags: event.target.value })}
-              />
-            </div>
-            <textarea
-              placeholder="Scenario — describe the social engineering scenario learners will see"
-              required
-              rows={4}
-              value={form.scenario}
-              onChange={(event) => setForm({ ...form, scenario: event.target.value })}
-            />
-            <textarea
-              placeholder="Reason — explain why this simulation matters for awareness training"
-              required
-              rows={2}
-              value={form.reason}
-              onChange={(event) => setForm({ ...form, reason: event.target.value })}
-            />
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                aria-busy={isSaving}
-                className="gradient-button"
-                disabled={isSaving || !form.title || !form.scenario || !form.reason}
-                type="submit"
-              >
-                {isSaving ? "Saving..." : editingId ? "Save changes" : "Create template"}
-              </button>
-              <button
-                className="secondary-action"
-                type="button"
-                onClick={() => { setShowCreateForm(false); setEditingId(null); }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-
-        {isLoading ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span className="skeleton skeleton-line full" />
-            <span className="skeleton skeleton-line medium" />
-            <span className="skeleton skeleton-line full" />
-          </div>
-        ) : ownTemplates.length === 0 && !showCreateForm ? (
-          <div className="empty-state compact">
-            <Target size={24} />
-            <strong>No institution simulation templates</strong>
-            <span>Create your first custom scenario or approve an AI draft from the section above to publish it to learners.</span>
-          </div>
-        ) : (
-          <div className="module-list">
-            {ownTemplates.map((template) => (
-              <div className="content-module-row" key={template.id}>
-                <div className="content-module-meta">
-                  <strong>{template.title}</strong>
-                  <span>{template.topic} · {template.difficulty} · {template.status}</span>
-                </div>
-                <button
-                  className="secondary-action"
-                  type="button"
-                  onClick={() => startEdit(template)}
-                >
-                  <Pencil size={14} /> Edit
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {platformTemplates.length > 0 && (
-          <>
-            <p className="kicker" style={{ marginTop: 20, marginBottom: 8 }}>Platform scenarios (read-only)</p>
-            <div className="module-list">
-              {platformTemplates.map((template) => (
-                <div className="content-module-row" key={template.id}>
-                  <div className="content-module-meta">
-                    <strong>{template.title}</strong>
-                    <span>{template.topic} · {template.difficulty}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </article>
-    </section>
+    (mode === "marketplace" && path === "/admin/cybermodstore") ||
+    (mode === "library" && path.endsWith("/library")) ||
+    (mode === "quiz" && path.endsWith("/quiz")) ||
+    (mode === "ai" && path.endsWith("/ai"))
   );
 }
 
@@ -1473,7 +1186,7 @@ function TenantTailoringPanel({
   }
 
   return (
-    <article className="glass-panel wide-panel">
+    <article className="glass-panel wide-panel modstore-tailoring-panel">
       <div className="panel-heading">
         <div>
           <span className="kicker">Workspace Tailoring</span>
@@ -1483,11 +1196,7 @@ function TenantTailoringPanel({
       </div>
 
       {modules.length === 0 || !module ? (
-        <div className="empty-state compact">
-          <Pencil size={24} />
-          <strong>No modules to edit</strong>
-          <span>Extract a module from the CyberModStore or create a new one in the Workspace Library panel above.</span>
-        </div>
+        <p className="panel-copy">Extract a module from the master store before tailoring content.</p>
       ) : (
         <form className="form-stack" onSubmit={submit}>
           <select value={module.id} onChange={(event) => onSelect(event.target.value)}>

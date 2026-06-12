@@ -62,6 +62,15 @@ export type TriageScenario = {
   id: string;
   subject: string;
   sender: string;
+  recipient?: string;
+  replyTo?: string;
+  sentAt?: string;
+  body?: string[];
+  actionLabel?: string;
+  actionUrl?: string;
+  attachment?: string;
+  signature?: string;
+  footer?: string;
   clue: string;
   isThreat: boolean;
 };
@@ -132,10 +141,10 @@ export function inferGameBehaviorArea(topic: string): GameBehaviorArea {
 
 export function getTriageScenarios(stage: GameStage): TriageScenario[] {
   const configured = getConfiguredTriageScenarios(stage);
-  if (configured.length >= 4) return configured;
+  if (configured.length >= 4) return configured.map(enrichTriageScenario);
 
   const stageBank = getFallbackTriageScenarios(stage);
-  if (stageBank.length) return stageBank;
+  if (stageBank.length) return stageBank.map(enrichTriageScenario);
 
   const hard = getDifficultyScale(stage.difficulty) >= 4;
   const scenarios: TriageScenario[] = [
@@ -197,7 +206,7 @@ export function getTriageScenarios(stage: GameStage): TriageScenario[] {
     }
   ];
 
-  if (!hard) return scenarios.slice(0, 6);
+  if (!hard) return scenarios.slice(0, 6).map(enrichTriageScenario);
 
   return [
     ...scenarios,
@@ -215,7 +224,7 @@ export function getTriageScenarios(stage: GameStage): TriageScenario[] {
       clue: "Normal event from training account",
       isThreat: false
     }
-  ];
+  ].map(enrichTriageScenario);
 }
 
 export function getSequenceSteps(stage: GameStage): SequenceStep[] {
@@ -253,13 +262,273 @@ function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {
       const subject = stringFromDirective(objective, "subject");
       const sender = stringFromDirective(objective, "sender");
       const clue = stringFromDirective(objective, "clue");
+      const recipient = stringFromDirective(objective, "recipient");
+      const replyTo = stringFromDirective(objective, "replyTo");
+      const sentAt = stringFromDirective(objective, "sentAt");
+      const actionLabel = stringFromDirective(objective, "actionLabel");
+      const actionUrl = stringFromDirective(objective, "actionUrl");
+      const attachment = stringFromDirective(objective, "attachment");
+      const signature = stringFromDirective(objective, "signature");
+      const footer = stringFromDirective(objective, "footer");
+      const body = Array.isArray(objective.body)
+        ? objective.body.filter((line): line is string => typeof line === "string" && line.trim().length > 0)
+        : undefined;
       const isThreat = objective.isThreat;
 
       if (!id || !subject || !sender || !clue || typeof isThreat !== "boolean") return null;
 
-      return { id, subject, sender, clue, isThreat };
+      const scenario: TriageScenario = {
+        id,
+        subject,
+        sender,
+        recipient,
+        replyTo,
+        sentAt,
+        body,
+        actionLabel,
+        actionUrl,
+        attachment,
+        signature,
+        footer,
+        clue,
+        isThreat
+      };
+
+      return scenario;
     })
     .filter((scenario): scenario is TriageScenario => Boolean(scenario));
+}
+
+function enrichTriageScenario(scenario: TriageScenario): TriageScenario {
+  const generated = buildDefaultTriageEmail(scenario);
+
+  return {
+    ...generated,
+    ...scenario,
+    body: scenario.body?.length ? scenario.body : generated.body,
+    recipient: stringOrFallback(scenario.recipient, generated.recipient),
+    replyTo: stringOrFallback(scenario.replyTo, generated.replyTo),
+    sentAt: stringOrFallback(scenario.sentAt, generated.sentAt),
+    actionLabel: stringOrFallback(scenario.actionLabel, generated.actionLabel),
+    actionUrl: stringOrFallback(scenario.actionUrl, generated.actionUrl),
+    attachment: stringOrFallback(scenario.attachment, generated.attachment),
+    signature: stringOrFallback(scenario.signature, generated.signature),
+    footer: stringOrFallback(scenario.footer, generated.footer)
+  };
+}
+
+function stringOrFallback(value: string | undefined, fallback: string | undefined) {
+  return value && value.trim().length > 0 ? value : fallback;
+}
+
+function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenario> {
+  const subject = scenario.subject.toLowerCase();
+  const senderDomain = scenario.sender.split("@")[1] ?? "institution.edu";
+  const official = !scenario.isThreat;
+  const recipient = chooseRecipient(subject, official);
+  const replyTo = chooseReplyTo(scenario.sender, senderDomain, official);
+  const sentAt = chooseSentAt(subject, official);
+
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Hi Accounts,",
+            "We still have this invoice showing as unpaid on our side.",
+            "Can someone check the attached copy and confirm whether the payment date has changed?"
+          ]
+        : [
+            "Hi team,",
+            "I added the updated supplier comparison to the procurement folder.",
+            "Please add comments before the 14:00 review meeting if anything is missing."
+          ],
+      actionLabel: scenario.isThreat ? "View invoice copy" : "Open supplier notes",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/invoice/ZA-1048` : "https://procurement.institution.edu/reviews/q3-suppliers",
+      attachment: scenario.isThreat ? "Invoice_1048.xlsm" : "Supplier_Comparison.pdf",
+      signature: scenario.isThreat ? "N. Maseko" : "Procurement Team",
+      footer: official ? "Procurement shared mailbox" : undefined
+    };
+  }
+
+  if (subject.includes("mfa") || subject.includes("password") || subject.includes("device") || subject.includes("code")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Hi,",
+            "A sign-in check is still waiting on your account.",
+            "Please confirm the request below before the ticket is closed."
+          ]
+        : [
+            "Hi,",
+            "Your helpdesk ticket was updated this morning.",
+            "The MFA reset request is marked complete. Reply to the ticket if the new prompt does not appear on your phone."
+          ],
+      actionLabel: scenario.isThreat ? "Continue sign-in check" : "Open ticket",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/ticket/continue` : "https://helpdesk.institution.edu/tickets/MFA-2481",
+      signature: scenario.isThreat ? "Service Desk" : "ICT Helpdesk",
+      footer: official ? "Ticket MFA-2481" : undefined
+    };
+  }
+
+  if (subject.includes("result") || subject.includes("marks") || subject.includes("lecture") || subject.includes("assignment")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Dear Student,",
+            "A document has been released against your student number.",
+            "Use the link below to view it before the release window closes."
+          ]
+        : [
+            "Dear Student,",
+            "The venue list for this week's tutorial groups has been updated.",
+            "Please check your group before the next session."
+          ],
+      actionLabel: scenario.isThreat ? "View document" : "Open tutorial list",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/student/document` : "https://student.institution.edu/modules/tutorial-groups",
+      signature: scenario.isThreat ? "Student Records" : "Faculty Office",
+      footer: official ? "Faculty administration" : undefined
+    };
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Good day,",
+            "We could not match the banking details for the next payment run.",
+            "Please send the updated confirmation today so the file can be processed."
+          ]
+        : [
+            "Good day,",
+            "Your financial-aid appointment has been confirmed.",
+            "Please bring your student card and the documents listed on your appointment note."
+          ],
+      actionLabel: scenario.isThreat ? "Upload confirmation" : "View appointment",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/payment-run` : "https://finance.institution.edu/appointments",
+      attachment: scenario.isThreat ? "Banking_Update_Form.docm" : "Appointment_Notice.pdf",
+      signature: scenario.isThreat ? "Payments Office" : "Financial Aid",
+      footer: official ? "Financial Aid Office" : undefined
+    };
+  }
+
+  if (subject.includes("qr") || subject.includes("scan") || subject.includes("parking") || subject.includes("wi-fi")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Hello,",
+            "The parking and Wi-Fi access list is being refreshed today.",
+            "Scan the code below if your phone does not show the new pass."
+          ]
+        : [
+            "Hello,",
+            "Your check-in code for the library event is ready.",
+            "Show the code at the registration desk when you arrive."
+          ],
+      actionLabel: scenario.isThreat ? "Open mobile pass" : "View event code",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/qr/pass` : "https://library.institution.edu/events/check-in",
+      attachment: scenario.isThreat ? "parking-pass-qr.png" : "Library_Checkin.ics",
+      signature: scenario.isThreat ? "Campus Access Support" : "Campus Services",
+      footer: official ? "Campus Services Desk" : undefined
+    };
+  }
+
+  if (subject.includes("gift") || subject.includes("confidential") || subject.includes("approve") || subject.includes("whatsapp")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "I am between meetings and need this handled before 12:30.",
+            "Please use the link below and send me confirmation once it is done.",
+            "Keep this off the normal queue for now."
+          ]
+        : [
+            "Hello,",
+            "The meeting pack has been added to the shared workspace.",
+            "Please review the agenda before the session starts."
+          ],
+      actionLabel: scenario.isThreat ? "Open request" : "Open meeting pack",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/office/request` : "https://workspace.institution.edu/meetings/pack",
+      signature: scenario.isThreat ? "Sent from my phone" : "Office Administration",
+      footer: official ? "Meeting workspace notification" : undefined
+    };
+  }
+
+  return {
+    recipient,
+    replyTo,
+    sentAt,
+    body: scenario.isThreat
+      ? [
+          "Hi,",
+          "There is an item waiting for your account.",
+          "Please open the link below and complete the pending step."
+        ]
+      : [
+          "Hi,",
+          "The requested update has been posted.",
+          "You can review it when you are back at your desk."
+        ],
+    actionLabel: scenario.isThreat ? "Open item" : "View update",
+    actionUrl: scenario.isThreat ? `https://${senderDomain}/message` : "https://intranet.institution.edu/updates",
+    signature: scenario.isThreat ? "Support Team" : "Operations",
+    footer: official ? "Internal notice" : undefined
+  };
+}
+
+function chooseRecipient(subject: string, official: boolean) {
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return official ? "procurement-review@institution.edu" : "accounts@institution.edu";
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return official ? "student.user@institution.edu" : "payments-batch@institution.edu";
+  }
+
+  if (subject.includes("gift") || subject.includes("confidential") || subject.includes("approve") || subject.includes("whatsapp")) {
+    return official ? "department-team@institution.edu" : "student.user@institution.edu";
+  }
+
+  return official ? "student.user@institution.edu" : "undisclosed-recipients@institution.edu";
+}
+
+function chooseReplyTo(sender: string, senderDomain: string, official: boolean) {
+  if (official) return sender;
+
+  const mailbox = sender.split("@")[0]?.split(/[._-]/)[0] || "support";
+  return `${mailbox}.desk@${senderDomain}`;
+}
+
+function chooseSentAt(subject: string, official: boolean) {
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return official ? "Today, 10:42" : "Today, 07:56";
+  }
+
+  if (subject.includes("mfa") || subject.includes("password") || subject.includes("device") || subject.includes("code")) {
+    return official ? "Today, 09:14" : "Today, 06:38";
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return official ? "Yesterday, 15:20" : "Today, 08:11";
+  }
+
+  return official ? "Today, 11:18" : "Today, 08:47";
 }
 
 function getConfiguredSequenceSteps(stage: GameStage): SequenceStep[] {

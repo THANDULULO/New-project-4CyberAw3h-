@@ -3,9 +3,11 @@ dist/
 build/
 .env
 .env.local
+.env.example
 .DS_Store
 *.log
 coverage/
 .turbo/
 .vite/
+
 
