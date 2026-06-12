@@ -1,6 +1,6 @@
 import { type LoginResponse } from "../../lib/api";
+import { ErrorPage } from "../shared/ErrorPage";
 import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
-import { PlaceholderView } from "../shared/PlaceholderView";
 import { type Theme } from "../types";
 import { FaqFeedbackPage } from "./FaqFeedbackPage";
 import { GameLandingPage } from "./GameLandingPage";
@@ -45,10 +45,10 @@ export function UserRoute({
   if (path === "/app/profile") return <ProfilePage session={session} />;
   if (path !== "/app/dashboard") {
     return (
-      <PlaceholderView
-        eyebrow="Workspace Route"
-        title="This workspace area is not available"
-        description="Use the navigation to return to an active learning, simulation, profile, or settings area."
+      <ErrorPage
+        type="404"
+        defaultRoute="/app/dashboard"
+        onNavigate={onNavigate}
       />
     );
   }

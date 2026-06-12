@@ -24,6 +24,7 @@ CyberAwe-SaaS/
     system-design.md
     database-design.md
     security-architecture.md
+    product-viability-readiness-checklist.md
   frontend/
   backend/
   database/
@@ -97,7 +98,7 @@ The full container stack serves the app at `http://localhost:8080` and the API a
 
 ## Production Safety
 
-Track agreed product and engineering work in `docs/implementation-checklist.md`. Before final release, review that living checklist against the running system so no agreed feature, security requirement, or production-readiness task is lost in conversation history.
+Track agreed product and engineering work in `docs/implementation-checklist.md`. Use `docs/product-viability-readiness-checklist.md` as the final product readiness and documentation gate before review or release. Before final release, review both checklists against the running system so no agreed feature, security requirement, documentation requirement, or production-readiness task is lost in conversation history.
 
 Before deployment, run the full local gate:
 

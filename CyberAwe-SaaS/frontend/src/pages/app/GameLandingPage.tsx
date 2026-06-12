@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -6,6 +6,7 @@ import {
   BatteryCharging,
   ChevronRight,
   Crosshair,
+  Flame,
   Gamepad2,
   Layers3,
   Lock,
@@ -48,6 +49,130 @@ const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
 
 type MissionOutcome = Match3Result["outcome"] | "ABANDONED";
 
+// ── XP Level System ────────────────────────────────────────────────
+const LEVEL_THRESHOLDS = [
+  { level: 1,  xp: 0,      title: "Initiate"    },
+  { level: 2,  xp: 200,    title: "Scout"        },
+  { level: 3,  xp: 500,    title: "Analyst"      },
+  { level: 4,  xp: 900,    title: "Responder"    },
+  { level: 5,  xp: 1500,   title: "Defender"     },
+  { level: 6,  xp: 2500,   title: "Engineer"     },
+  { level: 7,  xp: 4000,   title: "Specialist"   },
+  { level: 8,  xp: 6000,   title: "Guardian"     },
+  { level: 9,  xp: 9000,   title: "Architect"    },
+  { level: 10, xp: 13000,  title: "Sentinel"     },
+  { level: 11, xp: 18000,  title: "Commander"    },
+  { level: 12, xp: 25000,  title: "Director"     },
+  { level: 13, xp: 34000,  title: "Operator"     },
+  { level: 14, xp: 45000,  title: "Warden"       },
+  { level: 15, xp: 60000,  title: "Vanguard"     },
+  { level: 16, xp: 78000,  title: "Enforcer"     },
+  { level: 17, xp: 100000, title: "Paragon"      },
+  { level: 18, xp: 126000, title: "Phantom"      },
+  { level: 19, xp: 158000, title: "Oracle"       },
+  { level: 20, xp: 200000, title: "Omega Sentinel" }
+] as const;
+
+type LevelThreshold = (typeof LEVEL_THRESHOLDS)[number];
+
+function getPlayerLevel(xp: number) {
+  let current: LevelThreshold = LEVEL_THRESHOLDS[0];
+  let next: LevelThreshold | null = LEVEL_THRESHOLDS[1];
+  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (xp >= LEVEL_THRESHOLDS[i].xp) {
+      current = LEVEL_THRESHOLDS[i];
+      next = LEVEL_THRESHOLDS[i + 1] ?? null;
+      break;
+    }
+  }
+  const span = next ? next.xp - current.xp : 1;
+  const earned = xp - current.xp;
+  return {
+    level: current.level,
+    title: current.title,
+    progress: next ? Math.min(100, Math.round((earned / span) * 100)) : 100,
+    nextLevelXp: next?.xp ?? null
+  };
+}
+
+function getPlayStreak(recentSessions: unknown[]): number {
+  let streak = 0;
+  for (const s of recentSessions) {
+    const session = s as { outcome?: string };
+    if (session?.outcome === "PASSED") {
+      streak++;
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+// ── Milestone Celebration ──────────────────────────────────────────
+type MilestoneType = "LEVEL_UP" | "PERFECT_SCORE" | "FIRST_MISSION" | "STREAK";
+type MilestoneData = {
+  type: MilestoneType;
+  level?: number;
+  levelTitle?: string;
+  stars?: number;
+  streakCount?: number;
+  xpEarned?: number;
+};
+
+function MilestoneCelebration({ milestone, onClose }: { milestone: MilestoneData; onClose: () => void }) {
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    timerRef.current = window.setTimeout(onClose, 3400);
+    return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
+  }, [onClose]);
+
+  const config = {
+    LEVEL_UP: {
+      icon: <Zap size={36} />,
+      headline: `LEVEL ${milestone.level}`,
+      sub: `You are now a Cyber ${milestone.levelTitle}`,
+      className: "is-levelup"
+    },
+    PERFECT_SCORE: {
+      icon: <Trophy size={36} />,
+      headline: "PERFECT SCORE",
+      sub: "3 stars — flawless mission execution",
+      className: "is-perfect"
+    },
+    FIRST_MISSION: {
+      icon: <BadgeCheck size={36} />,
+      headline: "FIRST BLOOD",
+      sub: milestone.xpEarned ? `+${milestone.xpEarned} XP unlocked` : "First mission cleared — you're on the board",
+      className: "is-first"
+    },
+    STREAK: {
+      icon: <Flame size={36} />,
+      headline: `${milestone.streakCount}-MISSION STREAK`,
+      sub: "Consecutive correct decisions recorded",
+      className: "is-streak"
+    }
+  }[milestone.type];
+
+  return (
+    <div className={`milestone-celebration ${config.className}`} aria-live="assertive" onClick={onClose}>
+      <div className="milestone-burst" aria-hidden="true" />
+      <div className="milestone-burst milestone-burst-2" aria-hidden="true" />
+      <div className="milestone-inner">
+        <div className="milestone-icon">{config.icon}</div>
+        <strong className="milestone-headline">{config.headline}</strong>
+        <span className="milestone-sub">{config.sub}</span>
+        <div className="milestone-stars">
+          {[0, 1, 2].map((i) => (
+            <Star key={i} size={20} className={milestone.stars && i < milestone.stars ? "ms-star earned" : "ms-star"} style={{ animationDelay: `${0.2 + i * 0.15}s` }} />
+          ))}
+        </div>
+        <button className="milestone-dismiss" type="button" onClick={onClose}>Tap to continue</button>
+      </div>
+    </div>
+  );
+}
+
 type MissionResultState = {
   session: GameSession;
   stage: GameStage;
@@ -83,6 +208,9 @@ export function GameLandingPage({
   const [notice, setNotice] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [activeMilestone, setActiveMilestone] = useState<MilestoneData | null>(null);
+  const prevXpRef = useRef<number | null>(null);
+  const prevCompletedRef = useRef<number | null>(null);
 
   const totalStars = useMemo(
     () => Object.values(profile?.stars ?? {}).reduce((total, stars) => total + stars, 0),
@@ -105,6 +233,8 @@ export function GameLandingPage({
   const progressPercent = stages.length ? Math.round((clearedStageCount / stages.length) * 100) : 0;
   const averageStars = clearedStageCount ? (totalStars / clearedStageCount).toFixed(1) : "0.0";
   const powerMovesUnlocked = clearedStageCount >= 4;
+  const playerLevel = useMemo(() => getPlayerLevel(profile?.xp ?? 0), [profile?.xp]);
+  const playStreak = useMemo(() => getPlayStreak((profile as { recentSessions?: unknown[] } | null)?.recentSessions ?? []), [profile]);
 
   const refresh = useCallback(async () => {
     const [profileResponse, stagesResponse, leaderboardResponse] = await Promise.all([
@@ -118,6 +248,12 @@ export function GameLandingPage({
     setIsLoadingProfile(false);
     return { profile: profileResponse.profile, stages: stagesResponse.stages };
   }, [leaderboardPeriod, leaderboardScope, token]);
+
+  // Capture XP snapshot before a session completes so we can detect level-ups
+  const snapshotBeforeComplete = useCallback(() => {
+    prevXpRef.current = profile?.xp ?? null;
+    prevCompletedRef.current = profile?.completedSessions ?? null;
+  }, [profile]);
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
@@ -163,6 +299,7 @@ export function GameLandingPage({
 
     setIsBusy(true);
     setNotice("");
+    snapshotBeforeComplete();
     const completedStage = activeStage;
 
     try {
@@ -182,6 +319,24 @@ export function GameLandingPage({
       setActiveSession(null);
       setActiveStage(null);
       if (nextStage) setSelectedStageId(nextStage.id);
+
+      // Milestone detection
+      if (result.outcome === "PASSED") {
+        const prevXp = prevXpRef.current ?? 0;
+        const prevCompleted = prevCompletedRef.current ?? 0;
+        const newXp = prevXp + response.session.xpEarned;
+        const prevLevel = getPlayerLevel(prevXp);
+        const newLevel = getPlayerLevel(newXp);
+
+        if (newLevel.level > prevLevel.level) {
+          window.setTimeout(() => setActiveMilestone({ type: "LEVEL_UP", level: newLevel.level, levelTitle: newLevel.title }), 600);
+        } else if (prevCompleted === 0) {
+          window.setTimeout(() => setActiveMilestone({ type: "FIRST_MISSION", xpEarned: response.session.xpEarned }), 600);
+        } else if (response.session.stars === 3) {
+          window.setTimeout(() => setActiveMilestone({ type: "PERFECT_SCORE", stars: 3 }), 600);
+        }
+      }
+
       setMissionResult({
         session: response.session,
         stage: completedStage,
@@ -256,11 +411,23 @@ export function GameLandingPage({
         </div>
 
         <div className="game-world-status" aria-label="Game profile status">
+          <div className="game-level-pill">
+            <span className="level-badge">Lv {playerLevel.level}</span>
+            <div className="level-info">
+              <span>Cyber {playerLevel.title}</span>
+              <div className="level-bar"><div className="level-bar-fill" style={{ width: `${playerLevel.progress}%` }} /></div>
+            </div>
+          </div>
           <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
           <StatusPill icon={<Sparkles size={17} />} label="XP" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
+          {playStreak >= 2 ? <StatusPill icon={<Flame size={17} />} label="Streak" value={`${playStreak}🔥`} /> : null}
         </div>
       </header>
+
+      {activeMilestone ? (
+        <MilestoneCelebration milestone={activeMilestone} onClose={() => setActiveMilestone(null)} />
+      ) : null}
 
       {notice ? <div className="game-world-notice">{notice}</div> : null}
       {!stages.length && !activeSession ? (

@@ -10,6 +10,7 @@ import {
   HelpCircle,
   Home,
   LogOut,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -54,6 +55,7 @@ export function RoleShell({
   onLogout: () => void;
 }) {
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const workspaceRef = useRef<HTMLElement | null>(null);
   const navSections = getNavSections(area, session.user.permissions ?? []);
   const mainSections = navSections.filter((section) => (section.placement ?? "main") === "main");
@@ -82,7 +84,7 @@ export function RoleShell({
       }),
     [notificationFilter, notifications]
   );
-  const shellClass = `role-shell enterprise-shell ${area}-shell${railCollapsed ? " is-rail-collapsed" : ""}`;
+  const shellClass = `role-shell enterprise-shell ${area}-shell${railCollapsed ? " is-rail-collapsed" : ""}${mobileSidebarOpen ? " mobile-nav-open" : ""}`;
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -151,7 +153,7 @@ export function RoleShell({
     <main className={shellClass}>
       <aside className="enterprise-rail" aria-label={`${workspaceLabels.accessLabel} navigation`}>
         <div className="rail-brand-row">
-          <button className="console-brand" type="button" onClick={() => onNavigate(defaultPathForArea(area))}>
+          <button className="console-brand" type="button" onClick={() => { setMobileSidebarOpen(false); onNavigate(defaultPathForArea(area)); }}>
             <span className="logo-box">
               <img alt="" className="brand-mark" src="/cyberaw3h-mark.svg" />
             </span>
@@ -180,7 +182,7 @@ export function RoleShell({
 
         <nav className="enterprise-nav primary-nav" aria-label={`${workspaceLabels.accessLabel} primary navigation`}>
           {mainSections.map((section) => (
-            <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+            <NavSectionBlock key={section.title} path={path} section={section} onNavigate={(p) => { setMobileSidebarOpen(false); onNavigate(p); }} />
           ))}
         </nav>
 
@@ -189,7 +191,7 @@ export function RoleShell({
         {utilitySections.length ? (
           <nav className="enterprise-nav utility-nav" aria-label="Workspace utilities">
             {utilitySections.map((section) => (
-              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={(p) => { setMobileSidebarOpen(false); onNavigate(p); }} />
             ))}
           </nav>
         ) : null}
@@ -197,7 +199,7 @@ export function RoleShell({
         <div className="rail-footer">
           <nav className="enterprise-nav account-nav" aria-label="Account navigation">
             {accountSections.map((section) => (
-              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={onNavigate} />
+              <NavSectionBlock key={section.title} path={path} section={section} onNavigate={(p) => { setMobileSidebarOpen(false); onNavigate(p); }} />
             ))}
           </nav>
           <button className="rail-signout-button" type="button" onClick={onLogout}>
@@ -207,8 +209,25 @@ export function RoleShell({
         </div>
       </aside>
 
+      {mobileSidebarOpen ? (
+        <div
+          className="mobile-sidebar-overlay"
+          role="presentation"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      ) : null}
+
       <header className="app-topbar">
         <div className="app-topbar-inner">
+          <button
+            className="mobile-menu-trigger"
+            type="button"
+            aria-label="Open navigation menu"
+            onClick={() => setMobileSidebarOpen((current) => !current)}
+          >
+            {mobileSidebarOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+
           <div className="topbar-workspace-title">
             <span>{workspaceLabels.accessLabel}</span>
             <strong>{activeItem?.label ?? workspaceLabels.railLabel}</strong>

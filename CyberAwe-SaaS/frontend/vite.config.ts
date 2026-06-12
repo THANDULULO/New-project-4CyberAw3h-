@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? "http://localhost:4000";
 const apiProxy = {
@@ -38,7 +39,47 @@ function bundleBudgetPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), bundleBudgetPlugin()],
+  plugins: [
+    react(),
+    bundleBudgetPlugin(),
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["cyberaw3h-mark.svg", "favicon.svg", "microsoft-logo.svg"],
+      manifest: {
+        name: "CyberAw3h — Cybersecurity Awareness",
+        short_name: "CyberAw3h",
+        description: "Adaptive cybersecurity awareness training for organizations",
+        theme_color: "#0d1117",
+        background_color: "#0d1117",
+        display: "standalone",
+        start_url: "/",
+        scope: "/",
+        orientation: "portrait-primary",
+        icons: [
+          { src: "/cyberaw3h-mark.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }
+        ],
+        categories: ["education", "productivity", "security"]
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        runtimeCaching: [
+          {
+            urlPattern: /^\/api\//,
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "cyberaw3h-api",
+              networkTimeoutSeconds: 10,
+              expiration: { maxEntries: 50, maxAgeSeconds: 300 },
+              cacheableResponse: { statuses: [0, 200] }
+            }
+          }
+        ],
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//]
+      },
+      devOptions: { enabled: false }
+    })
+  ],
   build: {
     chunkSizeWarningLimit: gameRuntimeChunkBudgetKiB,
     rollupOptions: {

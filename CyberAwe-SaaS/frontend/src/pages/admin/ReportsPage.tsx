@@ -33,6 +33,8 @@ export function ReportsPage({
   const [notice, setNotice] = useState("");
   const [exportingId, setExportingId] = useState("");
   const [reportFormats, setReportFormats] = useState<Record<string, ExportFormat>>({});
+  const [deptSortBy, setDeptSortBy] = useState<"completion" | "risk" | "users">("completion");
+  const [deptSortAsc, setDeptSortAsc] = useState(false);
   const evidenceEntries = useMemo(
     () => Object.entries(data?.riskModel?.evidenceCounts ?? {}),
     [data?.riskModel?.evidenceCounts]
@@ -42,7 +44,16 @@ export function ReportsPage({
   const averageRisk = data?.summary.averageRisk ?? 0;
   const executiveSummary = data?.executiveSummary;
   const trainingEvidence = data?.trainingEvidence;
-  const departmentCoverage = data?.departmentCoverage ?? [];
+  const departmentCoverage = useMemo(() => {
+    const raw = data?.departmentCoverage ?? [];
+    return [...raw].sort((a, b) => {
+      let va = 0, vb = 0;
+      if (deptSortBy === "completion") { va = a.completionRate; vb = b.completionRate; }
+      else if (deptSortBy === "risk") { va = a.averageRisk ?? 0; vb = b.averageRisk ?? 0; }
+      else { va = a.users; vb = b.users; }
+      return deptSortAsc ? va - vb : vb - va;
+    });
+  }, [data?.departmentCoverage, deptSortBy, deptSortAsc]);
   const benchmarkRisk = Math.max(0, Math.min(100, averageRisk + 8));
   const topClickedTemplates = (data?.highRiskTopics ?? []).slice(0, 4).map((risk, index) => ({
     title: `${risk.topic} simulation template`,
@@ -355,21 +366,45 @@ export function ReportsPage({
             </div>
             <UsersRound size={22} />
           </div>
+          <div className="dept-sort-bar">
+            <span>Sort by:</span>
+            {(["completion", "risk", "users"] as const).map((col) => (
+              <button
+                key={col}
+                type="button"
+                className={deptSortBy === col ? "dept-sort-btn is-active" : "dept-sort-btn"}
+                onClick={() => {
+                  if (deptSortBy === col) setDeptSortAsc((a) => !a);
+                  else { setDeptSortBy(col); setDeptSortAsc(false); }
+                }}
+              >
+                {col === "completion" ? "Completion" : col === "risk" ? "Risk" : "Users"}
+                {deptSortBy === col ? (deptSortAsc ? " ↑" : " ↓") : ""}
+              </button>
+            ))}
+          </div>
           <div className="department-coverage-grid">
             {departmentCoverage.length === 0 ? (
               <p className="panel-copy">Department evidence appears once users and assignments exist.</p>
             ) : (
-              departmentCoverage.slice(0, 8).map((department) => (
+              departmentCoverage.slice(0, 10).map((department) => (
                 <div className="department-coverage-row" key={department.departmentId ?? department.department}>
-                  <div>
+                  <div className="dept-coverage-name">
                     <strong>{department.department}</strong>
-                    <span>
-                      {department.users} user(s) / {department.assigned} assigned / {department.completed} complete
-                    </span>
+                    <span>{department.users} people / {department.assigned} assigned</span>
                   </div>
-                  <i style={{ width: `${Math.max(5, department.completionRate)}%` }} />
-                  <small>{department.completionRate}% complete</small>
-                  <b>{department.averageRisk === null ? "No risk" : `${department.averageRisk}/100`}</b>
+                  <div className="dept-coverage-bar-wrap">
+                    <div className="dept-coverage-bar">
+                      <div
+                        className="dept-coverage-bar-fill"
+                        style={{ width: `${Math.max(3, department.completionRate)}%` }}
+                      />
+                    </div>
+                    <span className="dept-coverage-pct">{department.completionRate}%</span>
+                  </div>
+                  <b className={department.averageRisk !== null && department.averageRisk >= 60 ? "risk-score-high" : department.averageRisk !== null && department.averageRisk >= 30 ? "risk-score-medium" : "risk-score-low"}>
+                    {department.averageRisk === null ? "—" : `${department.averageRisk}/100`}
+                  </b>
                 </div>
               ))
             )}

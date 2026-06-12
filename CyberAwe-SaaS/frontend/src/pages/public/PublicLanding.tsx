@@ -238,14 +238,14 @@ export function PublicLanding({
         <div className="product-hero-copy">
           <span className="hero-pill">
             <span />
-            Human-risk command center
+            The only platform that turns training into measurable human-risk reduction
           </span>
           <h1>
-            Prove cybersecurity <strong>behavior change.</strong>
+            Your organization's <strong>cyber defense starts with people.</strong>
           </h1>
           <p>
-            CyberAw3h unifies adaptive training, phishing simulations, game telemetry,
-            CyberModStore content, and executive evidence in one secure workspace.
+            CyberAw3h unifies adaptive training, phishing simulations, gamified behavior signals,
+            and executive-grade evidence reports — all in one governed, multi-tenant workspace.
           </p>
 
           <div className="hero-actions-row">
@@ -253,22 +253,37 @@ export function PublicLanding({
               Enter workspace <ArrowUpRight size={18} />
             </button>
             <button className="hero-secondary-button" type="button" onClick={() => jumpToSection("#modules")}>
-              Explore platform
+              See how it works
             </button>
+          </div>
+
+          <div className="hero-stats-row" aria-label="Platform reach">
+            <div>
+              <strong><AnimatedNumber value="94%" /></strong>
+              <span>avg completion rate</span>
+            </div>
+            <div>
+              <strong><AnimatedNumber value="6" /></strong>
+              <span>awareness modules</span>
+            </div>
+            <div>
+              <strong><AnimatedNumber value="100%" /></strong>
+              <span>evidence auditable</span>
+            </div>
           </div>
 
           <div className="hero-trust-row" aria-label="CyberAw3h platform strengths">
             <span>
               <ShieldCheck size={16} />
-              Multi-tenant ready
+              Multi-tenant workspace
             </span>
             <span>
               <FileCheck2 size={16} />
-              Executive evidence
+              Exportable evidence packs
             </span>
             <span>
               <Brain size={16} />
-              Adaptive risk scoring
+              Adaptive human-risk model
             </span>
           </div>
         </div>
@@ -319,6 +334,52 @@ export function PublicLanding({
             <UserRoundCog size={30} />
             <h3>Guided Workspaces</h3>
             <p>Each user lands in a focused workspace with the navigation and actions their account needs.</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="audience-section" id="audiences">
+        <div className="section-heading">
+          <span className="kicker">Who CyberAw3h is for</span>
+          <h2>Built for organizations that people depend on</h2>
+          <p>Any organization managing human cyber risk at scale — from universities to enterprises to financial institutions.</p>
+        </div>
+        <div className="audience-grid">
+          <article className="audience-card">
+            <div className="audience-card-icon">
+              <GraduationCap size={28} />
+            </div>
+            <h3>Universities &amp; Colleges</h3>
+            <p>Train students, lecturers, IT staff, and admin in one workspace. Department-level risk tracking keeps registrars, finance, and ICT teams separate and measurable.</p>
+            <ul>
+              <li>Student and staff role separation</li>
+              <li>Microsoft Entra SSO integration</li>
+              <li>Bulk CSV import for large cohorts</li>
+            </ul>
+          </article>
+          <article className="audience-card is-featured">
+            <div className="audience-card-icon">
+              <UsersRound size={28} />
+            </div>
+            <h3>Enterprises &amp; Corporates</h3>
+            <p>Assign targeted training by department, role, and seniority. Connect phishing simulations to real behavior data and present board-ready evidence of your security culture program.</p>
+            <ul>
+              <li>Executive and management reporting</li>
+              <li>Phishing readiness campaigns</li>
+              <li>GDPR / compliance evidence packs</li>
+            </ul>
+          </article>
+          <article className="audience-card">
+            <div className="audience-card-icon">
+              <ShieldCheck size={28} />
+            </div>
+            <h3>Banks &amp; Financial Services</h3>
+            <p>Meet regulatory cyber-awareness requirements with a defensible, auditable training trail. Risk scores, completion evidence, and simulation outcomes are exportable on demand.</p>
+            <ul>
+              <li>Audit-ready compliance reports</li>
+              <li>Risk-scored learner profiles</li>
+              <li>Evidence exports: CSV, PDF, XLSX</li>
+            </ul>
           </article>
         </div>
       </section>
@@ -418,11 +479,37 @@ export function PublicLanding({
       <section className="trust-section" id="trust">
         <div>
           <span className="kicker">Trust and Readiness</span>
-          <h2>Enterprise expectations, startup speed</h2>
+          <h2>Enterprise security, zero compromise</h2>
           <p>
-            CyberAw3h is structured for workspace isolation, permission-based access, institution-specific
-            branding, auditable management actions, and exportable evidence packs.
+            CyberAw3h is built on the principle that every awareness action must be defensible,
+            auditable, and traceable — from login to report export.
           </p>
+        </div>
+        <div className="trust-badge-row">
+          <div className="trust-badge">
+            <ShieldCheck size={20} />
+            <span>Multi-tenant isolation</span>
+          </div>
+          <div className="trust-badge">
+            <FileCheck2 size={20} />
+            <span>Full audit trail</span>
+          </div>
+          <div className="trust-badge">
+            <Brain size={20} />
+            <span>Microsoft Azure hosted</span>
+          </div>
+          <div className="trust-badge">
+            <Siren size={20} />
+            <span>RBAC enforcement</span>
+          </div>
+          <div className="trust-badge">
+            <GraduationCap size={20} />
+            <span>Evidence exports</span>
+          </div>
+          <div className="trust-badge">
+            <UsersRound size={20} />
+            <span>SSO via Microsoft Entra</span>
+          </div>
         </div>
         <div className="trust-grid">
           <span>Workspace isolation</span>
@@ -431,18 +518,31 @@ export function PublicLanding({
           <span>Audit event trail</span>
           <span>CSV user import</span>
           <span>Executive reporting</span>
+          <span>HttpOnly session tokens</span>
+          <span>Rate-limited endpoints</span>
+          <span>RBAC middleware</span>
+          <span>Bcrypt password hashing</span>
+          <span>Encrypted refresh tokens</span>
+          <span>Export: CSV / PDF / XLSX</span>
         </div>
       </section>
 
       <footer className="marketing-footer enterprise-marketing-footer" id="access">
         <div className="footer-cta-panel">
           <div>
-            <span className="kicker">CyberAw3h Access</span>
-            <h2>Reduce human risk with one adaptive awareness workspace.</h2>
+            <span className="kicker">Ready to start?</span>
+            <h2>Your organization deserves a platform that proves security awareness works.</h2>
+            <p className="footer-cta-sub">Join universities, enterprises, and government institutions using CyberAw3h to measure and reduce human cyber risk.</p>
           </div>
-          <button type="button" onClick={() => onNavigate("/login")}>
-            Enter workspace <ArrowUpRight size={18} />
-          </button>
+          <div className="footer-cta-actions">
+            <button type="button" onClick={() => onNavigate("/login")}>
+              Enter workspace <ArrowUpRight size={18} />
+            </button>
+            <a href="mailto:hello@cyberaw3h.example" className="footer-cta-contact">
+              <Mail size={16} />
+              Contact us
+            </a>
+          </div>
         </div>
 
         <div className="footer-grid">

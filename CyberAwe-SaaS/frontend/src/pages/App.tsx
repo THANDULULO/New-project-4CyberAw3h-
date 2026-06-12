@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import {
   type BaselineQuestion,
@@ -17,11 +17,8 @@ import {
   refreshSession as refreshAuthSession,
   updateUserPreferences
 } from "../lib/api";
-import { AdminRoute, viewSubtitle, viewTitle } from "./admin/AdminRoute";
-import { UserRoute } from "./app/UserRoute";
-import { PlatformRoute } from "./platform/PlatformRoute";
+import { viewSubtitle, viewTitle } from "./admin/adminViewLabels";
 import { LoginPage } from "./public/LoginPage";
-import { PublicLanding } from "./public/PublicLanding";
 import { ResetPasswordPage } from "./public/ResetPasswordPage";
 import {
   canAccessArea,
@@ -31,9 +28,15 @@ import {
   normalizePath,
   toggleTheme
 } from "./routeUtils";
-import { PlaceholderView } from "./shared/PlaceholderView";
+import { ErrorPage } from "./shared/ErrorPage";
 import { RoleShell } from "./shared/RoleShell";
+import { SessionTimeoutWarning } from "./shared/SessionTimeoutWarning";
 import { type Theme, type View } from "./types";
+
+const AdminRoute = lazy(() => import("./admin/AdminRoute").then((module) => ({ default: module.AdminRoute })));
+const PlatformRoute = lazy(() => import("./platform/PlatformRoute").then((module) => ({ default: module.PlatformRoute })));
+const PublicLanding = lazy(() => import("./public/PublicLanding").then((module) => ({ default: module.PublicLanding })));
+const UserRoute = lazy(() => import("./app/UserRoute").then((module) => ({ default: module.UserRoute })));
 
 const fallbackMetrics: DashboardMetrics = {
   users: 0,
@@ -374,9 +377,11 @@ export function App() {
 
   if (!session && routeArea === "public") {
     return (
-      <PublicLanding
-        onNavigate={navigate}
-      />
+      <Suspense fallback={<RouteFallback label="Loading CyberAw3h..." />}>
+        <PublicLanding
+          onNavigate={navigate}
+        />
+      </Suspense>
     );
   }
 
@@ -404,104 +409,140 @@ export function App() {
         onNavigate={navigate}
         onLogout={logout}
       >
-        <PlaceholderView
-          eyebrow="Protected Route"
-          title="Redirected to your workspace"
-          description="CyberAw3h keeps every workspace permission-aware so each person only sees the tools their account allows."
+        <ErrorPage
+          type="403"
+          defaultRoute={session.user.defaultRoute}
+          onNavigate={navigate}
         />
       </RoleShell>
     );
   }
 
+  const sessionTimeoutBanner = session ? (
+    <SessionTimeoutWarning
+      expiresAt={session.refreshTokenExpiresAt}
+      onExtend={() => recoverOrExpireSession()}
+      onSignOut={logout}
+    />
+  ) : null;
+
   if (activeArea === "app") {
     if (path === "/app/game") {
       return (
-        <UserRoute
-          path={path}
-          session={session}
-          onNavigate={navigate}
-          theme={theme}
-          onToggleTheme={toggleAndSaveTheme}
-        />
+        <>
+          {sessionTimeoutBanner}
+          <Suspense fallback={<RouteFallback label="Loading mission..." />}>
+            <UserRoute
+              path={path}
+              session={session}
+              onNavigate={navigate}
+              theme={theme}
+              onToggleTheme={toggleAndSaveTheme}
+            />
+          </Suspense>
+        </>
       );
     }
 
     return (
-      <RoleShell
-        area="app"
-        path={path.startsWith("/app") ? path : "/app/dashboard"}
-        session={session}
-        onNavigate={navigate}
-        onLogout={logout}
-      >
-        <UserRoute
-          path={path}
+      <>
+        {sessionTimeoutBanner}
+        <RoleShell
+          area="app"
+          path={path.startsWith("/app") ? path : "/app/dashboard"}
           session={session}
           onNavigate={navigate}
-          theme={theme}
-          onToggleTheme={toggleAndSaveTheme}
-        />
-      </RoleShell>
+          onLogout={logout}
+        >
+          <Suspense fallback={<RouteFallback label="Loading workspace..." />}>
+            <UserRoute
+              path={path}
+              session={session}
+              onNavigate={navigate}
+              theme={theme}
+              onToggleTheme={toggleAndSaveTheme}
+            />
+          </Suspense>
+        </RoleShell>
+      </>
     );
   }
 
   if (activeArea === "platform") {
     return (
-      <RoleShell
-        area="platform"
-        path={path.startsWith("/platform") ? path : "/platform/tenants"}
-        session={session}
-        onNavigate={navigate}
-        onLogout={logout}
-      >
-        <PlatformRoute path={path} token={session.accessToken} />
-      </RoleShell>
+      <>
+        {sessionTimeoutBanner}
+        <RoleShell
+          area="platform"
+          path={path.startsWith("/platform") ? path : "/platform/tenants"}
+          session={session}
+          onNavigate={navigate}
+          onLogout={logout}
+        >
+          <Suspense fallback={<RouteFallback label="Loading operations..." />}>
+            <PlatformRoute path={path} token={session.accessToken} />
+          </Suspense>
+        </RoleShell>
+      </>
     );
   }
 
   const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(path);
 
   return (
-    <RoleShell
-      area="admin"
-      path={path.startsWith("/admin") ? path : "/admin/analytics"}
-      session={session}
-      onNavigate={navigate}
-      onLogout={logout}
-    >
-      {showAdminWorkspaceHeader ? (
-        <header className="workspace-header">
-          <div>
-            <span className="kicker">{session.tenant.name} Management</span>
-            <h1>{viewTitle(view)}</h1>
-            <p>{viewSubtitle(view)}</p>
-          </div>
-          <div className="user-chip">
-            <ShieldCheck size={18} />
-            <span>{session.user.roles.map(formatRole).join(", ")}</span>
-          </div>
-        </header>
-      ) : null}
-
-      {notice ? <div className="notice">{notice}</div> : null}
-
-      <AdminRoute
-        path={path}
-        view={view}
-        setView={setView}
-        metrics={metrics}
-        departments={departments}
-        users={users}
-        questions={questions}
-        risks={risks}
-        overallRisk={overallRisk}
-        analyticsInsights={analyticsInsights}
-        token={session.accessToken}
-        refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
-        isLoadingWorkspace={isLoadingWorkspace}
+    <>
+      {sessionTimeoutBanner}
+      <RoleShell
+        area="admin"
+        path={path.startsWith("/admin") ? path : "/admin/analytics"}
+        session={session}
         onNavigate={navigate}
-      />
-    </RoleShell>
+        onLogout={logout}
+      >
+        {showAdminWorkspaceHeader ? (
+          <header className="workspace-header">
+            <div>
+              <span className="kicker">{session.tenant.name} Management</span>
+              <h1>{viewTitle(view)}</h1>
+              <p>{viewSubtitle(view)}</p>
+            </div>
+            <div className="user-chip">
+              <ShieldCheck size={18} />
+              <span>{session.user.roles.map(formatRole).join(", ")}</span>
+            </div>
+          </header>
+        ) : null}
+
+        {notice ? <div className="notice">{notice}</div> : null}
+
+        <Suspense fallback={<RouteFallback label="Loading management..." />}>
+          <AdminRoute
+            path={path}
+            view={view}
+            setView={setView}
+            metrics={metrics}
+            departments={departments}
+            users={users}
+            questions={questions}
+            risks={risks}
+            overallRisk={overallRisk}
+            analyticsInsights={analyticsInsights}
+            token={session.accessToken}
+            refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
+            isLoadingWorkspace={isLoadingWorkspace}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      </RoleShell>
+    </>
+  );
+}
+
+function RouteFallback({ label }: { label: string }) {
+  return (
+    <div className="route-loading" role="status">
+      {label}
+    </div>
   );
 }
 
