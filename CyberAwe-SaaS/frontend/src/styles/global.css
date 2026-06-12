@@ -2003,10 +2003,10 @@ textarea {
   border-radius: 8px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
   display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(320px, 1.1fr) minmax(240px, 0.75fr) minmax(280px, 0.9fr);
+  gap: 16px;
+  grid-template-columns: 1fr;
   margin-top: 14px;
-  min-height: 292px;
+  min-height: 0;
   overflow: hidden;
   padding: 18px;
   position: relative;
@@ -2024,8 +2024,15 @@ textarea {
 }
 
 .game-hero-copy,
-.game-hero-radar,
 .game-hero-readout {
+  position: relative;
+  z-index: 1;
+}
+
+.game-hero-primary {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(360px, 1fr) minmax(300px, 420px);
   position: relative;
   z-index: 1;
 }
@@ -2056,6 +2063,141 @@ textarea {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
+}
+
+.linear-stage-path {
+  align-items: stretch;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(6, minmax(132px, 1fr));
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.linear-stage-step {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.linear-stage-step:last-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.linear-stage-node {
+  align-content: start;
+  background:
+    linear-gradient(145deg, rgba(12, 25, 42, 0.96), rgba(7, 15, 28, 0.94)),
+    rgba(10, 20, 35, 0.92);
+  border: 1px solid rgba(95, 208, 197, 0.24);
+  border-radius: 8px;
+  color: #eef7f9;
+  display: grid;
+  gap: 7px;
+  min-height: 152px;
+  padding: 12px;
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+
+.linear-stage-node.is-selected {
+  background:
+    linear-gradient(145deg, rgba(54, 43, 11, 0.96), rgba(17, 17, 12, 0.94)),
+    rgba(35, 29, 12, 0.92);
+  border-color: rgba(245, 208, 97, 0.76);
+  box-shadow: 0 0 0 1px rgba(245, 208, 97, 0.18), 0 0 34px rgba(245, 208, 97, 0.14);
+}
+
+.linear-stage-node.is-cleared {
+  border-color: rgba(115, 226, 167, 0.4);
+}
+
+.linear-stage-node.is-locked {
+  opacity: 0.58;
+}
+
+.linear-stage-level {
+  color: var(--nexus-amber);
+  font-size: 0.72rem;
+  font-weight: 950;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.linear-stage-status {
+  background: rgba(10, 20, 35, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: var(--nexus-green);
+  font-size: 0.62rem;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  padding: 4px 7px;
+  position: absolute;
+  right: 10px;
+  text-transform: uppercase;
+  top: 10px;
+}
+
+.linear-stage-icon {
+  align-items: center;
+  background: rgba(95, 208, 197, 0.14);
+  border: 1px solid rgba(95, 208, 197, 0.34);
+  border-radius: 999px;
+  color: var(--nexus-cyan);
+  display: inline-flex;
+  height: 38px;
+  justify-content: center;
+  margin-top: 8px;
+  width: 38px;
+}
+
+.linear-stage-node strong {
+  color: #ffffff;
+  font-size: 0.92rem;
+  line-height: 1.15;
+}
+
+.linear-stage-node small {
+  align-items: center;
+  display: flex;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.linear-stage-node small svg {
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.linear-stage-node small svg.is-earned {
+  color: var(--nexus-amber);
+  fill: var(--nexus-amber);
+}
+
+.linear-stage-connector {
+  color: rgba(245, 208, 97, 0.76);
+  flex: 0 0 auto;
+}
+
+.linear-stage-empty {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(95, 208, 197, 0.16);
+  border-radius: 8px;
+  color: #c7f7f1;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-height: 160px;
+  padding: 16px;
+  position: relative;
+  z-index: 1;
+  text-align: center;
 }
 
 .game-hero-radar {
@@ -2247,6 +2389,31 @@ textarea {
   border-radius: 999px;
   color: #c7f7f1;
   padding: 6px 9px;
+}
+
+.game-landing-focus {
+  display: grid;
+  padding-top: 14px;
+  position: relative;
+  z-index: 1;
+}
+
+.game-focus-panel {
+  background:
+    linear-gradient(145deg, rgba(8, 15, 28, 0.92), rgba(8, 15, 28, 0.74)),
+    rgba(8, 15, 28, 0.82);
+  border: 1px solid rgba(95, 208, 197, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+
+.mission-info-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(240px, 0.55fr) minmax(0, 1fr);
 }
 
 .mission-result-panel {
@@ -3290,15 +3457,24 @@ textarea {
   }
 
   .game-hero-hub {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+    grid-template-columns: 1fr;
+  }
+
+  .game-hero-primary,
+  .mission-info-grid {
+    grid-template-columns: 1fr;
   }
 
   .game-hero-readout {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 
   .hero-readout-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .linear-stage-path {
+    grid-template-columns: repeat(6, minmax(150px, 1fr));
   }
 
   .game-world-layout {
@@ -3384,6 +3560,14 @@ textarea {
 
   .hero-readout-grid {
     grid-template-columns: 1fr;
+  }
+
+  .linear-stage-path {
+    grid-template-columns: repeat(6, minmax(150px, 1fr));
+  }
+
+  .linear-stage-node {
+    min-height: 136px;
   }
 
   .game-world-status,
