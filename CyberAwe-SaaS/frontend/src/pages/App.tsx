@@ -270,6 +270,13 @@ export function App() {
   useEffect(() => {
     if (!session) return;
 
+    if (getRouteArea(path) === "public" || getRouteArea(path) === "login") {
+      const defaultRoute = normalizePath(session.user.defaultRoute);
+      window.history.replaceState({}, "", defaultRoute);
+      setPath(defaultRoute);
+      return;
+    }
+
     let cancelled = false;
     async function rotateSession() {
       try {
@@ -291,7 +298,7 @@ export function App() {
       window.clearInterval(intervalId);
       window.removeEventListener("focus", rotateSession);
     };
-  }, [session?.session.id]);
+  }, [path, session?.session.id, session?.user.defaultRoute]);
 
   function handleSession(nextSession: LoginResponse) {
     const preferredTheme = themeFromPreference(nextSession.user.preferences?.theme);
@@ -370,6 +377,9 @@ export function App() {
   }
 
   const routeArea = getRouteArea(path);
+  const activePath = session && (routeArea === "public" || routeArea === "login")
+    ? normalizePath(session.user.defaultRoute)
+    : path;
 
   if (path.startsWith("/reset-password")) {
     return <ResetPasswordPage onNavigate={navigate} />;
@@ -395,10 +405,7 @@ export function App() {
   }
 
   const allowedArea = getAllowedArea(session.user.roles);
-  const activeArea =
-    routeArea === "public" || routeArea === "login"
-      ? getRouteArea(session.user.defaultRoute)
-      : routeArea;
+  const activeArea = getRouteArea(activePath);
 
   if (!canAccessArea(activeArea, allowedArea)) {
     return (
@@ -427,13 +434,13 @@ export function App() {
   ) : null;
 
   if (activeArea === "app") {
-    if (path === "/app/game") {
+    if (activePath === "/app/game") {
       return (
         <>
           {sessionTimeoutBanner}
           <Suspense fallback={<RouteFallback label="Loading mission..." />}>
             <UserRoute
-              path={path}
+              path={activePath}
               session={session}
               onNavigate={navigate}
               theme={theme}
@@ -449,14 +456,14 @@ export function App() {
         {sessionTimeoutBanner}
         <RoleShell
           area="app"
-          path={path.startsWith("/app") ? path : "/app/dashboard"}
+          path={activePath.startsWith("/app") ? activePath : "/app/dashboard"}
           session={session}
           onNavigate={navigate}
           onLogout={logout}
         >
           <Suspense fallback={<RouteFallback label="Loading workspace..." />}>
             <UserRoute
-              path={path}
+              path={activePath}
               session={session}
               onNavigate={navigate}
               theme={theme}
@@ -489,12 +496,15 @@ export function App() {
 
   const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(path);
 
+  const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(activePath);
+  const headerView = getAdminHeaderView(activePath, view);
+
   return (
     <>
       {sessionTimeoutBanner}
       <RoleShell
         area="admin"
-        path={path.startsWith("/admin") ? path : "/admin/analytics"}
+        path={activePath.startsWith("/admin") ? activePath : "/admin/analytics"}
         session={session}
         onNavigate={navigate}
         onLogout={logout}
@@ -503,8 +513,8 @@ export function App() {
           <header className="workspace-header">
             <div>
               <span className="kicker">{session.tenant.name} Management</span>
-              <h1>{viewTitle(view)}</h1>
-              <p>{viewSubtitle(view)}</p>
+              <h1>{viewTitle(headerView)}</h1>
+              <p>{viewSubtitle(headerView)}</p>
             </div>
             <div className="user-chip">
               <ShieldCheck size={18} />
@@ -517,7 +527,7 @@ export function App() {
 
         <Suspense fallback={<RouteFallback label="Loading management..." />}>
           <AdminRoute
-            path={path}
+            path={activePath}
             view={view}
             setView={setView}
             metrics={metrics}
@@ -553,7 +563,13 @@ function canLoadAdminWorkspace(roles: string[]) {
 }
 
 function shouldShowAdminWorkspaceHeader(path: string) {
-  return path === "/admin/analytics" || path === "/admin/users" || path === "/admin/departments";
+  return path === "/admin/analytics" || path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports";
+}
+
+function getAdminHeaderView(path: string, fallback: View): View {
+  if (path === "/admin/users" || path === "/admin/departments" || path === "/admin/imports") return "people";
+  if (path === "/admin/analytics") return "dashboard";
+  return fallback;
 }
 
 function themeFromPreference(preference?: string | null): Theme {

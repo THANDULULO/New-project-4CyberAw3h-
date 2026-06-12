@@ -64,26 +64,18 @@ export function QuizPage({
       const durationSeconds = Math.max(1, Math.round((Date.now() - quizStartedAtRef.current) / 1000));
       const response = await submitAssignmentQuiz(token, assignmentId, answers, { durationSeconds });
       setAssignment(response.assignment);
-      setResult(response.result);
       await refresh();
+      setResult(response.result);
       setNotice(
         response.result.passed
           ? "Quiz passed. Training assignment completed."
-          : "Quiz recorded. Review the feedback and try again."
+          : "Quiz recorded. Review the coaching cards, then retry when you are ready."
       );
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Quiz submission failed.");
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  function retakeQuiz() {
-    setResult(null);
-    setAnswers({});
-    setNotice("");
-    quizStartedAtRef.current = Date.now();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -139,13 +131,22 @@ export function QuizPage({
               </div>
               <h3>{question.prompt}</h3>
               <div className="quiz-options">
-                {question.options.map((option) => (
+                {question.options.map((option) => {
+                  const gradedQuestion = result?.questions.find((item) => item.id === question.id);
+                  const optionState = getQuizOptionState({
+                    optionId: option.id,
+                    selectedOptionId: answers[question.id],
+                    gradedQuestion
+                  });
+
+                  return (
                   <label
-                    className={answers[question.id] === option.id ? "quiz-option is-selected" : "quiz-option"}
+                    className={["quiz-option", optionState].filter(Boolean).join(" ")}
                     key={option.id}
                   >
                     <input
                       checked={answers[question.id] === option.id}
+                      disabled={Boolean(result)}
                       name={question.id}
                       onChange={() =>
                         setAnswers((current) => ({
@@ -157,77 +158,120 @@ export function QuizPage({
                     />
                     <span>{option.text}</span>
                   </label>
-                ))}
+                  );
+                })}
               </div>
             </article>
           ))}
         </div>
 
-        <button className="gradient-button full-button" disabled={isSubmitting || questions.length === 0} onClick={submit} type="button">
+        <button
+          className="gradient-button full-button"
+          disabled={isSubmitting || questions.length === 0 || answeredCount < questions.length || Boolean(result)}
+          onClick={submit}
+          type="button"
+        >
           {isSubmitting ? "Submitting..." : "Submit quiz"}
         </button>
+        {result ? (
+          <button
+            className="secondary-action full-button"
+            onClick={() => {
+              setAnswers({});
+              setResult(null);
+              setNotice("Review the lesson cues, then answer again.");
+              quizStartedAtRef.current = Date.now();
+            }}
+            type="button"
+          >
+            Retry quiz
+          </button>
+        ) : null}
       </section>
 
-      {result ? <QuizResultPanel onRetake={retakeQuiz} questions={questions} result={result} /> : null}
+      {result ? <QuizResultPanel result={result} /> : null}
     </>
   );
 }
 
-function QuizResultPanel({
-  result,
-  questions,
-  onRetake
-}: {
-  result: QuizResult;
-  questions: QuizQuestion[];
-  onRetake: () => void;
-}) {
+function QuizResultPanel({ result }: { result: QuizResult }) {
+  const missedQuestions = result.questions.filter((question) => !question.isCorrect);
+  const microLessons = missedQuestions.reduce<Array<NonNullable<QuizResult["questions"][number]["microLesson"]> & { key: string; riskTag: string }>>(
+    (lessons, question) => {
+      if (!question.microLesson) return lessons;
+      const key = `${question.riskTag}:${question.microLesson.title}`;
+      if (lessons.some((lesson) => lesson.key === key)) return lessons;
+      return [...lessons, { ...question.microLesson, key, riskTag: question.riskTag }];
+    },
+    []
+  );
+
   return (
     <section className={result.passed ? "glass-panel result-panel passed" : "glass-panel result-panel failed"}>
       <div className="panel-heading">
         <div>
           <span className="kicker">{result.passed ? "Passed" : "More Practice Needed"}</span>
-          <h2>{result.score}% — {result.correctAnswers}/{result.totalQuestions} correct</h2>
+          <h2>{result.score}% score</h2>
         </div>
         {result.passed ? <CheckCircle2 size={24} /> : <AlertTriangle size={24} />}
       </div>
 
-      {result.weakTopics.length > 0 ? (
-        <p className="panel-copy">Weak areas flagged: {result.weakTopics.join(", ")}. These feed your adaptive risk model.</p>
+      {result.weakTopics.length ? (
+        <p className="panel-copy">Adaptive signals captured: {result.weakTopics.join(", ")}.</p>
       ) : (
-        <p className="panel-copy">No weak topic signals captured. Strong performance across all areas.</p>
+        <p className="panel-copy">No weak topic signals were captured in this attempt.</p>
       )}
 
-      {!result.passed ? (
-        <button className="gradient-button" onClick={onRetake} type="button">
-          <RotateCcw size={16} />
-          Retake Quiz
-        </button>
-      ) : null}
-
       <div className="quiz-feedback-list">
-        {result.questions.map((question) => {
-          const original = questions.find((q) => q.id === question.id);
-          const correctOption = original?.options.find((opt) => opt.id === question.correctOptionId);
-          const selectedOption = original?.options.find((opt) => opt.id === question.selectedOptionId);
-
-          return (
-            <article className="quiz-feedback" key={question.id}>
-              {question.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
-              <div>
-                <strong>{question.prompt}</strong>
-                {!question.isCorrect && selectedOption ? (
-                  <p className="quiz-wrong-answer">Your answer: {selectedOption.text}</p>
-                ) : null}
-                {!question.isCorrect && correctOption ? (
-                  <p className="quiz-correct-answer">Correct answer: {correctOption.text}</p>
-                ) : null}
-                <p>{question.explanation}</p>
+        {result.questions.map((question) => (
+          <article className="quiz-feedback" key={question.id}>
+            {question.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+            <div>
+              <strong>{question.prompt}</strong>
+              <div className="quiz-answer-comparison">
+                <span>Your answer: {question.selectedOptionText || "No answer selected"}</span>
+                {!question.isCorrect ? <span>Correct answer: {question.correctOptionText}</span> : null}
               </div>
-            </article>
-          );
-        })}
+              <p>{question.explanation}</p>
+            </div>
+          </article>
+        ))}
       </div>
+
+      {microLessons.length ? (
+        <div className="quiz-remediation-grid">
+          {microLessons.map((lesson) => (
+              <article className="quiz-remediation-card" key={lesson.key}>
+                <span>{lesson.riskTag}</span>
+                <strong>{lesson.title}</strong>
+                <p>{lesson.missedSignal}</p>
+                <div>
+                  {lesson.watchFor.map((signal) => (
+                    <small key={signal}>{signal}</small>
+                  ))}
+                </div>
+                <b>{lesson.safeAction}</b>
+                <em>{lesson.nextPractice}</em>
+              </article>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
+}
+
+function getQuizOptionState({
+  optionId,
+  selectedOptionId,
+  gradedQuestion
+}: {
+  optionId: string;
+  selectedOptionId: string | undefined;
+  gradedQuestion: QuizResult["questions"][number] | undefined;
+}) {
+  if (!gradedQuestion) return selectedOptionId === optionId ? "is-selected" : "";
+  if (gradedQuestion.correctOptionId === optionId) return "is-correct";
+  if (gradedQuestion.selectedOptionId === optionId && !gradedQuestion.isCorrect) return "is-incorrect";
+  if (selectedOptionId === optionId) return "is-selected";
+  return "";
 }

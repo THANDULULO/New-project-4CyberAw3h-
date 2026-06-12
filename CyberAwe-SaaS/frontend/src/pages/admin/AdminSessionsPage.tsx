@@ -10,12 +10,16 @@ import { formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
+type SessionFilter = "ACTIVE" | "EXPIRED" | "REVOKED" | "CURRENT" | "ALL";
+
 export function AdminSessionsPage({ token }: { token: string }) {
   const [sessions, setSessions] = useState<TenantSessionRecord[]>([]);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [notice, setNotice] = useState("");
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<SessionFilter>("ACTIVE");
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
   async function refresh() {
     const response = await getTenantSessions(token, { page, pageSize: 50 });
@@ -34,6 +38,15 @@ export function AdminSessionsPage({ token }: { token: string }) {
       revoked: sessions.filter((session) => session.status === "REVOKED").length
     }),
     [sessions]
+  );
+  const visibleSessions = useMemo(
+    () =>
+      sessions.filter((session) => {
+        if (filter === "ALL") return true;
+        if (filter === "CURRENT") return session.isCurrentSession;
+        return session.status === filter;
+      }),
+    [filter, sessions]
   );
 
   async function revoke(session: TenantSessionRecord) {
@@ -77,15 +90,35 @@ export function AdminSessionsPage({ token }: { token: string }) {
           <ShieldCheck size={22} />
         </div>
 
+        <div className="section-toolbar" aria-label="Session filters">
+          {(["ACTIVE", "CURRENT", "EXPIRED", "REVOKED", "ALL"] as const).map((item) => (
+            <button
+              className={filter === item ? "is-active" : ""}
+              key={item}
+              type="button"
+              onClick={() => {
+                setFilter(item);
+                setExpandedSessionId(null);
+              }}
+            >
+              {item === "CURRENT" ? "Current user" : item.charAt(0) + item.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+
         <div className="module-list">
-          {sessions.length === 0 ? (
-            <p className="panel-copy">No sessions have been recorded for this institution yet.</p>
+          {visibleSessions.length === 0 ? (
+            <p className="panel-copy">No sessions match this view.</p>
           ) : (
-            sessions.map((session) => (
+            visibleSessions.map((session) => (
               <SessionRow
+                isExpanded={expandedSessionId === session.id}
                 isRevoking={revokingSessionId === session.id}
                 key={session.id}
                 session={session}
+                onToggle={() =>
+                  setExpandedSessionId((current) => (current === session.id ? null : session.id))
+                }
                 onRevoke={() => void revoke(session)}
               />
             ))
@@ -120,12 +153,16 @@ export function AdminSessionsPage({ token }: { token: string }) {
 }
 
 function SessionRow({
+  isExpanded,
   isRevoking,
   session,
+  onToggle,
   onRevoke
 }: {
+  isExpanded: boolean;
   isRevoking: boolean;
   session: TenantSessionRecord;
+  onToggle: () => void;
   onRevoke: () => void;
 }) {
   const canRevoke = session.status === "ACTIVE" && !session.isCurrentSession && !isRevoking;
@@ -144,21 +181,39 @@ function SessionRow({
       <div className="content-module-meta session-meta">
         <span className={`session-status is-${session.status.toLowerCase()}`}>{session.status}</span>
         <span>{session.sourceIp ?? "No IP captured"}</span>
-        <span>Last seen {new Date(session.lastSeenAt).toLocaleString()}</span>
-        <span>Expires {new Date(session.expiresAt).toLocaleString()}</span>
+        <span>Last seen {formatSessionDate(session.lastSeenAt)}</span>
+        <span>Expires {formatSessionDate(session.expiresAt)}</span>
         {session.revokedReason ? <span>{session.revokedReason.replace(/_/g, " ")}</span> : null}
-        <button
-          aria-busy={isRevoking}
-          className="secondary-action"
-          disabled={!canRevoke}
-          type="button"
-          onClick={onRevoke}
-        >
-          {isRevoking ? "Revoking..." : "Revoke"}
+        <button className="secondary-action" type="button" onClick={onToggle}>
+          {isExpanded ? "Hide actions" : "Details"}
         </button>
+        {isExpanded ? (
+          <button
+            aria-busy={isRevoking}
+            className="secondary-action"
+            disabled={!canRevoke}
+            type="button"
+            onClick={onRevoke}
+          >
+            {isRevoking ? "Revoking..." : "Revoke session"}
+          </button>
+        ) : null}
       </div>
     </div>
   );
+}
+
+function formatSessionDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  return new Intl.DateTimeFormat("en-ZA", {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
 }
 
 function summarizeUserAgent(userAgent: string | null) {

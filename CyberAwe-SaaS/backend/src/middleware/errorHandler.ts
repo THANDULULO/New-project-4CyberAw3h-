@@ -1,6 +1,5 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
-import { logger } from "../config/logger.js";
 
 type HttpError = Error & {
   status?: number;
@@ -30,14 +29,7 @@ export const errorHandler: ErrorRequestHandler = (error: HttpError, _request, re
     return;
   }
 
-  logger.error(
-    {
-      err: error,
-      method: _request.method,
-      url: _request.url
-    },
-    "Unhandled API error"
-  );
+  console.error(error);
 
   response.status(500).json({
     message: "CyberAw3h API encountered an unexpected error."

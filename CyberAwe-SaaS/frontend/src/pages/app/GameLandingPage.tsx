@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -6,12 +6,10 @@ import {
   BatteryCharging,
   ChevronRight,
   Crosshair,
-  Flame,
   Gamepad2,
   Layers3,
   Lock,
   MailWarning,
-  Map as MapIcon,
   Medal,
   Play,
   RotateCcw,
@@ -48,130 +46,7 @@ const CyberGameEngine = lazy(() =>
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
 
 type MissionOutcome = Match3Result["outcome"] | "ABANDONED";
-
-// ── XP Level System ────────────────────────────────────────────────
-const LEVEL_THRESHOLDS = [
-  { level: 1,  xp: 0,      title: "Initiate"    },
-  { level: 2,  xp: 200,    title: "Scout"        },
-  { level: 3,  xp: 500,    title: "Analyst"      },
-  { level: 4,  xp: 900,    title: "Responder"    },
-  { level: 5,  xp: 1500,   title: "Defender"     },
-  { level: 6,  xp: 2500,   title: "Engineer"     },
-  { level: 7,  xp: 4000,   title: "Specialist"   },
-  { level: 8,  xp: 6000,   title: "Guardian"     },
-  { level: 9,  xp: 9000,   title: "Architect"    },
-  { level: 10, xp: 13000,  title: "Sentinel"     },
-  { level: 11, xp: 18000,  title: "Commander"    },
-  { level: 12, xp: 25000,  title: "Director"     },
-  { level: 13, xp: 34000,  title: "Operator"     },
-  { level: 14, xp: 45000,  title: "Warden"       },
-  { level: 15, xp: 60000,  title: "Vanguard"     },
-  { level: 16, xp: 78000,  title: "Enforcer"     },
-  { level: 17, xp: 100000, title: "Paragon"      },
-  { level: 18, xp: 126000, title: "Phantom"      },
-  { level: 19, xp: 158000, title: "Oracle"       },
-  { level: 20, xp: 200000, title: "Omega Sentinel" }
-] as const;
-
-type LevelThreshold = (typeof LEVEL_THRESHOLDS)[number];
-
-function getPlayerLevel(xp: number) {
-  let current: LevelThreshold = LEVEL_THRESHOLDS[0];
-  let next: LevelThreshold | null = LEVEL_THRESHOLDS[1];
-  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (xp >= LEVEL_THRESHOLDS[i].xp) {
-      current = LEVEL_THRESHOLDS[i];
-      next = LEVEL_THRESHOLDS[i + 1] ?? null;
-      break;
-    }
-  }
-  const span = next ? next.xp - current.xp : 1;
-  const earned = xp - current.xp;
-  return {
-    level: current.level,
-    title: current.title,
-    progress: next ? Math.min(100, Math.round((earned / span) * 100)) : 100,
-    nextLevelXp: next?.xp ?? null
-  };
-}
-
-function getPlayStreak(recentSessions: unknown[]): number {
-  let streak = 0;
-  for (const s of recentSessions) {
-    const session = s as { outcome?: string };
-    if (session?.outcome === "PASSED") {
-      streak++;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
-
-// ── Milestone Celebration ──────────────────────────────────────────
-type MilestoneType = "LEVEL_UP" | "PERFECT_SCORE" | "FIRST_MISSION" | "STREAK";
-type MilestoneData = {
-  type: MilestoneType;
-  level?: number;
-  levelTitle?: string;
-  stars?: number;
-  streakCount?: number;
-  xpEarned?: number;
-};
-
-function MilestoneCelebration({ milestone, onClose }: { milestone: MilestoneData; onClose: () => void }) {
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    timerRef.current = window.setTimeout(onClose, 3400);
-    return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
-  }, [onClose]);
-
-  const config = {
-    LEVEL_UP: {
-      icon: <Zap size={36} />,
-      headline: `LEVEL ${milestone.level}`,
-      sub: `You are now a Cyber ${milestone.levelTitle}`,
-      className: "is-levelup"
-    },
-    PERFECT_SCORE: {
-      icon: <Trophy size={36} />,
-      headline: "PERFECT SCORE",
-      sub: "3 stars — flawless mission execution",
-      className: "is-perfect"
-    },
-    FIRST_MISSION: {
-      icon: <BadgeCheck size={36} />,
-      headline: "FIRST BLOOD",
-      sub: milestone.xpEarned ? `+${milestone.xpEarned} XP unlocked` : "First mission cleared — you're on the board",
-      className: "is-first"
-    },
-    STREAK: {
-      icon: <Flame size={36} />,
-      headline: `${milestone.streakCount}-MISSION STREAK`,
-      sub: "Consecutive correct decisions recorded",
-      className: "is-streak"
-    }
-  }[milestone.type];
-
-  return (
-    <div className={`milestone-celebration ${config.className}`} aria-live="assertive" onClick={onClose}>
-      <div className="milestone-burst" aria-hidden="true" />
-      <div className="milestone-burst milestone-burst-2" aria-hidden="true" />
-      <div className="milestone-inner">
-        <div className="milestone-icon">{config.icon}</div>
-        <strong className="milestone-headline">{config.headline}</strong>
-        <span className="milestone-sub">{config.sub}</span>
-        <div className="milestone-stars">
-          {[0, 1, 2].map((i) => (
-            <Star key={i} size={20} className={milestone.stars && i < milestone.stars ? "ms-star earned" : "ms-star"} style={{ animationDelay: `${0.2 + i * 0.15}s` }} />
-          ))}
-        </div>
-        <button className="milestone-dismiss" type="button" onClick={onClose}>Tap to continue</button>
-      </div>
-    </div>
-  );
-}
+type GameIntelTab = "mission" | "leaderboard" | "analytics";
 
 type MissionResultState = {
   session: GameSession;
@@ -206,11 +81,8 @@ export function GameLandingPage({
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<GameLeaderboardPeriod>("weekly");
   const [notice, setNotice] = useState("");
+  const [activeIntelTab, setActiveIntelTab] = useState<GameIntelTab>("mission");
   const [isBusy, setIsBusy] = useState(false);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [activeMilestone, setActiveMilestone] = useState<MilestoneData | null>(null);
-  const prevXpRef = useRef<number | null>(null);
-  const prevCompletedRef = useRef<number | null>(null);
 
   const totalStars = useMemo(
     () => Object.values(profile?.stars ?? {}).reduce((total, stars) => total + stars, 0),
@@ -232,9 +104,7 @@ export function GameLandingPage({
   );
   const progressPercent = stages.length ? Math.round((clearedStageCount / stages.length) * 100) : 0;
   const averageStars = clearedStageCount ? (totalStars / clearedStageCount).toFixed(1) : "0.0";
-  const powerMovesUnlocked = clearedStageCount >= 4;
-  const playerLevel = useMemo(() => getPlayerLevel(profile?.xp ?? 0), [profile?.xp]);
-  const playStreak = useMemo(() => getPlayStreak((profile as { recentSessions?: unknown[] } | null)?.recentSessions ?? []), [profile]);
+  const powerMovesUnlocked = clearedStageCount >= 10;
 
   const refresh = useCallback(async () => {
     const [profileResponse, stagesResponse, leaderboardResponse] = await Promise.all([
@@ -242,18 +112,12 @@ export function GameLandingPage({
       getGameStages(token),
       getGameLeaderboard(token, { scope: leaderboardScope, period: leaderboardPeriod })
     ]);
+    const campaignStages = normalizeCampaignStages(stagesResponse.stages);
     setProfile(profileResponse.profile);
-    setStages(stagesResponse.stages);
+    setStages(campaignStages);
     setLeaderboard(leaderboardResponse.leaderboard);
-    setIsLoadingProfile(false);
-    return { profile: profileResponse.profile, stages: stagesResponse.stages };
+    return { profile: profileResponse.profile, stages: campaignStages };
   }, [leaderboardPeriod, leaderboardScope, token]);
-
-  // Capture XP snapshot before a session completes so we can detect level-ups
-  const snapshotBeforeComplete = useCallback(() => {
-    prevXpRef.current = profile?.xp ?? null;
-    prevCompletedRef.current = profile?.completedSessions ?? null;
-  }, [profile]);
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
@@ -299,7 +163,6 @@ export function GameLandingPage({
 
     setIsBusy(true);
     setNotice("");
-    snapshotBeforeComplete();
     const completedStage = activeStage;
 
     try {
@@ -319,24 +182,6 @@ export function GameLandingPage({
       setActiveSession(null);
       setActiveStage(null);
       if (nextStage) setSelectedStageId(nextStage.id);
-
-      // Milestone detection
-      if (result.outcome === "PASSED") {
-        const prevXp = prevXpRef.current ?? 0;
-        const prevCompleted = prevCompletedRef.current ?? 0;
-        const newXp = prevXp + response.session.xpEarned;
-        const prevLevel = getPlayerLevel(prevXp);
-        const newLevel = getPlayerLevel(newXp);
-
-        if (newLevel.level > prevLevel.level) {
-          window.setTimeout(() => setActiveMilestone({ type: "LEVEL_UP", level: newLevel.level, levelTitle: newLevel.title }), 600);
-        } else if (prevCompleted === 0) {
-          window.setTimeout(() => setActiveMilestone({ type: "FIRST_MISSION", xpEarned: response.session.xpEarned }), 600);
-        } else if (response.session.stars === 3) {
-          window.setTimeout(() => setActiveMilestone({ type: "PERFECT_SCORE", stars: 3 }), 600);
-        }
-      }
-
       setMissionResult({
         session: response.session,
         stage: completedStage,
@@ -411,30 +256,41 @@ export function GameLandingPage({
         </div>
 
         <div className="game-world-status" aria-label="Game profile status">
-          <div className="game-level-pill">
-            <span className="level-badge">Lv {playerLevel.level}</span>
-            <div className="level-info">
-              <span>Cyber {playerLevel.title}</span>
-              <div className="level-bar"><div className="level-bar-fill" style={{ width: `${playerLevel.progress}%` }} /></div>
-            </div>
-          </div>
           <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
           <StatusPill icon={<Sparkles size={17} />} label="XP" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
-          {playStreak >= 2 ? <StatusPill icon={<Flame size={17} />} label="Streak" value={`${playStreak}🔥`} /> : null}
         </div>
       </header>
 
-      {activeMilestone ? (
-        <MilestoneCelebration milestone={activeMilestone} onClose={() => setActiveMilestone(null)} />
+      {notice ? (
+        <div className="game-world-notice">
+          <span>{notice}</span>
+          <button aria-label="Dismiss notice" onClick={() => setNotice("")} type="button">
+            <X size={16} />
+          </button>
+        </div>
       ) : null}
-
-      {notice ? <div className="game-world-notice">{notice}</div> : null}
       {!stages.length && !activeSession ? (
         <div className="game-world-notice">
           Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
         </div>
       ) : null}
+
+      <GameHeroHub
+        clearedStageCount={clearedStageCount}
+        continueStage={continueStage}
+        isBusy={isBusy}
+        onBriefing={() => selectedStage && setBriefingStage(selectedStage)}
+        onStart={() => selectedStage && void launch(selectedStage)}
+        onSelectStage={setSelectedStageId}
+        powerMovesUnlocked={powerMovesUnlocked}
+        profile={profile}
+        progressPercent={progressPercent}
+        selectedStage={selectedStage}
+        stages={stages}
+        totalStars={totalStars}
+      />
+
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
@@ -485,129 +341,46 @@ export function GameLandingPage({
         </GameFullscreenShell>
       ) : null}
 
-      <main className="game-world-layout">
-        <aside className="game-command-panel">
-          <div className="game-operator-card">
-            <span className="kicker">Current Run</span>
-            <h2>{continueStage ? `Level ${continueStage.levelNumber}` : "Syncing"}</h2>
-            <p>{continueStage?.title ?? "Loading the campaign map and saved progress."}</p>
-          </div>
-
-          <div className="game-progress-ring" style={{ "--progress": progressPercent } as CSSProperties}>
-            <div>
-              <strong><AnimatedNumber value={`${progressPercent}%`} /></strong>
-              <span>Campaign</span>
-            </div>
-          </div>
-
-          <div className="game-action-stack">
-            <button
-              className="game-primary-action"
-              disabled={!selectedStage || !canPlayStage(selectedStage, profile) || isBusy}
-              onClick={() => selectedStage && setBriefingStage(selectedStage)}
-              type="button"
-            >
-              <Play size={18} />
-              Mission Briefing
-            </button>
-            <button
-              className="game-secondary-action"
-              disabled={!selectedStage || !canPlayStage(selectedStage, profile) || isBusy}
-              onClick={() => selectedStage && void launch(selectedStage)}
-              type="button"
-            >
-              <Zap size={18} />
-              Quick Deploy
-            </button>
-            <button
-              className="game-secondary-action"
-              disabled={!continueStage}
-              onClick={() => continueStage && setSelectedStageId(continueStage.id)}
-              type="button"
-            >
-              <ChevronRight size={18} />
-              Continue Path
-            </button>
-          </div>
-
-          <div className="game-systems-list">
-            <SystemRow label="Unlocked stages" value={`${unlockedStageCount}/${stages.length || "--"}`} />
-            <SystemRow label="Power moves" value={powerMovesUnlocked ? "Online" : `${clearedStageCount}/10`} />
-            <SystemRow label="Next chip" value={formatNextRegen(profile?.nextRegenerationAt)} />
-          </div>
-        </aside>
-
-        <section className="cyber-map-panel" aria-label="Cyber Nexus campaign map">
-          <div className="cyber-map-heading">
-            <div>
-              <span className="kicker">Campaign Map</span>
-              <h2>Cyber Nexus</h2>
-            </div>
-            <div className="map-heading-meta">
-              <MapIcon size={20} />
-              <span><AnimatedNumber value={clearedStageCount} /> cleared</span>
-            </div>
-          </div>
-
-          <div className="cyber-map-route">
-            {isLoadingProfile
-              ? Array.from({ length: 6 }, (_, i) => (
-                  <div className="map-stage-node is-loading" key={i} aria-hidden="true">
-                    <span className="skeleton skeleton-line short" />
-                    <span className="skeleton skeleton-line medium" />
-                  </div>
-                ))
-              : stages.length === 0
-                ? (
-                  <div className="game-map-empty">
-                    <MapIcon size={24} />
-                    <strong>Mission map loading</strong>
-                    <span>CyberAw3h is checking your department and role before showing playable stages.</span>
-                  </div>
-                )
-                : stages.map((stage) => (
-                  <StageNode
-                    isSelected={selectedStage?.id === stage.id}
-                    key={stage.id}
-                    onSelect={() => setSelectedStageId(stage.id)}
-                    profile={profile}
-                    stage={stage}
-                    status={getStageStatus(stage, continueStage)}
-                  />
-                ))}
-          </div>
-        </section>
-
-        <aside className="game-intel-panel">
+      <main className="game-landing-focus">
+        <section className="game-focus-panel">
           {selectedStage ? (
             <>
-              <SelectedStagePanel
-                profile={profile}
-                powerMovesUnlocked={powerMovesUnlocked}
-                selectedStage={selectedStage}
-                stages={stages}
-              />
-              <div className="game-analytics-panel">
-                <span className="kicker">Player Analytics</span>
-                <div className="analytics-grid">
-                  <AnalyticsTile icon={<BadgeCheck size={18} />} label="Average stars" value={averageStars} />
-                  <AnalyticsTile icon={<Activity size={18} />} label="Sessions" value={(profile?.completedSessions ?? 0).toString()} />
-                  <AnalyticsTile icon={<Layers3 size={18} />} label="Unlocked" value={unlockedStageCount.toString()} />
-                  <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
+              <IntelTabs activeTab={activeIntelTab} onChange={setActiveIntelTab} />
+              {activeIntelTab === "mission" ? (
+                <CompactMissionInfo
+                  clearedStageCount={clearedStageCount}
+                  nextChip={formatNextRegen(profile?.nextRegenerationAt)}
+                  powerMovesUnlocked={powerMovesUnlocked}
+                  selectedStage={selectedStage}
+                  stages={stages}
+                  unlockedStageCount={unlockedStageCount}
+                />
+              ) : null}
+              {activeIntelTab === "leaderboard" ? (
+                <LeaderboardPanel
+                  leaderboard={leaderboard}
+                  period={leaderboardPeriod}
+                  scope={leaderboardScope}
+                  onPeriodChange={setLeaderboardPeriod}
+                  onScopeChange={setLeaderboardScope}
+                />
+              ) : null}
+              {activeIntelTab === "analytics" ? (
+                <div className="game-analytics-panel">
+                  <span className="kicker">Player Analytics</span>
+                  <div className="analytics-grid">
+                    <AnalyticsTile icon={<BadgeCheck size={18} />} label="Average stars" value={averageStars} />
+                    <AnalyticsTile icon={<Activity size={18} />} label="Sessions" value={(profile?.completedSessions ?? 0).toString()} />
+                    <AnalyticsTile icon={<Layers3 size={18} />} label="Unlocked" value={unlockedStageCount.toString()} />
+                    <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
+                  </div>
                 </div>
-              </div>
-              <LeaderboardPanel
-                leaderboard={leaderboard}
-                period={leaderboardPeriod}
-                scope={leaderboardScope}
-                onPeriodChange={setLeaderboardPeriod}
-                onScopeChange={setLeaderboardScope}
-              />
+              ) : null}
             </>
           ) : (
             <div className="game-intel-empty">Loading mission data...</div>
           )}
-        </aside>
+        </section>
       </main>
     </section>
   );
@@ -623,15 +396,6 @@ function StatusPill({ icon, label, value }: { icon: ReactNode; label: string; va
   );
 }
 
-function SystemRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="game-system-row">
-      <span>{label}</span>
-      <strong><AnimatedNumber value={value} /></strong>
-    </div>
-  );
-}
-
 function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="analytics-tile">
@@ -640,6 +404,280 @@ function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string;
       <strong><AnimatedNumber value={value} /></strong>
     </div>
   );
+}
+
+function IntelTabs({ activeTab, onChange }: { activeTab: GameIntelTab; onChange: (tab: GameIntelTab) => void }) {
+  const tabs: Array<{ id: GameIntelTab; label: string }> = [
+    { id: "mission", label: "Mission Info" },
+    { id: "leaderboard", label: "Leaderboard" },
+    { id: "analytics", label: "Analytics" }
+  ];
+
+  return (
+    <div className="game-intel-tabs" role="tablist" aria-label="Game detail panels">
+      {tabs.map((tab) => (
+        <button
+          aria-selected={activeTab === tab.id}
+          className={activeTab === tab.id ? "is-active" : ""}
+          key={tab.id}
+          onClick={() => onChange(tab.id)}
+          role="tab"
+          type="button"
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GameHeroHub({
+  selectedStage,
+  continueStage,
+  profile,
+  stages,
+  clearedStageCount,
+  progressPercent,
+  totalStars,
+  powerMovesUnlocked,
+  isBusy,
+  onBriefing,
+  onStart,
+  onSelectStage
+}: {
+  selectedStage: GameStage | null;
+  continueStage: GameStage | null;
+  profile: GameProfile | null;
+  stages: GameStage[];
+  clearedStageCount: number;
+  progressPercent: number;
+  totalStars: number;
+  powerMovesUnlocked: boolean;
+  isBusy: boolean;
+  onBriefing: () => void;
+  onStart: () => void;
+  onSelectStage: (stageId: string) => void;
+}) {
+  const mode = selectedStage ? getMissionConfig(selectedStage).mode : "MATCH3";
+  const modeCopy = getModeCopy(mode);
+  const canPlay = selectedStage ? canPlayStage(selectedStage, profile) : false;
+  const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
+  const audienceRole = selectedStage ? getStageAudienceRole(selectedStage) : null;
+  const missionStory = selectedStage
+    ? getRoleMissionStory(audienceRole, selectedStage)
+    : "CyberAw3h is preparing your campaign map from your role, department, and current risk profile.";
+  const selectedLevel = selectedStage ? `Level ${selectedStage.levelNumber}` : "Syncing";
+  const totalStages = stages.length || 0;
+  const nextChip = formatNextRegen(profile?.nextRegenerationAt);
+  const complete = Boolean(totalStages && clearedStageCount >= totalStages);
+
+  return (
+    <section className="game-hero-hub" aria-label="Game launch overview">
+      <div className="game-hero-primary">
+        <div className="game-hero-copy">
+          <span className="kicker">Mission Control</span>
+          <h2>{complete ? "Campaign complete" : selectedStage?.title ?? "Loading your next mission"}</h2>
+          <p>{complete ? "Replay missions to improve your score or try harder simulations." : missionStory}</p>
+
+          <div className="game-hero-actions">
+            <button className="game-primary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onStart} type="button">
+              <Play size={18} />
+              {selectedStage ? `Play Level ${selectedStage.levelNumber}` : "Play Mission"}
+            </button>
+            <button className="game-secondary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onBriefing} type="button">
+              <Target size={18} />
+              Briefing
+            </button>
+          </div>
+        </div>
+
+        <div className="game-hero-readout">
+          <div className="hero-stage-chip">
+            <span>{selectedLevel}</span>
+            <strong>{formatStageStatus(status)}</strong>
+          </div>
+          <div className="hero-readout-grid">
+            <HeroReadout icon={<Crosshair size={18} />} label="Mode" value={modeCopy.label} />
+            <HeroReadout icon={<ShieldCheck size={18} />} label="Progress" value={`${progressPercent}%`} />
+            <HeroReadout icon={<BatteryCharging size={18} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+            <HeroReadout icon={<Star size={18} />} label="Stars" value={totalStars.toString()} />
+          </div>
+        </div>
+      </div>
+
+      <div className="hero-campaign-track">
+        <span>Campaign clearance</span>
+        <strong>
+          <AnimatedNumber value={clearedStageCount} />/{totalStages || "--"} stages
+        </strong>
+        <i style={{ "--progress": progressPercent } as CSSProperties} />
+      </div>
+
+      <LinearStagePath
+        continueStage={continueStage}
+        onSelectStage={onSelectStage}
+        profile={profile}
+        selectedStage={selectedStage}
+        stages={stages}
+      />
+
+      <div className="hero-perk-strip">
+        <span>{powerMovesUnlocked ? "Power moves online" : "Power moves unlock at 10 cleared stages"}</span>
+        <span>{nextChip === "Full" ? "Cyber Chips full" : `Next chip ${nextChip}`}</span>
+      </div>
+    </section>
+  );
+}
+
+function HeroReadout({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="hero-readout-tile">
+      {icon}
+      <span>{label}</span>
+      <strong><AnimatedNumber value={value} /></strong>
+    </div>
+  );
+}
+
+function LinearStagePath({
+  stages,
+  selectedStage,
+  continueStage,
+  profile,
+  onSelectStage
+}: {
+  stages: GameStage[];
+  selectedStage: GameStage | null;
+  continueStage: GameStage | null;
+  profile: GameProfile | null;
+  onSelectStage: (stageId: string) => void;
+}) {
+  if (!stages.length) {
+    return (
+      <div className="linear-stage-empty">
+        <strong>Mission route loading</strong>
+        <span>CyberAw3h is checking your saved campaign progress.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="linear-stage-path" aria-label="Linear campaign route">
+      {stages.map((stage, index) => {
+        const status = getStageStatus(stage, continueStage);
+        const mode = getMissionConfig(stage).mode;
+        const Icon = getModeIcon(mode);
+        const isSelected = selectedStage?.id === stage.id;
+        const canPlay = canPlayStage(stage, profile);
+        const className = [
+          "linear-stage-node",
+          `is-${status}`,
+          isSelected ? "is-selected" : "",
+          canPlay ? "can-play" : ""
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        return (
+          <div className="linear-stage-step" key={stage.id}>
+            <button className={className} onClick={() => onSelectStage(stage.id)} type="button">
+              <span className="linear-stage-status">{formatStageStatus(status)}</span>
+              <span className="linear-stage-icon">
+                {status === "locked" ? <Lock size={20} /> : <Icon size={20} />}
+              </span>
+              <strong>Level {stage.levelNumber}</strong>
+              <small>{stage.title}</small>
+              <span className="stage-node-stars" aria-label={`${stage.best.stars} stars`}>
+                {renderStars(stage.best.stars)}
+              </span>
+            </button>
+            {index < stages.length - 1 ? <ChevronRight className="linear-stage-connector" size={18} /> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CompactMissionInfo({
+  selectedStage,
+  stages,
+  clearedStageCount,
+  unlockedStageCount,
+  powerMovesUnlocked,
+  nextChip
+}: {
+  selectedStage: GameStage;
+  stages: GameStage[];
+  clearedStageCount: number;
+  unlockedStageCount: number;
+  powerMovesUnlocked: boolean;
+  nextChip: string;
+}) {
+  const mode = getMissionConfig(selectedStage).mode;
+  const objectives = formatObjectives(selectedStage).slice(0, 3);
+  const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
+
+  return (
+    <div className="compact-mission-info">
+      <div className="compact-mission-card">
+        <span className="kicker">Selected Mission</span>
+        <h3>Level {selectedStage.levelNumber}: {selectedStage.title}</h3>
+        <p>{getModeCopy(mode).description}</p>
+      </div>
+
+      <div className="compact-mission-card">
+        <span className="kicker">Quick Objectives</span>
+        <div className="compact-objective-row">
+          {objectives.map((objective) => (
+            <span key={objective}>{objective}</span>
+          ))}
+        </div>
+      </div>
+
+      <div className="compact-mission-stats" aria-label="Campaign status">
+        <HeroReadout icon={<Layers3 size={18} />} label="Unlocked" value={`${unlockedStageCount}/${stages.length || "--"}`} />
+        <HeroReadout icon={<ShieldCheck size={18} />} label="Cleared" value={`${clearedStageCount}/${stages.length || "--"}`} />
+        <HeroReadout icon={<Zap size={18} />} label="Power Moves" value={powerMovesUnlocked ? "Online" : `${clearedStageCount}/10`} />
+        <HeroReadout icon={<BatteryCharging size={18} />} label="Next Chip" value={nextChip} />
+      </div>
+
+      <div className="compact-next-route">
+        <ChevronRight size={18} />
+        <span>
+          {nextStage
+            ? `Next route: Level ${nextStage.levelNumber}, ${nextStage.title}.`
+            : "Final visible mission in the current campaign."}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function normalizeCampaignStages(stages: GameStage[]) {
+  const byLevel = new Map<number, GameStage>();
+
+  for (const stage of [...stages].sort(compareStagesForCampaign)) {
+    const current = byLevel.get(stage.levelNumber);
+    if (!current || shouldPreferStage(stage, current)) {
+      byLevel.set(stage.levelNumber, stage);
+    }
+  }
+
+  return [...byLevel.values()]
+    .sort(compareStagesForCampaign)
+    .map((stage, index) => ({ ...stage, levelNumber: index + 1 }));
+}
+
+function compareStagesForCampaign(left: GameStage, right: GameStage) {
+  return left.levelNumber - right.levelNumber || left.title.localeCompare(right.title) || left.id.localeCompare(right.id);
+}
+
+function shouldPreferStage(candidate: GameStage, current: GameStage) {
+  if (candidate.best.stars !== current.best.stars) return candidate.best.stars > current.best.stars;
+  if (candidate.unlocked !== current.unlocked) return candidate.unlocked;
+  if (candidate.isPlatform !== current.isPlatform) return candidate.isPlatform;
+  return candidate.id.localeCompare(current.id) < 0;
 }
 
 function MissionResultPanel({
@@ -903,162 +941,6 @@ function LeaderboardPodiumCard({ entry }: { entry: GameLeaderboardEntry }) {
   );
 }
 
-function StageNode({
-  stage,
-  profile,
-  status,
-  isSelected,
-  onSelect
-}: {
-  stage: GameStage;
-  profile: GameProfile | null;
-  status: "cleared" | "current" | "available" | "locked";
-  isSelected: boolean;
-  onSelect: () => void;
-}) {
-  const mode = getMissionConfig(stage).mode;
-  const modeCopy = getModeCopy(mode);
-  const Icon = getModeIcon(mode);
-  const canPlay = canPlayStage(stage, profile);
-  const audienceRole = getStageAudienceRole(stage);
-  const className = [
-    "map-stage-node",
-    `is-${status}`,
-    `difficulty-${normalizeClassName(stage.difficulty)}`,
-    audienceRole ? "is-role-drill" : "",
-    isSelected ? "is-selected" : "",
-    canPlay ? "can-play" : ""
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return (
-    <button className={className} onClick={onSelect} type="button">
-      <span className="stage-node-level">Level {stage.levelNumber}</span>
-      <span className="stage-node-status">{audienceRole ? `${formatAudienceRole(audienceRole)} Drill` : formatStageStatus(status)}</span>
-      <span className="stage-node-emblem">
-        {status === "locked" ? <Lock size={24} /> : <Icon size={24} />}
-      </span>
-      <span className="stage-node-copy">
-        <strong>{stage.title}</strong>
-        <small>{modeCopy.mapLabel}</small>
-      </span>
-      {audienceRole ? <span className="stage-node-audience">Assigned to {formatAudienceRole(audienceRole)}</span> : null}
-      <span className="stage-node-stars" aria-label={`${stage.best.stars} stars`}>
-        {renderStars(stage.best.stars)}
-      </span>
-    </button>
-  );
-}
-
-function SelectedStagePanel({
-  selectedStage,
-  profile,
-  powerMovesUnlocked,
-  stages
-}: {
-  selectedStage: GameStage;
-  profile: GameProfile | null;
-  powerMovesUnlocked: boolean;
-  stages: GameStage[];
-}) {
-  const mode = getMissionConfig(selectedStage).mode;
-  const modeCopy = getModeCopy(mode);
-  const canPlay = canPlayStage(selectedStage, profile);
-  const previousStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber - 1);
-  const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
-  const isCleared = selectedStage.best.stars >= 1;
-  const audienceRole = getStageAudienceRole(selectedStage);
-
-  return (
-    <div className="selected-stage-panel">
-      <div className="selected-stage-header">
-        <span className="kicker">{selectedStage.world}</span>
-        <h2>{selectedStage.title}</h2>
-        <p>{modeCopy.description}</p>
-      </div>
-
-      <div className="selected-stage-meta">
-        <SystemRow label="Mode" value={modeCopy.label} />
-        <SystemRow label="Audience" value={audienceRole ? formatAudienceRole(audienceRole) : "All users"} />
-        <SystemRow label="Difficulty" value={selectedStage.difficulty} />
-        <SystemRow label="XP reward" value={selectedStage.xpReward.toString()} />
-        <SystemRow label="Best score" value={selectedStage.best.score.toString()} />
-      </div>
-
-      {audienceRole ? <DepartmentChallengePanel audienceRole={audienceRole} stage={selectedStage} /> : null}
-
-      <div className="mission-scenario-card">
-        <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} realism layer` : "Realistic mission context"}</strong>
-        <span>{getRoleMissionStory(audienceRole, selectedStage)}</span>
-      </div>
-
-      <div className="stage-objective-list">
-        <strong>Mission objectives</strong>
-        {formatObjectives(selectedStage).map((objective, index) => (
-          <span key={`${objective}-${index}`}>{objective}</span>
-        ))}
-      </div>
-
-      <div className="stage-next-flow">
-        <ChevronRight size={18} />
-        <div>
-          <strong>{isCleared ? "Next mission route" : "Clear reward"}</strong>
-          <span>
-            {isCleared
-              ? nextStage
-                ? `${nextStage.title} is next in the campaign path.`
-                : "This is the final visible mission in the current map."
-              : nextStage
-                ? `Earn at least one star here to unlock ${nextStage.title}.`
-                : "Earn stars here to improve your leaderboard and risk evidence."}
-          </span>
-        </div>
-      </div>
-
-      <div className="stage-instruction-list">
-        <strong>{isBriefingRecommended(selectedStage) ? "Recommended briefing" : "Quick rules"}</strong>
-        {getModeInstructions(mode, powerMovesUnlocked).map((instruction, index) => (
-          <span key={`${instruction}-${index}`}>{instruction}</span>
-        ))}
-      </div>
-
-      {!selectedStage.unlocked ? (
-        <div className="stage-lockout">
-          <Lock size={18} />
-          <span>Clear {previousStage?.title ?? "the previous stage"} with at least one star to unlock this route.</span>
-        </div>
-      ) : null}
-
-      {selectedStage.unlocked && !canPlay ? (
-        <div className="stage-lockout">
-          <BatteryCharging size={18} />
-          <span>Wait for a Cyber Chip before deploying.</span>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function DepartmentChallengePanel({ audienceRole, stage }: { audienceRole: string; stage: GameStage }) {
-  const label = formatAudienceRole(audienceRole);
-
-  return (
-    <div className="department-challenge-panel">
-      <div>
-        <strong>{label} department challenge</strong>
-        <span>{getAudienceChallengeCopy(audienceRole)}</span>
-      </div>
-      <div className="department-challenge-metrics">
-        <span>Team score source</span>
-        <strong>Department leaderboard</strong>
-        <span>Mission focus</span>
-        <strong>{stage.topic}</strong>
-      </div>
-    </div>
-  );
-}
-
 function GameFullscreenShell({
   children,
   isBusy,
@@ -1221,6 +1103,30 @@ function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
   ];
 }
 
+function getPracticeGoals(mode: GameMode) {
+  if (mode === "TRIAGE") {
+    return [
+      "Spot sender or domain mismatch",
+      "Check urgency and action request",
+      "Choose Report or Allow"
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Identify the safest first step",
+      "Order the response without panic",
+      "Learn from each wrong choice"
+    ];
+  }
+
+  return [
+    "Match the required security symbols",
+    "Plan moves before the board shifts",
+    "Clear the target before moves run out"
+  ];
+}
+
 function getModeIcon(mode: GameMode) {
   if (mode === "TRIAGE") return MailWarning;
   if (mode === "SEQUENCE") return Crosshair;
@@ -1274,32 +1180,6 @@ function formatAudienceRole(value: string) {
     .join(" ");
 }
 
-function getAudienceChallengeCopy(value: string) {
-  const normalized = value.trim().toUpperCase();
-
-  if (normalized === "FINANCE") {
-    return "Invoice fraud, supplier banking changes, payroll lures, and payment approval pressure.";
-  }
-
-  if (normalized === "HR") {
-    return "CV malware, staff data requests, onboarding files, and personal-information handling.";
-  }
-
-  if (normalized === "IT" || normalized === "ICT") {
-    return "MFA resets, device health, helpdesk identity proofing, and least-privilege access.";
-  }
-
-  if (normalized === "STUDENTS" || normalized === "STUDENT") {
-    return "Fake portals, bursary scams, QR phishing, and classroom account safety.";
-  }
-
-  if (normalized === "EXECUTIVES" || normalized === "EXECUTIVE") {
-    return "Authority pressure, supplier exceptions, confidential requests, and high-value fraud.";
-  }
-
-  return "Department-specific practice based on the learner profile and team risk evidence.";
-}
-
 function getRoleMissionStory(audienceRole: string | null, stage: GameStage) {
   const normalized = audienceRole?.trim().toUpperCase() ?? "";
 
@@ -1336,12 +1216,12 @@ function canPlayStage(stage: GameStage, profile: GameProfile | null) {
   return stage.unlocked && (profile?.chips ?? 0) >= stage.chipCostOnFail;
 }
 
-function isBriefingRecommended(stage: GameStage) {
-  const mode = getMissionConfig(stage).mode;
-  return stage.best.stars < 1 || stage.levelNumber <= 3 || mode !== "MATCH3";
-}
-
 function formatObjectives(stage: GameStage) {
+  const mode = getMissionConfig(stage).mode;
+
+  if (mode === "TRIAGE") return getPracticeGoals(mode);
+  if (mode === "SEQUENCE") return getPracticeGoals(mode);
+
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
   const objectives = stage.objectives
@@ -1409,10 +1289,6 @@ function getBadgeLabel(stage: GameStage, stars: number) {
   if (stars === 2) return `${topic} Defender`;
   if (stars === 1) return `${topic} Initiate`;
   return "Practice logged";
-}
-
-function normalizeClassName(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
 function renderStars(count: number) {

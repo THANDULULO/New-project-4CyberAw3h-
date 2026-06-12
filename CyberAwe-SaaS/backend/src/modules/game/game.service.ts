@@ -147,6 +147,7 @@ export async function getGameStages(tenantId: string, userId: string) {
   const audienceSegments = getGameAudienceSegmentsForUser(user);
   const playableStages = stages.filter(
     (stage) =>
+      !isLegacyAdaptiveStage(stage) &&
       !isMatchSecuritySymbolsStage(stage.objectives) &&
       isStageVisibleForAudience(stage.objectives, audienceSegments)
   );
@@ -217,6 +218,10 @@ function isMatchSecuritySymbolsStage(objectives: Prisma.JsonValue) {
       "mode" in objective &&
       String(objective.mode).toUpperCase() === "MATCH3"
   );
+}
+
+function isLegacyAdaptiveStage(stage: { world: string; title: string; isPlatform: boolean }) {
+  return !stage.isPlatform && (stage.world === "Adaptive" || stage.title.startsWith("Adaptive Practice"));
 }
 
 function getStageAudienceRole(objectives: Prisma.JsonValue) {
