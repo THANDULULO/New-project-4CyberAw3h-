@@ -73,6 +73,11 @@ function TriageMission({
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
   const [usedHint, setUsedHint] = useState(false);
+  const [decisionFeedback, setDecisionFeedback] = useState<{
+    correct: boolean;
+    expected: "Report" | "Allow";
+    clue: string;
+  } | null>(null);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
   const startedAt = useRef(Date.now());
@@ -126,7 +131,7 @@ function TriageMission({
   }
 
   function decide(reportAsThreat: boolean) {
-    if (finished || !scenario) return;
+    if (finished || !scenario || decisionFeedback) return;
 
     const isCorrect = reportAsThreat === scenario.isThreat;
     const decisionEvent = telemetryEvent(
@@ -158,6 +163,11 @@ function TriageMission({
     setTelemetryEvents(nextTelemetry);
     setCorrect(nextCorrect);
     setMistakes(nextMistakes);
+    setDecisionFeedback({
+      correct: isCorrect,
+      expected: scenario.isThreat ? "Report" : "Allow",
+      clue: scenario.clue
+    });
 
     if (nextCorrect >= targetCorrect) {
       finish("PASSED", nextCorrect, nextMistakes, nextTelemetry);
@@ -169,7 +179,10 @@ function TriageMission({
       return;
     }
 
-    setIndex(nextIndex);
+    window.setTimeout(() => {
+      setDecisionFeedback(null);
+      setIndex(nextIndex);
+    }, 900);
   }
 
   return (
@@ -195,21 +208,66 @@ function TriageMission({
 
       <article className={finished ? "triage-card is-finished" : "triage-card"}>
         <span className="kicker">{stage.topic}</span>
-        <h2>{scenario.subject}</h2>
-        <div className="triage-sender">
-          <span>From</span>
-          <strong>{scenario.sender}</strong>
+        <div className="email-preview">
+          <div className="email-toolbar">
+            <span>Inbox Message</span>
+            <strong>{scenario.sentAt}</strong>
+          </div>
+          <div className="email-header">
+            <h2>{scenario.subject}</h2>
+            <dl>
+              <div>
+                <dt>From</dt>
+                <dd>{scenario.sender}</dd>
+              </div>
+              <div>
+                <dt>To</dt>
+                <dd>{scenario.recipient ?? "student.user@institution.edu"}</dd>
+              </div>
+              <div>
+                <dt>Reply-To</dt>
+                <dd>{scenario.replyTo ?? scenario.sender}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="email-body">
+            {scenario.body?.map((line) => <p key={line}>{line}</p>)}
+            {scenario.actionLabel && scenario.actionUrl ? (
+              <div className="email-call-to-action">
+                <span>{scenario.actionLabel}</span>
+                <small>{scenario.actionUrl}</small>
+              </div>
+            ) : null}
+            {scenario.attachment ? (
+              <div className="email-attachment">
+                <span>Attachment</span>
+                <strong>{scenario.attachment}</strong>
+              </div>
+            ) : null}
+            {scenario.signature ? <p className="email-signature">{scenario.signature}</p> : null}
+          </div>
+          {scenario.footer ? <div className="email-footer">{scenario.footer}</div> : null}
         </div>
-        <p>{usedHint || !powerMovesUnlocked ? scenario.clue : "Use your judgement or spend one hint to reveal the strongest clue."}</p>
+        <div className="triage-sender">
+          <span>{usedHint ? "Analyst clue" : "Analyst clue locked"}</span>
+          <strong>{usedHint ? scenario.clue : "Decide from the email evidence first. Use a hint only if you are stuck."}</strong>
+        </div>
+        {decisionFeedback ? (
+          <div className={decisionFeedback.correct ? "triage-feedback is-correct" : "triage-feedback is-wrong"}>
+            <span>{decisionFeedback.correct ? "Good call" : "Review this"}</span>
+            <strong>Expected action: {decisionFeedback.expected}</strong>
+            <p>{decisionFeedback.clue}</p>
+          </div>
+        ) : null}
         <div className="triage-actions">
-          <button disabled={Boolean(finished)} onClick={() => decide(true)} type="button">
+          <button disabled={Boolean(finished) || Boolean(decisionFeedback)} onClick={() => decide(true)} type="button">
             Report
           </button>
-          <button disabled={Boolean(finished)} onClick={() => decide(false)} type="button">
+          <button disabled={Boolean(finished) || Boolean(decisionFeedback)} onClick={() => decide(false)} type="button">
             Allow
           </button>
           <button
-            disabled={!powerMovesUnlocked || usedHint || Boolean(finished)}
+            disabled={!powerMovesUnlocked || usedHint || Boolean(finished) || Boolean(decisionFeedback)}
             onClick={() => {
               setUsedHint(true);
               setTelemetryEvents((current) => [
