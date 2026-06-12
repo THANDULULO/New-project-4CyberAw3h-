@@ -21,10 +21,12 @@ import {
   type AdaptiveFeed,
   type GameProfile,
   type LoginResponse,
+  type RemediationStatus,
   type TrainingAssignment,
   getAdaptiveFeed,
   getGameProfile,
   getMyTrainingAssignments,
+  getRemediationStatus,
   recordLearnerEvent
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
@@ -43,6 +45,7 @@ export function UserDashboard({
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
   const [gameProfile, setGameProfile] = useState<GameProfile | null>(null);
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
+  const [remediation, setRemediation] = useState<RemediationStatus | null>(null);
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -50,14 +53,16 @@ export function UserDashboard({
     setIsLoading(true);
     setNotice("");
     try {
-      const [feedResponse, gameResponse, trainingResponse] = await Promise.all([
+      const [feedResponse, gameResponse, trainingResponse, remResponse] = await Promise.all([
         getAdaptiveFeed(token),
         getGameProfile(token),
-        getMyTrainingAssignments(token)
+        getMyTrainingAssignments(token),
+        getRemediationStatus(token)
       ]);
       setFeed(feedResponse);
       setGameProfile(gameResponse.profile);
       setAssignments(trainingResponse.assignments);
+      setRemediation(remResponse);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to load your dashboard.");
     } finally {
@@ -115,6 +120,28 @@ export function UserDashboard({
         title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
         description="Your adaptive cybersecurity workspace — training, game, simulations, and risk profile in one place."
       />
+
+      {/* Mandatory remediation training — highest priority alert */}
+      {!isLoading && remediation?.hasPendingRemediation ? (
+        <div className="remediation-alert-banner">
+          <div className="remediation-alert-icon">
+            <MailWarning size={22} />
+          </div>
+          <div className="remediation-alert-body">
+            <strong>Mandatory training required</strong>
+            <span>
+              You clicked a simulated phishing link. Complete {remediation.pendingStagesLeft} mandatory scenario{remediation.pendingStagesLeft !== 1 ? "s" : ""} to strengthen your awareness.
+            </span>
+          </div>
+          <button
+            className="gradient-button danger"
+            type="button"
+            onClick={() => onNavigate("/app/simulations")}
+          >
+            Start training <ChevronRight size={16} />
+          </button>
+        </div>
+      ) : null}
 
       {/* Pick up where you left off — primary CTA */}
       {!isLoading && nextAssignment ? (

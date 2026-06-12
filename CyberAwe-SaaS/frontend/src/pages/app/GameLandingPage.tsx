@@ -1071,65 +1071,31 @@ function getModeCopy(mode: GameMode) {
   }
 
   return {
-    label: "Symbol Breach",
-    mapLabel: "Match security symbols",
-    title: "Match security symbols to clear objectives",
+    label: "Cyber Word",
+    mapLabel: "Decode the term",
+    title: "Crack the cyber security term",
     description:
-      "Swap adjacent security tiles, form chains of three or more, and clear the mission objectives before your moves run out."
+      "Four clue icons reveal a hidden cyber term. Tap the letter tiles to spell it before time runs out. Harder stages drop the hint."
   };
 }
 
-function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
-  if (mode === "TRIAGE") {
-    return [
-      "Report suspicious messages and allow legitimate ones.",
-      "Use the sender, urgency, domain, and action request as your evidence.",
-      powerMovesUnlocked ? "Analyst Hint can reveal the strongest clue once." : "Analyst Hint unlocks after 10 cleared stages."
-    ];
-  }
-
-  if (mode === "SEQUENCE") {
-    return [
-      "Choose each security step in the safest order.",
-      "Three wrong choices fail the mission.",
-      powerMovesUnlocked ? "Reveal Next Step is available once per mission." : "Sequence hints unlock after 10 cleared stages."
-    ];
-  }
-
+function getModeInstructions(_mode: GameMode, powerMovesUnlocked: boolean) {
   return [
-    "Swap adjacent tiles to form chains of three or more.",
-    "Only objective tiles count toward the stage target.",
-    powerMovesUnlocked ? "Firewall Pulse adds extra moves once per mission." : "Firewall Pulse unlocks after 10 cleared stages."
+    "Study the 4 icon clues — they reveal a cyber security term.",
+    "Tap letter tiles to fill the blanks left to right. 3 wrong taps = word failed.",
+    powerMovesUnlocked ? "💡 Reveal Next Letter is available once per word." : "Reveal Next Letter unlocks after 10 cleared stages."
   ];
 }
 
-function getPracticeGoals(mode: GameMode) {
-  if (mode === "TRIAGE") {
-    return [
-      "Spot sender or domain mismatch",
-      "Check urgency and action request",
-      "Choose Report or Allow"
-    ];
-  }
-
-  if (mode === "SEQUENCE") {
-    return [
-      "Identify the safest first step",
-      "Order the response without panic",
-      "Learn from each wrong choice"
-    ];
-  }
-
+function getPracticeGoals(_mode: GameMode) {
   return [
-    "Match the required security symbols",
-    "Plan moves before the board shifts",
-    "Clear the target before moves run out"
+    "Read the 4 icon clues to identify the cyber term",
+    "Tap tiles fast — streak bonus for consecutive correct words",
+    "3 wrong letters per word costs a life"
   ];
 }
 
-function getModeIcon(mode: GameMode) {
-  if (mode === "TRIAGE") return MailWarning;
-  if (mode === "SEQUENCE") return Crosshair;
+function getModeIcon(_mode: GameMode) {
   return Gamepad2;
 }
 

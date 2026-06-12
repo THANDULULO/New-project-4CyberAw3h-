@@ -2,6 +2,115 @@ import { type GameStage } from "../lib/api";
 
 export type TileKind = "LOCK" | "MFA" | "SHIELD" | "KEY" | "WARN" | "EMAIL" | "MALWARE" | "DATA";
 export type GameMode = "MATCH3" | "TRIAGE" | "SEQUENCE";
+
+export type CyberWordPuzzle = {
+  word: string;
+  clues: [string, string, string, string];
+  hint: string;
+};
+
+/* ── Cyber Word Puzzle banks ──────────────────────────────── */
+
+const PHISHING_PUZZLES: CyberWordPuzzle[] = [
+  { word: "HOOK",     clues: ["🎣", "🪝", "📧", "⚠️"], hint: "Phishing lure" },
+  { word: "BAIT",     clues: ["🎣", "🧀", "✉️", "😈"], hint: "The trap" },
+  { word: "SPAM",     clues: ["📧", "🗑️", "🚫", "📨"], hint: "Junk mail" },
+  { word: "LURE",     clues: ["🎣", "✨", "🪝", "😈"], hint: "Attract victims" },
+  { word: "FRAUD",    clues: ["😈", "💰", "🚫", "⚠️"], hint: "Deception" },
+  { word: "SPOOF",    clues: ["🎭", "👤", "📧", "❓"], hint: "Fake identity" },
+  { word: "CLONE",    clues: ["📧", "👥", "🎭", "🔗"], hint: "Email copy" },
+  { word: "PHISH",    clues: ["🎣", "📧", "😈", "⚠️"], hint: "Email attack" },
+  { word: "VISHING",  clues: ["📞", "🎣", "😈", "🔓"], hint: "Voice phishing" },
+  { word: "SMISHING", clues: ["💬", "📱", "🎣", "😈"], hint: "SMS phishing" },
+  { word: "SPOOFING", clues: ["🎭", "📧", "👤", "❓"], hint: "Impersonation" },
+  { word: "PHISHING", clues: ["🎣", "📧", "⚠️", "😈"], hint: "Email fraud" },
+];
+
+const MALWARE_PUZZLES: CyberWordPuzzle[] = [
+  { word: "WORM",       clues: ["🪱", "💻", "🔄", "📡"], hint: "Self-spreading" },
+  { word: "VIRUS",      clues: ["🦠", "💻", "😈", "⚠️"], hint: "Infects files" },
+  { word: "TROJAN",     clues: ["🐴", "🎁", "💻", "😈"], hint: "Hidden threat" },
+  { word: "ADWARE",     clues: ["📢", "💻", "🤑", "⚠️"], hint: "Ad software" },
+  { word: "BOTNET",     clues: ["🤖", "🌐", "🕸️", "💻"], hint: "Robot network" },
+  { word: "ROOTKIT",    clues: ["🌱", "🔒", "💻", "👁️"], hint: "Deep access" },
+  { word: "SPYWARE",    clues: ["👁️", "🕵️", "💻", "📊"], hint: "Watches you" },
+  { word: "MALWARE",    clues: ["🦠", "💻", "😈", "🔓"], hint: "Bad software" },
+  { word: "KEYLOGGER",  clues: ["⌨️", "👁️", "🔑", "📝"], hint: "Records keys" },
+  { word: "RANSOMWARE", clues: ["💰", "🔒", "😱", "💻"], hint: "Pay to unlock" },
+];
+
+const CREDENTIAL_PUZZLES: CyberWordPuzzle[] = [
+  { word: "MFA",       clues: ["📱", "🔐", "✋", "🔑"], hint: "Extra check" },
+  { word: "KEY",       clues: ["🔑", "🗝️", "🔒", "🚪"], hint: "Access tool" },
+  { word: "SALT",      clues: ["🧂", "🔒", "🎲", "🔑"], hint: "Random add-on" },
+  { word: "HASH",      clues: ["#️⃣", "🔒", "🔑", "💾"], hint: "One-way lock" },
+  { word: "TOKEN",     clues: ["🔑", "⏱️", "📱", "✅"], hint: "Temp code" },
+  { word: "VAULT",     clues: ["🏦", "🔒", "🔐", "🔑"], hint: "Safe store" },
+  { word: "PASSKEY",   clues: ["🔑", "📱", "✅", "🔐"], hint: "No password" },
+  { word: "PASSWORD",  clues: ["🔑", "🔒", "🔐", "💪"], hint: "Secret key" },
+  { word: "BIOMETRIC", clues: ["👆", "🔐", "👤", "📱"], hint: "Body ID" },
+];
+
+const DATA_PUZZLES: CyberWordPuzzle[] = [
+  { word: "LEAK",    clues: ["💧", "🔓", "📊", "😱"], hint: "Data escape" },
+  { word: "GDPR",    clues: ["🇪🇺", "📜", "🔐", "✅"], hint: "EU privacy law" },
+  { word: "AUDIT",   clues: ["📋", "🔍", "✅", "📊"], hint: "Check records" },
+  { word: "PURGE",   clues: ["🗑️", "💾", "🔒", "✅"], hint: "Delete safely" },
+  { word: "BREACH",  clues: ["🔓", "💧", "😱", "⚠️"], hint: "Data leak" },
+  { word: "BACKUP",  clues: ["💾", "🔄", "📁", "✅"], hint: "Data copy" },
+  { word: "REDACT",  clues: ["⬛", "📄", "🔒", "✂️"], hint: "Hide text" },
+  { word: "ENCRYPT", clues: ["🔐", "🔑", "📄", "✨"], hint: "Lock data" },
+];
+
+const GENERAL_PUZZLES: CyberWordPuzzle[] = [
+  { word: "VPN",      clues: ["🌐", "🔒", "🛡️", "🔀"], hint: "Private tunnel" },
+  { word: "PORT",     clues: ["🌐", "🚪", "🔌", "📡"], hint: "Network door" },
+  { word: "SCAN",     clues: ["🔍", "💻", "📡", "🎯"], hint: "Find targets" },
+  { word: "PATCH",    clues: ["🩹", "💻", "🔧", "✅"], hint: "Software fix" },
+  { word: "PROXY",    clues: ["🎭", "🌐", "🔀", "🛡️"], hint: "Middle man" },
+  { word: "ALERT",    clues: ["🚨", "⚠️", "🔔", "📣"], hint: "Warning signal" },
+  { word: "THREAT",   clues: ["⚠️", "😈", "🔓", "🎯"], hint: "Security risk" },
+  { word: "HACKER",   clues: ["💻", "😈", "🔓", "⚡"], hint: "Intruder" },
+  { word: "EXPLOIT",  clues: ["🔓", "😈", "💻", "⚡"], hint: "Attack flaw" },
+  { word: "SANDBOX",  clues: ["📦", "🔒", "💻", "🧪"], hint: "Safe testing" },
+  { word: "PAYLOAD",  clues: ["💣", "📦", "💻", "😈"], hint: "Attack cargo" },
+  { word: "DARKWEB",  clues: ["🌑", "🌐", "🔓", "🕵️"], hint: "Hidden net" },
+  { word: "PENTEST",  clues: ["🔍", "🔓", "💻", "✅"], hint: "Ethical hack" },
+  { word: "FIREWALL", clues: ["🔥", "🧱", "🛡️", "🌐"], hint: "Network wall" },
+  { word: "INCIDENT", clues: ["🚨", "⚠️", "📋", "🔓"], hint: "Security event" },
+  { word: "ZERODAY",  clues: ["0️⃣", "📅", "⚠️", "💥"], hint: "Unknown flaw" },
+];
+
+export function getCyberWordPuzzles(stage: GameStage): CyberWordPuzzle[] {
+  const topic = stage.topic.toLowerCase();
+  const diff = getDifficultyScale(stage.difficulty);
+
+  let pool: CyberWordPuzzle[];
+  if (topic.includes("phish") || topic.includes("email") || topic.includes("inbox") || topic.includes("social") || topic.includes("vish") || topic.includes("smish")) {
+    pool = PHISHING_PUZZLES;
+  } else if (topic.includes("malware") || topic.includes("ransomware") || topic.includes("virus") || topic.includes("trojan") || topic.includes("spyware")) {
+    pool = MALWARE_PUZZLES;
+  } else if (topic.includes("password") || topic.includes("credential") || topic.includes("mfa") || topic.includes("auth") || topic.includes("identity")) {
+    pool = CREDENTIAL_PUZZLES;
+  } else if (topic.includes("data") || topic.includes("privacy") || topic.includes("gdpr") || topic.includes("encrypt")) {
+    pool = DATA_PUZZLES;
+  } else {
+    pool = GENERAL_PUZZLES;
+  }
+
+  const minLen = diff <= 1 ? 3 : diff <= 2 ? 4 : diff <= 3 ? 5 : diff <= 4 ? 6 : 7;
+  const maxLen = diff <= 1 ? 5 : diff <= 2 ? 7 : diff <= 3 ? 9 : 15;
+
+  const filtered = pool.filter((p) => p.word.length >= minLen && p.word.length <= maxLen);
+  const source = filtered.length >= 4 ? filtered : pool;
+  const count = Math.min(source.length, 4 + diff);
+
+  return shuffleArray(source).slice(0, count);
+}
+
+function shuffleArray<T>(arr: T[]): T[] {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
 export type GameBehaviorArea =
   | "credential_hygiene"
   | "phishing_detection"
@@ -83,16 +192,12 @@ export type SequenceStep = {
 
 export function getMissionConfig(stage: GameStage): MissionConfig {
   const directives = getObjectiveRecords(stage);
-  const modeDirective = directives.find((objective) => typeof objective.mode === "string");
-  const derivedMode = normalizeMode(modeDirective?.mode) ?? deriveMode(stage);
   const difficultyScale = getDifficultyScale(stage.difficulty);
-  const targetCorrect =
-    numberFromDirective(directives, "targetCorrect") ?? (derivedMode === "TRIAGE" ? 6 + difficultyScale : 0);
   const timeLimitSec = numberFromDirective(directives, "timeLimitSec") ?? Math.max(45, 105 - difficultyScale * 8);
 
   return {
-    mode: derivedMode,
-    targetCorrect,
+    mode: "MATCH3",
+    targetCorrect: 0,
     timeLimitSec,
     gridRows: numberFromDirective(directives, "rows") ?? Math.min(9, 6 + Math.floor(difficultyScale / 2)),
     gridCols: numberFromDirective(directives, "cols") ?? Math.min(9, 6 + Math.floor(difficultyScale / 2))

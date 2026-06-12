@@ -28,6 +28,7 @@ import {
   normalizePath,
   toggleTheme
 } from "./routeUtils";
+import { CrashBoundary } from "./shared/CrashBoundary";
 import { ErrorPage } from "./shared/ErrorPage";
 import { RoleShell } from "./shared/RoleShell";
 import { SessionTimeoutWarning } from "./shared/SessionTimeoutWarning";
@@ -387,11 +388,11 @@ export function App() {
 
   if (!session && routeArea === "public") {
     return (
-      <Suspense fallback={<RouteFallback label="Loading CyberAw3h..." />}>
-        <PublicLanding
-          onNavigate={navigate}
-        />
-      </Suspense>
+      <CrashBoundary defaultRoute="/">
+        <Suspense fallback={<RouteFallback label="Loading CyberAw3h..." />}>
+          <PublicLanding onNavigate={navigate} />
+        </Suspense>
+      </CrashBoundary>
     );
   }
 
@@ -438,15 +439,17 @@ export function App() {
       return (
         <>
           {sessionTimeoutBanner}
-          <Suspense fallback={<RouteFallback label="Loading mission..." />}>
-            <UserRoute
-              path={activePath}
-              session={session}
-              onNavigate={navigate}
-              theme={theme}
-              onToggleTheme={toggleAndSaveTheme}
-            />
-          </Suspense>
+          <CrashBoundary defaultRoute={session.user.defaultRoute}>
+            <Suspense fallback={<RouteFallback label="Loading mission..." />}>
+              <UserRoute
+                path={activePath}
+                session={session}
+                onNavigate={navigate}
+                theme={theme}
+                onToggleTheme={toggleAndSaveTheme}
+              />
+            </Suspense>
+          </CrashBoundary>
         </>
       );
     }
@@ -461,15 +464,17 @@ export function App() {
           onNavigate={navigate}
           onLogout={logout}
         >
-          <Suspense fallback={<RouteFallback label="Loading workspace..." />}>
-            <UserRoute
-              path={activePath}
-              session={session}
-              onNavigate={navigate}
-              theme={theme}
-              onToggleTheme={toggleAndSaveTheme}
-            />
-          </Suspense>
+          <CrashBoundary defaultRoute={session.user.defaultRoute}>
+            <Suspense fallback={<RouteFallback label="Loading workspace..." />}>
+              <UserRoute
+                path={activePath}
+                session={session}
+                onNavigate={navigate}
+                theme={theme}
+                onToggleTheme={toggleAndSaveTheme}
+              />
+            </Suspense>
+          </CrashBoundary>
         </RoleShell>
       </>
     );
@@ -486,9 +491,11 @@ export function App() {
           onNavigate={navigate}
           onLogout={logout}
         >
-          <Suspense fallback={<RouteFallback label="Loading operations..." />}>
-            <PlatformRoute path={path} token={session.accessToken} />
-          </Suspense>
+          <CrashBoundary defaultRoute="/platform/tenants">
+            <Suspense fallback={<RouteFallback label="Loading operations..." />}>
+              <PlatformRoute path={path} token={session.accessToken} />
+            </Suspense>
+          </CrashBoundary>
         </RoleShell>
       </>
     );
@@ -523,6 +530,7 @@ export function App() {
 
         {notice ? <div className="notice">{notice}</div> : null}
 
+        <CrashBoundary defaultRoute="/admin/analytics">
         <Suspense fallback={<RouteFallback label="Loading management..." />}>
           <AdminRoute
             path={activePath}
@@ -541,6 +549,7 @@ export function App() {
             onNavigate={navigate}
           />
         </Suspense>
+        </CrashBoundary>
       </RoleShell>
     </>
   );

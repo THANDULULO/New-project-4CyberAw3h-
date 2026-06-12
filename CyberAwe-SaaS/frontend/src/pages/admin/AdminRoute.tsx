@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Siren,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UploadCloud,
   UsersRound
@@ -46,6 +47,7 @@ import {
   createDepartment,
   createUser,
   deactivateTenantUser,
+  generateUserRiskNarrative,
   getUserImports,
   importUsers as importInstitutionUsers,
   resetTenantUserPassword,
@@ -1046,6 +1048,8 @@ function PeopleView({
   const [isDeactivatingUser, setIsDeactivatingUser] = useState(false);
   const [pendingDeactivateUser, setPendingDeactivateUser] = useState<TenantUser | null>(null);
   const [copiedPassword, setCopiedPassword] = useState(false);
+  const [userAiNarrative, setUserAiNarrative] = useState<string | null>(null);
+  const [isLoadingUserNarrative, setIsLoadingUserNarrative] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [bulkDepartmentId, setBulkDepartmentId] = useState("");
   const [isBulkActing, setIsBulkActing] = useState(false);
@@ -1240,6 +1244,20 @@ function PeopleView({
       window.setTimeout(() => setCopiedPassword(false), 2500);
     } catch {
       setMessage("Unable to copy password in this browser.");
+    }
+  }
+
+  async function generateNarrativeForUser() {
+    if (!selectedUser) return;
+    setIsLoadingUserNarrative(true);
+    setUserAiNarrative(null);
+    try {
+      const result = await generateUserRiskNarrative(token, selectedUser.id);
+      if (result.available && result.narrative) setUserAiNarrative(result.narrative);
+    } catch {
+      // AI is optional — silently ignore
+    } finally {
+      setIsLoadingUserNarrative(false);
     }
   }
 
@@ -1659,6 +1677,31 @@ function PeopleView({
                 <Trash2 size={16} /> {isDeactivatingUser ? "Deactivating..." : "Deactivate"}
               </button>
             </div>
+
+            {/* AI Risk Narrative — admin generates for this user */}
+            <div className="user-ai-narrative-section">
+              <div className="user-ai-narrative-header">
+                <Sparkles size={15} />
+                <span>AI Risk Narrative</span>
+                <button
+                  className="secondary-action compact"
+                  type="button"
+                  disabled={isLoadingUserNarrative}
+                  onClick={() => void generateNarrativeForUser()}
+                >
+                  {isLoadingUserNarrative ? "Generating…" : userAiNarrative ? "Regenerate" : "Generate"}
+                </button>
+              </div>
+              {userAiNarrative ? (
+                <p className="user-ai-narrative-text">{userAiNarrative}</p>
+              ) : (
+                <p className="user-ai-narrative-placeholder">
+                  {isLoadingUserNarrative
+                    ? "Asking AI to analyse this user's risk profile…"
+                    : `Generate a plain-English risk summary for ${selectedUser.displayName} based on their behaviour data, risk scores, and learning signals.`}
+                </p>
+              )}
+            </div>
           </div>
         ) : null}
 
@@ -1699,7 +1742,7 @@ function PeopleView({
               <span>{user.roles.map(formatRole).join(", ")}</span>
               <span className="identity-provider-pill">{formatAuthProvider(user.authProvider)}</span>
               <strong className={riskTone(user.averageRisk)}>{user.averageRisk ?? "No risk"}</strong>
-              <button className="secondary-action compact-action" type="button" onClick={() => setSelectedUserId(user.id)}>
+              <button className="secondary-action compact-action" type="button" onClick={() => { setSelectedUserId(user.id); setUserAiNarrative(null); }}>
                 Manage
               </button>
             </div>

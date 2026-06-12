@@ -12,6 +12,7 @@ import {
   exportCampaignEvidenceCsv,
   getCampaignDetail,
   getCampaignWorkspace,
+  listSimulationPushes,
   markCampaignComplete,
   sendCampaignReminders
 } from "./campaigns.service.js";
@@ -362,6 +363,29 @@ campaignsRouter.get(
       response.setHeader("Content-Type", "text/csv; charset=utf-8");
       response.setHeader("Content-Disposition", `attachment; filename="${result.fileName}"`);
       response.send(result.csv);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ── Simulation push analytics ──────────────────────────────────────────
+campaignsRouter.get(
+  "/simulation-pushes",
+  requirePermission("campaigns.read"),
+  async (request, response, next) => {
+    try {
+      const auth = request.auth;
+      if (!auth) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+      const departmentScopeId = getDepartmentScope(auth, "campaigns.read");
+      if (departmentScopeId === undefined) {
+        response.status(403).json({ message: "Department manager account is not assigned to a department." });
+        return;
+      }
+      response.json(await listSimulationPushes(auth.tenantId, departmentScopeId));
     } catch (error) {
       next(error);
     }

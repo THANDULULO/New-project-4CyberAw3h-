@@ -2,11 +2,18 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   CalendarClock,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Eye,
+  FileText,
   GraduationCap,
+  MailOpen,
   MailWarning,
   Send,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
   Target,
   UsersRound
 } from "lucide-react";
@@ -16,10 +23,13 @@ import {
   type Department,
   type PlatformContentModule,
   type SimulationCampaignAttempt,
+  type SimulationPush,
   type SimulationTemplateRecord,
   createCampaign,
   createSimulationCampaign,
-  getCampaignWorkspace
+  generateCampaignReport,
+  getCampaignWorkspace,
+  listSimulationPushes
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -51,6 +61,8 @@ export function CampaignsPage({
   const [audienceUsers, setAudienceUsers] = useState<CampaignAudienceUser[]>([]);
   const [simulationTemplates, setSimulationTemplates] = useState<SimulationTemplateRecord[]>([]);
   const [simulationAttempts, setSimulationAttempts] = useState<SimulationCampaignAttempt[]>([]);
+  const [simPushes, setSimPushes] = useState<SimulationPush[]>([]);
+  const [expandedPush, setExpandedPush] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,8 +79,9 @@ export function CampaignsPage({
   });
   const [simulationForm, setSimulationForm] = useState({
     name: "Adaptive Phishing Simulation Check",
-    templateId: "",
+    templateIds: [] as string[],
     dueDate: "",
+    spreadDays: 0,
     audienceDepartmentId: "",
     audienceRole: "LEARNER",
     audienceCategory: ""
@@ -119,13 +132,17 @@ export function CampaignsPage({
 
   async function refresh() {
     setIsLoading(true);
-    const workspace = await getCampaignWorkspace(token);
+    const [workspace, pushesResponse] = await Promise.all([
+      getCampaignWorkspace(token),
+      listSimulationPushes(token).catch(() => ({ pushes: [] as SimulationPush[] }))
+    ]);
     setCampaigns(workspace.campaigns);
     setContentModules(workspace.contentModules);
     setDepartments(workspace.departments);
     setAudienceUsers(workspace.audienceUsers);
     setSimulationTemplates(workspace.simulationTemplates);
     setSimulationAttempts(workspace.simulationAttempts);
+    setSimPushes(pushesResponse.pushes);
 
     const queuedModuleId = window.sessionStorage.getItem(campaignSelectedModuleKey);
     const queuedModule = queuedModuleId
@@ -145,8 +162,8 @@ export function CampaignsPage({
       setForm((current) => ({ ...current, contentModuleId: workspace.contentModules[0].id }));
     }
 
-    if (!simulationForm.templateId && workspace.simulationTemplates.length > 0) {
-      setSimulationForm((current) => ({ ...current, templateId: workspace.simulationTemplates[0].id }));
+    if (simulationForm.templateIds.length === 0 && workspace.simulationTemplates.length > 0) {
+      setSimulationForm((current) => ({ ...current, templateIds: [workspace.simulationTemplates[0].id] }));
     }
 
     setIsLoading(false);
@@ -187,7 +204,8 @@ export function CampaignsPage({
     try {
       const result = await createSimulationCampaign(token, {
         ...simulationForm,
-        dueDate: simulationForm.dueDate ? new Date(simulationForm.dueDate).toISOString() : ""
+        dueDate: simulationForm.dueDate ? new Date(simulationForm.dueDate).toISOString() : "",
+        spreadDays: simulationForm.spreadDays
       });
 
       await refresh();
@@ -253,13 +271,18 @@ export function CampaignsPage({
               >
                 {contentModules.map((module) => (
                   <option key={module.id} value={module.id}>
-                    {module.title} ({module.status})
+                    {module.contentType === "QUIZ" ? "📋 " : ""}{module.title} ({module.contentType === "QUIZ" ? "Knowledge Check" : module.status})
                   </option>
                 ))}
               </select>
               {selectedContentModule ? (
-                <div className="campaign-selected-module">
-                  <span>{selectedContentModule.contentType.replace(/_/g, " ")}</span>
+                <div className={`campaign-selected-module${selectedContentModule.contentType === "QUIZ" ? " is-quiz" : ""}`}>
+                  <div className="campaign-selected-module-badges">
+                    <span>{selectedContentModule.contentType === "QUIZ" ? "Knowledge Check" : selectedContentModule.contentType.replace(/_/g, " ")}</span>
+                    {selectedContentModule.contentType === "QUIZ" ? (
+                      <span className="quiz-campaign-tip">Scores feed directly into each user's risk profile</span>
+                    ) : null}
+                  </div>
                   <strong>{selectedContentModule.title}</strong>
                   <p>
                     {selectedContentModule.topic} / {selectedContentModule.difficulty} /{" "}
@@ -363,6 +386,7 @@ export function CampaignsPage({
                   campaign={campaign}
                   departments={departments}
                   key={campaign.id}
+                  token={token}
                   onNavigate={onNavigate}
                 />
               ))
@@ -390,19 +414,53 @@ export function CampaignsPage({
           ) : (
             <form className="form-stack" onSubmit={assignSimulation}>
               <input
+                placeholder="Run name, e.g. Finance Phishing Check Q3"
                 value={simulationForm.name}
                 onChange={(event) => setSimulationForm({ ...simulationForm, name: event.target.value })}
               />
-              <select
-                value={simulationForm.templateId}
-                onChange={(event) => setSimulationForm({ ...simulationForm, templateId: event.target.value })}
-              >
-                {simulationTemplates.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.title} ({template.difficulty})
-                  </option>
-                ))}
-              </select>
+
+              <div className="sim-template-picker">
+                <p className="sim-template-picker-label">
+                  Select 1–5 scenarios for this run
+                  {simulationForm.templateIds.length > 0 && (
+                    <span className="sim-template-count">{simulationForm.templateIds.length} selected</span>
+                  )}
+                </p>
+                <div className="sim-template-checklist">
+                  {simulationTemplates.map((template) => {
+                    const checked = simulationForm.templateIds.includes(template.id);
+                    return (
+                      <label
+                        key={template.id}
+                        className={`sim-template-check-row ${checked ? "is-checked" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const ids = simulationForm.templateIds.includes(template.id)
+                              ? simulationForm.templateIds.filter((id) => id !== template.id)
+                              : simulationForm.templateIds.length < 5
+                                ? [...simulationForm.templateIds, template.id]
+                                : simulationForm.templateIds;
+                            setSimulationForm({ ...simulationForm, templateIds: ids });
+                          }}
+                        />
+                        <span className="sim-template-check-label">
+                          <strong>{template.title}</strong>
+                          <span>{template.topic} · {template.difficulty}</span>
+                        </span>
+                        {checked && (
+                          <span className="sim-template-stage-num">
+                            Stage {simulationForm.templateIds.indexOf(template.id) + 1}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="form-grid compact-form-grid">
                 <select
                   value={simulationForm.audienceDepartmentId}
@@ -445,6 +503,37 @@ export function CampaignsPage({
                   onChange={(event) => setSimulationForm({ ...simulationForm, dueDate: event.target.value })}
                 />
               </div>
+
+              <div className="sim-spread-control">
+                <label className="sim-spread-label">
+                  <CalendarClock size={14} />
+                  Spread delivery over{" "}
+                  <strong>{simulationForm.spreadDays === 0 ? "all at once" : `${simulationForm.spreadDays} days`}</strong>
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  step={1}
+                  value={simulationForm.spreadDays}
+                  className="sim-spread-slider"
+                  onChange={(event) =>
+                    setSimulationForm({ ...simulationForm, spreadDays: Number(event.target.value) })
+                  }
+                />
+                <div className="sim-spread-ticks">
+                  <span>Now</span>
+                  <span>1 week</span>
+                  <span>2 weeks</span>
+                  <span>30 days</span>
+                </div>
+                {simulationForm.spreadDays > 0 && (
+                  <p className="sim-spread-hint">
+                    Users will receive their simulation at a random time within the next {simulationForm.spreadDays} day{simulationForm.spreadDays > 1 ? "s" : ""} — not all at once.
+                  </p>
+                )}
+              </div>
+
               <div className="audience-preview">
                 <div>
                   <span>Simulation recipient preview</span>
@@ -464,12 +553,14 @@ export function CampaignsPage({
                 disabled={
                   isAssigningSimulation ||
                   matchingSimulationAudience.length === 0 ||
-                  !simulationForm.templateId
+                  simulationForm.templateIds.length === 0
                 }
                 type="submit"
               >
                 <Bell size={16} />
-                {isAssigningSimulation ? "Assigning Simulation..." : "Assign Simulation and Notify"}
+                {isAssigningSimulation
+                  ? "Assigning Simulation Run..."
+                  : `Push ${simulationForm.templateIds.length}-Stage Run to ${matchingSimulationAudience.length} User${matchingSimulationAudience.length !== 1 ? "s" : ""}`}
               </button>
             </form>
           )}
@@ -479,48 +570,81 @@ export function CampaignsPage({
           <div className="panel-heading">
             <div>
               <span className="kicker">Simulation Operations</span>
-              <h2>Recent behavior checks</h2>
+              <h2>Push history &amp; click analytics</h2>
             </div>
             <ClipboardList size={22} />
           </div>
           <div className="simulation-ops-summary">
-            <div>
-              <span>Assigned</span>
-              <strong>{simulationAttempts.length}</strong>
-            </div>
-            <div>
-              <span>Completed</span>
-              <strong>{completedSimulationAttempts}</strong>
-            </div>
-            <div>
-              <span>Open</span>
-              <strong>{openSimulationAttempts}</strong>
-            </div>
+            <div><span>Attempts</span><strong>{simulationAttempts.length}</strong></div>
+            <div><span>Completed</span><strong>{completedSimulationAttempts}</strong></div>
+            <div><span>Open</span><strong>{openSimulationAttempts}</strong></div>
+            <div><span>Push campaigns</span><strong>{simPushes.length}</strong></div>
           </div>
-          <div className="module-list">
-            {simulationAttempts.length === 0 ? (
-              <div className="empty-state compact">
-                <Bell size={22} />
-                <strong>No simulation activity yet</strong>
-                <span>Assign behavior checks to your team above. Results and learner responses will appear here.</span>
-              </div>
-            ) : (
-              simulationAttempts.slice(0, 8).map((attempt) => (
-                <div className="content-module-row" key={attempt.id}>
-                  <div>
-                    <strong>{attempt.template.title}</strong>
-                    <span>{attempt.user.displayName} / {attempt.user.department?.name ?? "Unassigned"}</span>
-                    <p>{attempt.feedback ?? attempt.template.reason}</p>
-                  </div>
-                  <div className="content-module-meta">
-                    <span>{attempt.template.topic}</span>
-                    <span>{attempt.outcome ? formatAction(attempt.outcome) : attempt.status}</span>
-                    <strong>{new Date(attempt.assignedAt).toLocaleDateString()}</strong>
-                  </div>
+
+          {simPushes.length === 0 ? (
+            <div className="empty-state compact">
+              <Bell size={22} />
+              <strong>No simulation pushes yet</strong>
+              <span>Push a bait email to your team using the form. Click-through rates and learner responses will appear here in real time.</span>
+            </div>
+          ) : (
+            <div className="sim-push-list">
+              {simPushes.map((push) => (
+                <div className="sim-push-card" key={push.pushId}>
+                  <button
+                    className="sim-push-header"
+                    type="button"
+                    onClick={() => setExpandedPush(expandedPush === push.pushId ? null : push.pushId)}
+                  >
+                    <div className="sim-push-header-left">
+                      <MailWarning size={16} />
+                      <div>
+                        <strong>{push.name}</strong>
+                        <span>{new Date(push.createdAt).toLocaleDateString()} · {push.userCount} recipient{push.userCount !== 1 ? "s" : ""}</span>
+                      </div>
+                    </div>
+                    <div className="sim-push-header-right">
+                      <div className={`sim-click-rate-badge ${push.clickRate > 30 ? "danger" : push.clickRate > 10 ? "warning" : "success"}`}>
+                        <span>{push.clickedCount} clicked</span>
+                        <strong>{push.clickRate}%</strong>
+                      </div>
+                      {expandedPush === push.pushId ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </div>
+                  </button>
+
+                  {expandedPush === push.pushId ? (
+                    <div className="sim-push-analytics">
+                      <div className="sim-push-analytics-header">
+                        <span>User</span>
+                        <span>Department</span>
+                        <span>Clicked bait?</span>
+                        <span>Clicked at</span>
+                      </div>
+                      {push.users.map((u) => (
+                        <div className="sim-push-analytics-row" key={u.userId}>
+                          <div>
+                            <strong>{u.displayName}</strong>
+                            <small>{u.email}</small>
+                          </div>
+                          <span>{u.department ?? "—"}</span>
+                          <span className={`status-pill ${u.clickedAt ? "danger" : "success"}`}>
+                            {u.clickedAt ? (
+                              <><ShieldAlert size={12} /> Clicked</>
+                            ) : (
+                              <><ShieldCheck size={12} /> Safe</>
+                            )}
+                          </span>
+                          <span className="sim-push-analytics-time">
+                            {u.clickedAt ? new Date(u.clickedAt).toLocaleString() : "—"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </article>
       </section>
     </>
@@ -530,38 +654,88 @@ export function CampaignsPage({
 function CampaignRow({
   campaign,
   departments,
+  token,
   onNavigate
 }: {
   campaign: Campaign;
   departments: Department[];
+  token: string;
   onNavigate: (path: string) => void;
 }) {
+  const [aiReport, setAiReport] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   const department = departments.find((item) => item.id === campaign.audienceDepartmentId);
   const completed = campaign.assignments.filter((assignment) => assignment.completedAt).length;
   const completionRate =
     campaign.assignments.length === 0 ? 0 : Math.round((completed / campaign.assignments.length) * 100);
 
   const isOverdue = campaign.dueDate && new Date(campaign.dueDate) < new Date() && campaign.status !== "COMPLETED";
+  const isQuiz = campaign.contentModule?.contentType === "QUIZ";
+  const attemptedAssignments = campaign.assignments.filter((a) => (a.quizAttempts?.length ?? 0) > 0);
+  const passedAssignments = campaign.assignments.filter((a) => a.quizAttempts?.[0]?.passed === true);
+  const avgScore = attemptedAssignments.length > 0
+    ? Math.round(attemptedAssignments.reduce((sum, a) => sum + (a.quizAttempts?.[0]?.score ?? 0), 0) / attemptedAssignments.length)
+    : null;
+  const passRate = attemptedAssignments.length > 0
+    ? Math.round((passedAssignments.length / attemptedAssignments.length) * 100)
+    : null;
+
+  async function handleGenerateReport() {
+    setIsGenerating(true);
+    try {
+      const result = await generateCampaignReport(token, campaign.id);
+      if (result.available && result.report) setAiReport(result.report);
+    } catch {
+      // AI optional
+    } finally {
+      setIsGenerating(false);
+    }
+  }
 
   return (
     <div className="campaign-row-card">
       <div className="campaign-row-header">
         <div className="campaign-row-title">
           <strong>{campaign.name}</strong>
+          {campaign.contentModule?.contentType === "QUIZ" ? (
+            <span className="status-pill quiz-pill">Knowledge Check</span>
+          ) : null}
           <span className={`status-pill ${campaign.status === "ACTIVE" ? "success" : campaign.status === "COMPLETED" ? "" : "warning"}`}>
             {campaign.status.toLowerCase()}
           </span>
           {isOverdue ? <span className="status-pill danger">Overdue</span> : null}
         </div>
-        <button
-          className="secondary-action compact-action"
-          type="button"
-          onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
-        >
-          <Eye size={15} />
-          Evidence
-        </button>
+        <div className="campaign-row-actions">
+          <button
+            className="secondary-action compact-action"
+            type="button"
+            disabled={isGenerating}
+            onClick={handleGenerateReport}
+            title="Generate AI executive summary"
+          >
+            <Sparkles size={15} />
+            {isGenerating ? "Generating…" : "AI Report"}
+          </button>
+          <button
+            className="secondary-action compact-action"
+            type="button"
+            onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
+          >
+            <Eye size={15} />
+            Evidence
+          </button>
+        </div>
       </div>
+
+      {aiReport ? (
+        <div className="ai-campaign-report">
+          <div className="ai-report-header">
+            <FileText size={15} />
+            <span>AI Executive Summary</span>
+          </div>
+          <p>{aiReport}</p>
+        </div>
+      ) : null}
 
       <div className="campaign-progress-track">
         <div className="campaign-progress-bar">
@@ -575,6 +749,19 @@ function CampaignRow({
         </div>
         <span className="campaign-progress-label">{completionRate}%</span>
       </div>
+
+      {isQuiz && attemptedAssignments.length > 0 ? (
+        <div className="quiz-campaign-results">
+          <span><strong>{attemptedAssignments.length}</strong> attempted</span>
+          <span><strong>{passedAssignments.length}</strong> passed</span>
+          {passRate !== null ? (
+            <span className={`quiz-pass-rate ${passRate >= 80 ? "good" : passRate >= 60 ? "warn" : "poor"}`}>
+              {passRate}% pass rate
+            </span>
+          ) : null}
+          {avgScore !== null ? <span>Avg score <strong>{avgScore}%</strong></span> : null}
+        </div>
+      ) : null}
 
       <div className="campaign-row-meta">
         <span>{completed}/{campaign.assignments.length} completed</span>

@@ -928,6 +928,7 @@ export type FaqEntry = {
 
 export type PhishingSimulation = {
   id: string;
+  templateId: string;
   title: string;
   topic: string;
   difficulty: string;
@@ -937,6 +938,38 @@ export type PhishingSimulation = {
   riskTags?: string[];
   lastAction?: string | null;
   completedAt?: string | null;
+  runId?: string | null;
+  runName?: string | null;
+  runType?: string | null;
+  stageIndex?: number;
+  totalInRun?: number;
+  isLocked?: boolean;
+};
+
+export type RemediationStatus = {
+  hasPendingRemediation: boolean;
+  pendingRunId: string | null;
+  pendingRunName: string | null;
+  pendingStagesLeft: number;
+};
+
+export type SimulationPushUser = {
+  userId: string;
+  displayName: string;
+  email: string;
+  department: string | null;
+  clickedAt: string | null;
+  runId: string;
+};
+
+export type SimulationPush = {
+  pushId: string;
+  name: string;
+  createdAt: string;
+  userCount: number;
+  clickedCount: number;
+  clickRate: number;
+  users: SimulationPushUser[];
 };
 
 export type SimulationAttemptRecord = {
@@ -1551,6 +1584,7 @@ export function submitPhishingSimulationEvent(
   token: string,
   payload: {
     simulationId: string;
+    attemptId?: string;
     action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
   }
 ) {
@@ -1856,14 +1890,16 @@ export function createSimulationCampaign(
   token: string,
   payload: {
     name: string;
-    templateId: string;
+    templateIds: string[];
     dueDate?: string;
+    spreadDays?: number;
     audienceDepartmentId?: string;
     audienceRole?: string;
     audienceCategory?: string;
   }
 ) {
   return request<{
+    pushId: string;
     template: SimulationTemplateRecord;
     assignedUsers: number;
     attemptsCreated: number;
@@ -1871,6 +1907,28 @@ export function createSimulationCampaign(
   }>("/campaigns/simulations", token, {
     method: "POST",
     body: JSON.stringify(payload)
+  });
+}
+
+export function getRemediationStatus(token: string) {
+  return request<RemediationStatus>("/phishing/remediation-status", token);
+}
+
+export function listSimulationPushes(token: string) {
+  return request<{ pushes: SimulationPush[] }>("/campaigns/simulation-pushes", token);
+}
+
+export function getRiskNarrative(token: string) {
+  return request<{ narrative: string | null; available: boolean }>("/ai/risk-narrative", token);
+}
+
+export function generateUserRiskNarrative(token: string, userId: string) {
+  return request<{ narrative: string | null; available: boolean }>(`/ai/user-narrative/${userId}`, token);
+}
+
+export function generateCampaignReport(token: string, campaignId: string) {
+  return request<{ report: string | null; available: boolean }>(`/ai/campaign-report/${campaignId}`, token, {
+    method: "POST"
   });
 }
 

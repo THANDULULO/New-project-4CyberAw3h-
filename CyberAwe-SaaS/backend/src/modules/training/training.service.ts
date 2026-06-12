@@ -103,13 +103,22 @@ export async function completeTrainingAssignment({
 }
 
 export async function getAssignmentQuiz(tenantId: string, userId: string, assignmentId: string) {
-  const assignment = await findLearnerAssignment(tenantId, userId, assignmentId);
+  const [assignment, riskScores] = await Promise.all([
+    findLearnerAssignment(tenantId, userId, assignmentId),
+    prisma.riskScore.findMany({
+      where: { tenantId, userId },
+      orderBy: { score: "desc" },
+      take: 5,
+      select: { topic: true }
+    })
+  ]);
 
   if (!assignment) {
     return { ok: false as const, reason: "Training assignment not found." };
   }
 
-  const questions = buildQuizQuestions(assignment.campaign.contentModule);
+  const highRiskTopics = riskScores.map((r) => r.topic.toLowerCase());
+  const questions = buildQuizQuestions(assignment.campaign.contentModule, highRiskTopics);
   const attempts = await prisma.quizAttempt.findMany({
     where: { tenantId, userId, assignmentId },
     orderBy: { createdAt: "desc" }
@@ -135,13 +144,22 @@ export async function submitAssignmentQuiz({
   assignmentId: string;
   input: SubmitQuizInput;
 }) {
-  const assignment = await findLearnerAssignment(tenantId, userId, assignmentId);
+  const [assignment, riskScores] = await Promise.all([
+    findLearnerAssignment(tenantId, userId, assignmentId),
+    prisma.riskScore.findMany({
+      where: { tenantId, userId },
+      orderBy: { score: "desc" },
+      take: 5,
+      select: { topic: true }
+    })
+  ]);
 
   if (!assignment) {
     return { ok: false as const, reason: "Training assignment not found." };
   }
 
-  const questions = buildQuizQuestions(assignment.campaign.contentModule);
+  const highRiskTopics = riskScores.map((r) => r.topic.toLowerCase());
+  const questions = buildQuizQuestions(assignment.campaign.contentModule, highRiskTopics);
   const gradedQuestions = questions.map((question) => {
     const selectedOptionId = input.answers[question.id] ?? "";
     const isCorrect = selectedOptionId === question.correctOptionId;
@@ -327,7 +345,7 @@ async function findLearnerAssignment(tenantId: string, userId: string, assignmen
   });
 }
 
-function buildQuizQuestions(contentModule: QuizContentModule | null) {
+function buildQuizQuestions(contentModule: QuizContentModule | null, highRiskTopics: string[] = []) {
   const topic = contentModule?.topic ?? "Cybersecurity Awareness";
   const title = contentModule?.title ?? "Assigned CyberAw3h Training";
   const summary = contentModule?.summary ?? "Use secure behavior when handling institutional systems and data.";
@@ -341,6 +359,17 @@ function buildQuizQuestions(contentModule: QuizContentModule | null) {
       .filter((question): question is QuizQuestion => Boolean(question)) ?? [];
 
   if (authoredQuestions.length > 0) {
+    if (highRiskTopics.length > 0) {
+      authoredQuestions.sort((a, b) => {
+        const aIdx = highRiskTopics.findIndex(
+          (t) => a.topic.toLowerCase().includes(t) || a.riskTag.toLowerCase().includes(t)
+        );
+        const bIdx = highRiskTopics.findIndex(
+          (t) => b.topic.toLowerCase().includes(t) || b.riskTag.toLowerCase().includes(t)
+        );
+        return (aIdx === -1 ? 999 : aIdx) - (bIdx === -1 ? 999 : bIdx);
+      });
+    }
     return authoredQuestions;
   }
 
