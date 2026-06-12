@@ -1348,7 +1348,7 @@ export function sendAdminAnnouncement(
   });
 }
 
-export function sendWeeklyDigest(
+export function sendAdminWeeklyDigest(
   token: string,
   payload: {
     audience: "all" | "department" | "role";
