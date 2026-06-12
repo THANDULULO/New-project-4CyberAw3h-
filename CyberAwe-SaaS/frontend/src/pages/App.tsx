@@ -494,8 +494,6 @@ export function App() {
     );
   }
 
-  const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(path);
-
   const showAdminWorkspaceHeader = shouldShowAdminWorkspaceHeader(activePath);
   const headerView = getAdminHeaderView(activePath, view);
 
