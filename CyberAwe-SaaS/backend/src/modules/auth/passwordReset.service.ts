@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { logger } from "../../config/logger.js";
-import { sendEmail, buildNotificationEmail } from "../notifications/email.service.js";
+import { sendNotificationEmail } from "../notifications/email.service.js";
 import { env } from "../../config/env.js";
 
 const RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
@@ -74,21 +74,12 @@ export async function requestPasswordReset(institutionId: string, email: string)
 
   const resetUrl = `${env.frontendUrl}/reset-password?token=${rawToken}`;
 
-  const emailPayload = buildNotificationEmail({
-    recipientName: user.displayName.split(" ")[0] ?? user.displayName,
-    subject: "Reset your CyberAw3h password",
-    heading: "Password reset request",
-    body: "We received a request to reset your CyberAw3h password. Click the button below to set a new password. This link expires in 1 hour.",
-    ctaLabel: "Reset Password",
-    ctaUrl: resetUrl
-  });
-
-  await sendEmail({
+  await sendNotificationEmail({
     to: user.email,
-    subject: "Reset your CyberAw3h password",
-    tenantId: tenant.id,
-    template: "password_reset",
-    ...emailPayload
+    displayName: user.displayName,
+    title: "Reset your CyberAw3h password",
+    message: "We received a request to reset your CyberAw3h password. Click the link below to set a new password. This link expires in 1 hour.",
+    targetUrl: resetUrl
   });
 
   logger.info({ userId: user.id }, "Password reset email dispatched");
