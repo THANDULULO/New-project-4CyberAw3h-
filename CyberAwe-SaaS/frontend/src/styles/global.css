@@ -1300,7 +1300,7 @@ textarea {
   height: 100vh;
   inset: 0;
   min-height: 100vh;
-  padding: 18px;
+  padding: 12px;
   position: fixed;
   z-index: 5000;
 }
@@ -1313,14 +1313,14 @@ textarea {
   display: flex;
   gap: 18px;
   justify-content: space-between;
-  padding: 14px 18px;
+  padding: 10px 14px;
 }
 
 .game-fullscreen-topbar h1 {
   color: #ffffff;
-  font-size: clamp(1.4rem, 3vw, 2.4rem);
+  font-size: clamp(1.35rem, 2.6vw, 2rem);
   line-height: 1;
-  margin: 4px 0;
+  margin: 3px 0;
 }
 
 .game-fullscreen-topbar p {
@@ -1339,15 +1339,15 @@ textarea {
   display: inline-flex;
   font-weight: 900;
   gap: 8px;
-  min-height: 42px;
+  min-height: 38px;
   padding: 0 14px;
 }
 
 .game-fullscreen-body {
   display: grid;
   min-height: 0;
-  overflow: auto;
-  padding-top: 14px;
+  overflow: hidden;
+  padding-top: 10px;
 }
 
 .game-fullscreen-body .playable-game {
@@ -1407,8 +1407,9 @@ textarea {
   border: 1px solid rgba(161, 228, 255, 0.12);
   border-radius: 8px;
   display: grid;
-  gap: 4px;
-  padding: 11px;
+  gap: 2px;
+  min-height: 54px;
+  padding: 8px 10px;
 }
 
 .briefing-grid span,
@@ -1434,13 +1435,14 @@ textarea {
 .mini-game-surface {
   align-content: stretch;
   display: grid;
-  gap: 12px;
+  gap: 8px;
   grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
   min-height: 0;
 }
 
 .triage-card {
-  align-self: center;
+  align-self: stretch;
   background:
     linear-gradient(135deg, rgba(0, 207, 255, 0.14), rgba(124, 58, 237, 0.08)),
     rgba(10, 20, 35, 0.92);
@@ -1448,24 +1450,26 @@ textarea {
   border-radius: 8px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.36);
   display: grid;
-  gap: 14px;
+  gap: 8px;
+  grid-template-rows: auto minmax(0, auto) auto auto;
   justify-self: center;
-  max-width: 1040px;
-  padding: clamp(14px, 2.4vw, 22px);
-  width: min(100%, 1040px);
+  max-width: 980px;
+  overflow: auto;
+  padding: 12px;
+  width: min(100%, 980px);
 }
 
 .triage-card h2 {
   color: #111827;
-  font-size: clamp(1.28rem, 2.4vw, 2rem);
+  font-size: 1.55rem;
   line-height: 1.08;
   margin: 0;
 }
 
 .triage-card p {
   color: #334155;
-  font-size: 1.02rem;
-  line-height: 1.58;
+  font-size: 0.9rem;
+  line-height: 1.45;
   margin: 0;
 }
 
@@ -1485,17 +1489,17 @@ textarea {
   border-bottom: 1px solid rgba(148, 163, 184, 0.34);
   color: #475569;
   display: flex;
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   font-weight: 900;
   justify-content: space-between;
   letter-spacing: 0.12em;
-  padding: 8px 14px;
+  padding: 7px 12px;
   text-transform: uppercase;
 }
 
 .email-toolbar strong {
   color: #0f172a;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -1504,26 +1508,47 @@ textarea {
   background: #ffffff;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
   display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.email-sender-row {
+  align-items: start;
+  display: grid;
   gap: 10px;
-  padding: 14px 18px;
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+
+.email-avatar {
+  align-items: center;
+  background: #dbeafe;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  border-radius: 999px;
+  color: #1d4ed8;
+  display: inline-flex;
+  font-size: 0.95rem;
+  font-weight: 950;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
 }
 
 .email-header dl {
   display: grid;
-  gap: 8px;
+  gap: 3px;
   margin: 0;
 }
 
 .email-header dl div {
   align-items: baseline;
   display: grid;
-  gap: 10px;
-  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  grid-template-columns: 54px minmax(0, 1fr);
 }
 
 .email-header dt {
   color: #64748b;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1531,6 +1556,7 @@ textarea {
 
 .email-header dd {
   color: #1e293b;
+  font-size: 0.82rem;
   font-weight: 800;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1539,16 +1565,16 @@ textarea {
 .email-body {
   background: #ffffff;
   display: grid;
-  gap: 10px;
-  padding: 14px 18px;
+  gap: 7px;
+  padding: 10px 14px;
 }
 
 .email-call-to-action,
 .email-attachment {
   border-radius: 8px;
   display: grid;
-  gap: 5px;
-  padding: 12px 14px;
+  gap: 3px;
+  padding: 9px 12px;
 }
 
 .email-call-to-action {
@@ -1559,11 +1585,21 @@ textarea {
 .email-call-to-action span,
 .email-attachment span {
   color: #1d4ed8;
+  font-size: 0.88rem;
   font-weight: 950;
 }
 
 .email-call-to-action small {
   color: #475569;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.email-call-to-action em {
+  color: #64748b;
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
@@ -1586,17 +1622,18 @@ textarea {
 
 .email-signature {
   color: #0f172a;
+  font-size: 0.88rem;
   font-weight: 800;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .email-footer {
   background: #f1f5f9;
   border-top: 1px solid rgba(148, 163, 184, 0.26);
   color: #64748b;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   line-height: 1.5;
-  padding: 10px 18px;
+  padding: 7px 14px;
 }
 
 .triage-sender {
@@ -1605,7 +1642,7 @@ textarea {
   border-radius: 8px;
   display: grid;
   gap: 4px;
-  padding: 14px;
+  padding: 10px 12px;
 }
 
 .triage-feedback {
@@ -1663,12 +1700,13 @@ textarea {
 
 .triage-sender strong {
   color: #a1e4ff;
+  font-size: 0.9rem;
   word-break: break-word;
 }
 
 .triage-actions {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -1679,7 +1717,7 @@ textarea {
   border-radius: 8px;
   color: #a1e4ff;
   font-weight: 900;
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 14px;
 }
 

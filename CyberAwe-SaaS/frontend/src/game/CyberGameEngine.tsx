@@ -99,6 +99,11 @@ function TriageMission({
   }, [correct, finished, mistakes]);
 
   const scenario = scenarios[index] ?? scenarios[scenarios.length - 1];
+  const recipient = filledEmailField(scenario.recipient, "student.user@institution.edu");
+  const replyTo = filledEmailField(scenario.replyTo, scenario.sender);
+  const sentAt = filledEmailField(scenario.sentAt, "Today, 09:18");
+  const actionLabel = filledEmailField(scenario.actionLabel, "");
+  const actionUrl = filledEmailField(scenario.actionUrl, "");
 
   function finish(
     outcome: "PASSED" | "FAILED",
@@ -211,31 +216,37 @@ function TriageMission({
         <div className="email-preview">
           <div className="email-toolbar">
             <span>Inbox Message</span>
-            <strong>{scenario.sentAt}</strong>
+            <strong>{sentAt}</strong>
           </div>
           <div className="email-header">
-            <h2>{scenario.subject}</h2>
-            <dl>
+            <div className="email-sender-row">
+              <span className="email-avatar">{getSenderInitial(scenario.sender)}</span>
               <div>
-                <dt>From</dt>
-                <dd>{scenario.sender}</dd>
+                <h2>{scenario.subject}</h2>
+                <dl>
+                  <div>
+                    <dt>From</dt>
+                    <dd>{scenario.sender}</dd>
+                  </div>
+                  <div>
+                    <dt>To</dt>
+                    <dd>{recipient}</dd>
+                  </div>
+                  <div>
+                    <dt>Reply-To</dt>
+                    <dd>{replyTo}</dd>
+                  </div>
+                </dl>
               </div>
-              <div>
-                <dt>To</dt>
-                <dd>{scenario.recipient ?? "student.user@institution.edu"}</dd>
-              </div>
-              <div>
-                <dt>Reply-To</dt>
-                <dd>{scenario.replyTo ?? scenario.sender}</dd>
-              </div>
-            </dl>
+            </div>
           </div>
           <div className="email-body">
             {scenario.body?.map((line) => <p key={line}>{line}</p>)}
-            {scenario.actionLabel && scenario.actionUrl ? (
+            {actionLabel && actionUrl ? (
               <div className="email-call-to-action">
-                <span>{scenario.actionLabel}</span>
-                <small>{scenario.actionUrl}</small>
+                <span>{actionLabel}</span>
+                <small>{actionUrl}</small>
+                <em>{formatLinkPreview(actionUrl)}</em>
               </div>
             ) : null}
             {scenario.attachment ? (
@@ -285,6 +296,23 @@ function TriageMission({
       {finished ? <MissionFinale outcome={finished} /> : null}
     </div>
   );
+}
+
+function getSenderInitial(sender: string) {
+  const localPart = sender.split("@")[0] ?? sender;
+  return (localPart.match(/[a-z0-9]/i)?.[0] ?? "?").toUpperCase();
+}
+
+function filledEmailField(value: string | undefined, fallback: string) {
+  return value && value.trim().length > 0 ? value : fallback;
+}
+
+function formatLinkPreview(url: string) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url.replace(/^https?:\/\//, "").split("/")[0] || url;
+  }
 }
 
 function SequenceMission({
