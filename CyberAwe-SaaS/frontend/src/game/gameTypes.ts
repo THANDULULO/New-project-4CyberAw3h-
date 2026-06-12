@@ -62,6 +62,15 @@ export type TriageScenario = {
   id: string;
   subject: string;
   sender: string;
+  recipient?: string;
+  replyTo?: string;
+  sentAt?: string;
+  body?: string[];
+  actionLabel?: string;
+  actionUrl?: string;
+  attachment?: string;
+  signature?: string;
+  footer?: string;
   clue: string;
   isThreat: boolean;
 };
@@ -132,10 +141,10 @@ export function inferGameBehaviorArea(topic: string): GameBehaviorArea {
 
 export function getTriageScenarios(stage: GameStage): TriageScenario[] {
   const configured = getConfiguredTriageScenarios(stage);
-  if (configured.length >= 4) return configured;
+  if (configured.length >= 4) return configured.map(enrichTriageScenario);
 
   const stageBank = getFallbackTriageScenarios(stage);
-  if (stageBank.length) return stageBank;
+  if (stageBank.length) return stageBank.map(enrichTriageScenario);
 
   const hard = getDifficultyScale(stage.difficulty) >= 4;
   const scenarios: TriageScenario[] = [
@@ -197,7 +206,7 @@ export function getTriageScenarios(stage: GameStage): TriageScenario[] {
     }
   ];
 
-  if (!hard) return scenarios.slice(0, 6);
+  if (!hard) return scenarios.slice(0, 6).map(enrichTriageScenario);
 
   return [
     ...scenarios,
@@ -215,7 +224,7 @@ export function getTriageScenarios(stage: GameStage): TriageScenario[] {
       clue: "Normal event from training account",
       isThreat: false
     }
-  ];
+  ].map(enrichTriageScenario);
 }
 
 export function getSequenceSteps(stage: GameStage): SequenceStep[] {
@@ -253,13 +262,230 @@ function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {
       const subject = stringFromDirective(objective, "subject");
       const sender = stringFromDirective(objective, "sender");
       const clue = stringFromDirective(objective, "clue");
+      const recipient = stringFromDirective(objective, "recipient");
+      const replyTo = stringFromDirective(objective, "replyTo");
+      const sentAt = stringFromDirective(objective, "sentAt");
+      const actionLabel = stringFromDirective(objective, "actionLabel");
+      const actionUrl = stringFromDirective(objective, "actionUrl");
+      const attachment = stringFromDirective(objective, "attachment");
+      const signature = stringFromDirective(objective, "signature");
+      const footer = stringFromDirective(objective, "footer");
+      const body = Array.isArray(objective.body)
+        ? objective.body.filter((line): line is string => typeof line === "string" && line.trim().length > 0)
+        : undefined;
       const isThreat = objective.isThreat;
 
       if (!id || !subject || !sender || !clue || typeof isThreat !== "boolean") return null;
 
-      return { id, subject, sender, clue, isThreat };
+      const scenario: TriageScenario = {
+        id,
+        subject,
+        sender,
+        recipient,
+        replyTo,
+        sentAt,
+        body,
+        actionLabel,
+        actionUrl,
+        attachment,
+        signature,
+        footer,
+        clue,
+        isThreat
+      };
+
+      return scenario;
     })
     .filter((scenario): scenario is TriageScenario => Boolean(scenario));
+}
+
+function enrichTriageScenario(scenario: TriageScenario): TriageScenario {
+  const generated = buildDefaultTriageEmail(scenario);
+
+  return {
+    ...generated,
+    ...scenario,
+    body: scenario.body?.length ? scenario.body : generated.body,
+    recipient: scenario.recipient ?? generated.recipient,
+    replyTo: scenario.replyTo ?? generated.replyTo,
+    sentAt: scenario.sentAt ?? generated.sentAt,
+    actionLabel: scenario.actionLabel ?? generated.actionLabel,
+    actionUrl: scenario.actionUrl ?? generated.actionUrl,
+    attachment: scenario.attachment ?? generated.attachment,
+    signature: scenario.signature ?? generated.signature,
+    footer: scenario.footer ?? generated.footer
+  };
+}
+
+function buildDefaultTriageEmail(scenario: TriageScenario): Partial<TriageScenario> {
+  const subject = scenario.subject.toLowerCase();
+  const senderDomain = scenario.sender.split("@")[1] ?? "institution.edu";
+  const official = !scenario.isThreat;
+  const recipient = official ? "student.user@institution.edu" : "undisclosed-recipients@institution.edu";
+  const replyTo = official ? scenario.sender : `support@${senderDomain}`;
+  const sentAt = official ? "Today, 09:18" : "Today, 08:47";
+
+  if (subject.includes("invoice") || subject.includes("supplier") || subject.includes("vendor")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Dear Accounts Team,",
+            "Our payment system shows this invoice is overdue and the supplier account will be suspended today unless payment is confirmed immediately.",
+            "Please use the secure payment link below to review the invoice and update the banking confirmation before close of business."
+          ]
+        : [
+            "Hi team,",
+            "The vendor review material for this week's meeting is ready.",
+            "Please review it before 14:00 if you are attending the procurement discussion."
+          ],
+      actionLabel: scenario.isThreat ? "Review overdue invoice" : "Open procurement workspace",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/pay/invoice-review` : "https://portal.institution.edu/procurement",
+      attachment: scenario.isThreat ? "Invoice_Review_Protected.xlsm" : "VendorProposal.pdf",
+      signature: scenario.isThreat ? "Accounts Payable Desk" : "Procurement Office",
+      footer: "This message may contain procurement information intended for institution staff."
+    };
+  }
+
+  if (subject.includes("mfa") || subject.includes("password") || subject.includes("device") || subject.includes("code")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Hi,",
+            "We detected a pending account verification on your profile. Your mailbox and learning portal access may be locked if this is not completed before the listed deadline.",
+            "Open the verification page below and confirm your password, MFA prompt, or one-time code so the account can remain active."
+          ]
+        : [
+            "Hi,",
+            "Your support ticket has been updated.",
+            "The requested identity change is now marked complete. No further action is required."
+          ],
+      actionLabel: scenario.isThreat ? "Verify account now" : "Open security portal",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/account/verify` : "https://portal.institution.edu/security",
+      signature: scenario.isThreat ? "Identity Verification Team" : "ICT Security",
+      footer: "Never share one-time codes or approve sign-ins you did not start."
+    };
+  }
+
+  if (subject.includes("result") || subject.includes("marks") || subject.includes("lecture") || subject.includes("assignment")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Dear Student,",
+            "Your academic record has a pending update. Results are available for early viewing, but your profile must be confirmed before the link expires.",
+            "Use the private access link below and sign in with your student credentials to unlock the document."
+          ]
+        : [
+            "Dear Student,",
+            "An academic update has been published for your module.",
+            "Please check the student portal when you have a moment."
+          ],
+      actionLabel: scenario.isThreat ? "Unlock academic record" : "Open student portal",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/student/secure-results` : "https://portal.institution.edu/student",
+      signature: scenario.isThreat ? "Student Records Desk" : "Registrar Office",
+      footer: "Official academic notices should match approved institution domains and portals."
+    };
+  }
+
+  if (subject.includes("bursary") || subject.includes("refund") || subject.includes("bank") || subject.includes("payroll")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Good day,",
+            "Your payment profile requires urgent confirmation before the next bursary, payroll, or refund batch is released.",
+            "Submit your banking details through the secure form below. Delayed responses may cause the payment to be held."
+          ]
+        : [
+            "Good day,",
+            "Your financial-aid appointment has been confirmed.",
+            "Please bring your student card and any outstanding documents listed in your portal."
+          ],
+      actionLabel: scenario.isThreat ? "Confirm banking details" : "Open finance portal",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/payment-confirmation` : "https://portal.institution.edu/finance",
+      attachment: scenario.isThreat ? "Banking_Update_Form.docm" : undefined,
+      signature: scenario.isThreat ? "Payment Release Agent" : "Finance Office",
+      footer: "Payment and payroll changes must be verified through approved channels."
+    };
+  }
+
+  if (subject.includes("qr") || subject.includes("scan") || subject.includes("parking") || subject.includes("wi-fi")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "Hello,",
+            "Your campus access service requires a quick mobile verification. Accounts that are not verified today may lose Wi-Fi, parking, or portal access.",
+            "Scan the QR code or open the link below to keep the service active."
+          ]
+        : [
+            "Hello,",
+            "Your check-in code for the library event is ready.",
+            "Show the code at the registration desk when you arrive."
+          ],
+      actionLabel: scenario.isThreat ? "Open QR verification" : "View official notice",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/qr/continue` : "https://portal.institution.edu/services",
+      attachment: scenario.isThreat ? "qr-verification.png" : undefined,
+      signature: scenario.isThreat ? "Campus Access Support" : "Campus Services",
+      footer: "QR codes should be trusted only when the destination and sender are verified."
+    };
+  }
+
+  if (subject.includes("gift") || subject.includes("confidential") || subject.includes("approve") || subject.includes("whatsapp")) {
+    return {
+      recipient,
+      replyTo,
+      sentAt,
+      body: scenario.isThreat
+        ? [
+            "I need this handled quietly before my next meeting.",
+            "Please do not route this through the normal queue because it will delay the matter. Use the link below or reply with confirmation once complete.",
+            "Treat this as confidential and do not involve IT or the service desk."
+          ]
+        : [
+            "Hello,",
+            "The meeting pack has been added to the shared workspace.",
+            "Please review the agenda before the session starts."
+          ],
+      actionLabel: scenario.isThreat ? "Complete confidential request" : "Open internal workspace",
+      actionUrl: scenario.isThreat ? `https://${senderDomain}/executive/request` : "https://portal.institution.edu/workspace",
+      signature: scenario.isThreat ? "Sent from mobile" : "Institution Office",
+      footer: "Requests that bypass normal approval or reporting channels should be verified independently."
+    };
+  }
+
+  return {
+    recipient,
+    replyTo,
+    sentAt,
+    body: scenario.isThreat
+      ? [
+          "Hi,",
+          "We noticed an issue that requires immediate attention on your institution account.",
+          "Please open the link below and complete the requested action so your access, document, or service is not interrupted."
+        ]
+      : [
+          "Hi,",
+          "A routine institution notice has been published.",
+          "You can review the update when convenient."
+        ],
+    actionLabel: scenario.isThreat ? "Open secure message" : "Open official portal",
+    actionUrl: scenario.isThreat ? `https://${senderDomain}/secure-message` : "https://portal.institution.edu",
+    signature: scenario.isThreat ? "Support Team" : "Institution Team",
+    footer: "Always verify the sender, destination, and requested action before responding."
+  };
 }
 
 function getConfiguredSequenceSteps(stage: GameStage): SequenceStep[] {
