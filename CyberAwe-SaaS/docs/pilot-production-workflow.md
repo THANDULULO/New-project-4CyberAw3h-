@@ -57,13 +57,15 @@ The import does not include passwords. Imported users use `authProvider=MICROSOF
 
 ## Current SSO reality
 
-The system is ready to store Entra-backed users, external IDs, departments, roles, and statuses. The real Microsoft Entra OIDC login flow still needs to be implemented.
+The system is ready to store Entra-backed users, external IDs, departments, roles, and statuses. The Microsoft Entra OIDC code path now exists for SSO provider discovery, Microsoft authorization redirect, callback handling, token exchange, tenant SSO configuration, and CyberAw3h session creation.
 
-Until that integration is complete:
+The remaining gap is live production validation: the flow still needs to be tested against a real Azure App Registration with a real tenant ID, client ID, client secret, redirect URI, and provisioned Microsoft-backed user account.
+
+Until that validation is complete:
 
 - The admin can prove the import, department assignment, role assignment, campaign assignment, and reporting workflows.
 - Imported Entra users should not password-login because no password is stored for them.
-- For live team testing before Entra is wired, use temporary manually provisioned password learners or build a local Entra test-login simulator as the next auth milestone.
+- For live team testing before Azure validation, use temporary manually provisioned password learners and document that Microsoft Entra sign-in is implemented but not externally validated.
 
 ## Source-backed awareness content
 
@@ -118,7 +120,7 @@ Say this clearly:
 
 The next production milestones are:
 
-- Microsoft Entra OIDC login
+- Microsoft Entra OIDC validation with a real Azure App Registration
 - Content review and approval workflow
 - Campaign assignment engine hardening
 - Learner completion and risk scoring verification

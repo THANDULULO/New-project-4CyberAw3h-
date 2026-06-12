@@ -1064,6 +1064,16 @@ export function resetPassword(payload: { token: string; newPassword: string }) {
   });
 }
 
+export function changePassword(
+  token: string,
+  payload: { currentPassword: string; newPassword: string }
+) {
+  return request<{ message: string }>("/auth/change-password", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function refreshSession() {
   return request<LoginResponse>("/auth/refresh", undefined, {
     method: "POST"

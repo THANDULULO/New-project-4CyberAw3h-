@@ -541,26 +541,47 @@ function CampaignRow({
   const completionRate =
     campaign.assignments.length === 0 ? 0 : Math.round((completed / campaign.assignments.length) * 100);
 
+  const isOverdue = campaign.dueDate && new Date(campaign.dueDate) < new Date() && campaign.status !== "COMPLETED";
+
   return (
-    <div className="content-module-row">
-      <div>
-        <strong>{campaign.name}</strong>
-        <span>
-          {campaign.contentModule?.title ?? "No content"} / {campaign.status}
-        </span>
-        <p>{campaign.description || "No campaign description provided."}</p>
-      </div>
-      <div className="content-module-meta">
-        <span>{campaign.assignments.length} assigned</span>
-        <span>{completionRate}% complete</span>
-        <span>{department?.name ?? "All departments"}</span>
-        <span>{campaign.audienceRole ? formatRole(campaign.audienceRole) : "All roles"}</span>
-        <span>{campaign.audienceCategory ? formatCategory(campaign.audienceCategory) : "All categories"}</span>
-        <strong>{campaign.dueDate ? new Date(campaign.dueDate).toLocaleDateString() : "No due date"}</strong>
-        <button type="button" onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}>
+    <div className="campaign-row-card">
+      <div className="campaign-row-header">
+        <div className="campaign-row-title">
+          <strong>{campaign.name}</strong>
+          <span className={`status-pill ${campaign.status === "ACTIVE" ? "success" : campaign.status === "COMPLETED" ? "" : "warning"}`}>
+            {campaign.status.toLowerCase()}
+          </span>
+          {isOverdue ? <span className="status-pill danger">Overdue</span> : null}
+        </div>
+        <button
+          className="secondary-action compact-action"
+          type="button"
+          onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
+        >
           <Eye size={15} />
           Evidence
         </button>
+      </div>
+
+      <div className="campaign-progress-track">
+        <div className="campaign-progress-bar">
+          <div
+            className="campaign-progress-fill"
+            style={{ width: `${completionRate}%` }}
+            aria-valuenow={completionRate}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          />
+        </div>
+        <span className="campaign-progress-label">{completionRate}%</span>
+      </div>
+
+      <div className="campaign-row-meta">
+        <span>{completed}/{campaign.assignments.length} completed</span>
+        <span>{campaign.contentModule?.title ?? "No content"}</span>
+        <span>{department?.name ?? "All departments"}</span>
+        <span>{campaign.audienceRole ? formatRole(campaign.audienceRole) : "All roles"}</span>
+        <span>{campaign.dueDate ? `Due ${new Date(campaign.dueDate).toLocaleDateString()}` : "No due date"}</span>
       </div>
     </div>
   );

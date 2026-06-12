@@ -24,6 +24,7 @@ import {
   resetPassword,
   resetPasswordSchema
 } from "./passwordReset.service.js";
+import { requireAuth } from "../../middleware/auth.js";
 
 export const authRouter = Router();
 
@@ -300,6 +301,50 @@ authRouter.post("/reset-password", passwordResetRateLimiter, async (request, res
       response.status(400).json({ message: "Invalid request.", issues: error.issues });
       return;
     }
+    next(error);
+  }
+});
+
+authRouter.post("/change-password", requireAuth, async (request, response, next) => {
+  try {
+    const { z } = await import("zod");
+    const schema = z.object({
+      currentPassword: z.string().min(1),
+      newPassword: z.string().min(8)
+    });
+    const { currentPassword, newPassword } = schema.parse(request.body);
+    const { prisma } = await import("../../config/prisma.js");
+    const bcrypt = (await import("bcryptjs")).default;
+
+    const user = await prisma.user.findUnique({ where: { id: request.auth!.userId } });
+    if (!user?.passwordHash) {
+      response.status(400).json({ message: "Password change is not available for SSO accounts." });
+      return;
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) {
+      response.status(400).json({ message: "Current password is incorrect." });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: newHash } });
+
+    await writeAuditLog({
+      request,
+      tenantId: user.tenantId,
+      actorUserId: user.id,
+      actorEmail: user.email,
+      actorRoles: request.auth?.roles ?? [],
+      action: "PASSWORD_CHANGED",
+      targetType: "User",
+      targetId: user.id,
+      outcome: "SUCCESS"
+    });
+
+    response.json({ message: "Password updated successfully." });
+  } catch (error) {
     next(error);
   }
 });

@@ -195,20 +195,9 @@ export function AdminRoute({
       metrics={metrics}
       risks={risks}
       users={users}
+      onNavigate={onNavigate}
     />
   );
-}
-
-export function viewTitle(view: View) {
-  if (view === "people") return "Users & Departments";
-  if (view === "assessment") return "Baseline Risk Scoring";
-  return "Program Overview";
-}
-
-export function viewSubtitle(view: View) {
-  if (view === "people") return "Provision users, assign departments, and control institution roles.";
-  if (view === "assessment") return "Capture awareness signals and generate adaptive topic weaknesses.";
-  return "Institution-wide awareness posture, compliance metrics, and cyber risk indicators.";
 }
 
 function DashboardView({
@@ -216,13 +205,15 @@ function DashboardView({
   risks,
   users,
   analyticsInsights,
-  isLoading
+  isLoading,
+  onNavigate
 }: {
   metrics: DashboardMetrics;
   risks: RiskScore[];
   users: TenantUser[];
   analyticsInsights: AdminAnalyticsInsights;
   isLoading: boolean;
+  onNavigate: (path: string) => void;
 }) {
   const topRisks = risks.slice(0, 4);
   const topInstitutionRisks = analyticsInsights.topRiskTopics?.length
@@ -264,13 +255,44 @@ function DashboardView({
     );
   }
 
+  const lastUpdated = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
   return (
     <>
+      <div className="dashboard-last-updated">
+        <Clock3 size={13} />
+        <span>Updated {lastUpdated}</span>
+      </div>
+
       <section className="metric-grid">
-        <MetricCard label="Readiness" value={`${analyticsInsights.readinessScore}%`} icon={Brain} tone="cyan" />
-        <MetricCard label="Completion" value={`${metrics.completionRate}%`} icon={GraduationCap} tone="green" />
-        <MetricCard label="High Risk Users" value={metrics.highRiskUsers.toString()} icon={Siren} tone="violet" />
-        <MetricCard label="Org Risk" value={`${metrics.averageRisk}/100`} icon={Gauge} tone="blue" />
+        <MetricCard
+          label="Readiness"
+          value={`${analyticsInsights.readinessScore}%`}
+          icon={Brain}
+          tone="cyan"
+          onClick={() => onNavigate("/admin/reports")}
+        />
+        <MetricCard
+          label="Completion"
+          value={`${metrics.completionRate}%`}
+          icon={GraduationCap}
+          tone="green"
+          onClick={() => onNavigate("/admin/campaigns")}
+        />
+        <MetricCard
+          label="High Risk Users"
+          value={metrics.highRiskUsers.toString()}
+          icon={Siren}
+          tone="violet"
+          onClick={() => onNavigate("/admin/users")}
+        />
+        <MetricCard
+          label="Org Risk"
+          value={`${metrics.averageRisk}/100`}
+          icon={Gauge}
+          tone="blue"
+          onClick={() => onNavigate("/admin/reports")}
+        />
       </section>
 
       <section className="content-grid">
@@ -1024,6 +1046,9 @@ function PeopleView({
   const [isDeactivatingUser, setIsDeactivatingUser] = useState(false);
   const [pendingDeactivateUser, setPendingDeactivateUser] = useState<TenantUser | null>(null);
   const [copiedPassword, setCopiedPassword] = useState(false);
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [bulkDepartmentId, setBulkDepartmentId] = useState("");
+  const [isBulkActing, setIsBulkActing] = useState(false);
   const parsedImportRows = useMemo(() => parseUserImportCsv(importText), [importText]);
   const importPreview = useMemo(() => buildImportPreview(importText, parsedImportRows), [importText, parsedImportRows]);
   const selectedUser = useMemo(
@@ -1237,6 +1262,73 @@ function PeopleView({
     }
   }
 
+  function toggleSelectUser(userId: string) {
+    setSelectedUserIds((current) => {
+      const next = new Set(current);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selectedUserIds.size === filteredUsers.length) {
+      setSelectedUserIds(new Set());
+    } else {
+      setSelectedUserIds(new Set(filteredUsers.map((user) => user.id)));
+    }
+  }
+
+  async function bulkAssignDepartment() {
+    if (!bulkDepartmentId || selectedUserIds.size === 0) return;
+
+    setIsBulkActing(true);
+    setMessage("");
+
+    try {
+      await Promise.all(
+        [...selectedUserIds].map((userId) => {
+          const user = users.find((u) => u.id === userId);
+          if (!user) return Promise.resolve();
+          return updateUser(token, userId, {
+            displayName: user.displayName,
+            email: user.email,
+            departmentId: bulkDepartmentId,
+            institutionCategory: user.institutionCategory,
+            role: user.roles[0] ?? "LEARNER",
+            status: user.status
+          });
+        })
+      );
+      setMessage(`Assigned ${selectedUserIds.size} user(s) to department.`);
+      setSelectedUserIds(new Set());
+      setBulkDepartmentId("");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Bulk update failed.");
+    } finally {
+      setIsBulkActing(false);
+    }
+  }
+
+  async function bulkDeactivateUsers() {
+    if (selectedUserIds.size === 0) return;
+
+    setIsBulkActing(true);
+    setMessage("");
+
+    try {
+      await Promise.all([...selectedUserIds].map((userId) => deactivateTenantUser(token, userId)));
+      setMessage(`Deactivated ${selectedUserIds.size} user(s).`);
+      setSelectedUserIds(new Set());
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Bulk deactivation failed.");
+    } finally {
+      setIsBulkActing(false);
+    }
+  }
+
   async function loadImportFile(file: File) {
     setImportFileName(file.name);
     setImportText(await file.text());
@@ -1433,6 +1525,47 @@ function PeopleView({
           </div>
         </div>
 
+        {selectedUserIds.size > 0 ? (
+          <div className="bulk-action-bar">
+            <span className="bulk-action-count">{selectedUserIds.size} selected</span>
+            <select
+              value={bulkDepartmentId}
+              onChange={(e) => setBulkDepartmentId(e.target.value)}
+              className="bulk-dept-select"
+            >
+              <option value="">Assign to department…</option>
+              {departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+            <button
+              className="secondary-action"
+              disabled={!bulkDepartmentId || isBulkActing}
+              type="button"
+              onClick={() => void bulkAssignDepartment()}
+            >
+              Assign
+            </button>
+            <button
+              className="danger-action"
+              disabled={isBulkActing}
+              type="button"
+              onClick={() => void bulkDeactivateUsers()}
+            >
+              {isBulkActing ? "Working…" : `Deactivate ${selectedUserIds.size}`}
+            </button>
+            <button
+              className="link-button"
+              type="button"
+              onClick={() => setSelectedUserIds(new Set())}
+            >
+              Clear
+            </button>
+          </div>
+        ) : null}
+
         {selectedUser ? (
           <div className="admin-user-editor">
             <div className="panel-heading compact-heading">
@@ -1530,8 +1663,33 @@ function PeopleView({
         ) : null}
 
         <div className="user-table enterprise-user-table">
+          <div className="user-table-header">
+            <input
+              type="checkbox"
+              checked={filteredUsers.length > 0 && selectedUserIds.size === filteredUsers.length}
+              onChange={toggleSelectAll}
+              title="Select all visible users"
+            />
+            <span>Name</span>
+            <span>Department</span>
+            <span>Category</span>
+            <span>Role</span>
+            <span>Provider</span>
+            <span>Risk</span>
+            <span />
+          </div>
           {filteredUsers.map((user) => (
-            <div className={selectedUserId === user.id ? "user-row is-selected" : "user-row"} key={user.id}>
+            <div className={[
+              "user-row",
+              selectedUserId === user.id ? "is-selected" : "",
+              selectedUserIds.has(user.id) ? "is-checked" : ""
+            ].filter(Boolean).join(" ")} key={user.id}>
+              <input
+                type="checkbox"
+                checked={selectedUserIds.has(user.id)}
+                onChange={() => toggleSelectUser(user.id)}
+                onClick={(e) => e.stopPropagation()}
+              />
               <div>
                 <strong>{user.displayName}</strong>
                 <span>{user.email}</span>

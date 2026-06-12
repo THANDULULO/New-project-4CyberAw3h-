@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Award,
   BadgeCheck,
   CalendarClock,
+  Eye,
+  EyeOff,
   Gamepad2,
   GraduationCap,
   IdCard,
@@ -17,21 +19,48 @@ import {
   type GameProfile,
   type LoginResponse,
   type TrainingAssignment,
+  changePassword,
   getAdaptiveFeed,
   getGameProfile,
   getMyTrainingAssignments
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
+import { InitialsAvatar } from "../shared/InitialsAvatar";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
+
+function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: "", color: "#334155" };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (score <= 1) return { score: (score / 5) * 100, label: "Weak", color: "#f87171" };
+  if (score <= 2) return { score: (score / 5) * 100, label: "Fair", color: "#fbbf24" };
+  if (score <= 3) return { score: (score / 5) * 100, label: "Good", color: "#60a5fa" };
+  return { score: (score / 5) * 100, label: "Strong", color: "#4ade80" };
+}
 
 export function ProfilePage({ session }: { session: LoginResponse }) {
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
   const [gameProfile, setGameProfile] = useState<GameProfile | null>(null);
   const [assignments, setAssignments] = useState<TrainingAssignment[]>([]);
   const [notice, setNotice] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState("");
 
   useEffect(() => {
+    setIsLoading(true);
     Promise.all([
       getAdaptiveFeed(session.accessToken),
       getGameProfile(session.accessToken),
@@ -42,11 +71,12 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
         setGameProfile(gameResponse.profile);
         setAssignments(trainingResponse.assignments);
       })
-      .catch((error: Error) => setNotice(error.message));
+      .catch((error: Error) => setNotice(error.message))
+      .finally(() => setIsLoading(false));
   }, [session.accessToken]);
 
   const completedAssignments = useMemo(
-    () => assignments.filter((assignment) => assignment.completedAt).length,
+    () => assignments.filter((a) => a.completedAt).length,
     [assignments]
   );
   const completionRate = assignments.length
@@ -59,35 +89,94 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
     completedSessions: gameProfile?.completedSessions ?? 0,
     reportReady: Boolean(feed?.simulationPlan)
   });
+  const earnedBadgeCount = badges.filter((b) => b.earned).length;
+  const strength = getPasswordStrength(newPassword);
+  const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  async function handleChangePassword(event: FormEvent) {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setPasswordNotice("Passwords do not match.");
+      return;
+    }
+    if (strength.score < 40) {
+      setPasswordNotice("Password is too weak. Use at least 8 characters with mixed case and a number.");
+      return;
+    }
+    setIsChangingPassword(true);
+    setPasswordNotice("");
+    try {
+      await changePassword(session.accessToken, { currentPassword, newPassword });
+      setPasswordNotice("Password updated successfully.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowPasswordForm(false);
+    } catch (error) {
+      setPasswordNotice(error instanceof Error ? error.message : "Password change failed.");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  }
 
   return (
     <>
       <PageHeader
         eyebrow="Profile"
-        title={session.user.displayName}
-        description="Your CyberAw3h profile connects institutional identity, awareness progress, badges, and personal risk history."
+        title="Your cybersecurity identity"
+        description="Badges, progress, risk posture, and account management in one place."
       />
 
       {notice ? <div className="notice">{notice}</div> : null}
 
+      {/* Profile hero */}
+      <div className="profile-hero-card">
+        <InitialsAvatar name={session.user.displayName} size="xl" />
+        <div className="profile-hero-info">
+          <h2>{session.user.displayName}</h2>
+          <span className="profile-hero-role">{roleSummary}</span>
+          <span className="profile-hero-email">{session.user.email}</span>
+          <div className="profile-hero-dept">
+            <UsersRound size={14} />
+            <span>{session.user.department ?? "Unassigned department"}</span>
+            <span className="profile-sep">·</span>
+            <span>{formatCategory(session.user.institutionCategory)}</span>
+          </div>
+        </div>
+        <div className="profile-hero-badges-mini">
+          <strong>{earnedBadgeCount}</strong>
+          <span>badge{earnedBadgeCount !== 1 ? "s" : ""} earned</span>
+        </div>
+      </div>
+
       <section className="metric-grid">
-        <MetricCard
-          label="Personal Risk"
-          value={feed?.profile.overallRisk === null ? "Baseline" : `${feed?.profile.overallRisk ?? 0}/100`}
-          icon={ShieldCheck}
-          tone="cyan"
-        />
-        <MetricCard label="Training" value={`${completionRate}%`} icon={GraduationCap} tone="green" />
-        <MetricCard label="XP" value={`${feed?.profile.xp ?? gameProfile?.xp ?? 0}`} icon={Trophy} tone="violet" />
-        <MetricCard
-          label="Cyber Chips"
-          value={`${feed?.profile.cyberChips ?? gameProfile?.chips ?? 0}/${feed?.profile.maxCyberChips ?? gameProfile?.maxChips ?? 0}`}
-          icon={Gamepad2}
-          tone="blue"
-        />
+        {isLoading
+          ? Array.from({ length: 4 }, (_, i) => (
+              <div className="metric-card skeleton-card" key={i} aria-hidden="true">
+                <span className="skeleton skeleton-line short" />
+                <span className="skeleton skeleton-line medium" />
+              </div>
+            ))
+          : <>
+              <MetricCard
+                label="Personal Risk"
+                value={feed?.profile.overallRisk === null ? "Baseline" : `${feed?.profile.overallRisk ?? 0}/100`}
+                icon={ShieldCheck}
+                tone="cyan"
+              />
+              <MetricCard label="Training" value={`${completionRate}%`} icon={GraduationCap} tone="green" />
+              <MetricCard label="XP" value={`${feed?.profile.xp ?? gameProfile?.xp ?? 0}`} icon={Trophy} tone="violet" />
+              <MetricCard
+                label="Cyber Chips"
+                value={`${feed?.profile.cyberChips ?? gameProfile?.chips ?? 0}/${feed?.profile.maxCyberChips ?? gameProfile?.maxChips ?? 0}`}
+                icon={Gamepad2}
+                tone="blue"
+              />
+            </>}
       </section>
 
       <section className="content-grid">
+        {/* Identity details */}
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -97,21 +186,9 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
             <UsersRound size={22} />
           </div>
           <div className="profile-identity-grid">
-            <div>
-              <IdCard size={18} />
-              <span>Email</span>
-              <strong>{session.user.email}</strong>
-            </div>
-            <div>
-              <UsersRound size={18} />
-              <span>Department</span>
-              <strong>{session.user.department ?? "Unassigned"}</strong>
-            </div>
-            <div>
-              <BadgeCheck size={18} />
-              <span>Role access</span>
-              <strong>{roleSummary}</strong>
-            </div>
+            <div><IdCard size={18} /><span>Email</span><strong>{session.user.email}</strong></div>
+            <div><UsersRound size={18} /><span>Department</span><strong>{session.user.department ?? "Unassigned"}</strong></div>
+            <div><BadgeCheck size={18} /><span>Role access</span><strong>{roleSummary}</strong></div>
             <div>
               <CalendarClock size={18} />
               <span>Session expires</span>
@@ -120,6 +197,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
           </div>
         </article>
 
+        {/* Security posture */}
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -145,6 +223,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
         </article>
       </section>
 
+      {/* Badges */}
       <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
@@ -160,11 +239,13 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                 <badge.icon size={20} />
                 <strong>{badge.title}</strong>
                 <span>{badge.detail}</span>
+                {badge.earned ? <span className="badge-earned-tag">Earned</span> : null}
               </div>
             ))}
           </div>
         </article>
 
+        {/* Activity trail */}
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -175,11 +256,11 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
           </div>
           <div className="timeline-list">
             <div className="timeline-item">
-              <strong>{completedAssignments} training item(s) completed</strong>
+              <strong>{completedAssignments} training item{completedAssignments !== 1 ? "s" : ""} completed</strong>
               <span>{assignments.length - completedAssignments} still open</span>
             </div>
             <div className="timeline-item">
-              <strong>{gameProfile?.completedSessions ?? 0} game session(s) completed</strong>
+              <strong>{gameProfile?.completedSessions ?? 0} game session{gameProfile?.completedSessions !== 1 ? "s" : ""} completed</strong>
               <span>{gameProfile?.nextRegenerationAt ? "Chip regeneration scheduled" : "Game energy available"}</span>
             </div>
             <div className="timeline-item">
@@ -187,6 +268,132 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
               <span>{feed?.profile.highestRisk ? "Top remediation topic" : "Complete a signal event to personalize"}</span>
             </div>
           </div>
+        </article>
+      </section>
+
+      {/* Change password */}
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Account Security</span>
+              <h2>Password management</h2>
+            </div>
+            <LockKeyhole size={22} />
+          </div>
+
+          {passwordNotice ? (
+            <div className={`notice ${passwordNotice.includes("success") ? "" : "error"}`}>
+              {passwordNotice}
+            </div>
+          ) : null}
+
+          {!showPasswordForm
+            ? <div className="profile-password-row">
+                <div>
+                  <strong>Change your password</strong>
+                  <span>Use a strong, unique password for your CyberAw3h account.</span>
+                </div>
+                <button
+                  className="secondary-action"
+                  type="button"
+                  onClick={() => { setShowPasswordForm(true); setPasswordNotice(""); }}
+                >
+                  Change password
+                </button>
+              </div>
+            : <form className="password-change-form" onSubmit={(e) => void handleChangePassword(e)}>
+                <label>
+                  Current password
+                  <span className="password-input-shell">
+                    <input
+                      autoComplete="current-password"
+                      type={showCurrent ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Your current password"
+                    />
+                    <button
+                      aria-label={showCurrent ? "Hide" : "Show"}
+                      className="password-toggle"
+                      type="button"
+                      onClick={() => setShowCurrent((c) => !c)}
+                    >
+                      {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </span>
+                </label>
+
+                <label>
+                  New password
+                  <span className="password-input-shell">
+                    <input
+                      autoComplete="new-password"
+                      type={showNew ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Choose a strong new password"
+                    />
+                    <button
+                      aria-label={showNew ? "Hide" : "Show"}
+                      className="password-toggle"
+                      type="button"
+                      onClick={() => setShowNew((c) => !c)}
+                    >
+                      {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </span>
+                  {newPassword ? (
+                    <div className="password-strength-meter">
+                      <div className="password-strength-bar">
+                        <div
+                          className="password-strength-bar-fill"
+                          style={{ width: `${strength.score}%`, background: strength.color }}
+                        />
+                      </div>
+                      <span className="password-strength-label" style={{ color: strength.color }}>
+                        {strength.label}
+                      </span>
+                    </div>
+                  ) : null}
+                </label>
+
+                <label>
+                  Confirm new password
+                  <input
+                    autoComplete="new-password"
+                    className={passwordMismatch ? "is-invalid" : confirmPassword && !passwordMismatch ? "is-valid" : ""}
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                  />
+                  {passwordMismatch ? <span className="field-error">Passwords do not match.</span> : null}
+                </label>
+
+                <div className="form-row-actions">
+                  <button
+                    className="gradient-button"
+                    disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
+                    type="submit"
+                  >
+                    {isChangingPassword ? "Updating…" : "Update password"}
+                  </button>
+                  <button
+                    className="link-button"
+                    type="button"
+                    onClick={() => {
+                      setShowPasswordForm(false);
+                      setCurrentPassword("");
+                      setNewPassword("");
+                      setConfirmPassword("");
+                      setPasswordNotice("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>}
         </article>
       </section>
     </>
@@ -206,8 +413,8 @@ function buildBadges({
 }) {
   return [
     {
-      title: "MFA Starter",
-      detail: "Account enrolled in the institution awareness program.",
+      title: "Awareness Starter",
+      detail: "Enrolled in the organization awareness program.",
       icon: LockKeyhole,
       earned: true
     },
@@ -234,6 +441,12 @@ function buildBadges({
       detail: "Simulation plan activated for behavior signals.",
       icon: BadgeCheck,
       earned: reportReady
+    },
+    {
+      title: "Full Completion",
+      detail: "Complete all assigned training modules.",
+      icon: Trophy,
+      earned: completionRate >= 100
     }
   ];
 }

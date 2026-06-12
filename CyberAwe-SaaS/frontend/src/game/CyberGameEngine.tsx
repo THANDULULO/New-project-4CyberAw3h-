@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Flame, Shield, Star, XCircle } from "lucide-react";
 import { type GameStage } from "../lib/api";
 import {
   type GameTelemetryEvent,
@@ -22,23 +23,11 @@ export function CyberGameEngine({
   const config = useMemo(() => getMissionConfig(stage), [stage]);
 
   if (config.mode === "TRIAGE") {
-    return (
-      <TriageMission
-        onComplete={onComplete}
-        powerMovesUnlocked={powerMovesUnlocked}
-        stage={stage}
-      />
-    );
+    return <TriageMission onComplete={onComplete} powerMovesUnlocked={powerMovesUnlocked} stage={stage} />;
   }
 
   if (config.mode === "SEQUENCE") {
-    return (
-      <SequenceMission
-        onComplete={onComplete}
-        powerMovesUnlocked={powerMovesUnlocked}
-        stage={stage}
-      />
-    );
+    return <SequenceMission onComplete={onComplete} powerMovesUnlocked={powerMovesUnlocked} stage={stage} />;
   }
 
   return <UnavailableMission stage={stage} />;
@@ -75,7 +64,10 @@ function TriageMission({
   const [usedHint, setUsedHint] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleScore, setFinaleScore] = useState(0);
   const [decisionFeedback, setDecisionFeedback] = useState<"correct" | "wrong" | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [comboDisplay, setComboDisplay] = useState<number | null>(null);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -90,20 +82,24 @@ function TriageMission({
         return current - 1;
       });
     }, 1000);
-
     return () => window.clearInterval(timer);
   }, [correct, finished, mistakes]);
 
   const scenario = scenarios[index] ?? scenarios[scenarios.length - 1];
+  const timerPercent = (timeLeft / config.timeLimitSec) * 100;
+  const timerState = timeLeft <= 10 ? "danger" : timeLeft <= 30 ? "warning" : "safe";
 
   function finish(
     outcome: "PASSED" | "FAILED",
     finalCorrect = correct,
     finalMistakes = mistakes,
-    finalTelemetry = telemetryEvents
+    finalTelemetry = telemetryEvents,
+    currentTimeLeft = timeLeft
   ) {
     if (finished) return;
     setFinished(outcome);
+    const score = Math.max(0, finalCorrect * 180 + currentTimeLeft * 4 - finalMistakes.length * 90);
+    setFinaleScore(score);
     const completionEvent = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
       stage.topic,
@@ -116,14 +112,14 @@ function TriageMission({
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
       onComplete({
         outcome,
-        clientScore: Math.max(0, finalCorrect * 180 + timeLeft * 4 - finalMistakes.length * 90),
+        clientScore: score,
         movesUsed: index + 1,
         timeTaken,
         boostersUsed: usedHint ? ["ANALYST_HINT"] : [],
         mistakes: finalMistakes,
         telemetryEvents: [...finalTelemetry, completionEvent]
       });
-    }, 1050);
+    }, 1600);
   }
 
   function decide(reportAsThreat: boolean) {
@@ -132,6 +128,13 @@ function TriageMission({
     const isCorrect = reportAsThreat === scenario.isThreat;
     setDecisionFeedback(isCorrect ? "correct" : "wrong");
     window.setTimeout(() => setDecisionFeedback(null), 650);
+
+    const newCombo = isCorrect ? combo + 1 : 0;
+    setCombo(newCombo);
+    if (isCorrect && newCombo >= 2) {
+      setComboDisplay(newCombo);
+      window.setTimeout(() => setComboDisplay(null), 1400);
+    }
 
     const decisionEvent = telemetryEvent(
       isCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
@@ -157,19 +160,18 @@ function TriageMission({
           }
         ];
     const nextIndex = index + 1;
-
     const nextTelemetry = [...telemetryEvents, decisionEvent];
     setTelemetryEvents(nextTelemetry);
     setCorrect(nextCorrect);
     setMistakes(nextMistakes);
 
     if (nextCorrect >= targetCorrect) {
-      finish("PASSED", nextCorrect, nextMistakes, nextTelemetry);
+      finish("PASSED", nextCorrect, nextMistakes, nextTelemetry, timeLeft);
       return;
     }
 
     if (nextIndex >= scenarios.length) {
-      finish("FAILED", nextCorrect, nextMistakes, nextTelemetry);
+      finish("FAILED", nextCorrect, nextMistakes, nextTelemetry, timeLeft);
       return;
     }
 
@@ -178,11 +180,22 @@ function TriageMission({
 
   return (
     <div className="mini-game-surface">
+      {comboDisplay !== null ? (
+        <div className="combo-flash" aria-live="polite">
+          <Flame size={16} />
+          {comboDisplay >= 5 ? `INSANE x${comboDisplay}` : comboDisplay >= 4 ? `ON FIRE x${comboDisplay}` : `COMBO x${comboDisplay}`}
+        </div>
+      ) : null}
+
       {decisionFeedback !== null ? (
         <div className={`triage-decision-flash is-${decisionFeedback}`} aria-live="assertive">
           {decisionFeedback === "correct" ? "✓ Correct" : "✗ Wrong"}
         </div>
       ) : null}
+
+      <div className={`triage-timer-bar timer-${timerState}`}>
+        <div className="triage-timer-fill" style={{ width: `${timerPercent}%` }} />
+      </div>
 
       <div className="mini-game-hud">
         <div>
@@ -203,19 +216,25 @@ function TriageMission({
         </div>
       </div>
 
-      <article className={finished ? "triage-card is-finished" : "triage-card"}>
+      <article className={`triage-card ${finished ? "is-finished" : ""} ${decisionFeedback === "correct" ? "flash-green" : decisionFeedback === "wrong" ? "flash-red" : ""}`}>
         <span className="kicker">{stage.topic}</span>
         <h2>{scenario.subject}</h2>
         <div className="triage-sender">
           <span>From</span>
           <strong>{scenario.sender}</strong>
         </div>
+        <div className="triage-threat-bar">
+          {scenario.isThreat
+            ? <><XCircle size={14} className="threat-icon" /><span>Potential threat — assess carefully</span></>
+            : <><Shield size={14} className="safe-icon" /><span>Verify before deciding</span></>
+          }
+        </div>
         <p>{usedHint || !powerMovesUnlocked ? scenario.clue : "Use your judgement or spend one hint to reveal the strongest clue."}</p>
         <div className="triage-actions">
-          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(true)} type="button">
+          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(true)} type="button" className="triage-btn-report">
             Report
           </button>
-          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(false)} type="button">
+          <button disabled={Boolean(finished) || decisionFeedback !== null} onClick={() => decide(false)} type="button" className="triage-btn-allow">
             Allow
           </button>
           <button
@@ -228,13 +247,16 @@ function TriageMission({
               ]);
             }}
             type="button"
+            className="triage-btn-hint"
           >
             Analyst Hint
           </button>
         </div>
       </article>
 
-      {finished ? <MissionFinale outcome={finished} /> : null}
+      {finished ? (
+        <MissionFinale outcome={finished} clientScore={finaleScore} mistakes={mistakes.length} />
+      ) : null}
     </div>
   );
 }
@@ -255,7 +277,9 @@ function SequenceMission({
   const [usedHint, setUsedHint] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleScore, setFinaleScore] = useState(0);
   const [wrongStepId, setWrongStepId] = useState<string | null>(null);
+  const [lastCorrectId, setLastCorrectId] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const expected = steps[selected.length];
 
@@ -267,6 +291,8 @@ function SequenceMission({
   ) {
     if (finished) return;
     setFinished(outcome);
+    const score = Math.max(0, selectedCount * 240 + 420 - Math.round((Date.now() - startedAt.current) / 1000) * 4 - finalMistakes.length * 120);
+    setFinaleScore(score);
     const completionEvent = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
       stage.topic,
@@ -279,14 +305,14 @@ function SequenceMission({
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
       onComplete({
         outcome,
-        clientScore: Math.max(0, selectedCount * 240 + 420 - timeTaken * 4 - finalMistakes.length * 120),
+        clientScore: score,
         movesUsed: selectedCount + finalMistakes.length,
         timeTaken,
         boostersUsed: usedHint ? ["SEQUENCE_HINT"] : [],
         mistakes: finalMistakes,
         telemetryEvents: [...finalTelemetry, completionEvent]
       });
-    }, 1050);
+    }, 1600);
   }
 
   function choose(step: SequenceStep) {
@@ -299,11 +325,7 @@ function SequenceMission({
       });
       const nextMistakes = [
         ...mistakes,
-        {
-          type: "SEQUENCE_MISORDER",
-          selected: step.id,
-          expected: expected?.id
-        }
+        { type: "SEQUENCE_MISORDER", selected: step.id, expected: expected?.id }
       ];
       const nextTelemetry = [...telemetryEvents, mistakeEvent];
       setTelemetryEvents(nextTelemetry);
@@ -316,6 +338,9 @@ function SequenceMission({
     }
 
     const nextSelected = [...selected, step];
+    setLastCorrectId(step.id);
+    window.setTimeout(() => setLastCorrectId(null), 600);
+
     const nextTelemetry = [
       ...telemetryEvents,
       telemetryEvent("SECURE_CHOICE_SELECTED", stage.topic, "LOW", startedAt.current, {
@@ -328,6 +353,8 @@ function SequenceMission({
     if (nextSelected.length === steps.length) finish("PASSED", mistakes, nextSelected.length, nextTelemetry);
   }
 
+  const errorsLeft = Math.max(0, 3 - mistakes.length);
+
   return (
     <div className="mini-game-surface">
       <div className="mini-game-hud">
@@ -337,18 +364,29 @@ function SequenceMission({
         </div>
         <div>
           <span>Errors Left</span>
-          <strong className={mistakes.length >= 2 ? "is-urgent" : ""}>{Math.max(0, 3 - mistakes.length)}</strong>
+          <strong className={mistakes.length >= 2 ? "is-urgent" : ""}>{errorsLeft}</strong>
         </div>
         <div>
           <span>Next Signal</span>
           <strong>{usedHint || !powerMovesUnlocked ? expected?.label ?? "Done" : "Hidden"}</strong>
+        </div>
+        <div>
+          <span>Progress</span>
+          <strong>{selected.length > 0 ? `${Math.round((selected.length / steps.length) * 100)}%` : "0%"}</strong>
         </div>
       </div>
 
       <section className="sequence-board">
         <div className="sequence-lane">
           {steps.map((step, position) => (
-            <div className={selected[position] ? "sequence-slot is-filled" : "sequence-slot"} key={step.id}>
+            <div
+              className={[
+                "sequence-slot",
+                selected[position] ? "is-filled" : "",
+                selected[position]?.id === lastCorrectId ? "is-just-filled" : ""
+              ].filter(Boolean).join(" ")}
+              key={step.id}
+            >
               <span>{position + 1}</span>
               <strong>{selected[position]?.label ?? "Awaiting step"}</strong>
             </div>
@@ -395,17 +433,50 @@ function SequenceMission({
         </button>
       </section>
 
-      {finished ? <MissionFinale outcome={finished} /> : null}
+      {finished ? (
+        <MissionFinale outcome={finished} clientScore={finaleScore} mistakes={mistakes.length} />
+      ) : null}
     </div>
   );
 }
 
-function MissionFinale({ outcome }: { outcome: "PASSED" | "FAILED" }) {
+function MissionFinale({
+  outcome,
+  clientScore,
+  mistakes
+}: {
+  outcome: "PASSED" | "FAILED";
+  clientScore: number;
+  mistakes: number;
+}) {
+  const previewStars =
+    outcome !== "PASSED" ? 0
+    : clientScore >= 1700 && mistakes <= 1 ? 3
+    : clientScore >= 1200 ? 2
+    : 1;
+
   return (
-    <div className={outcome === "PASSED" ? "mission-finale is-win" : "mission-finale is-loss"}>
-      <strong>{outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}</strong>
-      <span>{outcome === "PASSED" ? "Progress saved" : "Cyber Chip will be consumed"}</span>
-      <div />
+    <div className={`mission-finale ${outcome === "PASSED" ? "is-win" : "is-loss"}`} aria-live="polite">
+      <div className="finale-burst" aria-hidden="true" />
+      <div className="finale-burst finale-burst-2" aria-hidden="true" />
+      <span className="finale-outcome-label">
+        {outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
+      </span>
+      {outcome === "PASSED" ? (
+        <div className="finale-stars">
+          {[0, 1, 2].map((i) => (
+            <Star
+              key={i}
+              size={30}
+              className={i < previewStars ? "finale-star is-earned" : "finale-star"}
+              style={{ animationDelay: `${0.15 + i * 0.22}s` }}
+            />
+          ))}
+        </div>
+      ) : null}
+      <span className="finale-sub">
+        {outcome === "PASSED" ? `Score: ${clientScore.toLocaleString()}` : "Review the micro-lesson and retry"}
+      </span>
     </div>
   );
 }
