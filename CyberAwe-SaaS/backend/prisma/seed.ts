@@ -742,6 +742,1394 @@ async function main() {
         evidence: "unexpected reset, official login route, MFA status, and account activity",
         improvement: "recommend account-security reinforcement and MFA practice"
       })
+    },
+    {
+      title: "CISA Ransomware Prevention and Recovery Basics",
+      topic: "Ransomware",
+      summary:
+        "Explains how ransomware enters through email, drive-by downloads, and unpatched systems, and how backups, patching, and isolation limit damage before and after an attack.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 13,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "ransomware",
+        "backup",
+        "isolation",
+        "patching",
+        "role:all-staff",
+        "awareness-level:intermediate",
+        "visual:ransomware-lock",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/stopransomware"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Ransomware",
+        riskTag: "ransomware",
+        scenario:
+          "A laptop shows a full-screen message demanding payment to restore encrypted files.",
+        safeAction: "Disconnect the device from the network immediately, do not pay, and escalate to IT.",
+        unsafeAction: "Pay the ransom quickly to retrieve access before anyone notices.",
+        evidence: "disconnection time, affected files, network connections, and backup recency",
+        improvement: "recommend ransomware simulation and a backup-verification practice task"
+      })
+    },
+    {
+      title: "NCSC Secure Remote Work Essentials",
+      topic: "Remote Work Security",
+      summary:
+        "Covers VPN usage, securing home networks, avoiding shoulder-surfing on video calls, locking screens, and handling sensitive documents outside the office.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 11,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "remote work",
+        "vpn",
+        "home network",
+        "screen lock",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:remote-work-shield",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/collection/home-working"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Remote Work Security",
+        riskTag: "remote work",
+        scenario:
+          "A staff member takes a work call from a cafe and shares their screen over a public Wi-Fi connection.",
+        safeAction: "Use the approved VPN, find a private spot, and avoid displaying sensitive data on screen.",
+        unsafeAction: "Continue the call because the cafe looks quiet and the Wi-Fi is fast.",
+        evidence: "network type, screen exposure, VPN status, and call participants",
+        improvement: "assign a remote-work safety module and a screen-lock habit challenge"
+      })
+    },
+    {
+      title: "SANS Dangerous Email Attachments and Links",
+      topic: "Email Security",
+      summary:
+        "Trains users to pause before opening attachments, hover to inspect links, verify sender identity, and report suspected malicious email before forwarding it.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "email security",
+        "attachments",
+        "link inspection",
+        "sender verification",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:email-danger",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Email Security",
+        riskTag: "attachments",
+        scenario:
+          "An email arrives from a known colleague asking to open a shared invoice attached as a macro-enabled document.",
+        safeAction: "Verify the request by calling the colleague directly and avoid enabling macros.",
+        unsafeAction: "Open and enable the macros because it came from a known email address.",
+        evidence: "sender identity, attachment type, macro request, and email context",
+        improvement: "recommend email-attachment awareness and an Office macro-safety scenario"
+      })
+    },
+    {
+      title: "CISA USB Drive and Physical Security Awareness",
+      topic: "Physical Security",
+      summary:
+        "Highlights the danger of unverified USB drives, tailgating into secure areas, unattended devices, and visible sensitive documents in shared or public spaces.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF
+      ],
+      riskTags: [
+        "physical security",
+        "usb",
+        "tailgating",
+        "clean desk",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:usb-danger",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/sites/default/files/publications/CISA_MS-ISAC_Ransomware_Guide_S508C.pdf"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Physical Security",
+        riskTag: "usb",
+        scenario:
+          "A branded USB drive is found in a car park near the office and handed to a staff member.",
+        safeAction: "Hand the drive to IT without plugging it in, as it may be a baiting attack.",
+        unsafeAction: "Plug it in quickly to find an owner label before someone else picks it up.",
+        evidence: "origin, device type, who found it, and whether it was plugged in",
+        improvement: "recommend a USB baiting scenario and physical access awareness refresher"
+      })
+    },
+    {
+      title: "AI-Generated Threats: Deepfakes and Voice Cloning",
+      topic: "AI-Powered Attacks",
+      summary:
+        "Explains how attackers use AI to create convincing impersonations via voice calls, video, or written messages, and how users can verify requests that feel wrong even when they look real.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 12,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE,
+        InstitutionCategory.IT_STAFF
+      ],
+      riskTags: [
+        "deepfake",
+        "voice cloning",
+        "ai threats",
+        "verification",
+        "role:managers",
+        "awareness-level:intermediate",
+        "visual:ai-threat",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/blog-post/chatgpt-and-large-language-models-whats-the-risk"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "AI-Powered Attacks",
+        riskTag: "deepfake",
+        scenario:
+          "An executive receives a video call from someone who looks and sounds exactly like the CEO, requesting an urgent wire transfer.",
+        safeAction: "End the call and verify through a known direct number before any action is taken.",
+        unsafeAction: "Proceed because the face and voice are convincing and the request is urgent.",
+        evidence: "call origin, visual artifacts, unusual request type, and verification via known channel",
+        improvement: "recommend an AI threat awareness module and an executive social-engineering simulation"
+      })
+    },
+    {
+      title: "NCSC Cloud Storage Safety and Oversharing",
+      topic: "Cloud Security",
+      summary:
+        "Covers least-privilege sharing in cloud platforms, dangers of public link sharing, reviewing who has access to sensitive folders, and safely offboarding departing users.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "cloud security",
+        "oversharing",
+        "least privilege",
+        "access control",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:cloud-shield",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/collection/cloud"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Cloud Security",
+        riskTag: "oversharing",
+        scenario:
+          "A staff member creates a public share link for a folder containing student or client records to make it easy to send.",
+        safeAction: "Share with specific named individuals only, using the minimum permission needed.",
+        unsafeAction: "Use the public link because it is faster and the folder name is vague.",
+        evidence: "share link type, folder contents, recipient list, and permission level",
+        improvement: "recommend a cloud-sharing safety check and folder-access review task"
+      })
+    },
+    {
+      title: "SANS Mobile Device Security for Business Users",
+      topic: "Mobile Security",
+      summary:
+        "Addresses app permissions, unmanaged device risks, lost or stolen device response, screen lock habits, and avoiding sensitive work on personal or rooted devices.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "mobile security",
+        "byod",
+        "screen lock",
+        "app permissions",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:mobile-lock",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/mobile-device-security/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Mobile Security",
+        riskTag: "mobile security",
+        scenario:
+          "A staff member uses their personal phone for work email and the device has no screen lock set.",
+        safeAction: "Enable a strong screen lock and enroll the device through the approved MDM process.",
+        unsafeAction: "Leave it as-is because the phone is always in their possession.",
+        evidence: "screen lock status, device management enrollment, app permissions, and work data access",
+        improvement: "recommend mobile-security awareness and MDM enrollment verification"
+      })
+    },
+    {
+      title: "CISA Supply Chain Risk for Non-Technical Staff",
+      topic: "Supply Chain Security",
+      summary:
+        "Helps non-technical users understand that trusted software, vendors, and service providers can be compromised, and what to do when a supplier reports a breach or pushes an unexpected update.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 11,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "supply chain",
+        "third-party risk",
+        "vendor security",
+        "software updates",
+        "role:operations",
+        "awareness-level:intermediate",
+        "visual:supply-chain",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/supply-chain-security"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Supply Chain Security",
+        riskTag: "supply chain",
+        scenario:
+          "A staff member receives notification that a widely-used payroll software provider has suffered a breach and recommends an immediate update.",
+        safeAction: "Verify the notification through the official vendor channel before applying any update.",
+        unsafeAction: "Apply the update immediately from the email link because the vendor is trusted.",
+        evidence: "official vendor communication, update source, urgency indicators, and IT approval",
+        improvement: "recommend a supply-chain awareness session and a vendor verification practice"
+      })
+    },
+    {
+      title: "NCSC Recognising Insider Threats",
+      topic: "Insider Threats",
+      summary:
+        "Covers the warning signs of both malicious and accidental insider risk, the role of access control, monitoring ethics, and how to raise concerns without creating a culture of suspicion.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 14,
+      targetCategories: [
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE,
+        InstitutionCategory.EXTERNAL_AUDITOR
+      ],
+      riskTags: [
+        "insider threat",
+        "access control",
+        "whistleblowing",
+        "anomalous behavior",
+        "role:managers",
+        "awareness-level:intermediate",
+        "visual:insider-risk",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/collection/insider-risk"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Insider Threats",
+        riskTag: "insider threat",
+        scenario:
+          "A staff member who recently resigned is observed downloading large volumes of customer data late at night.",
+        safeAction: "Report the anomalous activity to IT and HR immediately and preserve relevant logs.",
+        unsafeAction: "Assume it is a personal project and avoid raising a concern that might embarrass a colleague.",
+        evidence: "data volume, time of access, account status, and business justification",
+        improvement: "recommend insider-threat awareness and anomalous-access monitoring practice"
+      })
+    },
+    {
+      title: "NIST Zero Trust Principles for Everyday Users",
+      topic: "Zero Trust Security",
+      summary:
+        "Introduces the zero-trust mindset in plain language: never assume a network is safe, always verify identity, limit access to what is needed, and report anything unexpected.",
+      contentType: ContentType.MODULE,
+      difficulty: "ADVANCED",
+      estimatedMinutes: 15,
+      targetCategories: [
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "zero trust",
+        "least privilege",
+        "identity verification",
+        "network security",
+        "role:it-managers",
+        "awareness-level:advanced",
+        "visual:zero-trust-grid",
+        "source:NIST",
+        "sourceUrl:https://www.nist.gov/publications/zero-trust-architecture"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Zero Trust Security",
+        riskTag: "zero trust",
+        scenario:
+          "A manager believes their department's internal network is safe so they reuse the same password for multiple systems.",
+        safeAction: "Use unique credentials and MFA for every system regardless of network location.",
+        unsafeAction: "Reuse passwords internally because the internal network is protected by a firewall.",
+        evidence: "password uniqueness, MFA status, network assumptions, and access scope",
+        improvement: "recommend a zero-trust principles brief and an identity-security challenge"
+      })
+    },
+    {
+      title: "Safe Online Charity Donations",
+      topic: "Online Scams",
+      summary:
+        "Many genuine charities accept online donations, but scammers create fake fundraisers to steal money and personal details. This module shows you how to check a charity is real before donating and what warning signs to watch for.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "online scams",
+        "charity fraud",
+        "donation safety",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:scam-shield",
+        "source:FTC",
+        "sourceUrl:https://www.ftc.gov/news-events/topics/charity-fraud"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Online Scams",
+        riskTag: "charity fraud",
+        scenario:
+          "You receive a message asking you to donate via wire transfer to help victims of a recent disaster. The charity name sounds familiar.",
+        safeAction: "Search for the official charity website directly and donate only through their verified page.",
+        unsafeAction: "Send the wire transfer quickly because disasters require fast action.",
+        evidence: "charity registration, domain name, payment method, and urgency pressure",
+        improvement: "recommend a scam-recognition quiz and a charity verification practice"
+      })
+    },
+    {
+      title: "Staying Safe While Shopping Online",
+      topic: "Online Shopping Safety",
+      summary:
+        "Online shopping is convenient, but fake stores, counterfeit goods, and payment skimmers can cost you money and your personal details. This module walks you through quick checks before you buy anything online.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "online shopping",
+        "payment security",
+        "fake stores",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:shopping-safe",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/guidance/shopping-online-securely"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Online Shopping Safety",
+        riskTag: "online shopping",
+        scenario:
+          "You find a website selling branded shoes at 80% off with no reviews, an unusual domain, and only wire transfer as the payment option.",
+        safeAction: "Close the page — the low price, unusual domain, and limited payment options are red flags.",
+        unsafeAction: "Pay quickly because the deal might disappear before you can check.",
+        evidence: "website domain, seller reviews, payment options, and price plausibility",
+        improvement: "recommend an online-shopping safety brief and a spot-the-fake-store exercise"
+      })
+    },
+    {
+      title: "Public Wi-Fi: What You Share Without Knowing",
+      topic: "Public Wi-Fi Dangers",
+      summary:
+        "Coffee shops, airports, and hotels offer free Wi-Fi, but unsecured networks let attackers intercept your data or create fake hotspots. This module explains how to stay protected when working or browsing on the go.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "public wifi",
+        "network security",
+        "vpn",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:wifi-danger",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/news-events/news/securing-network-infrastructure-devices"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Public Wi-Fi Dangers",
+        riskTag: "public wifi",
+        scenario:
+          "You are at an airport and connect to a network called 'Free Airport WiFi' to check your work email before a flight.",
+        safeAction: "Use your phone's mobile data or an approved VPN before accessing any work systems.",
+        unsafeAction: "Connect and log in quickly because you only need to check one email.",
+        evidence: "network name verification, VPN status, data type accessed, and time on network",
+        improvement: "recommend a public-Wi-Fi awareness reminder and a VPN setup guide"
+      })
+    },
+    {
+      title: "Your Home Router: The Door You Forgot to Lock",
+      topic: "Home Network Security",
+      summary:
+        "Most people never change the default password on their home router, giving attackers easy access to every device on the network. This module shows you four simple steps to secure your home network in under 10 minutes.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 7,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "home network",
+        "router security",
+        "default credentials",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:home-network",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/guidance/home-working-security"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Home Network Security",
+        riskTag: "router security",
+        scenario:
+          "A colleague works from home and discovers their router still uses the factory default username and password that came in the box.",
+        safeAction: "Log into the router settings, change the admin password to a strong unique one, and update the firmware.",
+        unsafeAction: "Leave it because the router is in the house and no one can access it from outside.",
+        evidence: "default credentials, firmware version, connected device list, and remote access settings",
+        improvement: "recommend a home-network security checklist and a router-hardening guide"
+      })
+    },
+    {
+      title: "Spotting a Fake Website Before It Spots You",
+      topic: "Fake Websites",
+      summary:
+        "Attackers build convincing copies of banking, shopping, and government websites to steal login details and payment information. This module shows you the visual and URL clues that reveal a website is fake.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "fake websites",
+        "url inspection",
+        "browser security",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:web-fake",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/secure-our-world"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Fake Websites",
+        riskTag: "fake websites",
+        scenario:
+          "You click a search result for your bank and reach a site that looks identical but the URL shows 'securebank-login.xyz' instead of your bank's real domain.",
+        safeAction: "Close the tab, type your bank's real address directly into the browser, and report the fake site.",
+        unsafeAction: "Log in anyway because the page looks exactly like the real banking site.",
+        evidence: "URL domain, SSL certificate owner, page spelling errors, and how you arrived",
+        improvement: "recommend a URL-inspection exercise and a fake-login-page simulation"
+      })
+    },
+    {
+      title: "Social Media: What You Post Can Be Used Against You",
+      topic: "Social Media Safety",
+      summary:
+        "Oversharing on social media gives attackers the information they need to impersonate you, reset your passwords, or trick your contacts. This module explains what to keep private and how to review your settings.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "social media",
+        "oversharing",
+        "privacy settings",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:social-risk",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/guidance/social-media-personal-information"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Social Media Safety",
+        riskTag: "oversharing",
+        scenario:
+          "A student posts photos of their new workplace ID badge, office location, and first-day schedule on Instagram.",
+        safeAction: "Remove or blur the sensitive details before posting and review who can see your profile.",
+        unsafeAction: "Post freely because it is just for friends and family.",
+        evidence: "badge numbers, location data, schedule details, and public profile visibility",
+        improvement: "recommend a social-media privacy settings review and an oversharing awareness brief"
+      })
+    },
+    {
+      title: "Online Gaming and the Scams That Come With It",
+      topic: "Gaming Security",
+      summary:
+        "Online games are targeted by scammers offering free currency, cheat tools, and account upgrades that are designed to steal your credentials and payment details. This module covers the most common gaming scams and how to avoid them.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT
+      ],
+      riskTags: [
+        "gaming security",
+        "account hijacking",
+        "free offers",
+        "role:students",
+        "awareness-level:foundational",
+        "visual:gaming-risk",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Gaming Security",
+        riskTag: "account hijacking",
+        scenario:
+          "A pop-up in your favourite game offers 10,000 free coins if you enter your username and password on an unofficial site.",
+        safeAction: "Close the pop-up — no legitimate game gives away currency in exchange for your password.",
+        unsafeAction: "Enter your credentials quickly before the offer expires.",
+        evidence: "unofficial site, login request, offer too good to be true, and account history after entry",
+        improvement: "recommend a gaming-scam awareness module and a credential-safety reminder"
+      })
+    },
+    {
+      title: "Protecting Your Identity Online",
+      topic: "Identity Protection",
+      summary:
+        "Identity theft happens when someone uses your personal information to open accounts, get loans, or commit crimes in your name. This module walks through simple habits that make your identity much harder to steal.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 11,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "identity theft",
+        "personal information",
+        "data protection",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:identity-lock",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/features/identity-theft"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Identity Protection",
+        riskTag: "identity theft",
+        scenario:
+          "Someone phones claiming to be your bank and asks you to confirm your ID number, account number, and the last four digits of your card to 'verify your identity.'",
+        safeAction: "Hang up and call your bank directly using the number on your card or their official website.",
+        unsafeAction: "Provide the details because the caller already knows your name and bank.",
+        evidence: "call origin, information requested, how caller knew your name, and callback option",
+        improvement: "recommend an identity-protection brief and a social-engineering call simulation"
+      })
+    },
+    {
+      title: "Two-Factor Authentication: Your Second Line of Defence",
+      topic: "Two-Factor Authentication",
+      summary:
+        "Two-factor authentication (2FA) means attackers need more than just your password to access your accounts. This practical module shows how to enable 2FA on the apps and services you use every day.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "two-factor authentication",
+        "account security",
+        "mfa",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:mfa-shield",
+        "source:CISA Secure Our World",
+        "sourceUrl:https://www.cisa.gov/secure-our-world/turn-mfa"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Two-Factor Authentication",
+        riskTag: "two-factor authentication",
+        scenario:
+          "A colleague says they skipped setting up 2FA on their work account because it adds 10 extra seconds each login.",
+        safeAction: "Explain that 2FA blocks over 99% of automated account attacks even if the password is stolen.",
+        unsafeAction: "Agree — a strong password is enough and 2FA is only for IT people.",
+        evidence: "2FA method, account type, password strength, and recent login attempts",
+        improvement: "recommend a 2FA setup walkthrough and an account-security challenge"
+      })
+    },
+    {
+      title: "Tech Support Scams: When 'Help' Is the Threat",
+      topic: "Tech Support Scams",
+      summary:
+        "Scammers call or send pop-ups pretending to be Microsoft, Apple, or your IT team to get remote access to your device. Once in, they install malware or demand payment. This module teaches you to recognise and report tech support scams.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "tech support scam",
+        "remote access",
+        "pop-up fraud",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:tech-scam",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/articles/how-avoid-tech-support-scams"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Tech Support Scams",
+        riskTag: "tech support scam",
+        scenario:
+          "A pop-up fills your screen showing a Microsoft logo and a phone number, warning that your computer has a virus and you must call immediately.",
+        safeAction: "Close the browser or restart the computer, then contact your actual IT support team.",
+        unsafeAction: "Call the number immediately because the pop-up shows official-looking logos.",
+        evidence: "pop-up origin, phone number domain, remote-access request, and payment demand",
+        improvement: "recommend a tech-support-scam recognition brief and a fake-pop-up simulation"
+      })
+    },
+    {
+      title: "Safe Online Banking Habits",
+      topic: "Online Banking Safety",
+      summary:
+        "Banking online is safe when you take a few precautions, but fake banking sites, SIM swaps, and session hijacking can empty your account. This module covers five habits that protect your finances online.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "online banking",
+        "financial security",
+        "sim swap",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:banking-safe",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Online Banking Safety",
+        riskTag: "online banking",
+        scenario:
+          "You receive an SMS from your bank with a one-time code even though you have not tried to log in.",
+        safeAction: "Do not enter the code anywhere, call your bank directly, and change your password immediately.",
+        unsafeAction: "Enter the code to see what happens, then change the password later.",
+        evidence: "OTP origin, login attempt history, recent SIM or account changes, and bank notification",
+        improvement: "recommend an online-banking safety brief and a credential-protection game mission"
+      })
+    },
+    {
+      title: "Cryptocurrency and Investment Scams",
+      topic: "Cryptocurrency Scams",
+      summary:
+        "Crypto and high-return investment scams have cost millions of people their savings. This module explains how 'guaranteed returns,' fake celebrity endorsements, and pig-butchering schemes work so you can spot them before you lose anything.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "cryptocurrency",
+        "investment scam",
+        "pig butchering",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:crypto-scam",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/articles/what-know-about-cryptocurrency-and-scams"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Cryptocurrency Scams",
+        riskTag: "investment scam",
+        scenario:
+          "A contact you met online three months ago encourages you to invest in a crypto platform they use. They show you screenshots of huge profits.",
+        safeAction: "Stop and research the platform independently through official financial regulators before sending any money.",
+        unsafeAction: "Invest a small amount first to test it and then invest more once you see the profit.",
+        evidence: "platform registration, contact origin, withdrawal restrictions, and regulator database check",
+        improvement: "recommend a financial-scam awareness module and a relationship-building scam scenario"
+      })
+    },
+    {
+      title: "Disaster and Emergency Cyber Scams",
+      topic: "Disaster Scams",
+      summary:
+        "After floods, fires, pandemics, and other crises, scammers launch fake donation drives, government relief scams, and emergency supply fraud. This module helps you stay cautious without losing the ability to give and receive genuine help.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "disaster scams",
+        "emergency fraud",
+        "impersonation",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:disaster-scam",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/features/scam-alerts"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Disaster Scams",
+        riskTag: "disaster scams",
+        scenario:
+          "A social media page advertises government flood relief funding and asks you to submit your ID number and bank account to receive payment.",
+        safeAction: "Ignore the page and check the official government website or call the helpline instead.",
+        unsafeAction: "Submit the details quickly because the relief period may expire.",
+        evidence: "official government domain, information requested, payment method, and page creation date",
+        improvement: "recommend a disaster-scam awareness module and a government-impersonation scenario"
+      })
+    },
+    {
+      title: "Tax Season Scams: Protecting Your Refund",
+      topic: "Tax Scams",
+      summary:
+        "Scammers impersonate tax authorities to steal refunds, demand immediate payments, or collect personal information during tax season. This module explains what real tax authorities will and will never do.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "tax scam",
+        "government impersonation",
+        "financial fraud",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:tax-scam",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Tax Scams",
+        riskTag: "tax scam",
+        scenario:
+          "You receive a call threatening immediate arrest unless you pay a tax debt using gift cards within the hour.",
+        safeAction: "Hang up — tax authorities never demand gift card payments or threaten immediate arrest by phone.",
+        unsafeAction: "Buy the gift cards to avoid arrest and sort out the dispute later.",
+        evidence: "payment method demanded, urgency level, official communication channel, and debt verification",
+        improvement: "recommend a tax-scam awareness brief and a government-call-verification practice"
+      })
+    },
+    {
+      title: "Online Job Scams: Too Good to Be True",
+      topic: "Job Scams",
+      summary:
+        "Fake job offers target people looking for work by asking for upfront fees, personal documents, or bank account access as part of a fake 'hiring process.' This module shows you how to verify an employer before sharing anything.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "job scam",
+        "recruitment fraud",
+        "financial fraud",
+        "role:students",
+        "awareness-level:foundational",
+        "visual:job-scam",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/articles/job-scams"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Job Scams",
+        riskTag: "job scam",
+        scenario:
+          "A recruiter offers a high-paying remote job after a WhatsApp interview and asks you to pay a registration fee and provide your ID documents to start.",
+        safeAction: "Stop — legitimate employers never charge fees before employment or hire via WhatsApp alone.",
+        unsafeAction: "Pay the fee and provide the documents because you need the job urgently.",
+        evidence: "fee request, communication platform, identity documents requested, and company verification",
+        improvement: "recommend a job-scam awareness module and a fake-offer verification exercise"
+      })
+    },
+    {
+      title: "Your Digital Footprint: More Visible Than You Think",
+      topic: "Digital Footprint",
+      summary:
+        "Every search, like, comment, and purchase leaves a permanent record. This module explains how your digital footprint is used by advertisers, employers, and attackers, and how to take back some control.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "digital footprint",
+        "privacy",
+        "online reputation",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:footprint-track",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/guidance/protecting-your-privacy-online"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Digital Footprint",
+        riskTag: "digital footprint",
+        scenario:
+          "A student uses their personal email and real name for all social media, gaming, and study accounts, all cross-linked.",
+        safeAction: "Review what is publicly visible, separate personal and professional accounts, and adjust privacy settings.",
+        unsafeAction: "Leave everything connected because having a consistent online presence is important.",
+        evidence: "account linkage, public information, privacy settings, and what appears in a search",
+        improvement: "recommend a digital-footprint review task and a privacy settings walkthrough"
+      })
+    },
+    {
+      title: "Understanding App Permissions: What You're Really Agreeing To",
+      topic: "App Permissions",
+      summary:
+        "Many apps request access to your camera, microphone, contacts, and location far beyond what they need to function. This module explains which permissions to question and how to review and remove dangerous ones.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "app permissions",
+        "privacy",
+        "mobile security",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:app-permissions",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/secure-our-world"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "App Permissions",
+        riskTag: "app permissions",
+        scenario:
+          "A free flashlight app you just installed requests access to your contacts, location, and microphone.",
+        safeAction: "Deny all permissions the app does not need and consider finding a simpler alternative.",
+        unsafeAction: "Accept all permissions to make the app work properly.",
+        evidence: "app category, permissions requested, developer reputation, and app store reviews",
+        improvement: "recommend an app-permission awareness brief and a permission audit exercise"
+      })
+    },
+    {
+      title: "Romance and Friendship Scams Online",
+      topic: "Romance Scams",
+      summary:
+        "Scammers build fake romantic or friendship relationships online over weeks or months before asking for money, investments, or personal details. This module explains the tactics they use and the warning signs to watch for.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "romance scam",
+        "social engineering",
+        "online relationships",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:romance-risk",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/articles/what-you-need-know-about-romance-scams"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Romance Scams",
+        riskTag: "romance scam",
+        scenario:
+          "Someone you met on a dating app three months ago says they are stuck abroad after an emergency and needs money urgently. They promise to repay you when they return.",
+        safeAction: "Stop contact, do not send money, and report the profile to the platform and your local fraud authority.",
+        unsafeAction: "Send the money because you have been talking for months and they feel genuine.",
+        evidence: "relationship length, in-person verification, money requests, and investment pressure",
+        improvement: "recommend a romance-scam awareness module and a fake-profile recognition exercise"
+      })
+    },
+    {
+      title: "Smart Home and IoT Security",
+      topic: "Smart Home Security",
+      summary:
+        "Smart speakers, cameras, doorbells, and thermostats are connected to your network — and often poorly secured. This module explains how to secure your smart home devices so they do not become a backdoor into your network.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "smart home",
+        "iot security",
+        "default credentials",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:smart-home",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/guidance/smart-devices-in-the-home"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Smart Home Security",
+        riskTag: "iot security",
+        scenario:
+          "You set up a new smart security camera using the factory default username and password and add it to your home Wi-Fi without updating the firmware.",
+        safeAction: "Change the default credentials, update the firmware, and put IoT devices on a separate guest network.",
+        unsafeAction: "Leave the defaults because the camera is inside the house and password changes are complicated.",
+        evidence: "default credentials, firmware version, network placement, and remote access settings",
+        improvement: "recommend a smart-home security walkthrough and an IoT default-credential awareness brief"
+      })
+    },
+    {
+      title: "Secure Video Conferencing Best Practices",
+      topic: "Video Conferencing Safety",
+      summary:
+        "Uninvited guests can join poorly secured video calls, eavesdrop on sensitive discussions, or launch meeting bombing attacks. This module covers the settings and habits that keep your virtual meetings private.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 7,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "video conferencing",
+        "meeting security",
+        "remote work",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:video-secure",
+        "source:SANS Institute",
+        "sourceUrl:https://www.sans.org/newsletters/ouch/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Video Conferencing Safety",
+        riskTag: "video conferencing",
+        scenario:
+          "You share a meeting link in a public forum to make it easier for all attendees to join a sensitive academic review meeting.",
+        safeAction: "Use a password-protected meeting, waiting room, and share the link only with named attendees via secure channels.",
+        unsafeAction: "Share it publicly because it saves time and the meeting is not that sensitive.",
+        evidence: "meeting link exposure, waiting room setting, attendee verification, and topic sensitivity",
+        improvement: "recommend a video-conferencing safety brief and a meeting-security checklist"
+      })
+    },
+    {
+      title: "Healthcare Data Privacy: Why Medical Information Is Valuable",
+      topic: "Healthcare Privacy",
+      summary:
+        "Medical records, health apps, and fitness trackers hold some of the most sensitive personal information. This module explains why healthcare data is targeted by attackers and how to protect yours.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXECUTIVE
+      ],
+      riskTags: [
+        "healthcare privacy",
+        "medical data",
+        "sensitive information",
+        "role:operations",
+        "awareness-level:foundational",
+        "visual:health-data",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/stopransomware/healthcare"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Healthcare Privacy",
+        riskTag: "medical data",
+        scenario:
+          "A staff member emails a patient list to their personal Gmail account to work on it from home over the weekend.",
+        safeAction: "Use only approved secure systems and request IT to grant access via VPN or the approved remote platform.",
+        unsafeAction: "Email it to Gmail because the list is for internal use only and will be deleted after the weekend.",
+        evidence: "data type, destination system, approval process, and encryption status",
+        improvement: "recommend a healthcare data-handling module and a secure-remote-access setup task"
+      })
+    },
+    {
+      title: "Protecting Older Family Members from Online Scams",
+      topic: "Protecting Vulnerable Users",
+      summary:
+        "Elderly relatives are disproportionately targeted by phone, email, and pop-up scams because they may be less familiar with common online tactics. This module gives you the language and examples to help them stay safe.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "vulnerable users",
+        "elder fraud",
+        "family security",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:family-protect",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/features/pass-it-on"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Protecting Vulnerable Users",
+        riskTag: "elder fraud",
+        scenario:
+          "Your elderly parent receives a call from someone claiming to be their grandchild in legal trouble who needs bail money sent via gift card immediately.",
+        safeAction: "Create a family code word for real emergencies and call your grandchild directly on their known number to verify.",
+        unsafeAction: "Send the money quickly because the voice sounds distressed and familiar.",
+        evidence: "caller verification, agreed code word, payment method, and urgency pressure",
+        improvement: "recommend a family-safety conversation guide and a grandparent-scam awareness brief"
+      })
+    },
+    {
+      title: "Holiday and Seasonal Shopping Scams",
+      topic: "Seasonal Scams",
+      summary:
+        "Fake deals, counterfeit gift cards, and parcel delivery scams spike every shopping season. This module prepares you to shop safely and spot the most common holiday scam patterns before they cost you.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "seasonal scams",
+        "gift card fraud",
+        "delivery scam",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:holiday-scam",
+        "source:FTC",
+        "sourceUrl:https://consumer.ftc.gov/features/scam-alerts"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Seasonal Scams",
+        riskTag: "seasonal scams",
+        scenario:
+          "You receive an SMS saying a parcel could not be delivered and you must pay a small customs fee via a link to reschedule.",
+        safeAction: "Do not click the link — check the delivery status directly on the courier's official website instead.",
+        unsafeAction: "Pay the small fee quickly because it is not much and the parcel might be returned.",
+        evidence: "SMS sender, fee request, link domain, and whether you are expecting a parcel",
+        improvement: "recommend a delivery-scam awareness brief and a suspicious-SMS identification exercise"
+      })
+    },
+    {
+      title: "Recognising Misinformation and Fake News",
+      topic: "Misinformation Awareness",
+      summary:
+        "Fake news and manipulated content spread faster than corrections and can lead to real harm when people act on false information. This module gives you a simple framework for checking whether a story or post is reliable before sharing it.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "misinformation",
+        "fake news",
+        "critical thinking",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:info-check",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/topics/election-security/foreign-influence-operations-and-disinformation"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Misinformation Awareness",
+        riskTag: "misinformation",
+        scenario:
+          "A viral social media post claims a new government regulation will close all universities within 30 days and asks people to sign a petition urgently.",
+        safeAction: "Check the original source, search for coverage from established news outlets, and avoid sharing until verified.",
+        unsafeAction: "Share the post immediately to warn others while the information is still timely.",
+        evidence: "original source, corroborating outlets, emotional urgency, and petition destination",
+        improvement: "recommend a misinformation detection exercise and a source-verification checklist"
+      })
+    },
+    {
+      title: "Understanding Spam and How to Handle It Safely",
+      topic: "Spam Management",
+      summary:
+        "Spam is more than annoying — some spam carries malware, phishing links, and subscription traps. This module explains how spam ends up in your inbox, how to unsubscribe safely, and when to delete without clicking anything.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 7,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "spam",
+        "email hygiene",
+        "malicious links",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:email-danger",
+        "source:CISA Secure Our World",
+        "sourceUrl:https://www.cisa.gov/secure-our-world"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Spam Management",
+        riskTag: "spam",
+        scenario:
+          "A promotional email promises to remove you from all mailing lists if you click an 'unsubscribe' link at the bottom.",
+        safeAction: "If you do not recognise the sender, delete the email without clicking — the link may confirm your address is active.",
+        unsafeAction: "Click unsubscribe because it is the polite and effective way to stop spam.",
+        evidence: "sender recognition, unsubscribe link domain, email content, and subscription origin",
+        improvement: "recommend an email-hygiene brief and a safe-unsubscribe exercise"
+      })
+    },
+    {
+      title: "Password Sharing at Work: Why It Costs More Than You Think",
+      topic: "Password Sharing Risks",
+      summary:
+        "Sharing passwords between colleagues makes auditing impossible, creates accountability gaps, and gives attackers a much larger attack surface. This module explains why shared credentials are dangerous and what to use instead.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "password sharing",
+        "credential hygiene",
+        "accountability",
+        "role:operations",
+        "awareness-level:foundational",
+        "visual:credential-check",
+        "source:NIST",
+        "sourceUrl:https://www.nist.gov/cybersecurity"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Password Sharing Risks",
+        riskTag: "password sharing",
+        scenario:
+          "A team uses one shared admin password for a cloud system so everyone can log in without waiting for IT to create individual accounts.",
+        safeAction: "Request individual accounts so every action is traceable and access can be revoked per person.",
+        unsafeAction: "Keep sharing the password because it is faster and the team is trustworthy.",
+        evidence: "number of users with access, audit trail quality, password change process, and accountability gaps",
+        improvement: "recommend a credential-management brief and a least-privilege access review"
+      })
+    },
+    {
+      title: "Cyberbullying: Recognising, Reporting, and Recovering",
+      topic: "Cyberbullying Awareness",
+      summary:
+        "Cyberbullying causes real harm to mental health and academic performance. This module explains what cyberbullying looks like across platforms, how to report it safely, and how to support someone experiencing it.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 10,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER
+      ],
+      riskTags: [
+        "cyberbullying",
+        "digital wellbeing",
+        "reporting",
+        "role:students",
+        "awareness-level:foundational",
+        "visual:bullying-report",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/section/education-skills/resources-for-schools"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Cyberbullying Awareness",
+        riskTag: "cyberbullying",
+        scenario:
+          "A student is repeatedly sent hurtful messages through a class group chat and is too embarrassed to tell anyone.",
+        safeAction: "Save screenshots, block the sender, report to the platform and the institution, and tell a trusted adult.",
+        unsafeAction: "Ignore it and leave the group chat without telling anyone.",
+        evidence: "message content, platform, frequency, and impact on academic engagement",
+        improvement: "recommend a cyberbullying support pathway and a peer-bystander awareness brief"
+      })
+    },
+    {
+      title: "Securing Your Home Office Setup",
+      topic: "Home Office Security",
+      summary:
+        "Working from home blurs the line between personal and professional security. This module covers the key steps to turn any home workspace into a secure extension of your organisation — from device placement to locking screens.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 9,
+      targetCategories: [
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF,
+        InstitutionCategory.MANAGEMENT
+      ],
+      riskTags: [
+        "home office",
+        "physical security",
+        "screen lock",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:remote-work-shield",
+        "source:NCSC UK",
+        "sourceUrl:https://www.ncsc.gov.uk/collection/home-working"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Home Office Security",
+        riskTag: "home office",
+        scenario:
+          "A remote worker takes calls about sensitive student records at the kitchen table while other family members walk through.",
+        safeAction: "Find a private room, use headphones, lock the screen when stepping away, and avoid visible sensitive documents.",
+        unsafeAction: "Continue at the kitchen table because the family can be trusted with what they hear.",
+        evidence: "room privacy, screen visibility, document handling, and call content sensitivity",
+        improvement: "recommend a home-office security walkthrough and a screen-lock habit challenge"
+      })
+    },
+    {
+      title: "OWASP Basics for Non-Technical Users",
+      topic: "Web Application Risks",
+      summary:
+        "The OWASP Top 10 describes the most common ways websites are attacked. This module translates each risk into plain language so anyone who uses web applications can understand what protections they rely on and why reporting issues matters.",
+      contentType: ContentType.MODULE,
+      difficulty: "INTERMEDIATE",
+      estimatedMinutes: 12,
+      targetCategories: [
+        InstitutionCategory.IT_STAFF,
+        InstitutionCategory.MANAGEMENT,
+        InstitutionCategory.EXTERNAL_AUDITOR
+      ],
+      riskTags: [
+        "owasp",
+        "web security",
+        "application risk",
+        "role:it-managers",
+        "awareness-level:intermediate",
+        "visual:web-risk-map",
+        "source:OWASP",
+        "sourceUrl:https://owasp.org/www-project-top-ten/"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "Web Application Risks",
+        riskTag: "owasp",
+        scenario:
+          "A web form on the institution portal allows users to enter any text and it appears on the next page without filtering, including HTML and JavaScript.",
+        safeAction: "Report it to the security team — this is a sign of cross-site scripting vulnerability that attackers exploit.",
+        unsafeAction: "Ignore it because it is probably intentional and you are not a developer.",
+        evidence: "input validation, output encoding, user report, and security team notification",
+        improvement: "recommend an OWASP awareness brief and a responsible-disclosure reporting exercise"
+      })
+    },
+    {
+      title: "Safe File Sharing and Collaboration",
+      topic: "File Sharing Safety",
+      summary:
+        "Sharing files through personal email, consumer cloud storage, or USB drives outside approved systems creates compliance and security risks. This module explains the right tools and the right permissions for sharing work files safely.",
+      contentType: ContentType.MODULE,
+      difficulty: "FOUNDATIONAL",
+      estimatedMinutes: 8,
+      targetCategories: [
+        InstitutionCategory.STUDENT,
+        InstitutionCategory.LECTURER,
+        InstitutionCategory.ADMIN_STAFF
+      ],
+      riskTags: [
+        "file sharing",
+        "collaboration security",
+        "data leakage",
+        "role:all-staff",
+        "awareness-level:foundational",
+        "visual:cloud-shield",
+        "source:CISA",
+        "sourceUrl:https://www.cisa.gov/secure-our-world"
+      ],
+      quizQuestions: awarenessQuiz({
+        topic: "File Sharing Safety",
+        riskTag: "file sharing",
+        scenario:
+          "A lecturer sends exam papers to an external examiner using a public file-hosting service with a publicly accessible link.",
+        safeAction: "Use the institution's approved sharing platform, set it to named recipient only, and set an expiry date.",
+        unsafeAction: "The link is long and random so nobody will guess it — it is fine to share it publicly.",
+        evidence: "file sensitivity, sharing method, recipient scope, and link expiry",
+        improvement: "recommend a file-sharing security brief and an approved-platform guide"
+      })
     }
   ];
 

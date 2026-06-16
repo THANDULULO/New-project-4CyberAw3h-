@@ -319,8 +319,8 @@ export function CampaignDetailPage({
         </article>
       </section>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
+      <section className="stack-section">
+        <article className="glass-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Evidence Timeline</span>

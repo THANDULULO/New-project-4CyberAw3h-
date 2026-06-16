@@ -68,8 +68,8 @@ export function CampaignsPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAssigningSimulation, setIsAssigningSimulation] = useState(false);
   const [form, setForm] = useState({
-    name: "Phishing Awareness Sprint",
-    description: "Assign the tailored phishing module to selected workspace members.",
+    name: "",
+    description: "",
     contentModuleId: "",
     status: "ACTIVE",
     dueDate: "",
@@ -78,7 +78,7 @@ export function CampaignsPage({
     audienceCategory: ""
   });
   const [simulationForm, setSimulationForm] = useState({
-    name: "Adaptive Phishing Simulation Check",
+    name: "",
     templateIds: [] as string[],
     dueDate: "",
     spreadDays: 0,
@@ -258,10 +258,12 @@ export function CampaignsPage({
           ) : (
             <form className="form-stack" onSubmit={submit}>
               <input
+                placeholder="e.g. Phishing Awareness Sprint"
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
               <textarea
+                placeholder="Describe the goal of this campaign and which users it targets."
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
@@ -349,7 +351,7 @@ export function CampaignsPage({
               <button
                 aria-busy={isSubmitting}
                 className="gradient-button"
-                disabled={isSubmitting || matchingAudience.length === 0 || !form.contentModuleId}
+                disabled={isSubmitting || matchingAudience.length === 0 || !form.contentModuleId || !form.name.trim()}
                 type="submit"
               >
                 {isSubmitting ? "Pushing Content..." : "Push Content to Selected Users"}
@@ -553,7 +555,8 @@ export function CampaignsPage({
                 disabled={
                   isAssigningSimulation ||
                   matchingSimulationAudience.length === 0 ||
-                  simulationForm.templateIds.length === 0
+                  simulationForm.templateIds.length === 0 ||
+                  !simulationForm.name.trim()
                 }
                 type="submit"
               >

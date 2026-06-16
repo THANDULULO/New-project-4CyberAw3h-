@@ -1,6 +1,6 @@
 import { type LucideIcon } from "lucide-react";
 
-export type View = "dashboard" | "people" | "assessment";
+export type View = "dashboard" | "people" | "departments" | "assessment";
 export type Theme = "light" | "dark";
 export type RouteArea = "public" | "login" | "app" | "admin" | "platform";
 

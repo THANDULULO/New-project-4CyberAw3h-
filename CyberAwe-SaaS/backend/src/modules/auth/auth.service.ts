@@ -358,8 +358,39 @@ export function getExpiredRefreshTokenCookieOptions() {
   };
 }
 
+export async function loginWithSso(
+  userId: string,
+  tenantId: string,
+  context: SessionIssueContext = {}
+) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, tenantId },
+    include: authUserInclude
+  });
+
+  if (!user || user.status !== "ACTIVE") {
+    return { ok: false as const, reason: "User account not found or inactive." };
+  }
+
+  const session = await createSession(user, context);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() }
+  });
+
+  return {
+    ok: true as const,
+    ...buildAuthResponse({
+      user,
+      sessionId: session.id,
+      refreshToken: session.refreshToken,
+      refreshTokenExpiresAt: session.expiresAt
+    })
+  };
+}
+
 export function getDefaultRoute(roles: Role[]) {
-  if (roles.includes(Role.PLATFORM_OWNER)) return "/platform/tenants";
+  if (roles.includes(Role.PLATFORM_OWNER)) return "/platform/analytics";
 
   const adminRoles: Role[] = [
     Role.TENANT_ADMIN,

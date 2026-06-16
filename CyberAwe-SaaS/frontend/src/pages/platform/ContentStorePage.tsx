@@ -8,13 +8,25 @@ import {
 import { PageHeader } from "../shared/PageHeader";
 
 const trustedSources = [
-  "OWASP",
   "CISA",
   "NIST",
+  "NCSC UK",
+  "NCSC ZA",
+  "SANS Institute",
+  "OWASP",
+  "CIS Controls",
+  "MS-ISAC",
+  "ISO/IEC 27002",
   "Microsoft Security",
   "Google Security",
+  "IBM Security",
+  "Proofpoint",
+  "KnowBe4",
+  "ENISA",
+  "ACSC Australia",
   "Vendor Threat Report",
-  "Institution Policy"
+  "Institution Policy",
+  "Internal Research"
 ];
 
 const categoryOptions = [
@@ -26,27 +38,42 @@ const categoryOptions = [
   "EXECUTIVE"
 ];
 
+const categoryLabels: Record<string, string> = {
+  STUDENT: "Students",
+  LECTURER: "Lecturers",
+  ADMIN_STAFF: "Admin staff",
+  IT_STAFF: "IT staff",
+  MANAGEMENT: "Management",
+  EXECUTIVE: "Executives"
+};
+
+const blankForm = {
+  title: "",
+  topic: "",
+  summary: "",
+  contentType: "MODULE",
+  difficulty: "FOUNDATIONAL",
+  estimatedMinutes: 10,
+  targetCategories: [] as string[],
+  riskTags: "",
+  sourceName: "CISA",
+  sourceUrl: "",
+  status: "REVIEW"
+};
+
 export function ContentStorePage({ token }: { token: string }) {
   const [modules, setModules] = useState<PlatformContentModule[]>([]);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    title: "OWASP Top 10 Awareness Brief",
-    topic: "Web Application Security",
-    summary:
-      "A reviewed awareness module that introduces common web application risks and safe reporting behavior for institutional users.",
-    contentType: "MODULE",
-    difficulty: "FOUNDATIONAL",
-    estimatedMinutes: 12,
-    targetCategories: ["IT_STAFF", "LECTURER"],
-    riskTags: "owasp, web security, secure behavior",
-    sourceName: "OWASP",
-    sourceUrl: "https://owasp.org/www-project-top-ten/",
-    status: "REVIEW"
-  });
+  const [form, setForm] = useState(blankForm);
 
   const publishedCount = useMemo(
     () => modules.filter((module) => module.status === "PUBLISHED").length,
+    [modules]
+  );
+
+  const reviewCount = useMemo(
+    () => modules.filter((module) => module.status === "REVIEW").length,
     [modules]
   );
 
@@ -75,13 +102,14 @@ export function ContentStorePage({ token }: { token: string }) {
       });
 
       setModules((current) => [response.module, ...current]);
+      setForm(blankForm);
       setNotice(
         response.notificationCount
-          ? `Master CyberModStore module published and ${response.notificationCount} workspace manager reminder(s) queued.`
-          : "Master CyberModStore module added for review."
+          ? `Module added and ${response.notificationCount} workspace manager(s) notified.`
+          : "Module added to master store."
       );
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to add this master content right now.");
+      setNotice(error instanceof Error ? error.message : "Unable to add this module right now.");
     } finally {
       setIsSubmitting(false);
     }
@@ -101,7 +129,7 @@ export function ContentStorePage({ token }: { token: string }) {
       <PageHeader
         eyebrow="CyberModStore"
         title="Master content governance"
-        description="CyberAw3h operations teams add reviewed awareness content, source metadata, and approval status before workspaces can extract modules."
+        description="Add reviewed, authoritative security awareness content to the CyberModStore. Published modules become available for all workspace managers to extract into their libraries. Tenant admins receive in-app and email notifications when new content is published."
       />
 
       <section className="metric-grid">
@@ -117,8 +145,8 @@ export function ContentStorePage({ token }: { token: string }) {
         </article>
         <article className="metric-card violet">
           <ShieldCheck size={24} />
-          <span>Review queue</span>
-          <strong>{modules.length - publishedCount}</strong>
+          <span>In review</span>
+          <strong>{reviewCount}</strong>
         </article>
         <article className="metric-card blue">
           <ExternalLink size={24} />
@@ -134,24 +162,33 @@ export function ContentStorePage({ token }: { token: string }) {
           <div className="panel-heading">
             <div>
               <span className="kicker">Add Content</span>
-              <h2>Reviewed source module</h2>
+              <h2>New reviewed module</h2>
             </div>
             <Plus size={22} />
           </div>
 
+          <div className="content-ingestion-guide">
+            <p>
+              <strong>Recommended sources:</strong> CISA alerts, NIST SP 800 series, NCSC guidance,
+              SANS reading room, OWASP guides, CIS Controls. Write an original summary — do not paste
+              copyrighted text verbatim. Set status to <strong>Review</strong> until a second team
+              member approves, then publish to notify all workspace managers.
+            </p>
+          </div>
+
           <form className="form-stack" onSubmit={submit}>
             <input
-              placeholder="Module title"
+              placeholder="Module title, e.g. Recognising Spear-Phishing Attacks"
               value={form.title}
               onChange={(event) => setForm({ ...form, title: event.target.value })}
             />
             <input
-              placeholder="Topic"
+              placeholder="Topic, e.g. Phishing Awareness"
               value={form.topic}
               onChange={(event) => setForm({ ...form, topic: event.target.value })}
             />
             <textarea
-              placeholder="Module summary"
+              placeholder="Write a concise original summary (2–4 sentences) describing what this module covers, the risk it addresses, and what learners will be able to do after completing it."
               value={form.summary}
               onChange={(event) => setForm({ ...form, summary: event.target.value })}
             />
@@ -176,6 +213,8 @@ export function ContentStorePage({ token }: { token: string }) {
               </select>
               <input
                 min="1"
+                max="120"
+                placeholder="Est. minutes"
                 type="number"
                 value={form.estimatedMinutes}
                 onChange={(event) =>
@@ -186,30 +225,34 @@ export function ContentStorePage({ token }: { token: string }) {
                 value={form.status}
                 onChange={(event) => setForm({ ...form, status: event.target.value })}
               >
-                <option value="REVIEW">Review</option>
                 <option value="DRAFT">Draft</option>
+                <option value="REVIEW">Review</option>
                 <option value="PUBLISHED">Published</option>
               </select>
             </div>
 
-            <div className="category-pills">
-              {categoryOptions.map((category) => (
-                <button
-                  className={form.targetCategories.includes(category) ? "is-selected" : ""}
-                  key={category}
-                  onClick={() => toggleCategory(category)}
-                  type="button"
-                >
-                  {category.replace("_", " ")}
-                </button>
-              ))}
+            <div>
+              <p className="field-hint">Target audience (select all that apply)</p>
+              <div className="category-pills">
+                {categoryOptions.map((category) => (
+                  <button
+                    className={form.targetCategories.includes(category) ? "is-selected" : ""}
+                    key={category}
+                    onClick={() => toggleCategory(category)}
+                    type="button"
+                  >
+                    {categoryLabels[category] ?? category}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <input
-              placeholder="Risk tags, separated by commas"
+              placeholder="Risk tags, comma-separated, e.g. phishing, credential theft, email security"
               value={form.riskTags}
               onChange={(event) => setForm({ ...form, riskTags: event.target.value })}
             />
+
             <div className="form-grid compact-form-grid">
               <select
                 value={form.sourceName}
@@ -222,18 +265,19 @@ export function ContentStorePage({ token }: { token: string }) {
                 ))}
               </select>
               <input
-                placeholder="Source URL"
+                placeholder="Source URL (reference link)"
                 value={form.sourceUrl}
                 onChange={(event) => setForm({ ...form, sourceUrl: event.target.value })}
               />
             </div>
+
             <button
               aria-busy={isSubmitting}
               className="gradient-button"
-              disabled={isSubmitting || !form.title.trim() || !form.topic.trim()}
+              disabled={isSubmitting || !form.title.trim() || !form.topic.trim() || !form.summary.trim()}
               type="submit"
             >
-              {isSubmitting ? "Adding Content..." : "Add to Master Store"}
+              {isSubmitting ? "Adding to Master Store..." : "Add to Master Store"}
             </button>
           </form>
         </article>
@@ -248,10 +292,14 @@ export function ContentStorePage({ token }: { token: string }) {
           </div>
           <div className="module-list">
             {modules.length === 0 ? (
-              <p className="panel-copy">
-                No master content has been added yet. Add a reviewed source module to start the
-                CyberModStore library.
-              </p>
+              <div className="empty-state compact">
+                <Store size={24} />
+                <strong>No content in the master store yet</strong>
+                <span>
+                  Add your first reviewed module to make it available to workspace managers. Once
+                  published, workspace managers are notified and can extract it into their libraries.
+                </span>
+              </div>
             ) : (
               modules.map((module) => <ContentModuleRow key={module.id} module={module} />)
             )}
@@ -265,19 +313,29 @@ export function ContentStorePage({ token }: { token: string }) {
 function ContentModuleRow({ module }: { module: PlatformContentModule }) {
   const sourceTag = module.riskTags.find((tag) => tag.startsWith("source:"));
   const source = sourceTag?.replace("source:", "") ?? "Reviewed source";
+  const statusClass =
+    module.status === "PUBLISHED"
+      ? "status-active"
+      : module.status === "REVIEW"
+        ? "status-review"
+        : "status-pilot";
 
   return (
     <div className="content-module-row">
       <div>
         <strong>{module.title}</strong>
-        <span>{module.topic}</span>
+        <span>{module.topic} &middot; {module.difficulty} &middot; ~{module.estimatedMinutes} min</span>
         <p>{module.summary}</p>
+        <div className="module-row-tags">
+          {module.targetCategories.map((cat) => (
+            <span className="tag-pill" key={cat}>{cat.replace("_", " ")}</span>
+          ))}
+        </div>
       </div>
       <div className="content-module-meta">
         <span>{module.contentType.replace("_", " ")}</span>
-        <span>{module.difficulty}</span>
         <span>{source}</span>
-        <strong>{module.status}</strong>
+        <strong className={statusClass}>{module.status}</strong>
       </div>
     </div>
   );

@@ -10,7 +10,9 @@ import {
   HelpCircle,
   Home,
   LogOut,
+  Mail,
   Menu,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -506,6 +508,12 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
   if (area === "platform") {
     return [
       {
+        title: "Overview",
+        items: [
+          { path: "/platform/analytics", label: "Analytics", icon: BarChart3, requiredPermission: "platform.tenants.read" }
+        ]
+      },
+      {
         title: "Operations",
         items: [
           { path: "/platform/tenants", label: "Organizations", icon: Building2, requiredPermission: "platform.tenants.read" },
@@ -539,6 +547,8 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
         items: [
           { path: "/admin/cybermodstore", label: "Content Library", icon: Store, requiredPermission: "content.cybermodstore.read" },
           { path: "/admin/campaigns", label: "Campaigns", icon: GraduationCap, requiredPermission: "campaigns.read" },
+          { path: "/admin/communications", label: "Communications", icon: Mail, requiredPermission: "communications.send" },
+          { path: "/admin/feedback", label: "Feedback", icon: MessageSquare, requiredPermission: "users.read" },
           { path: "/admin/reports", label: "Reports", icon: FileText, requiredPermission: "compliance.reports.read" }
         ]
       },

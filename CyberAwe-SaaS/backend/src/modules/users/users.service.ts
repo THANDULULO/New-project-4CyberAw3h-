@@ -209,7 +209,7 @@ export async function createUser({
       }
     });
 
-    return { ok: true as const, user };
+    return { ok: true as const, user, temporaryPassword: input.password };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return {

@@ -538,7 +538,7 @@ export function PublicLanding({
             <button type="button" onClick={() => onNavigate("/login")}>
               Enter workspace <ArrowUpRight size={18} />
             </button>
-            <a href="mailto:hello@cyberaw3h.example" className="footer-cta-contact">
+            <a href="mailto:hello@cyberaw3h.com" className="footer-cta-contact">
               <Mail size={16} />
               Contact us
             </a>
@@ -577,9 +577,9 @@ export function PublicLanding({
 
           <div className="footer-contact">
             <strong>Contact</strong>
-            <a href="mailto:hello@cyberaw3h.example">
+            <a href="mailto:hello@cyberaw3h.com">
               <Mail size={16} />
-              hello@cyberaw3h.example
+              hello@cyberaw3h.com
             </a>
             <a href="https://www.linkedin.com/company/cyberaw3h" rel="noreferrer" target="_blank">
               <ShieldCheck size={16} />

@@ -23,6 +23,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     name: "",
     institutionId: "",
     productName: "CyberAw3h",
+    logoUrl: "",
     primaryColor: "#2563eb",
     accentColor: "#7c3aed",
     maxCyberChips: 5,
@@ -40,6 +41,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     name: "",
     institutionId: "",
     productName: "CyberAw3h",
+    logoUrl: "",
     primaryColor: "#2563eb",
     accentColor: "#7c3aed",
     maxCyberChips: 5,
@@ -66,9 +68,12 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     setIsCreatingOrganization(true);
 
     try {
-      const response = await createPlatformInstitution(token, form);
+      const response = await createPlatformInstitution(token, {
+        ...form,
+        logoUrl: form.logoUrl.trim() || undefined
+      });
       setInstitutions((current) => [response.institution, ...current]);
-      setForm({ ...form, name: "", institutionId: "" });
+      setForm({ ...form, name: "", institutionId: "", logoUrl: "" });
       setAdminForm((current) => ({ ...current, tenantId: response.institution.id }));
       setNotice("Organization created. Provision its first workspace manager next.");
     } catch (error) {
@@ -130,6 +135,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
         name: editForm.name,
         institutionId: editForm.institutionId,
         productName: editForm.productName,
+        logoUrl: editForm.logoUrl,
         primaryColor: editForm.primaryColor,
         accentColor: editForm.accentColor,
         maxCyberChips: editForm.maxCyberChips,
@@ -178,6 +184,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       name: institution.name,
       institutionId: institution.institutionId,
       productName: institution.branding?.productName ?? "CyberAw3h",
+      logoUrl: institution.branding?.logoUrl ?? "",
       primaryColor: institution.branding?.primaryColor ?? "#2563eb",
       accentColor: institution.branding?.accentColor ?? "#7c3aed",
       maxCyberChips: institution.maxCyberChips,
@@ -197,7 +204,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       <PageHeader
         eyebrow="Operations"
         title="Organization registry"
-        description="Create and monitor customer organizations. Each workspace ID is unique and is used at sign-in."
+        description="Create and monitor customer organizations. Each workspace ID is unique and is used at sign-in. Logos appear on the sign-in page after the workspace ID is resolved."
       />
 
       <section className="metric-grid">
@@ -214,13 +221,13 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
           <div className="panel-heading">
             <div>
               <span className="kicker">Create Organization</span>
-              <h2>Identity and defaults</h2>
+              <h2>Identity and branding</h2>
             </div>
             <Plus size={22} />
           </div>
           <form className="form-stack" onSubmit={submit}>
             <input
-              placeholder="Organization name"
+              placeholder="Organization name, e.g. Acme University"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
             />
@@ -228,25 +235,50 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               placeholder="Unique workspace ID, e.g. acme-u"
               value={form.institutionId}
               onChange={(event) =>
-                setForm({ ...form, institutionId: event.target.value.toLowerCase() })
+                setForm({ ...form, institutionId: event.target.value.toLowerCase().replace(/\s/g, "") })
               }
             />
             <input
-              placeholder="Workspace product name"
+              placeholder="Workspace product name, e.g. Acme CyberAw3h"
               value={form.productName}
               onChange={(event) => setForm({ ...form, productName: event.target.value })}
             />
+            <label className="field-label-stack">
+              <span>Logo URL (shown on sign-in page)</span>
+              <input
+                placeholder="https://acme.edu/assets/logo.png"
+                type="url"
+                value={form.logoUrl}
+                onChange={(event) => setForm({ ...form, logoUrl: event.target.value })}
+              />
+            </label>
+            {form.logoUrl.trim() ? (
+              <div className="logo-preview-shell">
+                <img
+                  alt="Organization logo preview"
+                  className="logo-preview-img"
+                  src={form.logoUrl.trim()}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                />
+              </div>
+            ) : null}
             <div className="form-grid compact-form-grid">
-              <input
-                type="color"
-                value={form.primaryColor}
-                onChange={(event) => setForm({ ...form, primaryColor: event.target.value })}
-              />
-              <input
-                type="color"
-                value={form.accentColor}
-                onChange={(event) => setForm({ ...form, accentColor: event.target.value })}
-              />
+              <label className="field-label-stack">
+                <span>Primary colour</span>
+                <input
+                  type="color"
+                  value={form.primaryColor}
+                  onChange={(event) => setForm({ ...form, primaryColor: event.target.value })}
+                />
+              </label>
+              <label className="field-label-stack">
+                <span>Accent colour</span>
+                <input
+                  type="color"
+                  value={form.accentColor}
+                  onChange={(event) => setForm({ ...form, accentColor: event.target.value })}
+                />
+              </label>
             </div>
             <button
               aria-busy={isCreatingOrganization}
@@ -300,17 +332,42 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               value={editForm.productName}
               onChange={(event) => setEditForm({ ...editForm, productName: event.target.value })}
             />
+            <label className="field-label-stack">
+              <span>Logo URL</span>
+              <input
+                placeholder="https://org.edu/logo.png"
+                type="url"
+                value={editForm.logoUrl}
+                onChange={(event) => setEditForm({ ...editForm, logoUrl: event.target.value })}
+              />
+            </label>
+            {editForm.logoUrl.trim() ? (
+              <div className="logo-preview-shell">
+                <img
+                  alt="Organization logo preview"
+                  className="logo-preview-img"
+                  src={editForm.logoUrl.trim()}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                />
+              </div>
+            ) : null}
             <div className="form-grid compact-form-grid">
-              <input
-                type="color"
-                value={editForm.primaryColor}
-                onChange={(event) => setEditForm({ ...editForm, primaryColor: event.target.value })}
-              />
-              <input
-                type="color"
-                value={editForm.accentColor}
-                onChange={(event) => setEditForm({ ...editForm, accentColor: event.target.value })}
-              />
+              <label className="field-label-stack">
+                <span>Primary colour</span>
+                <input
+                  type="color"
+                  value={editForm.primaryColor}
+                  onChange={(event) => setEditForm({ ...editForm, primaryColor: event.target.value })}
+                />
+              </label>
+              <label className="field-label-stack">
+                <span>Accent colour</span>
+                <input
+                  type="color"
+                  value={editForm.accentColor}
+                  onChange={(event) => setEditForm({ ...editForm, accentColor: event.target.value })}
+                />
+              </label>
             </div>
             <button
               aria-busy={isUpdatingOrganization}
@@ -334,52 +391,6 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               </div>
             </div>
           ) : null}
-        </article>
-
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Manager Recovery</span>
-              <h2>Reset workspace manager</h2>
-            </div>
-            <KeyRound size={22} />
-          </div>
-          <form className="form-stack" onSubmit={submitManagerPasswordReset}>
-            <select
-              value={resetForm.tenantId}
-              onChange={(event) => setResetForm({ ...resetForm, tenantId: event.target.value })}
-            >
-              <option value="">Choose organization</option>
-              {institutions.map((institution) => (
-                <option key={institution.id} value={institution.id}>
-                  {institution.name} ({institution.institutionId})
-                </option>
-              ))}
-            </select>
-            <input
-              placeholder="Workspace manager email"
-              value={resetForm.email}
-              onChange={(event) => setResetForm({ ...resetForm, email: event.target.value })}
-            />
-            <input
-              placeholder="New temporary password"
-              value={resetForm.password}
-              onChange={(event) => setResetForm({ ...resetForm, password: event.target.value })}
-            />
-            <button
-              aria-busy={isResettingManager}
-              className="secondary-action"
-              disabled={
-                isResettingManager ||
-                !resetForm.tenantId ||
-                !resetForm.email.trim() ||
-                resetForm.password.trim().length < 8
-              }
-              type="submit"
-            >
-              {isResettingManager ? "Resetting Manager..." : "Reset Manager Password"}
-            </button>
-          </form>
         </article>
 
         <article className="glass-panel">
@@ -409,6 +420,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
             />
             <input
               placeholder="Manager email"
+              type="email"
               value={adminForm.email}
               onChange={(event) => setAdminForm({ ...adminForm, email: event.target.value })}
             />
@@ -419,6 +431,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
             />
             <input
               placeholder="Temporary password"
+              type="password"
               value={adminForm.password}
               onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })}
             />
@@ -439,6 +452,54 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
           </form>
         </article>
 
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Manager Recovery</span>
+              <h2>Reset workspace manager</h2>
+            </div>
+            <KeyRound size={22} />
+          </div>
+          <form className="form-stack" onSubmit={submitManagerPasswordReset}>
+            <select
+              value={resetForm.tenantId}
+              onChange={(event) => setResetForm({ ...resetForm, tenantId: event.target.value })}
+            >
+              <option value="">Choose organization</option>
+              {institutions.map((institution) => (
+                <option key={institution.id} value={institution.id}>
+                  {institution.name} ({institution.institutionId})
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="Workspace manager email"
+              type="email"
+              value={resetForm.email}
+              onChange={(event) => setResetForm({ ...resetForm, email: event.target.value })}
+            />
+            <input
+              placeholder="New temporary password"
+              type="password"
+              value={resetForm.password}
+              onChange={(event) => setResetForm({ ...resetForm, password: event.target.value })}
+            />
+            <button
+              aria-busy={isResettingManager}
+              className="secondary-action"
+              disabled={
+                isResettingManager ||
+                !resetForm.tenantId ||
+                !resetForm.email.trim() ||
+                resetForm.password.trim().length < 8
+              }
+              type="submit"
+            >
+              {isResettingManager ? "Resetting Manager..." : "Reset Manager Password"}
+            </button>
+          </form>
+        </article>
+
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -448,26 +509,51 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
             <Building2 size={22} />
           </div>
           <div className="module-list">
-            {institutions.map((institution) => (
-              <div className="content-module-row" key={institution.id}>
-                <div>
-                  <strong>{institution.name}</strong>
-                  <span>ID: {institution.institutionId}</span>
-                  <p>
-                    {institution.counts.users} users, {institution.counts.departments} departments,
-                    {" "}
-                    {institution.counts.modules} modules
-                  </p>
+            {institutions.length === 0 ? (
+              <p className="panel-copy">No organizations registered yet. Create the first one above.</p>
+            ) : (
+              institutions.map((institution) => (
+                <div className="content-module-row institution-row" key={institution.id}>
+                  <div className="institution-row-brand">
+                    {institution.branding?.logoUrl ? (
+                      <img
+                        alt={`${institution.name} logo`}
+                        className="institution-row-logo"
+                        src={institution.branding.logoUrl}
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                      />
+                    ) : (
+                      <div
+                        className="institution-row-logo-placeholder"
+                        style={{ backgroundColor: institution.branding?.primaryColor ?? "#2563eb" }}
+                      >
+                        {institution.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="institution-row-info">
+                    <strong>{institution.name}</strong>
+                    <span className="institution-row-id">{institution.institutionId}</span>
+                    <p>
+                      {institution.counts.users} users &middot; {institution.counts.departments} departments &middot; {institution.counts.modules} modules &middot; {institution.counts.campaigns} campaigns
+                    </p>
+                  </div>
+                  <div className="content-module-meta">
+                    <span>{institution.branding?.productName ?? "CyberAw3h"}</span>
+                    <strong className={institution.isPilot ? "status-pilot" : "status-active"}>
+                      {institution.isPilot ? "PILOT" : "ACTIVE"}
+                    </strong>
+                    <button
+                      className="secondary-action compact-action"
+                      type="button"
+                      onClick={() => chooseInstitutionForEdit(institution)}
+                    >
+                      Manage
+                    </button>
+                  </div>
                 </div>
-                <div className="content-module-meta">
-                  <span>{institution.branding?.productName ?? "CyberAw3h"}</span>
-                  <strong>{institution.isPilot ? "PILOT" : "ACTIVE"}</strong>
-                  <button className="secondary-action compact-action" type="button" onClick={() => chooseInstitutionForEdit(institution)}>
-                    Manage
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </article>
       </section>
