@@ -431,8 +431,8 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "library" ? (
-      <section className="content-grid stack-section modstore-centered-section">
-        <article className="glass-panel wide-panel modstore-library-panel">
+      <section>
+        <article className="glass-panel modstore-library-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Workspace Library</span>
@@ -440,29 +440,37 @@ export function CyberModStorePage({
             </div>
             <Library size={22} />
           </div>
-          <div className="modstore-library-grid">
-            {tenantModules.length === 0 ? (
-              <p className="panel-copy">Extracted modules will appear here as workspace-owned drafts.</p>
-            ) : (
-              tenantModules.slice(0, 8).map((module) => (
-                <button
+          {tenantModules.length === 0 ? (
+            <div className="empty-state compact">
+              <Library size={28} />
+              <strong>Your library is empty</strong>
+              <span>
+                Go to the Marketplace tab, find a module that fits your learners, and extract it.
+                It will appear here as a draft you can tailor and publish.
+              </span>
+            </div>
+          ) : (
+            <div className="library-card-grid">
+              {tenantModules.map((module) => (
+                <LibraryModuleCard
+                  isSelected={selectedModule?.id === module.id}
                   key={module.id}
-                  type="button"
-                  onClick={() => setSelectedModuleId(module.id)}
-                  className={selectedModule?.id === module.id ? "is-selected" : ""}
-                >
-                  <strong>{module.title}</strong>
-                  <span>{module.topic} / {formatLabel(module.status)}</span>
-                </button>
-              ))
-            )}
-          </div>
+                  module={module}
+                  onAssign={() => {
+                    window.sessionStorage.setItem(CAMPAIGN_SELECTED_MODULE_KEY, module.id);
+                    onNavigate("/admin/campaigns");
+                  }}
+                  onSelect={() => setSelectedModuleId(module.id)}
+                />
+              ))}
+            </div>
+          )}
         </article>
       </section>
       ) : null}
 
       {mode === "library" ? (
-      <section className="content-grid stack-section modstore-centered-section">
+      <section style={{ marginTop: "1.5rem" }}>
         <TenantTailoringPanel
           module={selectedModule}
           modules={tenantModules}
@@ -477,7 +485,7 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "quiz" ? (
-      <section className="content-grid stack-section modstore-centered-section">
+      <section>
         <QuizAuthoringPanel
           module={selectedModule}
           onSaved={setNotice}
@@ -487,7 +495,7 @@ export function CyberModStorePage({
       ) : null}
 
       {mode === "ai" ? (
-      <section className="content-grid stack-section">
+      <section>
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -802,6 +810,78 @@ function ModulePreview({
   );
 }
 
+function statusBadgeClass(status: string) {
+  if (status === "PUBLISHED") return "library-badge library-badge-published";
+  if (status === "REVIEW") return "library-badge library-badge-review";
+  return "library-badge library-badge-draft";
+}
+
+function LibraryModuleCard({
+  module,
+  isSelected,
+  onSelect,
+  onAssign
+}: {
+  module: PlatformContentModule;
+  isSelected: boolean;
+  onSelect: () => void;
+  onAssign: () => void;
+}) {
+  const displayTags = module.riskTags
+    .filter((tag) => !tag.startsWith("source:") && !tag.startsWith("sourceUrl:") && !tag.startsWith("awareness-level:") && !tag.startsWith("visual:") && !tag.startsWith("role:"))
+    .slice(0, 3);
+
+  return (
+    <article
+      className={`library-module-card${isSelected ? " is-selected" : ""}`}
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onSelect(); }}
+    >
+      <div className="library-card-header">
+        <div className="library-card-type-row">
+          <span className="library-card-type">{formatLabel(module.contentType)}</span>
+          <span className={statusBadgeClass(module.status)}>{module.status}</span>
+        </div>
+        <h3 className="library-card-title">{module.title}</h3>
+        <p className="library-card-topic">{module.topic}</p>
+      </div>
+      <div className="library-card-meta">
+        <span><Clock3 size={13} /> {module.estimatedMinutes ?? 10} min</span>
+        <span>{formatLabel(module.difficulty)}</span>
+      </div>
+      {displayTags.length > 0 ? (
+        <div className="library-card-tags">
+          {displayTags.map((tag) => (
+            <span className="library-tag-pill" key={tag}>{tag}</span>
+          ))}
+        </div>
+      ) : null}
+      <div className="library-card-actions" onClick={(e) => e.stopPropagation()}>
+        <button
+          className="secondary-action compact-action"
+          type="button"
+          onClick={onSelect}
+        >
+          <Pencil size={13} />
+          Edit
+        </button>
+        <button
+          className="gradient-button compact-action"
+          disabled={module.status !== "PUBLISHED"}
+          title={module.status !== "PUBLISHED" ? "Publish this module before assigning" : "Create a campaign with this module"}
+          type="button"
+          onClick={onAssign}
+        >
+          <Rocket size={13} />
+          Assign
+        </button>
+      </div>
+    </article>
+  );
+}
+
 function StoreModuleCard({
   module,
   isSelected,
@@ -978,7 +1058,7 @@ function QuizAuthoringPanel({
   }
 
   return (
-    <article className="glass-panel wide-panel quiz-author-panel">
+    <article className="glass-panel quiz-author-panel">
       <div className="panel-heading">
         <div>
           <span className="kicker">Manual Quiz Authoring</span>
@@ -1186,7 +1266,7 @@ function TenantTailoringPanel({
   }
 
   return (
-    <article className="glass-panel wide-panel modstore-tailoring-panel">
+    <article className="glass-panel modstore-tailoring-panel">
       <div className="panel-heading">
         <div>
           <span className="kicker">Workspace Tailoring</span>

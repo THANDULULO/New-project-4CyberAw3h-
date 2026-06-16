@@ -60,6 +60,8 @@ import { MetricCard } from "../shared/MetricCard";
 import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
+import { AdminAnnouncementsPage } from "./AdminAnnouncementsPage";
+import { AdminFeedbackPage } from "./AdminFeedbackPage";
 import { AdminSettingsPage } from "./AdminSettingsPage";
 import { AdminSessionsPage } from "./AdminSessionsPage";
 import { AdminAuditPage } from "./AdminAuditPage";
@@ -73,12 +75,17 @@ const knownAdminRoutes = new Set([
   "/admin/users",
   "/admin/departments",
   "/admin/cybermodstore",
+  "/admin/cybermodstore/library",
+  "/admin/cybermodstore/quiz",
+  "/admin/cybermodstore/ai",
   "/admin/campaigns",
+  "/admin/communications",
   "/admin/notifications",
   "/admin/settings",
   "/admin/reports",
   "/admin/audit",
-  "/admin/sessions"
+  "/admin/sessions",
+  "/admin/feedback"
 ]);
 
 export function AdminRoute({
@@ -113,7 +120,8 @@ export function AdminRoute({
   onNavigate: (path: string) => void;
 }) {
   useEffect(() => {
-    if (path === "/admin/users" || path === "/admin/departments") setView("people");
+    if (path === "/admin/users") setView("people");
+    else if (path === "/admin/departments") setView("departments");
     else if (path === "/admin/analytics") setView("dashboard");
   }, [path, setView]);
 
@@ -130,7 +138,19 @@ export function AdminRoute({
   }
 
   if (path === "/admin/cybermodstore") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} />;
+    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="marketplace" />;
+  }
+
+  if (path === "/admin/cybermodstore/library") {
+    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="library" />;
+  }
+
+  if (path === "/admin/cybermodstore/quiz") {
+    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="quiz" />;
+  }
+
+  if (path === "/admin/cybermodstore/ai") {
+    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="ai" />;
   }
 
   if (campaignDetailMatch) {
@@ -145,6 +165,14 @@ export function AdminRoute({
 
   if (path === "/admin/campaigns") {
     return <CampaignsPage token={token} onNavigate={onNavigate} />;
+  }
+
+  if (path === "/admin/communications") {
+    return <AdminAnnouncementsPage token={token} />;
+  }
+
+  if (path === "/admin/feedback") {
+    return <AdminFeedbackPage token={token} />;
   }
 
   if (path === "/admin/settings") {
@@ -169,7 +197,18 @@ export function AdminRoute({
 
   if (view === "people") {
     return (
-      <PeopleView
+      <UsersView
+        token={token}
+        departments={departments}
+        users={users}
+        onChanged={refreshWorkspace}
+      />
+    );
+  }
+
+  if (view === "departments") {
+    return (
+      <DepartmentsView
         token={token}
         departments={departments}
         users={users}
@@ -342,16 +381,16 @@ function DashboardView({
         <AdaptiveEnginePanel analyticsInsights={analyticsInsights} />
       </section>
 
-      <section className="content-grid stack-section">
+      <section className="stack-section">
         <BehaviorEvidencePanel analyticsInsights={analyticsInsights} />
       </section>
 
-      <section className="content-grid stack-section">
+      <section className="stack-section">
         <GameBehaviorPanel analyticsInsights={analyticsInsights} />
       </section>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel predictive-panel">
+      <section className="stack-section">
+        <article className="glass-panel predictive-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Predictive Behavioural Analytics</span>
@@ -391,7 +430,7 @@ function DashboardView({
         </article>
       </section>
 
-      <section className="content-grid stack-section">
+      <section className="stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -1000,7 +1039,7 @@ const userImportTemplateCsv = [
   'ict.manager01@ump.ac.za,ICT Department Lead,ICT,IT_STAFF,"LEARNER;DEPARTMENT_MANAGER",MICROSOFT_ENTRA,,ACTIVE'
 ].join("\n");
 
-function PeopleView({
+function DepartmentsView({
   token,
   departments,
   users,
@@ -1012,6 +1051,154 @@ function PeopleView({
   onChanged: () => void;
 }) {
   const [departmentName, setDepartmentName] = useState("");
+  const [message, setMessage] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+
+  async function addDepartment(event: FormEvent) {
+    event.preventDefault();
+    setMessage("");
+    setIsCreating(true);
+    try {
+      await createDepartment(token, departmentName);
+      setDepartmentName("");
+      setMessage("Department created.");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to create department right now.");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  const totalUsers = users.filter((u) => u.status === "ACTIVE").length;
+  const unassigned = users.filter((u) => !u.department).length;
+
+  return (
+    <>
+      <section className="metric-grid">
+        <MetricCard label="Departments" value={departments.length.toString()} icon={Building2} tone="cyan" />
+        <MetricCard label="Active Users" value={totalUsers.toString()} icon={UsersRound} tone="green" />
+        <MetricCard label="Unassigned" value={unassigned.toString()} icon={SlidersHorizontal} tone="violet" />
+        <MetricCard
+          label="Coverage"
+          value={`${totalUsers > 0 ? Math.round(((totalUsers - unassigned) / totalUsers) * 100) : 0}%`}
+          icon={Building2}
+          tone="blue"
+        />
+      </section>
+
+      {message ? <div className="notice">{message}</div> : null}
+
+      <section className="content-grid">
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Provisioning</span>
+              <h2>Add department</h2>
+            </div>
+            <Building2 size={22} />
+          </div>
+          <form className="form-stack" onSubmit={addDepartment}>
+            <input
+              placeholder="Department name, e.g. Finance"
+              value={departmentName}
+              onChange={(e) => setDepartmentName(e.target.value)}
+            />
+            <button
+              aria-busy={isCreating}
+              className="gradient-button"
+              disabled={isCreating || !departmentName.trim()}
+              type="submit"
+            >
+              <Plus size={16} /> {isCreating ? "Creating..." : "Create Department"}
+            </button>
+          </form>
+          <p className="panel-copy">
+            After creating a department, go to People to assign learners and staff to the correct group.
+            Department grouping drives the departmental risk heatmap and coverage reports.
+          </p>
+        </article>
+
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Organisation Structure</span>
+              <h2>Departments ({departments.length})</h2>
+            </div>
+            <Building2 size={22} />
+          </div>
+          {departments.length === 0 ? (
+            <div className="empty-state compact">
+              <Building2 size={28} />
+              <strong>No departments yet</strong>
+              <span>Create your first department to start organising users into groups for targeted training and reporting.</span>
+            </div>
+          ) : (
+            <div className="dept-directory-grid">
+              {departments.map((dept) => {
+                const deptUsers = users.filter((u) => u.department?.id === dept.id);
+                const activeCount = deptUsers.filter((u) => u.status === "ACTIVE").length;
+                const highRisk = deptUsers.filter((u) => (u.averageRisk ?? 0) >= 60).length;
+                const avgRisk = deptUsers.length > 0
+                  ? Math.round(deptUsers.reduce((sum, u) => sum + (u.averageRisk ?? 0), 0) / deptUsers.length)
+                  : null;
+                return (
+                  <div className="dept-directory-card" key={dept.id}>
+                    <div className="dept-directory-header">
+                      <div className="dept-directory-icon">
+                        <Building2 size={18} />
+                      </div>
+                      <div>
+                        <strong>{dept.name}</strong>
+                        <span>{activeCount} active member{activeCount !== 1 ? "s" : ""}</span>
+                      </div>
+                    </div>
+                    <div className="dept-directory-stats">
+                      <div>
+                        <span>Avg risk</span>
+                        <strong className={avgRisk !== null && avgRisk >= 60 ? "risk-score-high" : avgRisk !== null && avgRisk >= 30 ? "risk-score-medium" : "risk-score-low"}>
+                          {avgRisk !== null ? `${avgRisk}/100` : "No score"}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>High risk</span>
+                        <strong>{highRisk}</strong>
+                      </div>
+                    </div>
+                    {deptUsers.length > 0 ? (
+                      <div className="dept-directory-members">
+                        {deptUsers.slice(0, 5).map((u) => (
+                          <span className="dept-member-chip" key={u.id} title={u.email}>
+                            {u.displayName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                          </span>
+                        ))}
+                        {deptUsers.length > 5 ? (
+                          <span className="dept-member-chip dept-member-more">+{deptUsers.length - 5}</span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </article>
+      </section>
+    </>
+  );
+}
+
+function UsersView({
+  token,
+  departments,
+  users,
+  onChanged
+}: {
+  token: string;
+  departments: Department[];
+  users: TenantUser[];
+  onChanged: () => void;
+}) {
   const [userForm, setUserForm] = useState({
     displayName: "",
     email: "",
@@ -1025,14 +1212,13 @@ function PeopleView({
   const [importFileName, setImportFileName] = useState("institution-users.csv");
   const [importErrors, setImportErrors] = useState<UserImportError[]>([]);
   const [importHistory, setImportHistory] = useState<UserImportRecord[]>([]);
-  const [isCreatingDepartment, setIsCreatingDepartment] = useState(false);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isLoadingImports, setIsLoadingImports] = useState(false);
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
-  const [peopleTab, setPeopleTab] = useState<"users" | "departments" | "imports">("users");
+  const [peopleTab, setPeopleTab] = useState<"users" | "imports">("users");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [editUserForm, setEditUserForm] = useState({
     displayName: "",
@@ -1119,23 +1305,6 @@ function PeopleView({
       setImportHistory([]);
     } finally {
       setIsLoadingImports(false);
-    }
-  }
-
-  async function addDepartment(event: FormEvent) {
-    event.preventDefault();
-    setMessage("");
-    setIsCreatingDepartment(true);
-
-    try {
-      await createDepartment(token, departmentName);
-      setDepartmentName("");
-      setMessage("Department created.");
-      onChanged();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to create department right now.");
-    } finally {
-      setIsCreatingDepartment(false);
     }
   }
 
@@ -1361,42 +1530,8 @@ function PeopleView({
         <MetricCard label="Dept Coverage" value={`${departmentCoverage}%`} icon={Building2} tone="blue" />
       </section>
 
-      <section className="content-grid">
-      <article className={peopleTab === "departments" ? "glass-panel" : "glass-panel people-secondary-panel"}>
-        <div className="panel-heading">
-          <div>
-            <span className="kicker">Provisioning</span>
-            <h2>Add department</h2>
-          </div>
-          <Building2 size={22} />
-        </div>
-        <form className="form-stack" onSubmit={addDepartment}>
-          <input
-            placeholder="Department name"
-            value={departmentName}
-            onChange={(event) => setDepartmentName(event.target.value)}
-          />
-          <button
-            aria-busy={isCreatingDepartment}
-            className="gradient-button"
-            disabled={isCreatingDepartment || !departmentName.trim()}
-            type="submit"
-          >
-            <Plus size={16} /> {isCreatingDepartment ? "Creating..." : "Create Department"}
-          </button>
-        </form>
-
-        <div className="department-list">
-          {departments.map((department) => (
-            <div key={department.id}>
-              <strong>{department.name}</strong>
-              <span>{department._count?.users ?? 0} users</span>
-          </div>
-        ))}
-      </div>
-    </article>
-
-      <article className="glass-panel wide-panel">
+      <section>
+      <article className="glass-panel">
         <div className="panel-heading">
           <div>
             <span className="kicker">Identity Control</span>
@@ -1485,8 +1620,7 @@ function PeopleView({
         <div className="admin-tab-strip" aria-label="People management sections">
           {[
             { id: "users", label: "Users" },
-            { id: "departments", label: "Departments" },
-            { id: "imports", label: "Imports" }
+            { id: "imports", label: "Bulk Import" }
           ].map((item) => (
             <button
               className={peopleTab === item.id ? "is-active" : ""}
@@ -1694,12 +1828,10 @@ function PeopleView({
               </div>
               {userAiNarrative ? (
                 <p className="user-ai-narrative-text">{userAiNarrative}</p>
+              ) : isLoadingUserNarrative ? (
+                <p className="user-ai-narrative-placeholder">Analysing risk profile…</p>
               ) : (
-                <p className="user-ai-narrative-placeholder">
-                  {isLoadingUserNarrative
-                    ? "Asking AI to analyse this user's risk profile…"
-                    : `Generate a plain-English risk summary for ${selectedUser.displayName} based on their behaviour data, risk scores, and learning signals.`}
-                </p>
+                <p className="user-ai-narrative-placeholder">No narrative generated yet. Click Generate to create a risk summary.</p>
               )}
             </div>
           </div>
@@ -1758,24 +1890,10 @@ function PeopleView({
         </>
         ) : null}
 
-        {peopleTab === "departments" ? (
-          <div className="empty-state compact admin-tab-empty">
-            <Building2 size={24} />
-            <strong>Department controls are on the left</strong>
-            <span>Create departments, then return to Users to assign each person to the right path.</span>
-          </div>
-        ) : null}
-
-        {peopleTab === "imports" ? (
-          <div className="empty-state compact admin-tab-empty">
-            <UploadCloud size={24} />
-            <strong>Bulk import is below</strong>
-            <span>Use the SSO-ready CSV importer when you need to provision many learners or staff.</span>
-          </div>
-        ) : null}
       </article>
 
-      <article className={peopleTab === "imports" ? "glass-panel wide-panel" : "glass-panel wide-panel people-secondary-panel"}>
+      {peopleTab === "imports" ? (
+      <article className="glass-panel" style={{ marginTop: "1.5rem" }}>
         <div className="panel-heading">
           <div>
             <span className="kicker">Bulk Import</span>
@@ -1901,6 +2019,7 @@ function PeopleView({
           ))}
         </div>
       </article>
+      ) : null}
       </section>
 
       {pendingDeactivateUser ? (

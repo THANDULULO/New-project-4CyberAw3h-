@@ -91,7 +91,7 @@ const emptySummary: EmailDeliverySummary = {
 
 export function AdminAnnouncementsPage({ token }: { token: string }) {
   const [tab, setTab] = useState<CommunicationTab>("compose");
-  const [subject, setSubject] = useState("CyberAw3h training update");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<AnnouncementAudience>("all");
   const [departmentId, setDepartmentId] = useState("");
@@ -250,7 +250,11 @@ export function AdminAnnouncementsPage({ token }: { token: string }) {
             <form className="form-stack" onSubmit={submit}>
               <label>
                 <span>Subject</span>
-                <input value={subject} onChange={(event) => setSubject(event.target.value)} />
+                <input
+                  placeholder="e.g. New phishing simulation launching this week"
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                />
               </label>
               <label>
                 <span>Message</span>
@@ -291,8 +295,8 @@ export function AdminAnnouncementsPage({ token }: { token: string }) {
       ) : null}
 
       {tab === "templates" ? (
-        <section className="content-grid">
-          <article className="glass-panel wide-panel">
+        <section>
+          <article className="glass-panel">
             <div className="panel-heading">
               <div>
                 <span className="kicker">Templates</span>
@@ -319,8 +323,8 @@ export function AdminAnnouncementsPage({ token }: { token: string }) {
       ) : null}
 
       {tab === "digest" ? (
-        <section className="content-grid">
-          <article className="glass-panel wide-panel">
+        <section>
+          <article className="glass-panel">
             <div className="panel-heading">
               <div>
                 <span className="kicker">Weekly Digest</span>
@@ -504,8 +508,8 @@ function DeliveryPanel({
   onRefresh: () => Promise<void>;
 }) {
   return (
-    <section className="content-grid">
-      <article className="glass-panel wide-panel">
+    <section>
+      <article className="glass-panel">
         <div className="panel-heading">
           <div>
             <span className="kicker">Delivery Dashboard</span>

@@ -2,7 +2,9 @@ import { Router } from "express";
 import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
+import { requirePermission, hasRole } from "../security/authorization.js";
 import { writeAuditLog } from "../audit/audit.service.js";
+import { Role } from "@prisma/client";
 
 export const supportRouter = Router();
 
@@ -95,3 +97,99 @@ supportRouter.post("/feedback", async (request, response, next) => {
     next(error);
   }
 });
+
+supportRouter.get(
+  "/admin/feedback",
+  requirePermission("users.read"),
+  async (request, response, next) => {
+    try {
+      const auth = request.auth;
+      if (!auth) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const isPlatformOwner = hasRole(auth, Role.PLATFORM_OWNER);
+      const tenantId = isPlatformOwner
+        ? (request.query["tenantId"] as string | undefined)
+        : auth.tenantId;
+
+      const statusFilter = request.query["status"] as string | undefined;
+
+      const tickets = await prisma.feedbackTicket.findMany({
+        where: {
+          ...(tenantId ? { tenantId } : {}),
+          ...(statusFilter ? { status: statusFilter as never } : {})
+        },
+        include: {
+          user: { select: { id: true, email: true, displayName: true } },
+          tenant: { select: { id: true, name: true, slug: true } }
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200
+      });
+
+      response.json({ tickets });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+const feedbackStatusUpdateSchema = z.object({
+  status: z.enum(["OPEN", "IN_REVIEW", "RESOLVED", "CLOSED"])
+});
+
+supportRouter.patch(
+  "/admin/feedback/:id",
+  requirePermission("users.read"),
+  async (request, response, next) => {
+    try {
+      const auth = request.auth;
+      if (!auth) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const { id } = request.params;
+      const input = feedbackStatusUpdateSchema.parse(request.body);
+      const isPlatformOwner = hasRole(auth, Role.PLATFORM_OWNER);
+
+      const existing = await prisma.feedbackTicket.findUnique({ where: { id } });
+      if (!existing) {
+        response.status(404).json({ message: "Ticket not found." });
+        return;
+      }
+
+      if (!isPlatformOwner && existing.tenantId !== auth.tenantId) {
+        response.status(403).json({ message: "Access denied." });
+        return;
+      }
+
+      const ticket = await prisma.feedbackTicket.update({
+        where: { id },
+        data: { status: input.status }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: existing.tenantId,
+        actorUserId: auth.userId,
+        actorEmail: auth.email,
+        actorRoles: auth.roles,
+        action: "FEEDBACK_STATUS_UPDATED",
+        targetType: "FeedbackTicket",
+        targetId: ticket.id,
+        metadata: { previousStatus: existing.status, newStatus: input.status }
+      });
+
+      response.json({ ticket });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid status value.", issues: error.issues });
+        return;
+      }
+      next(error);
+    }
+  }
+);

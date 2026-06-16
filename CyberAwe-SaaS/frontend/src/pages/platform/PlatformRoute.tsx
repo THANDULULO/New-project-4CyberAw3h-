@@ -1,9 +1,14 @@
 import { PlaceholderView } from "../shared/PlaceholderView";
 import { ContentStorePage } from "./ContentStorePage";
+import { PlatformAnalyticsPage } from "./PlatformAnalyticsPage";
 import { PlatformAuditPage } from "./PlatformAuditPage";
 import { PlatformInstitutionsPage } from "./PlatformInstitutionsPage";
 
 export function PlatformRoute({ path, token }: { path: string; token: string }) {
+  if (path === "/platform/analytics") {
+    return <PlatformAnalyticsPage token={token} />;
+  }
+
   if (path === "/platform/content-store") {
     return <ContentStorePage token={token} />;
   }

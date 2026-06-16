@@ -1196,6 +1196,7 @@ export function createPlatformInstitution(
     name: string;
     institutionId: string;
     productName: string;
+    logoUrl?: string;
     primaryColor: string;
     accentColor: string;
     maxCyberChips: number;
@@ -1215,6 +1216,7 @@ export function updatePlatformInstitution(
     name: string;
     institutionId: string;
     productName: string;
+    logoUrl: string;
     primaryColor: string;
     accentColor: string;
     maxCyberChips: number;
@@ -1566,6 +1568,44 @@ export function submitFeedback(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export type FeedbackTicket = {
+  id: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED";
+  createdAt: string;
+  updatedAt: string;
+  user: { id: string; email: string; displayName: string | null } | null;
+  tenant: { id: string; name: string; slug: string };
+};
+
+export function getAdminFeedback(
+  token: string,
+  options?: { status?: string; tenantId?: string }
+) {
+  const params = new URLSearchParams();
+  if (options?.status) params.set("status", options.status);
+  if (options?.tenantId) params.set("tenantId", options.tenantId);
+  const qs = params.toString();
+  return request<{ tickets: FeedbackTicket[] }>(
+    `/support/admin/feedback${qs ? `?${qs}` : ""}`,
+    token
+  );
+}
+
+export function updateFeedbackStatus(
+  token: string,
+  ticketId: string,
+  status: "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED"
+) {
+  return request<{ ticket: FeedbackTicket }>(
+    `/support/admin/feedback/${encodeURIComponent(ticketId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify({ status }) }
+  );
 }
 
 export function getPhishingSimulations(token: string) {

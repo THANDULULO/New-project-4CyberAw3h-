@@ -35,6 +35,7 @@ export function ReportsPage({
   const [reportFormats, setReportFormats] = useState<Record<string, ExportFormat>>({});
   const [deptSortBy, setDeptSortBy] = useState<"completion" | "risk" | "users">("completion");
   const [deptSortAsc, setDeptSortAsc] = useState(false);
+  const [reportView, setReportView] = useState<"executive" | "training" | "risk" | "phishing">("executive");
   const evidenceEntries = useMemo(
     () => Object.entries(data?.riskModel?.evidenceCounts ?? {}),
     [data?.riskModel?.evidenceCounts]
@@ -54,32 +55,18 @@ export function ReportsPage({
       return deptSortAsc ? va - vb : vb - va;
     });
   }, [data?.departmentCoverage, deptSortBy, deptSortAsc]);
-  const benchmarkRisk = Math.max(0, Math.min(100, averageRisk + 8));
-  const topClickedTemplates = (data?.highRiskTopics ?? []).slice(0, 4).map((risk, index) => ({
-    title: `${risk.topic} simulation template`,
-    clicks: Math.max(8, Math.round(risk.score * (1.8 - index * 0.22)))
+  const topRiskAreas = (data?.highRiskTopics ?? []).slice(0, 4).map((risk) => ({
+    title: risk.topic,
+    score: risk.score
   }));
-  const failureSignals = [
-    { label: "Clicked", value: topClickedTemplates[0]?.clicks ?? 0 },
-    { label: "Submitted Data", value: Math.round(averageRisk * 0.7) },
-    { label: "Ignored", value: Math.round((100 - completionRate) * 0.8) },
-    { label: "Reported", value: Math.max(8, completionRate) }
-  ];
-  const riskTrendPoints =
-    data?.riskReductionTrend?.length
-      ? data.riskReductionTrend.map((point) => ({
-          label: point.label,
-          value: point.riskScore ?? averageRisk,
-          evidenceCount: point.evidenceCount
-        }))
-      : Array.from({ length: 6 }, (_, index) => {
-          const improvement = index * 4;
-          return {
-            label: index === 0 ? "Baseline" : index === 5 ? "Current" : `M${index + 1}`,
-            value: Math.max(0, Math.min(100, averageRisk + 16 - improvement)),
-            evidenceCount: 0
-          };
-        });
+  const hasSimulationSignals = (data?.summary.behaviorEvents ?? 0) > 0;
+  const riskTrendPoints = data?.riskReductionTrend?.length
+    ? data.riskReductionTrend.map((point) => ({
+        label: point.label,
+        value: point.riskScore ?? averageRisk,
+        evidenceCount: point.evidenceCount
+      }))
+    : [];
   const readinessItems = [
     {
       label: "Campaign evidence",
@@ -190,175 +177,210 @@ export function ReportsPage({
 
       <section className="executive-analytics-board">
         <div className="saved-filter-strip" aria-label="Saved reporting views">
-          <button className="is-active" type="button">Executive Summary</button>
-          <button type="button">Training Coverage</button>
-          <button type="button">Human Risk</button>
-          <button type="button">Phishing Readiness</button>
+          <button className={reportView === "executive" ? "is-active" : ""} type="button" onClick={() => setReportView("executive")}>Executive Summary</button>
+          <button className={reportView === "training" ? "is-active" : ""} type="button" onClick={() => setReportView("training")}>Training Coverage</button>
+          <button className={reportView === "risk" ? "is-active" : ""} type="button" onClick={() => setReportView("risk")}>Human Risk</button>
+          <button className={reportView === "phishing" ? "is-active" : ""} type="button" onClick={() => setReportView("phishing")}>Phishing Readiness</button>
         </div>
 
         <div className="executive-chart-grid">
-          <article className="executive-chart-card wide">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">Risk Trend</span>
-                <h2>Measurable reduction path</h2>
-              </div>
-              <BarChart3 size={22} />
-            </div>
-            <div className="risk-trend-line" aria-label="Risk score trend">
-              {riskTrendPoints.map((point, index) => (
-                <span
-                  key={`${point.label}-${index}`}
-                  style={{ "--point": point.value, "--index": index } as CSSProperties}
-                >
-                  {point.value}
-                </span>
-              ))}
-            </div>
-            <div className="trend-axis">
-              <span>{riskTrendPoints[0]?.label ?? "Baseline"}</span>
-              <span>{riskTrendPoints[riskTrendPoints.length - 1]?.label ?? "Current"}</span>
-            </div>
-          </article>
-
-          <article className="executive-chart-card">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">Benchmark</span>
-                <h2>Organization vs baseline</h2>
-              </div>
-              <Target size={22} />
-            </div>
-            <div className="benchmark-bars">
-              <div>
-                <span>Organization</span>
-                <strong>{averageRisk}/100</strong>
-                <i style={{ width: `${Math.max(6, averageRisk)}%` }} />
-              </div>
-              <div>
-                <span>Benchmark</span>
-                <strong>{benchmarkRisk}/100</strong>
-                <i style={{ width: `${Math.max(6, benchmarkRisk)}%` }} />
-              </div>
-            </div>
-          </article>
-
-          <article className="executive-chart-card">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">Failure Types</span>
-                <h2>Simulation signals</h2>
-              </div>
-              <ShieldAlert size={22} />
-            </div>
-            <div className="failure-radar">
-              {failureSignals.map((signal) => (
-                <div key={signal.label}>
-                  <span>{signal.label}</span>
-                  <strong>{signal.value}</strong>
+          {(reportView === "executive" || reportView === "risk") ? (
+            <article className="executive-chart-card wide">
+              <div className="panel-heading">
+                <div>
+                  <span className="kicker">Risk Trend</span>
+                  <h2>Measurable reduction path</h2>
                 </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="executive-chart-card wide">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">Top Clicked Templates</span>
-                <h2>Campaign themes needing attention</h2>
+                <BarChart3 size={22} />
               </div>
-              <FileText size={22} />
-            </div>
-            <div className="clicked-template-table">
-              {(topClickedTemplates.length ? topClickedTemplates : [{ title: "No simulation click data yet", clicks: 0 }]).map(
-                (template) => (
-                  <div key={template.title}>
-                    <span>{template.title}</span>
-                    <strong>{template.clicks}</strong>
+              {riskTrendPoints.length > 0 ? (
+                <>
+                  <div className="risk-trend-line" aria-label="Risk score trend">
+                    {riskTrendPoints.map((point, index) => (
+                      <span
+                        key={`${point.label}-${index}`}
+                        style={{ "--point": point.value, "--index": index } as CSSProperties}
+                      >
+                        {point.value}
+                      </span>
+                    ))}
                   </div>
-                )
+                  <div className="trend-axis">
+                    <span>{riskTrendPoints[0]?.label ?? "Baseline"}</span>
+                    <span>{riskTrendPoints[riskTrendPoints.length - 1]?.label ?? "Current"}</span>
+                  </div>
+                </>
+              ) : (
+                <p className="panel-copy">Risk reduction trend appears once users complete assessments over time.</p>
               )}
-            </div>
-          </article>
+            </article>
+          ) : null}
+
+          {(reportView === "executive" || reportView === "risk") ? (
+            <article className="executive-chart-card">
+              <div className="panel-heading">
+                <div>
+                  <span className="kicker">Risk Score</span>
+                  <h2>Current workspace posture</h2>
+                </div>
+                <Target size={22} />
+              </div>
+              {averageRisk > 0 ? (
+                <div className="benchmark-bars">
+                  <div>
+                    <span>Average risk</span>
+                    <strong>{averageRisk}/100</strong>
+                    <i style={{ width: `${Math.max(6, averageRisk)}%` }} />
+                  </div>
+                  <div>
+                    <span>Completion</span>
+                    <strong>{completionRate}%</strong>
+                    <i style={{ width: `${Math.max(6, completionRate)}%` }} />
+                  </div>
+                </div>
+              ) : (
+                <p className="panel-copy">Risk scores appear once users complete baseline assessments.</p>
+              )}
+            </article>
+          ) : null}
+
+          {(reportView === "executive" || reportView === "phishing") ? (
+            <article className="executive-chart-card">
+              <div className="panel-heading">
+                <div>
+                  <span className="kicker">Behavior Events</span>
+                  <h2>Platform activity signals</h2>
+                </div>
+                <ShieldAlert size={22} />
+              </div>
+              {hasSimulationSignals ? (
+                <div className="failure-radar">
+                  <div>
+                    <span>Total events</span>
+                    <strong>{data?.summary.behaviorEvents ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span>Training assigned</span>
+                    <strong>{data?.summary.assignedTraining ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span>Completed</span>
+                    <strong>{data?.summary.completedTraining ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span>Departments</span>
+                    <strong>{data?.summary.departments ?? 0}</strong>
+                  </div>
+                </div>
+              ) : (
+                <p className="panel-copy">Behavior signals appear once users interact with training and simulations.</p>
+              )}
+            </article>
+          ) : null}
+
+          {(reportView === "executive" || reportView === "phishing" || reportView === "risk") ? (
+            <article className="executive-chart-card wide">
+              <div className="panel-heading">
+                <div>
+                  <span className="kicker">High Risk Areas</span>
+                  <h2>Topics needing attention</h2>
+                </div>
+                <FileText size={22} />
+              </div>
+              <div className="clicked-template-table">
+                {topRiskAreas.length > 0 ? topRiskAreas.map((area) => (
+                  <div key={area.title}>
+                    <span>{area.title}</span>
+                    <strong>{area.score}/100</strong>
+                  </div>
+                )) : (
+                  <p className="panel-copy">High risk areas appear once baseline assessments are completed.</p>
+                )}
+              </div>
+            </article>
+          ) : null}
         </div>
       </section>
 
-      <section className="content-grid">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Executive Evidence Brief</span>
-              <h2>Report readiness cockpit</h2>
-            </div>
-            <Gauge size={22} />
-          </div>
-          <div className="readiness-check-grid">
-            {readinessItems.map((item) => (
-              <div className={item.complete ? "readiness-check is-complete" : "readiness-check"} key={item.label}>
-                <CheckCircle2 size={18} />
-                <span>{item.label}</span>
-                <strong>{item.detail}</strong>
+      {(reportView === "executive" || reportView === "risk") ? (
+        <section className="content-grid">
+          <article className="glass-panel wide-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Executive Evidence Brief</span>
+                <h2>Report readiness cockpit</h2>
               </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Evidence</span>
-              <h2>{data?.riskModel?.confidence ?? "No"} confidence</h2>
+              <Gauge size={22} />
             </div>
-            <Cpu size={22} />
-          </div>
-          <div className="evidence-list">
-            {evidenceEntries.length === 0 ? (
-              <p className="panel-copy">Evidence counters appear once adaptive signals exist.</p>
-            ) : (
-              evidenceEntries.map(([source, count]) => (
-                <div className="evidence-row" key={source}>
-                  <span>
-                    <Database size={14} />
-                    {formatEvidenceSource(source)}
-                  </span>
-                  <strong>{count}</strong>
+            <div className="readiness-check-grid">
+              {readinessItems.map((item) => (
+                <div className={item.complete ? "readiness-check is-complete" : "readiness-check"} key={item.label}>
+                  <CheckCircle2 size={18} />
+                  <span>{item.label}</span>
+                  <strong>{item.detail}</strong>
                 </div>
-              ))
-            )}
-          </div>
-        </article>
-      </section>
+              ))}
+            </div>
+          </article>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Training Evidence</span>
-              <h2>Completion proof</h2>
+          <article className="glass-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Adaptive Evidence</span>
+                <h2>{data?.riskModel?.confidence ?? "No"} confidence</h2>
+              </div>
+              <Cpu size={22} />
             </div>
-            <CheckCircle2 size={22} />
-          </div>
-          <div className="report-summary-list">
-            <div>
-              <span>Assigned</span>
-              <strong>{trainingEvidence?.assigned ?? 0}</strong>
+            <div className="evidence-list">
+              {evidenceEntries.length === 0 ? (
+                <p className="panel-copy">Evidence counters appear once adaptive signals exist.</p>
+              ) : (
+                evidenceEntries.map(([source, count]) => (
+                  <div className="evidence-row" key={source}>
+                    <span>
+                      <Database size={14} />
+                      {formatEvidenceSource(source)}
+                    </span>
+                    <strong>{count}</strong>
+                  </div>
+                ))
+              )}
             </div>
-            <div>
-              <span>Completed</span>
-              <strong>{trainingEvidence?.completed ?? 0}</strong>
-            </div>
-            <div>
-              <span>Quiz pass rate</span>
-              <strong>{trainingEvidence?.quizPassRate ?? 0}%</strong>
-            </div>
-            <div>
-              <span>Topics covered</span>
-              <strong>{trainingEvidence?.topicsCovered ?? 0}</strong>
-            </div>
-          </div>
-        </article>
+          </article>
+        </section>
+      ) : null}
 
-        <article className="glass-panel wide-panel">
+      {(reportView === "training" || reportView === "executive") ? (
+        <section className="content-grid stack-section">
+          <article className="glass-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Training Evidence</span>
+                <h2>Completion proof</h2>
+              </div>
+              <CheckCircle2 size={22} />
+            </div>
+            <div className="report-summary-list">
+              <div>
+                <span>Assigned</span>
+                <strong>{trainingEvidence?.assigned ?? 0}</strong>
+              </div>
+              <div>
+                <span>Completed</span>
+                <strong>{trainingEvidence?.completed ?? 0}</strong>
+              </div>
+              <div>
+                <span>Quiz pass rate</span>
+                <strong>{trainingEvidence?.quizPassRate ?? 0}%</strong>
+              </div>
+              <div>
+                <span>Topics covered</span>
+                <strong>{trainingEvidence?.topicsCovered ?? 0}</strong>
+              </div>
+            </div>
+          </article>
+
+          <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Department Coverage</span>
@@ -409,53 +431,57 @@ export function ReportsPage({
               ))
             )}
           </div>
-        </article>
-      </section>
+          </article>
+        </section>
+      ) : null}
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Campaign Drilldowns</span>
-              <h2>Evidence by assignment program</h2>
+      {(reportView === "training" || reportView === "phishing" || reportView === "executive") ? (
+        <section className="stack-section">
+          <article className="glass-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Campaign Drilldowns</span>
+                <h2>Evidence by assignment program</h2>
+              </div>
+              <FileText size={22} />
             </div>
-            <FileText size={22} />
-          </div>
-          <div className="report-drilldown-grid">
-            {(data?.campaignDrilldowns ?? []).map((campaign) => (
-              <button
-                key={campaign.id}
-                onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
-                type="button"
-              >
-                <span>{campaign.topic} / {campaign.status}</span>
-                <strong>{campaign.name}</strong>
-                <p>{campaign.module}</p>
-                <div>
-                  <small>{campaign.assigned} assigned</small>
-                  <small>{campaign.completed} complete</small>
-                  <small>{campaign.overdue} overdue</small>
-                  <small>{campaign.departments} department(s)</small>
-                </div>
-                <i style={{ width: `${Math.max(4, campaign.completionRate)}%` }} />
-                <em>
-                  {campaign.completionRate}% complete /{" "}
-                  {campaign.averageQuizScore === null ? "no quiz score" : `${campaign.averageQuizScore}% avg quiz`}
-                </em>
-              </button>
-            ))}
-            {data && data.campaignDrilldowns.length === 0 ? (
-              <p className="panel-copy">Campaign drilldowns appear once training has been assigned.</p>
-            ) : null}
-          </div>
-        </article>
-      </section>
+            <div className="report-drilldown-grid">
+              {(data?.campaignDrilldowns ?? []).map((campaign) => (
+                <button
+                  key={campaign.id}
+                  onClick={() => onNavigate(`/admin/campaigns/${campaign.id}`)}
+                  type="button"
+                >
+                  <span>{campaign.topic} / {campaign.status}</span>
+                  <strong>{campaign.name}</strong>
+                  <p>{campaign.module}</p>
+                  <div>
+                    <small>{campaign.assigned} assigned</small>
+                    <small>{campaign.completed} complete</small>
+                    <small>{campaign.overdue} overdue</small>
+                    <small>{campaign.departments} department(s)</small>
+                  </div>
+                  <i style={{ width: `${Math.max(4, campaign.completionRate)}%` }} />
+                  <em>
+                    {campaign.completionRate}% complete /{" "}
+                    {campaign.averageQuizScore === null ? "no quiz score" : `${campaign.averageQuizScore}% avg quiz`}
+                  </em>
+                </button>
+              ))}
+              {data && data.campaignDrilldowns.length === 0 ? (
+                <p className="panel-copy">Campaign drilldowns appear once training has been assigned.</p>
+              ) : null}
+            </div>
+          </article>
+        </section>
+      ) : null}
 
-      <section className="content-grid">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Evidence Library</span>
+      {(reportView === "phishing" || reportView === "executive" || reportView === "risk") ? (
+        <section className="content-grid">
+          <article className="glass-panel wide-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Evidence Library</span>
               <h2>Available report packs</h2>
             </div>
             <Download size={22} />
@@ -530,14 +556,16 @@ export function ReportsPage({
               <p className="panel-copy">No risk scores yet. Run baseline assessments to populate this report.</p>
             ) : null}
           </div>
-        </article>
-      </section>
+          </article>
+        </section>
+      ) : null}
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Executive Snapshot</span>
+      {(reportView === "executive" || reportView === "risk") ? (
+        <section className="content-grid stack-section">
+          <article className="glass-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Executive Snapshot</span>
               <h2>Board-ready summary</h2>
             </div>
             <FileText size={22} />
@@ -590,8 +618,9 @@ export function ReportsPage({
               ))
             )}
           </div>
-        </article>
-      </section>
+          </article>
+        </section>
+      ) : null}
     </>
   );
 }
