@@ -175,6 +175,169 @@ export function ReportsPage({
         />
       </section>
 
+      <section className="report-chart-section">
+        {reportView === "executive" ? (
+          <>
+            <div className="report-chart-row">
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Training Completion</span>
+                <p className="report-chart-title">Overall progress</p>
+                <DonutChart value={completionRate} color="donut-green" label="Completed" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Human Risk</span>
+                <p className="report-chart-title">Average posture</p>
+                <DonutChart value={averageRisk} color="donut-violet" label="Risk score" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Audit Readiness</span>
+                <p className="report-chart-title">Evidence quality</p>
+                <DonutChart value={executiveSummary?.readinessScore ?? 0} color="donut-cyan" label="Ready" />
+              </div>
+            </div>
+            <div className="report-chart-row">
+              <div className="report-chart-card span-2">
+                <span className="report-chart-kicker">High Risk Topics</span>
+                <p className="report-chart-title">Areas needing attention</p>
+                {(data?.highRiskTopics ?? []).length > 0 ? (
+                  <HBarChart
+                    color="hbar-violet"
+                    items={(data?.highRiskTopics ?? []).slice(0, 6).map((risk) => ({ label: risk.topic, value: risk.score }))}
+                  />
+                ) : <p className="panel-copy">Run assessments to surface risk topics.</p>}
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Evidence Signals</span>
+                <p className="report-chart-title">Activity counts</p>
+                <div className="report-stat-row">
+                  <div className="report-stat-item"><span>Assigned</span><strong>{data?.summary.assignedTraining ?? 0}</strong></div>
+                  <div className="report-stat-item"><span>Completed</span><strong>{data?.summary.completedTraining ?? 0}</strong></div>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {reportView === "training" ? (
+          <>
+            <div className="report-chart-row">
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Completion</span>
+                <p className="report-chart-title">Training rate</p>
+                <DonutChart value={completionRate} color="donut-green" label="Completed" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Assessment</span>
+                <p className="report-chart-title">Quiz pass rate</p>
+                <DonutChart value={trainingEvidence?.quizPassRate ?? 0} color="donut-cyan" label="Pass rate" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Coverage</span>
+                <p className="report-chart-title">Training scope</p>
+                <div className="report-stat-row">
+                  <div className="report-stat-item"><span>Topics</span><strong>{trainingEvidence?.topicsCovered ?? 0}</strong></div>
+                  <div className="report-stat-item"><span>Depts</span><strong>{data?.summary.departments ?? 0}</strong></div>
+                </div>
+              </div>
+            </div>
+            <div className="report-chart-row">
+              <div className="report-chart-card span-2">
+                <span className="report-chart-kicker">Department Coverage</span>
+                <p className="report-chart-title">Completion by unit</p>
+                {departmentCoverage.length > 0 ? (
+                  <HBarChart
+                    color="hbar-green"
+                    items={departmentCoverage.slice(0, 6).map((dept) => ({ label: dept.department, value: dept.completionRate }))}
+                  />
+                ) : <p className="panel-copy">Department coverage appears once training is assigned.</p>}
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Training Volume</span>
+                <p className="report-chart-title">Assigned vs completed</p>
+                <div className="report-stat-row">
+                  <div className="report-stat-item"><span>Assigned</span><strong>{trainingEvidence?.assigned ?? 0}</strong></div>
+                  <div className="report-stat-item"><span>Completed</span><strong>{trainingEvidence?.completed ?? 0}</strong></div>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {reportView === "risk" ? (
+          <>
+            <div className="report-chart-row cols-2">
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Risk Posture</span>
+                <p className="report-chart-title">Average risk score</p>
+                <DonutChart value={averageRisk} color="donut-rose" label="Risk / 100" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Top Risks</span>
+                <p className="report-chart-title">Areas needing attention</p>
+                {topRiskAreas.length > 0 ? (
+                  <HBarChart
+                    color="hbar-rose"
+                    items={topRiskAreas.map((area) => ({ label: area.title, value: area.score }))}
+                  />
+                ) : <p className="panel-copy">Risk areas appear after baseline assessments.</p>}
+              </div>
+            </div>
+            {riskTrendPoints.length > 0 ? (
+              <div className="report-chart-row cols-1">
+                <div className="report-chart-card">
+                  <span className="report-chart-kicker">Risk Reduction Trend</span>
+                  <p className="report-chart-title">Score over time — lower is better</p>
+                  <SparklineChart
+                    color="hbar-violet"
+                    points={riskTrendPoints.map((p) => ({ label: p.label, value: p.value }))}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {reportView === "phishing" ? (
+          <>
+            <div className="report-chart-row">
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Simulation Activity</span>
+                <p className="report-chart-title">Behavior signals</p>
+                <div className="report-stat-row">
+                  <div className="report-stat-item"><span>Events</span><strong>{data?.summary.behaviorEvents ?? 0}</strong></div>
+                  <div className="report-stat-item"><span>Depts</span><strong>{data?.summary.departments ?? 0}</strong></div>
+                </div>
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Training Response</span>
+                <p className="report-chart-title">Post-simulation completion</p>
+                <DonutChart value={completionRate} color="donut-amber" label="Completed" />
+              </div>
+              <div className="report-chart-card">
+                <span className="report-chart-kicker">Coverage</span>
+                <p className="report-chart-title">Learner assignment</p>
+                <div className="report-stat-row">
+                  <div className="report-stat-item"><span>Assigned</span><strong>{data?.summary.assignedTraining ?? 0}</strong></div>
+                  <div className="report-stat-item"><span>Done</span><strong>{data?.summary.completedTraining ?? 0}</strong></div>
+                </div>
+              </div>
+            </div>
+            {(data?.campaignDrilldowns ?? []).length > 0 ? (
+              <div className="report-chart-row cols-1">
+                <div className="report-chart-card">
+                  <span className="report-chart-kicker">Campaign Performance</span>
+                  <p className="report-chart-title">Completion rate by program</p>
+                  <HBarChart
+                    color="hbar-amber"
+                    items={(data?.campaignDrilldowns ?? []).slice(0, 6).map((c) => ({ label: c.name, value: c.completionRate }))}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+
       <section className="executive-analytics-board">
         <div className="saved-filter-strip" aria-label="Saved reporting views">
           <button className={reportView === "executive" ? "is-active" : ""} type="button" onClick={() => setReportView("executive")}>Executive Summary</button>
@@ -630,4 +793,90 @@ function formatEvidenceSource(source: string) {
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+function DonutChart({
+  value,
+  max = 100,
+  color,
+  label
+}: {
+  value: number;
+  max?: number;
+  color: string;
+  label: string;
+}) {
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const pct = Math.min(1, max > 0 ? value / max : 0);
+  const dash = circ * pct;
+
+  return (
+    <div className="report-donut-wrap">
+      <svg className="report-donut-svg" viewBox="0 0 100 100">
+        <circle className="report-donut-track" cx="50" cy="50" r={r} />
+        <circle
+          className={`report-donut-fill ${color}`}
+          cx="50" cy="50" r={r}
+          strokeDasharray={`${dash} ${circ}`}
+          strokeDashoffset="0"
+        />
+      </svg>
+      <div className="report-donut-label">
+        <strong>{value}{max === 100 ? "%" : `/${max}`}</strong>
+        <span>{label}</span>
+      </div>
+    </div>
+  );
+}
+
+function HBarChart({
+  items,
+  color
+}: {
+  items: { label: string; value: number; max?: number }[];
+  color: string;
+}) {
+  return (
+    <div className="report-hbar-chart">
+      {items.map((item) => {
+        const max = item.max ?? 100;
+        const pct = max > 0 ? Math.min(100, Math.round((item.value / max) * 100)) : 0;
+        return (
+          <div className="report-hbar-row" key={item.label}>
+            <span className="report-hbar-label">{item.label}</span>
+            <div className="report-hbar-track">
+              <div className={`report-hbar-fill ${color}`} style={{ width: `${Math.max(2, pct)}%` }} />
+            </div>
+            <span className="report-hbar-value">{item.value}{max === 100 ? "%" : ""}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SparklineChart({
+  points,
+  color
+}: {
+  points: { label: string; value: number }[];
+  color: string;
+}) {
+  const maxVal = Math.max(...points.map((p) => p.value), 1);
+
+  return (
+    <div className="report-sparkline">
+      {points.map((pt, i) => (
+        <div className="report-spark-col" key={`${pt.label}-${i}`}>
+          <span className="report-spark-value">{pt.value}</span>
+          <div
+            className={`report-spark-bar ${color}`}
+            style={{ height: `${Math.max(8, (pt.value / maxVal) * 70)}px` }}
+          />
+          <span className="report-spark-label">{pt.label}</span>
+        </div>
+      ))}
+    </div>
+  );
 }

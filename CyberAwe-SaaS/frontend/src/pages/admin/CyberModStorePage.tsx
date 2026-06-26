@@ -30,6 +30,7 @@ import {
   createAiQuizDraft,
   createAiSimulationDraft,
   createAiTailoringDraft,
+  createModuleFromText,
   extractCyberModStoreModule,
   getAiDrafts,
   getCyberModStoreModules,
@@ -78,6 +79,9 @@ export function CyberModStorePage({
   const [notice, setNotice] = useState("");
   const [extractingModuleId, setExtractingModuleId] = useState<string | null>(null);
   const [assigningModuleId, setAssigningModuleId] = useState<string | null>(null);
+  const [isIngesting, setIsIngesting] = useState(false);
+  const [ingestText, setIngestText] = useState("");
+  const [ingestTopicHint, setIngestTopicHint] = useState("");
   const [isTailoringDrafting, setIsTailoringDrafting] = useState(false);
   const [isQuizDrafting, setIsQuizDrafting] = useState(false);
   const [isSimulationDrafting, setIsSimulationDrafting] = useState(false);
@@ -496,6 +500,66 @@ export function CyberModStorePage({
 
       {mode === "ai" ? (
       <section>
+        <article className="glass-panel" style={{ marginBottom: "1.5rem" }}>
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">AI Ingestion</span>
+              <h2>Create module from article text</h2>
+            </div>
+            <Bot size={22} />
+          </div>
+          <p className="panel-copy">
+            Paste a security article, CISA alert, NIST guidance, or policy summary. The system extracts title, topic, summary, risk tags, and 3 starter quiz questions — all saved as a DRAFT in your Workspace Library for review.
+          </p>
+          <form
+            className="form-stack"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setNotice("");
+              setIsIngesting(true);
+              try {
+                const result = await createModuleFromText(token, {
+                  rawText: ingestText,
+                  topicHint: ingestTopicHint.trim() || undefined
+                });
+                await refresh();
+                setSelectedModuleId(result.module.id);
+                setIngestText("");
+                setIngestTopicHint("");
+                setNotice(
+                  `Module "${result.module.title}" created as DRAFT with ${result.questionCount} starter quiz question(s). Go to the Library tab to review and publish.`
+                );
+              } catch (error) {
+                setNotice(error instanceof Error ? error.message : "Unable to ingest this content right now.");
+              } finally {
+                setIsIngesting(false);
+              }
+            }}
+          >
+            <textarea
+              aria-label="Article or policy text to ingest"
+              placeholder="Paste article text, CISA alert, NIST guidance, or policy summary here (50–8000 characters)…"
+              rows={8}
+              value={ingestText}
+              onChange={(event) => setIngestText(event.target.value)}
+            />
+            <input
+              aria-label="Topic hint (optional)"
+              placeholder="Topic hint, e.g. Phishing Awareness (optional — auto-detected if blank)"
+              value={ingestTopicHint}
+              onChange={(event) => setIngestTopicHint(event.target.value)}
+            />
+            <button
+              aria-busy={isIngesting}
+              className="gradient-button"
+              disabled={isIngesting || ingestText.trim().length < 50}
+              type="submit"
+            >
+              {isIngesting ? "Generating Draft..." : "Generate Module Draft"}
+            </button>
+          </form>
+        </article>
+
         <article className="glass-panel">
           <div className="panel-heading">
             <div>

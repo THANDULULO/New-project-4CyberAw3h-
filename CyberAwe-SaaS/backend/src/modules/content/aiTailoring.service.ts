@@ -1,5 +1,144 @@
 import type { ContentModule } from "@prisma/client";
 
+// ---- AI Ingestion (text → module draft) ----
+
+export type IngestInput = {
+  rawText: string;
+  topicHint?: string;
+};
+
+export function ingestTextToModule(input: IngestInput) {
+  const lines = input.rawText.trim().split(/\n+/).filter(Boolean);
+  const fullText = input.rawText.toLowerCase();
+
+  const rawTitle = lines[0]?.trim() ?? "Security Awareness Module";
+  const title = rawTitle.length > 100 ? rawTitle.slice(0, 97) + "..." : rawTitle;
+
+  const bodyText = lines.slice(1).join(" ").trim();
+  const sentences = bodyText.match(/[^.!?]+[.!?]+/g) ?? [];
+  const summaryRaw = sentences.slice(0, 3).join(" ").trim() || bodyText.slice(0, 400);
+  const summary =
+    summaryRaw.length > 400 ? summaryRaw.slice(0, 397) + "..." : summaryRaw || "Ingested security awareness content for workspace review.";
+
+  const topic = input.topicHint?.trim() || detectIngestTopic(fullText);
+
+  const wordCount = input.rawText.split(/\s+/).length;
+  const difficulty = wordCount < 150 ? "FOUNDATIONAL" : wordCount < 400 ? "INTERMEDIATE" : "ADVANCED";
+  const estimatedMinutes = Math.max(5, Math.min(60, Math.ceil(wordCount / 150)));
+
+  const riskTags = detectIngestRiskTags(fullText);
+  const questions = generateIngestionQuiz(title, topic, riskTags);
+
+  return { title, topic, summary, difficulty, estimatedMinutes, riskTags, questions };
+}
+
+function detectIngestTopic(text: string): string {
+  const map: [string, string][] = [
+    ["phishing", "Phishing Awareness"],
+    ["spear-phishing", "Phishing Awareness"],
+    ["password", "Password Security"],
+    ["credential", "Credential Protection"],
+    ["multi-factor", "Multi-Factor Authentication"],
+    [" mfa ", "Multi-Factor Authentication"],
+    ["ransomware", "Ransomware Awareness"],
+    ["malware", "Malware Prevention"],
+    ["social engineering", "Social Engineering"],
+    ["data protection", "Data Protection"],
+    ["privacy", "Data Privacy"],
+    ["email security", "Email Security"],
+    ["phishing email", "Email Security"],
+    ["usb", "Physical Security"],
+    ["remote work", "Remote Work Security"],
+    ["cloud", "Cloud Security"],
+    ["mobile", "Mobile Device Security"],
+    ["incident", "Incident Reporting"],
+    ["scam", "Scam Awareness"],
+    ["fraud", "Fraud Prevention"],
+    ["insider", "Insider Risk"],
+    ["zero trust", "Zero Trust Principles"],
+    ["supply chain", "Supply Chain Risk"]
+  ];
+  for (const [keyword, topic] of map) {
+    if (text.includes(keyword)) return topic;
+  }
+  return "Security Awareness";
+}
+
+function detectIngestRiskTags(text: string): string[] {
+  const tags: string[] = ["source:ingested"];
+  const matchers: [string, string][] = [
+    ["phishing", "phishing"],
+    ["spear", "spear-phishing"],
+    ["password", "password-hygiene"],
+    ["mfa", "mfa"],
+    ["authenticat", "authentication"],
+    ["malware", "malware"],
+    ["ransomware", "ransomware"],
+    ["social engineer", "social-engineering"],
+    ["data protection", "data-protection"],
+    ["gdpr", "gdpr-compliance"],
+    ["privacy", "privacy"],
+    ["incident report", "incident-reporting"],
+    ["remote work", "remote-work"],
+    ["cloud", "cloud-security"],
+    ["mobile", "mobile-security"],
+    ["scam", "scam-awareness"],
+    ["verif", "verification"],
+    ["report", "reporting"]
+  ];
+  for (const [keyword, tag] of matchers) {
+    if (text.includes(keyword) && !tags.includes(tag)) tags.push(tag);
+  }
+  return tags.slice(0, 8);
+}
+
+function generateIngestionQuiz(title: string, topic: string, riskTags: string[]) {
+  const displayTags = riskTags.filter((t) => !t.startsWith("source:")).slice(0, 2);
+  const focus1 = displayTags[0] ?? topic;
+  const focus2 = displayTags[1] ?? "Reporting";
+  return [
+    {
+      topic,
+      riskTag: focus1,
+      prompt: `Based on the guidance in "${title}", which action best demonstrates the safe behaviour described?`,
+      options: [
+        { id: "a", text: "Pause, verify through an approved channel, and report any concern." },
+        { id: "b", text: "Act quickly to avoid causing any delay in normal operations." },
+        { id: "c", text: "Share the request with colleagues to get a second opinion." },
+        { id: "d", text: "Wait and do nothing unless the situation gets worse." }
+      ],
+      correctOptionId: "a",
+      explanation: "The training promotes verification and early reporting before taking action."
+    },
+    {
+      topic,
+      riskTag: focus1,
+      prompt: `What is the most important reason to apply the ${focus1} guidance from this module?`,
+      options: [
+        { id: "a", text: "It reduces the chance of a successful attack and creates an audit trail." },
+        { id: "b", text: "It eliminates all cybersecurity risk from the organisation." },
+        { id: "c", text: "It proves that IT teams do not need to monitor systems." },
+        { id: "d", text: "It speeds up response time so incidents can be ignored." }
+      ],
+      correctOptionId: "a",
+      explanation: "Applying the guidance reduces attack surface and supports accountability."
+    },
+    {
+      topic,
+      riskTag: focus2,
+      prompt: `If a learner encounters a suspicious situation related to ${topic.toLowerCase()}, what is the recommended first step?`,
+      options: [
+        { id: "a", text: "Report it through the official channel even if unsure." },
+        { id: "b", text: "Ignore it because there is no confirmation of a threat." },
+        { id: "c", text: "Handle it independently to avoid worrying others." },
+        { id: "d", text: "Forward it to external contacts for their opinion." }
+      ],
+      correctOptionId: "a",
+      explanation: "Early, uncertain reports help security teams catch threats before they escalate."
+    }
+  ];
+}
+
 export type TailoringInput = {
   module: ContentModule;
   audience: string;
