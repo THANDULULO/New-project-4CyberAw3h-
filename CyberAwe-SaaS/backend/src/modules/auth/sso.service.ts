@@ -1,7 +1,64 @@
 import { randomBytes } from "node:crypto";
-import jwt from "jsonwebtoken";
+import jwt, { type JwtHeader, type SigningKeyCallback } from "jsonwebtoken";
+import jwksClient from "jwks-rsa";
 import { prisma } from "../../config/prisma.js";
 import { logger } from "../../config/logger.js";
+
+const jwksClientCache = new Map<string, ReturnType<typeof jwksClient>>();
+
+function getJwksClientForTenant(azureTenantId: string) {
+  const existing = jwksClientCache.get(azureTenantId);
+  if (existing) return existing;
+
+  const client = jwksClient({
+    jwksUri: `https://login.microsoftonline.com/${azureTenantId}/discovery/v2.0/keys`,
+    cache: true,
+    cacheMaxAge: 60 * 60 * 1000,
+    rateLimit: true
+  });
+
+  jwksClientCache.set(azureTenantId, client);
+  return client;
+}
+
+function verifyMicrosoftIdToken(
+  idToken: string,
+  opts: { azureTenantId: string; azureClientId: string }
+): Promise<{ email?: string; preferred_username?: string; oid?: string }> {
+  const client = getJwksClientForTenant(opts.azureTenantId);
+
+  function getSigningKey(header: JwtHeader, callback: SigningKeyCallback) {
+    client.getSigningKey(header.kid, (error, key) => {
+      if (error || !key) {
+        callback(error ?? new Error("Unable to resolve Microsoft signing key."));
+        return;
+      }
+      callback(null, key.getPublicKey());
+    });
+  }
+
+  return new Promise((resolve, reject) => {
+    jwt.verify(
+      idToken,
+      getSigningKey,
+      {
+        algorithms: ["RS256"],
+        audience: opts.azureClientId,
+        issuer: [
+          `https://login.microsoftonline.com/${opts.azureTenantId}/v2.0`,
+          `https://sts.windows.net/${opts.azureTenantId}/`
+        ]
+      },
+      (error, decoded) => {
+        if (error || !decoded) {
+          reject(error ?? new Error("Microsoft identity token failed verification."));
+          return;
+        }
+        resolve(decoded as { email?: string; preferred_username?: string; oid?: string });
+      }
+    );
+  });
+}
 
 export type SsoCheckResult =
   | { type: "password"; tenantName: string; branding: TenantBranding | null }
@@ -176,11 +233,19 @@ export async function exchangeMicrosoftCode(code: string, state: string): Promis
     return { ok: false, reason: "Microsoft sign-in did not return an identity token." };
   }
 
-  const claims = jwt.decode(tokenResponse.id_token) as
-    | { email?: string; preferred_username?: string; oid?: string }
-    | null;
+  let claims: { email?: string; preferred_username?: string; oid?: string };
 
-  const claimedEmail = (claims?.email ?? claims?.preferred_username ?? "").toLowerCase();
+  try {
+    claims = await verifyMicrosoftIdToken(tokenResponse.id_token, {
+      azureTenantId: ssoConfig.azureTenantId,
+      azureClientId: ssoConfig.azureClientId
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Microsoft identity token failed signature verification");
+    return { ok: false, reason: "Microsoft sign-in could not be verified. Please try again." };
+  }
+
+  const claimedEmail = (claims.email ?? claims.preferred_username ?? "").toLowerCase();
 
   if (!claimedEmail || claimedEmail !== ssoState.email) {
     logger.warn({ claimedEmail, expected: ssoState.email }, "Microsoft SSO email mismatch");

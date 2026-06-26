@@ -41,7 +41,10 @@ const envSchema = z.object({
   SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
   EMAIL_FROM: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
   EMAIL_DEV_RECIPIENT_OVERRIDE: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
-  EMAIL_LOCAL_MAX_RECIPIENTS: z.coerce.number().int().min(0).max(25).default(3)
+  EMAIL_LOCAL_MAX_RECIPIENTS: z.coerce.number().int().min(0).max(25).default(3),
+  MICROSOFT_REDIRECT_URI: z
+    .preprocess(emptyStringToUndefined, z.string().url().optional())
+    .transform((value) => value ?? "http://localhost:4000/api/auth/sso/microsoft/callback")
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -111,6 +114,14 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     if (!hasExplicitValue(raw, "EMAIL_FROM")) {
       issues.push("EMAIL_FROM is required when EMAIL_DELIVERY=smtp.");
     }
+  }
+
+  if (hasExplicitValue(raw, "MICROSOFT_REDIRECT_URI") && !parsed.MICROSOFT_REDIRECT_URI.startsWith("https://")) {
+    issues.push("MICROSOFT_REDIRECT_URI must use HTTPS in production.");
+  } else if (!hasExplicitValue(raw, "MICROSOFT_REDIRECT_URI")) {
+    issues.push(
+      "MICROSOFT_REDIRECT_URI is required in production so Microsoft Entra SSO does not redirect to localhost."
+    );
   }
 
   if (issues.length > 0) {

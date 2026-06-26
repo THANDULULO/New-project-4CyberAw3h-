@@ -83,6 +83,7 @@ jobs:
           JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
           REDIS_URL: redis://localhost:6379
           EMAIL_DELIVERY: disabled
+          MICROSOFT_REDIRECT_URI: https://app.cyberaw3h.example/api/auth/sso/microsoft/callback
         run: npm run config:check
 
       - name: Apply database migrations and seed data
@@ -99,6 +100,7 @@ jobs:
           JWT_SECRET: cyberaw3h-ci-production-secret-change-before-real-deploy
           REDIS_URL: redis://localhost:6379
           EMAIL_DELIVERY: disabled
+          MICROSOFT_REDIRECT_URI: https://app.cyberaw3h.example/api/auth/sso/microsoft/callback
         run: |
           npm run start --workspace backend > backend-ci.log 2>&1 &
           echo $! > backend-ci.pid
