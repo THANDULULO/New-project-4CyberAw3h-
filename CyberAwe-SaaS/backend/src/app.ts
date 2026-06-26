@@ -11,6 +11,7 @@ import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { assessmentsRouter } from "./modules/assessments/assessments.routes.js";
 import { auditRouter } from "./modules/audit/audit.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { ssoRouter } from "./modules/auth/sso.routes.js";
 import { campaignsRouter } from "./modules/campaigns/campaigns.routes.js";
 import { complianceRouter } from "./modules/compliance/compliance.routes.js";
 import { contentRouter } from "./modules/content/content.routes.js";
@@ -110,6 +111,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/auth/sso", ssoRouter);
   app.use("/api/audit", auditRouter);
   app.use("/api/tenants", tenantsRouter);
   app.use("/api/users", usersRouter);
