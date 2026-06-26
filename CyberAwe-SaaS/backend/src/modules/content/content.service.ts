@@ -4,7 +4,8 @@ import { prisma } from "../../config/prisma.js";
 import {
   createAdaptiveQuizDraftOutput,
   createSimulationDraftOutput,
-  createTailoredDraftOutput
+  createTailoredDraftOutput,
+  ingestTextToModule
 } from "./aiTailoring.service.js";
 
 const riskTagSchema = z
@@ -68,6 +69,13 @@ export const createAiQuizDraftSchema = z.object({
   weakTopics: riskTagSchema.default([]),
   questionCount: z.coerce.number().int().min(3).max(8).default(5)
 });
+
+export const createAiIngestSchema = z.object({
+  rawText: z.string().min(50).max(8000),
+  topicHint: z.string().max(80).optional().default("")
+});
+
+export type CreateAiIngestInput = z.infer<typeof createAiIngestSchema>;
 
 export const createAiSimulationDraftSchema = z.object({
   prompt: z
@@ -181,6 +189,54 @@ export async function createTenantModule({
   });
 
   return { ok: true as const, module };
+}
+
+export async function createModuleFromIngest({
+  tenantId,
+  createdById,
+  input
+}: {
+  tenantId: string;
+  createdById?: string;
+  input: CreateAiIngestInput;
+}) {
+  const parsed = ingestTextToModule({
+    rawText: input.rawText,
+    topicHint: input.topicHint || undefined
+  });
+
+  const module = await prisma.contentModule.create({
+    data: {
+      tenantId,
+      isPlatform: false,
+      title: parsed.title,
+      topic: parsed.topic,
+      summary: parsed.summary,
+      contentType: ContentType.MODULE,
+      difficulty: parsed.difficulty,
+      estimatedMinutes: parsed.estimatedMinutes,
+      targetCategories: [],
+      riskTags: parsed.riskTags,
+      status: ContentStatus.DRAFT,
+      createdById: createdById ?? null
+    }
+  });
+
+  await prisma.contentQuizQuestion.createMany({
+    data: parsed.questions.map((q, i) => ({
+      tenantId,
+      moduleId: module.id,
+      topic: q.topic,
+      riskTag: q.riskTag,
+      prompt: q.prompt,
+      options: q.options,
+      correctOptionId: q.correctOptionId,
+      explanation: q.explanation,
+      sortOrder: i
+    }))
+  });
+
+  return { ok: true as const, module, questionCount: parsed.questions.length };
 }
 
 export async function updateTenantModule({

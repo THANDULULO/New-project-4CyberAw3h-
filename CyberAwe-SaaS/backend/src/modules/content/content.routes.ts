@@ -5,12 +5,14 @@ import { writeAuditLog } from "../audit/audit.service.js";
 import { notifyTenantAdminsOfPlatformContent } from "../notifications/notifications.service.js";
 import { requirePermission } from "../security/authorization.js";
 import {
+  createAiIngestSchema,
   createAiQuizDraft,
   createAiQuizDraftSchema,
   createAiSimulationDraft,
   createAiSimulationDraftSchema,
   createAiTailoringDraft,
   createAiTailoringDraftSchema,
+  createModuleFromIngest,
   createPlatformModule,
   createPlatformModuleSchema,
   createTenantModule,
@@ -562,6 +564,52 @@ contentRouter.post(
         alreadyExtracted: result.alreadyExtracted
       });
     } catch (error) {
+      next(error);
+    }
+  }
+);
+
+contentRouter.post(
+  "/ai-ingest",
+  requireAuth,
+  requirePermission("content.tenant.write"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await createModuleFromIngest({
+        tenantId,
+        createdById: request.auth?.userId,
+        input: createAiIngestSchema.parse(request.body)
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "AI_INGEST_MODULE_CREATED",
+        targetType: "ContentModule",
+        targetId: result.module.id,
+        metadata: {
+          title: result.module.title,
+          topic: result.module.topic,
+          questionCount: result.questionCount
+        }
+      });
+
+      response.status(201).json({ module: result.module, questionCount: result.questionCount });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Invalid AI ingestion payload.", issues: error.issues });
+        return;
+      }
       next(error);
     }
   }

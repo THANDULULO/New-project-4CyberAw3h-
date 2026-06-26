@@ -1799,6 +1799,19 @@ export function getAiDrafts(token: string) {
   return request<{ drafts: AiDraft[] }>("/content/ai-drafts", token);
 }
 
+export function createModuleFromText(
+  token: string,
+  payload: {
+    rawText: string;
+    topicHint?: string;
+  }
+) {
+  return request<{ module: PlatformContentModule; questionCount: number }>(`/content/ai-ingest`, token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export function createAiTailoringDraft(
   token: string,
   moduleId: string,
