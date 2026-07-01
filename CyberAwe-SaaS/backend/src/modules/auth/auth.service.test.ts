@@ -27,7 +27,7 @@ describe("loginSchema", () => {
 
 describe("getDefaultRoute", () => {
   it("routes platform owners to the platform console", () => {
-    assert.equal(getDefaultRoute([Role.PLATFORM_OWNER]), "/platform/tenants");
+    assert.equal(getDefaultRoute([Role.PLATFORM_OWNER]), "/platform/analytics");
   });
 
   it("routes tenant operators to admin", () => {
