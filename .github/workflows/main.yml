@@ -161,8 +161,6 @@ jobs:
           file: CyberAwe-SaaS/backend/Dockerfile
           push: true
           tags: ${{ env.BACKEND_IMAGE }}:latest,${{ env.BACKEND_IMAGE }}:${{ github.sha }}
-          build-args: |
-            DATABASE_URL=${{ secrets.DATABASE_URL }}
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v6
