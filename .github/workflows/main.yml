@@ -176,19 +176,15 @@ jobs:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Deploy backend to Azure Container Apps
-        uses: azure/container-apps-deploy-action@v1
-        with:
-          appSourcePath: ${{ github.workspace }}/CyberAwe-SaaS
-          acrName: ${{ secrets.AZURE_REGISTRY_NAME }}
-          containerAppName: cyberaw3h-api
-          resourceGroup: cyberaw3h-prod
-          imageToDeploy: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+        run: |
+          az containerapp update \
+            --name cyberaw3h-api \
+            --resource-group cyberaw3h-prod \
+            --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
 
       - name: Deploy frontend to Azure Container Apps
-        uses: azure/container-apps-deploy-action@v1
-        with:
-          appSourcePath: ${{ github.workspace }}/CyberAwe-SaaS
-          acrName: ${{ secrets.AZURE_REGISTRY_NAME }}
-          containerAppName: cyberaw3h-frontend
-          resourceGroup: cyberaw3h-prod
-          imageToDeploy: ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+        run: |
+          az containerapp update \
+            --name cyberaw3h-frontend \
+            --resource-group cyberaw3h-prod \
+            --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
