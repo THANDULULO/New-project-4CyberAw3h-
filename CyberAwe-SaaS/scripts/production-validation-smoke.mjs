@@ -6,7 +6,7 @@ const accounts = {
     institutionId: "cyberaw3h",
     email: "owner@cyberaw3h.com",
     password: "CyberAw3hOwner!2026",
-    expectedRoute: "/platform/tenants"
+    expectedRoute: "/platform/analytics"
   },
   institutionAdmin: {
     label: "Institution management",
