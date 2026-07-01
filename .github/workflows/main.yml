@@ -175,22 +175,31 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Configure registry credentials on Container Apps
+        run: |
+          az containerapp registry set \
+            --name cyberaw3h-api \
+            --resource-group cyberaw3h-prod \
+            --server ${{ secrets.AZURE_REGISTRY_URL }} \
+            --username ${{ secrets.AZURE_REGISTRY_USERNAME }} \
+            --password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+          az containerapp registry set \
+            --name cyberaw3h-frontend \
+            --resource-group cyberaw3h-prod \
+            --server ${{ secrets.AZURE_REGISTRY_URL }} \
+            --username ${{ secrets.AZURE_REGISTRY_USERNAME }} \
+            --password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+
       - name: Deploy backend to Azure Container Apps
         run: |
           az containerapp update \
             --name cyberaw3h-api \
             --resource-group cyberaw3h-prod \
-            --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }} \
-            --registry-server ${{ secrets.AZURE_REGISTRY_URL }} \
-            --registry-username ${{ secrets.AZURE_REGISTRY_USERNAME }} \
-            --registry-password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+            --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
 
       - name: Deploy frontend to Azure Container Apps
         run: |
           az containerapp update \
             --name cyberaw3h-frontend \
             --resource-group cyberaw3h-prod \
-            --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }} \
-            --registry-server ${{ secrets.AZURE_REGISTRY_URL }} \
-            --registry-username ${{ secrets.AZURE_REGISTRY_USERNAME }} \
-            --registry-password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+            --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
