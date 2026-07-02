@@ -23,8 +23,8 @@ const module = {
 } satisfies ContentModule;
 
 describe("createAdaptiveQuizDraftOutput", () => {
-  it("creates draft-only reviewable quiz questions from module context", () => {
-    const draft = createAdaptiveQuizDraftOutput({
+  it("creates draft-only reviewable quiz questions from module context", async () => {
+    const draft = await createAdaptiveQuizDraftOutput({
       module,
       prompt: "Focus on reporting and credential theft.",
       weakTopics: ["reporting", "credentials"],
@@ -36,6 +36,6 @@ describe("createAdaptiveQuizDraftOutput", () => {
     assert.equal(draft.questions.length, 4);
     assert.equal(draft.questions[0]?.topic, "Phishing Awareness");
     assert.deepEqual(draft.weakTopics, ["reporting", "credentials"]);
-    assert.ok(draft.questions.every((question) => question.correctOptionId === "a"));
+    assert.ok(draft.questions.every((question: { correctOptionId: string }) => question.correctOptionId === "a"));
   });
 });

@@ -200,7 +200,7 @@ export async function createModuleFromIngest({
   createdById?: string;
   input: CreateAiIngestInput;
 }) {
-  const parsed = ingestTextToModule({
+  const parsed = await ingestTextToModule({
     rawText: input.rawText,
     topicHint: input.topicHint || undefined
   });
@@ -412,7 +412,7 @@ export async function createAiTailoringDraft({
       draftType: AiDraftType.CONTENT_TAILORING,
       status: AiDraftStatus.REVIEW,
       prompt: input.prompt,
-      output: createTailoredDraftOutput({
+      output: await createTailoredDraftOutput({
         module,
         audience: "institution learners",
         riskContext: input.tenantRequirements || module.topic,
@@ -466,7 +466,7 @@ export async function createAiQuizDraft({
       draftType: AiDraftType.ADAPTIVE_QUIZ,
       status: AiDraftStatus.REVIEW,
       prompt: input.prompt,
-      output: createAdaptiveQuizDraftOutput({
+      output: await createAdaptiveQuizDraftOutput({
         module,
         prompt: input.prompt,
         weakTopics: input.weakTopics,
@@ -518,7 +518,7 @@ export async function createAiSimulationDraft({
       draftType: AiDraftType.SIMULATION_SCENARIO,
       status: AiDraftStatus.REVIEW,
       prompt: input.prompt,
-      output: createSimulationDraftOutput({
+      output: await createSimulationDraftOutput({
         module,
         prompt: input.prompt,
         scenarioType: input.scenarioType,
