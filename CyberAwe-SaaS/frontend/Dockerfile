@@ -10,6 +10,9 @@ RUN npm ci
 
 COPY frontend frontend
 
+ARG VITE_API_BASE=/api
+ENV VITE_API_BASE=$VITE_API_BASE
+
 RUN npm run build --workspace frontend
 
 FROM nginx:1.27-alpine

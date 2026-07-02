@@ -169,6 +169,8 @@ jobs:
           file: CyberAwe-SaaS/frontend/Dockerfile
           push: true
           tags: ${{ env.FRONTEND_IMAGE }}:latest,${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          build-args: |
+            VITE_API_BASE=https://cyberaw3h-api.bluepond-3b380d76.italynorth.azurecontainerapps.io/api
 
       - name: Log in to Azure
         uses: azure/login@v2
