@@ -2,6 +2,19 @@
 
 This log records major implementation decisions and build steps so the project can be defended clearly during review.
 
+## 2026-07-03 - Consistent 404 Handling, Game Assist Mode, and Dashboard Layout Fixes
+
+- Gave admin and platform workspaces the same real `ErrorPage` 404 view that the app workspace already used for unknown routes, replacing a generic "not available" placeholder so unauthorized or mistyped routes behave consistently everywhere.
+- Added a JSON `notFound` middleware in the backend, mounted right before the shared error handler, so unmatched `/api/*` routes return a controlled `{ message }` 404 payload instead of Express's default HTML 404 page.
+- Restructured the game's relationship to quiz content after reviewing that the game assumed vocabulary/recognition knowledge a first-time learner would not yet have. Rather than a hard prerequisite, the game stays fully open:
+  - The backend now computes `relatedQuizPassed` per stage by matching the stage `topic` against the learner's passed `QuizAttempt` records (via `assignment -> campaign -> contentModule.topic`), with no schema migration required.
+  - When the related quiz has not been passed, `CyberGameEngine` runs the mission in an eased "assist" configuration: ~25% more time, one extra life/mistake of tolerance, and the hint/reveal mechanic unlocked early (normally gated behind 10 cleared stages).
+  - The mission briefing shows a non-blocking nudge ("Take the quiz first") linking straight to Training, plus a Difficulty row showing "Easier Mode" vs "Standard", instead of blocking play.
+  - Deliberately did not auto-generate game levels from quiz content, and did not surface the literal in-game answer token inside the nudging quiz — both would have let a "pass" be gamed and corrupted the risk-score evidence the game's telemetry contract depends on (see `docs/game-learning-contract.md`).
+- Fixed a real dashboard layout bug: the Personalized Insights panel is the sole child of a two-column `.content-grid`, and with nothing telling it to span both columns it was only ever filling the first one, leaving the second column blank. Added `.content-grid > :only-child { grid-column: 1 / -1; }` so any single-panel content-grid section now spans the full row.
+- Centered insight-card text, clamped insight-card and compact-mission-card titles to 2 lines, and de-emphasized the bottom tag line's styling so uneven title wraps no longer misalign the row.
+- Fixed several dark-navy-fill backgrounds (`.department-path-banner`, `.admin-user-editor`, `.account-action-strip label`) that had no light-theme override and rendered as washed-out gray boxes in light mode.
+
 ## 2026-05-20 - Security Edge Hardening
 
 - Added baseline public API and health endpoint rate limiting so unauthenticated routes have abuse controls before business logic runs.

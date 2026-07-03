@@ -87,6 +87,16 @@ Game sessions affect the adaptive engine in two ways:
 
 The adaptive engine reads persisted game `riskSignals` when available and adjusts game-derived topic risk within a bounded range.
 
+## Quiz-Linked Assist Mode
+
+Stages compute a client-facing `relatedQuizPassed` flag (topic-matched against the learner's passed `QuizAttempt` records) so the frontend can run an easier mission configuration — more time, more mistake tolerance, an early-unlocked hint — until the learner has passed the quiz covering that topic.
+
+This is a difficulty and onboarding aid only, not a scoring exemption:
+
+- Assist state is computed live from existing quiz/campaign relations; it is not persisted on the session and does not add a new column to `GameSession` or `GameStage`.
+- The server-owned scoring rules below are unaffected by assist mode. A pass earned in assist mode is recorded and reported the same as any other pass.
+- Assist mode intentionally never reveals the literal answer token for a stage (e.g. the word to spell, the correct triage decision) inside the linked quiz. Doing so would let a "pass" be gamed by recall rather than recognition, which would corrupt the risk-score evidence this contract exists to protect.
+
 ## Enterprise Requirements
 
 - Rewards remain server-owned.
