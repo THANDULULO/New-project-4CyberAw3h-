@@ -3549,9 +3549,13 @@ textarea {
 
 .compact-mission-card h3 {
   color: #ffffff;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 1rem;
   line-height: 1.2;
   margin: 0;
+  overflow: hidden;
 }
 
 .compact-mission-card p {
@@ -10758,8 +10762,7 @@ body[data-theme="light"] .enterprise-shell textarea {
   margin: 12px 0;
 }
 
-.simulation-threat-board div,
-.insight-card {
+.simulation-threat-board div {
   background: rgba(161, 228, 255, 0.07);
   border: 1px solid rgba(161, 228, 255, 0.14);
   border-radius: 8px;
@@ -10768,9 +10771,7 @@ body[data-theme="light"] .enterprise-shell textarea {
   padding: 14px;
 }
 
-.simulation-threat-board span,
-.insight-card span,
-.insight-card small {
+.simulation-threat-board span {
   color: #8fa3bc;
   font-size: 0.72rem;
   font-weight: 900;
@@ -10778,10 +10779,38 @@ body[data-theme="light"] .enterprise-shell textarea {
   text-transform: uppercase;
 }
 
-.simulation-threat-board strong,
-.insight-card strong {
+.simulation-threat-board strong {
   color: #f8fbff;
   line-height: 1.2;
+}
+
+.insight-card {
+  background: rgba(161, 228, 255, 0.07);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 14px;
+  text-align: center;
+}
+
+.insight-card > span {
+  color: #8fa3bc;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.insight-card strong {
+  color: #f8fbff;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  overflow: hidden;
 }
 
 .insight-card-grid {
@@ -10796,6 +10825,15 @@ body[data-theme="light"] .enterprise-shell textarea {
   color: #cbd5e1;
   line-height: 1.55;
   margin: 0;
+}
+
+.insight-card small {
+  color: #64798f;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 .insight-card.priority-high {
@@ -12575,13 +12613,16 @@ body[data-theme="light"] .insight-card strong {
 }
 
 body[data-theme="light"] .simulation-threat-board span,
-body[data-theme="light"] .insight-card span,
-body[data-theme="light"] .insight-card small {
+body[data-theme="light"] .insight-card > span {
   color: #64748b;
 }
 
 body[data-theme="light"] .insight-card p {
   color: #475569;
+}
+
+body[data-theme="light"] .insight-card small {
+  color: #94a3b8;
 }
 
 body[data-theme="light"] .people-command-bar label,
