@@ -6078,6 +6078,43 @@ body[data-theme="light"] .side-rail {
   border-color: #e5e7eb;
 }
 
+body[data-theme="light"] .department-path-banner {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(14, 165, 233, 0.06));
+  border-color: #bfdbfe;
+}
+
+body[data-theme="light"] .department-path-banner p,
+body[data-theme="light"] .department-path-banner span {
+  color: #475569;
+}
+
+body[data-theme="light"] .department-path-banner > div:last-child {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: #bfdbfe;
+}
+
+body[data-theme="light"] .path-banner-stats span {
+  color: #64748b;
+}
+
+body[data-theme="light"] .path-banner-stats strong {
+  color: #111827;
+}
+
+body[data-theme="light"] .path-progress-bar {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+body[data-theme="light"] .admin-user-editor {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: #bfdbfe;
+}
+
+body[data-theme="light"] .account-action-strip label {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
 body[data-theme="light"] .brand-row,
 body[data-theme="light"] .rail-brand strong,
 body[data-theme="light"] .user-chip,
