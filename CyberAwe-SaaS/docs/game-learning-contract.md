@@ -97,6 +97,8 @@ This is a difficulty and onboarding aid only, not a scoring exemption:
 - The server-owned scoring rules below are unaffected by assist mode. A pass earned in assist mode is recorded and reported the same as any other pass.
 - Assist mode intentionally never reveals the literal answer token for a stage (e.g. the word to spell, the correct triage decision) inside the linked quiz. Doing so would let a "pass" be gamed by recall rather than recognition, which would corrupt the risk-score evidence this contract exists to protect.
 
+**Known limitation:** topic matching is an exact (case-insensitive) string match between `GameStage.topic` and `ContentModule.topic` / baseline topics. Of the 84 distinct game stage topics in the current seed data, only about 15 have any matching quiz or baseline content - the rest (mostly advanced/niche topics like "Nation-State Cyber Warfare" or "Cyber Mastery Certification") have no way to ever satisfy `relatedQuizPassed`, so those stages will always show the assist nudge and run in Easier Mode regardless of player skill. Not addressed yet - flagged here so it isn't lost.
+
 ## Enterprise Requirements
 
 - Rewards remain server-owned.

@@ -71,7 +71,8 @@ Status key:
 - `[x]` Persist normalized game telemetry rows for queryable evidence.
 - `[x]` Connect game risk signals into adaptive risk scoring and admin analytics.
 - `[x]` Isolate Phaser into a lazy game runtime chunk with explicit bundle budgets.
-- `[x]` Add quiz-linked assist mode: stages compute `relatedQuizPassed` against the learner's passed quiz attempts by topic, and missions run with extra time, an extra life, and a free hint until the related quiz is passed. The game stays fully open (no hard gate); the mission briefing shows a non-blocking nudge toward the related quiz instead.
+- `[x]` Add quiz-linked assist mode: stages compute `relatedQuizPassed` against the learner's passed quiz attempts and baseline results by topic, and missions run with extra time, an extra life, and a free hint until the related topic is passed. The game stays fully open (no hard gate); the mission briefing shows a non-blocking nudge toward the baseline check and related training quiz instead.
+- `[ ]` Known limitation: topic matching for assist mode is exact-string only. Of 84 distinct game stage topics in current seed data, only ~15 have any matching quiz/baseline content, so the other ~69 (mostly advanced/niche topics) can never satisfy `relatedQuizPassed` and always run in Easier Mode. Not addressed yet.
 - `[~]` Build scalable worlds/stages/objectives/difficulty/rewards/unlock rules.
 - `[~]` Improve mobile gameplay layout, touch controls, HUD sizing, orientation behavior, and weaker-phone performance.
 - `[ ]` Add CyberAw3h leaderboards for organization-wide, department, cohort, and friend/peer comparison while protecting privacy and avoiding shame-based ranking.
