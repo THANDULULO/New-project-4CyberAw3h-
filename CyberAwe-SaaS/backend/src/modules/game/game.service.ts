@@ -115,7 +115,7 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [rawStages, sessions, user] = await Promise.all([
+  const [rawStages, sessions, user, passedQuizTopics] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
@@ -141,7 +141,8 @@ export async function getGameStages(tenantId: string, userId: string) {
           }
         }
       }
-    })
+    }),
+    getPassedQuizTopics(tenantId, userId)
   ]);
   const stages = dedupeGameStages(rawStages, tenantId);
   const audienceSegments = getGameAudienceSegmentsForUser(user);
@@ -172,9 +173,40 @@ export async function getGameStages(tenantId: string, userId: string) {
       ...stage,
       audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
-      unlocked: isRoleDrill || isFirstStage || previousCleared
+      unlocked: isRoleDrill || isFirstStage || previousCleared,
+      relatedQuizPassed: passedQuizTopics.has(normalizeTopic(stage.topic))
     };
   });
+}
+
+async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Set<string>> {
+  const attempts = await prisma.quizAttempt.findMany({
+    where: { tenantId, userId, passed: true },
+    select: {
+      assignment: {
+        select: {
+          campaign: {
+            select: {
+              contentModule: {
+                select: { topic: true }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  const topics = new Set<string>();
+  for (const attempt of attempts) {
+    const topic = attempt.assignment?.campaign?.contentModule?.topic;
+    if (topic) topics.add(normalizeTopic(topic));
+  }
+  return topics;
+}
+
+function normalizeTopic(topic: string) {
+  return topic.trim().toLowerCase();
 }
 
 function dedupeGameStages<T extends { tenantId: string | null; world: string; levelNumber: number; isPlatform: boolean }>(
@@ -526,6 +558,9 @@ export async function startGameSession({
     return { ok: false as const, status: 404, reason: "Game stage not found." };
   }
 
+  const passedQuizTopics = await getPassedQuizTopics(tenantId, userId);
+  const stageWithQuizStatus = { ...stage, relatedQuizPassed: passedQuizTopics.has(normalizeTopic(stage.topic)) };
+
   const user = await prisma.user.findFirstOrThrow({
     where: { id: userId, tenantId },
     select: {
@@ -585,7 +620,7 @@ export async function startGameSession({
       return {
         ok: true as const,
         session: resumableSession,
-        stage,
+        stage: stageWithQuizStatus,
         chipState,
         seed: `${resumableSession.id}:${stage.id}`
       };
@@ -608,7 +643,7 @@ export async function startGameSession({
   return {
     ok: true as const,
     session,
-    stage,
+    stage: stageWithQuizStatus,
     chipState,
     seed: `${session.id}:${stage.id}`
   };
