@@ -1012,16 +1012,25 @@ function MissionBriefing({
           <div className="mission-quiz-nudge">
             <strong>New to {stage.topic}?</strong>
             <span>
-              Take the {stage.topic} quiz first for a head start — until you pass it, this mission runs in
-              Easier Mode with extra time, an extra life, and a free hint.
+              Take the baseline check or your {stage.topic} training quiz first for a head start — until you
+              pass one, this mission runs in Easier Mode with extra time, an extra life, and a free hint.
             </span>
-            <button
-              className="secondary-action"
-              onClick={() => onNavigate("/app/training")}
-              type="button"
-            >
-              Take the quiz first
-            </button>
+            <div className="mission-quiz-nudge-actions">
+              <button
+                className="secondary-action"
+                onClick={() => onNavigate("/app/baseline")}
+                type="button"
+              >
+                Take the baseline check
+              </button>
+              <button
+                className="secondary-action"
+                onClick={() => onNavigate("/app/training")}
+                type="button"
+              >
+                Go to training quizzes
+              </button>
+            </div>
           </div>
         ) : null}
         <div className="briefing-grid">

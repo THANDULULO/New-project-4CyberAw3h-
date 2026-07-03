@@ -364,16 +364,35 @@ export function UserDashboard({
                   priority: "high",
                   topic: "Baseline"
                 }]
-            ).map((rec) => (
-              <div className="task-row" key={rec.id}>
-                {rec.priority === "high" ? <ShieldAlert size={20} /> : <CheckCircle2 size={20} />}
-                <div>
-                  <strong>{rec.title}</strong>
-                  <span>{rec.reason}</span>
-                  {"topic" in rec ? <small>{rec.topic} / {rec.source}</small> : null}
+            ).map((rec) => {
+              const isBaselineNudge = rec.source === "assessment";
+              return (
+                <div
+                  className={isBaselineNudge ? "task-row is-actionable" : "task-row"}
+                  key={rec.id}
+                  onClick={isBaselineNudge ? () => onNavigate("/app/baseline") : undefined}
+                  onKeyDown={
+                    isBaselineNudge
+                      ? (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onNavigate("/app/baseline");
+                          }
+                        }
+                      : undefined
+                  }
+                  role={isBaselineNudge ? "button" : undefined}
+                  tabIndex={isBaselineNudge ? 0 : undefined}
+                >
+                  {rec.priority === "high" ? <ShieldAlert size={20} /> : <CheckCircle2 size={20} />}
+                  <div>
+                    <strong>{rec.title}</strong>
+                    <span>{rec.reason}</span>
+                    {"topic" in rec ? <small>{rec.topic} / {rec.source}</small> : null}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </article>
 

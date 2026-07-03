@@ -1130,6 +1130,17 @@ textarea {
   gap: 4px;
 }
 
+.task-row.is-actionable {
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.task-row.is-actionable:hover,
+.task-row.is-actionable:focus-visible {
+  border-color: rgba(161, 228, 255, 0.4);
+  transform: translateY(-1px);
+}
+
 .chip-meter {
   align-items: baseline;
   display: flex;
@@ -11032,6 +11043,17 @@ body[data-theme="light"] .enterprise-shell textarea {
 .mission-quiz-nudge button {
   justify-self: start;
   margin-top: 2px;
+}
+
+.mission-quiz-nudge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mission-quiz-nudge-actions button {
+  margin-top: 0;
 }
 
 body[data-theme="light"] .mission-quiz-nudge {

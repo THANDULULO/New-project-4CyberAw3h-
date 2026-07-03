@@ -2192,24 +2192,24 @@ function AssessmentView({
   overallRisk: number | null;
   onChanged: () => void;
 }) {
-  const initialAnswers = useMemo(
-    () =>
-      questions.reduce<Record<string, number>>((answers, question) => {
-        answers[question.id] = 70;
-        return answers;
-      }, {}),
-    [questions]
-  );
-  const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    setAnswers(initialAnswers);
-  }, [initialAnswers]);
+    setAnswers({});
+  }, [questions]);
+
+  const answeredCount = questions.filter((question) => answers[question.id]).length;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+
+    if (answeredCount < questions.length) {
+      setMessage("Answer every question before calculating a risk score.");
+      return;
+    }
+
     setMessage("");
     setIsSubmitting(true);
 
@@ -2234,7 +2234,7 @@ function AssessmentView({
         <div className="panel-heading">
           <div>
             <span className="kicker">Baseline Assessment</span>
-            <h2>Awareness confidence signals</h2>
+            <h2>Preview the learner scenario check</h2>
           </div>
           <Gauge size={22} />
         </div>
@@ -2243,16 +2243,19 @@ function AssessmentView({
             <label key={question.id}>
               <span>{question.topic}</span>
               <small>{question.prompt}</small>
-              <input
-                max="100"
-                min="0"
-                type="range"
-                value={answers[question.id] ?? 70}
-                onChange={(event) =>
-                  setAnswers({ ...answers, [question.id]: Number(event.target.value) })
-                }
-              />
-              <strong>{answers[question.id] ?? 70}%</strong>
+              <select
+                value={answers[question.id] ?? ""}
+                onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })}
+              >
+                <option disabled value="">
+                  Choose a response
+                </option>
+                {question.options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.text}
+                  </option>
+                ))}
+              </select>
             </label>
           ))}
           <button aria-busy={isSubmitting} className="gradient-button" disabled={isSubmitting} type="submit">
