@@ -493,7 +493,7 @@ export function App() {
         >
           <CrashBoundary defaultRoute="/platform/tenants">
             <Suspense fallback={<RouteFallback label="Loading operations..." />}>
-              <PlatformRoute path={path} token={session.accessToken} />
+              <PlatformRoute path={path} token={session.accessToken} onNavigate={navigate} />
             </Suspense>
           </CrashBoundary>
         </RoleShell>

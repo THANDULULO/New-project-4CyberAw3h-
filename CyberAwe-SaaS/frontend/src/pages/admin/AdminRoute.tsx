@@ -56,9 +56,9 @@ import {
 } from "../../lib/api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { formatCategory, formatRole } from "../routeUtils";
+import { ErrorPage } from "../shared/ErrorPage";
 import { MetricCard } from "../shared/MetricCard";
 import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
-import { PlaceholderView } from "../shared/PlaceholderView";
 import { type View } from "../types";
 import { AdminAnnouncementsPage } from "./AdminAnnouncementsPage";
 import { AdminFeedbackPage } from "./AdminFeedbackPage";
@@ -129,10 +129,10 @@ export function AdminRoute({
 
   if (path.startsWith("/admin") && !knownAdminRoutes.has(path) && !campaignDetailMatch) {
     return (
-      <PlaceholderView
-        eyebrow="Workspace Route"
-        title="This management area is not available"
-        description="Use the navigation to open a governed workspace area. Unknown routes stay contained so privileged tools do not fail silently."
+      <ErrorPage
+        type="404"
+        defaultRoute="/admin/analytics"
+        onNavigate={onNavigate}
       />
     );
   }
