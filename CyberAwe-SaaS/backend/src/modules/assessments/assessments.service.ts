@@ -10,8 +10,152 @@ const topicMap = {
   devices: "Device Security"
 } as const;
 
+type BaselineOption = { id: string; text: string };
+
+type BaselineQuestionDefinition = {
+  id: string;
+  topic: (typeof topicMap)[keyof typeof topicMap];
+  prompt: string;
+  options: BaselineOption[];
+  correctOptionId: string;
+  explanation: string;
+};
+
+const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
+  {
+    id: "phishing-1",
+    topic: topicMap.phishing,
+    prompt: "An email claims to be from IT and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
+    options: [
+      { id: "a", text: "Click the link and enter your password to avoid losing access" },
+      { id: "b", text: "Reply asking IT to confirm the request first" },
+      { id: "c", text: "Ignore or report it - legitimate IT teams never ask for your password this way" },
+      { id: "d", text: "Forward it to a colleague to double-check" }
+    ],
+    correctOptionId: "c",
+    explanation: "IT and other legitimate services never ask you to confirm a password by clicking a link. Urgency plus a credential request is a classic phishing pattern - report it instead."
+  },
+  {
+    id: "phishing-2",
+    topic: topicMap.phishing,
+    prompt: "You get an invoice email from a supplier's domain that's spelled slightly differently than usual (e.g. an extra letter). What's the safest response?",
+    options: [
+      { id: "a", text: "Pay it since the amount looks normal" },
+      { id: "b", text: "Verify the sender's real domain and confirm with the supplier through a known channel" },
+      { id: "c", text: "Forward it straight to accounts payable for processing" },
+      { id: "d", text: "Open the attachment to check the invoice details" }
+    ],
+    correctOptionId: "b",
+    explanation: "A slightly misspelled domain (lookalike domain) is a common spoofing technique. Always verify through a channel you already trust, not the email itself."
+  },
+  {
+    id: "passwords-1",
+    topic: topicMap.passwords,
+    prompt: "Which password approach is the strongest practice?",
+    options: [
+      { id: "a", text: "One strong password reused across every account" },
+      { id: "b", text: "A unique password per account plus multi-factor authentication" },
+      { id: "c", text: "A short password that's easy to remember" },
+      { id: "d", text: "A password shared with a trusted colleague for convenience" }
+    ],
+    correctOptionId: "b",
+    explanation: "Unique passwords per account limit the damage of any single breach, and MFA blocks most account takeover attempts even if a password leaks."
+  },
+  {
+    id: "passwords-2",
+    topic: topicMap.passwords,
+    prompt: "You get an MFA prompt on your phone that you did not trigger. What should you do?",
+    options: [
+      { id: "a", text: "Approve it - it's probably just a delayed login" },
+      { id: "b", text: "Deny it and change your password immediately" },
+      { id: "c", text: "Ignore it and continue what you were doing" },
+      { id: "d", text: "Approve it once to make the notification stop" }
+    ],
+    correctOptionId: "b",
+    explanation: "An unexpected MFA prompt usually means someone else already has your password and is trying to complete a sign-in. Deny it and reset your password right away."
+  },
+  {
+    id: "data-1",
+    topic: topicMap.data,
+    prompt: "A classmate or colleague asks you to share a spreadsheet containing other people's personal details over a personal chat app. What's the right move?",
+    options: [
+      { id: "a", text: "Share it since they're a trusted contact" },
+      { id: "b", text: "Use only approved institutional storage/sharing tools and limit access to who needs it" },
+      { id: "c", text: "Send it but ask them to delete it after" },
+      { id: "d", text: "Compress it into a password-protected file and send it anyway" }
+    ],
+    correctOptionId: "b",
+    explanation: "Personal data should only move through approved, monitored institutional channels with access limited to people who genuinely need it - not personal chat apps, regardless of trust."
+  },
+  {
+    id: "data-2",
+    topic: topicMap.data,
+    prompt: "You finish a project and no longer need a file containing sensitive data. What should you do with it?",
+    options: [
+      { id: "a", text: "Leave it in your downloads folder in case it's needed later" },
+      { id: "b", text: "Delete or archive it following your institution's data retention policy" },
+      { id: "c", text: "Email it to your personal account as a backup" },
+      { id: "d", text: "Move it to a public shared drive so others can find it" }
+    ],
+    correctOptionId: "b",
+    explanation: "Data you no longer need should be retired according to policy - keeping it around indefinitely, or moving it somewhere less controlled, increases exposure with no benefit."
+  },
+  {
+    id: "reporting-1",
+    topic: topicMap.reporting,
+    prompt: "You accidentally clicked a suspicious link before realizing it might be a phishing attempt. What should you do first?",
+    options: [
+      { id: "a", text: "Say nothing and hope it was harmless" },
+      { id: "b", text: "Report it immediately through the approved security channel" },
+      { id: "c", text: "Delete the email and move on" },
+      { id: "d", text: "Wait to see if anything bad happens before reporting" }
+    ],
+    correctOptionId: "b",
+    explanation: "Reporting immediately gives security teams the best chance to contain any damage. Delays and silence are what let small incidents turn into bigger ones."
+  },
+  {
+    id: "reporting-2",
+    topic: topicMap.reporting,
+    prompt: "Why does reporting a suspected phishing email matter even if you didn't click anything?",
+    options: [
+      { id: "a", text: "It doesn't matter if you didn't interact with it" },
+      { id: "b", text: "It helps security teams block the sender and warn others who may have received the same email" },
+      { id: "c", text: "Only IT staff need to report suspicious emails" },
+      { id: "d", text: "Reporting is only useful after an account has already been compromised" }
+    ],
+    correctOptionId: "b",
+    explanation: "A single reported email can help block a sender or domain for an entire organization before someone else falls for the same message."
+  },
+  {
+    id: "devices-1",
+    topic: topicMap.devices,
+    prompt: "Your laptop keeps prompting you to install a security update. What's the best practice?",
+    options: [
+      { id: "a", text: "Postpone it indefinitely since updates can be disruptive" },
+      { id: "b", text: "Install it promptly - security updates patch known vulnerabilities" },
+      { id: "c", text: "Only install updates once a year" },
+      { id: "d", text: "Disable update notifications entirely" }
+    ],
+    correctOptionId: "b",
+    explanation: "Security updates exist specifically to close known vulnerabilities that attackers actively target. Delaying them leaves an open door."
+  },
+  {
+    id: "devices-2",
+    topic: topicMap.devices,
+    prompt: "You need to use public Wi-Fi at a cafe to access institutional systems. What's the safest approach?",
+    options: [
+      { id: "a", text: "Connect directly and log in as normal" },
+      { id: "b", text: "Use an approved VPN before accessing anything sensitive" },
+      { id: "c", text: "Use the Wi-Fi only for less sensitive tasks and hope for the best" },
+      { id: "d", text: "Share the same login across multiple public networks for convenience" }
+    ],
+    correctOptionId: "b",
+    explanation: "Public Wi-Fi can expose unencrypted traffic to anyone else on the network. A VPN protects the connection before you touch anything sensitive."
+  }
+];
+
 export const baselineSubmissionSchema = z.object({
-  answers: z.record(z.string(), z.number().min(0).max(100))
+  answers: z.record(z.string(), z.string())
 });
 
 export async function getBaselineAssessment() {
@@ -23,40 +167,19 @@ export async function getBaselineAssessment() {
     existingAssessment ??
     (await prisma.assessment.create({
       data: {
-      title: "CyberAw3h Baseline Cybersecurity Assessment",
-      purpose: "Measure initial cybersecurity awareness and generate adaptive risk signals."
+        title: "CyberAw3h Baseline Cybersecurity Assessment",
+        purpose: "Measure initial cybersecurity awareness and generate adaptive risk signals."
       }
     }));
 
   return {
     assessment,
-    questions: [
-      {
-        id: "phishing",
-        topic: topicMap.phishing,
-        prompt: "How confident are you spotting suspicious links, spoofed domains, and urgent payment requests?"
-      },
-      {
-        id: "passwords",
-        topic: topicMap.passwords,
-        prompt: "How consistently do you use unique passwords and multi-factor authentication?"
-      },
-      {
-        id: "data",
-        topic: topicMap.data,
-        prompt: "How carefully do you classify, share, and store institutional data?"
-      },
-      {
-        id: "reporting",
-        topic: topicMap.reporting,
-        prompt: "How quickly would you report a suspected phishing email or account compromise?"
-      },
-      {
-        id: "devices",
-        topic: topicMap.devices,
-        prompt: "How well do you secure laptops, mobile devices, browsers, and updates?"
-      }
-    ]
+    questions: BASELINE_QUESTIONS.map((question) => ({
+      id: question.id,
+      topic: question.topic,
+      prompt: question.prompt,
+      options: question.options
+    }))
   };
 }
 
@@ -66,26 +189,50 @@ export async function submitBaselineAssessment(
   input: z.infer<typeof baselineSubmissionSchema>
 ) {
   const { assessment } = await getBaselineAssessment();
-  const entries = Object.entries(input.answers).filter(([topic]) => topic in topicMap);
-  const averageScore =
-    entries.length === 0
-      ? 0
-      : Math.round(entries.reduce((total, [, score]) => total + score, 0) / entries.length);
+
+  const gradedQuestions = BASELINE_QUESTIONS.map((question) => {
+    const selectedOptionId = input.answers[question.id] ?? "";
+    const isCorrect = selectedOptionId === question.correctOptionId;
+
+    return {
+      id: question.id,
+      topic: question.topic,
+      isCorrect,
+      selectedOptionId,
+      correctOptionId: question.correctOptionId,
+      explanation: question.explanation
+    };
+  });
+
+  const topicGroups = new Map<string, { correct: number; total: number }>();
+  for (const question of gradedQuestions) {
+    const group = topicGroups.get(question.topic) ?? { correct: 0, total: 0 };
+    group.total += 1;
+    if (question.isCorrect) group.correct += 1;
+    topicGroups.set(question.topic, group);
+  }
+
+  const topicBreakdown: Record<string, number> = {};
+  for (const [topic, group] of topicGroups) {
+    topicBreakdown[topic] = Math.round((group.correct / group.total) * 100);
+  }
+
+  const totalCorrect = gradedQuestions.filter((question) => question.isCorrect).length;
+  const overallScore = Math.round((totalCorrect / gradedQuestions.length) * 100);
 
   const result = await prisma.assessmentResult.create({
     data: {
       tenantId,
       userId,
       assessmentId: assessment.id,
-      score: averageScore,
-      topicBreakdown: input.answers
+      score: overallScore,
+      topicBreakdown
     }
   });
 
   const risks = await Promise.all(
-    entries.map(([topicKey, awarenessScore]) => {
+    Object.entries(topicBreakdown).map(([topic, awarenessScore]) => {
       const riskScore = Math.max(0, 100 - awarenessScore);
-      const topic = topicMap[topicKey as keyof typeof topicMap];
       const reason =
         riskScore >= 60
           ? "Baseline assessment indicates targeted training is required."
@@ -117,6 +264,9 @@ export async function submitBaselineAssessment(
   return {
     result,
     risks,
+    questionResults: gradedQuestions,
+    correctCount: totalCorrect,
+    totalQuestions: gradedQuestions.length,
     overallRisk: Math.round(
       risks.reduce((total, risk) => total + risk.score, 0) / Math.max(risks.length, 1)
     ),
