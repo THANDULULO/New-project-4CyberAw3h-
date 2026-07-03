@@ -10931,6 +10931,43 @@ body[data-theme="light"] .enterprise-shell textarea {
   border-color: rgba(255, 208, 97, 0.28);
 }
 
+.mission-quiz-nudge {
+  align-items: start;
+  background: rgba(255, 208, 97, 0.08);
+  border: 1px solid rgba(255, 208, 97, 0.3);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.mission-quiz-nudge strong {
+  color: #ffd061;
+}
+
+.mission-quiz-nudge span {
+  color: #91a4bd;
+  line-height: 1.5;
+}
+
+.mission-quiz-nudge button {
+  justify-self: start;
+  margin-top: 2px;
+}
+
+body[data-theme="light"] .mission-quiz-nudge {
+  background: rgba(217, 119, 6, 0.08);
+  border-color: rgba(217, 119, 6, 0.28);
+}
+
+body[data-theme="light"] .mission-quiz-nudge strong {
+  color: #b45309;
+}
+
+body[data-theme="light"] .mission-quiz-nudge span {
+  color: #475569;
+}
+
 .mission-verdict-strip.is-passed {
   border-color: rgba(0, 255, 156, 0.28);
 }

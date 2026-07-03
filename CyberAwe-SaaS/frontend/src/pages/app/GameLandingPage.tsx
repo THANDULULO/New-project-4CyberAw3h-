@@ -316,6 +316,7 @@ export function GameLandingPage({
         >
           <MissionBriefing
             onExit={() => setBriefingStage(null)}
+            onNavigate={onNavigate}
             onSkip={() => void launch(briefingStage)}
             onStart={() => void launch(briefingStage)}
             powerMovesUnlocked={powerMovesUnlocked}
@@ -982,15 +983,18 @@ function MissionBriefing({
   powerMovesUnlocked,
   onStart,
   onSkip,
-  onExit
+  onExit,
+  onNavigate
 }: {
   stage: GameStage;
   powerMovesUnlocked: boolean;
   onStart: () => void;
   onSkip: () => void;
   onExit: () => void;
+  onNavigate: (path: string) => void;
 }) {
-  const config = getMissionConfig(stage);
+  const assistActive = !stage.relatedQuizPassed;
+  const config = getMissionConfig(stage, { assistActive });
   const modeCopy = getModeCopy(config.mode);
   const audienceRole = getStageAudienceRole(stage);
 
@@ -1004,6 +1008,22 @@ function MissionBriefing({
           <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} scenario` : "General awareness scenario"}</strong>
           <span>{getRoleMissionStory(audienceRole, stage)}</span>
         </div>
+        {assistActive ? (
+          <div className="mission-quiz-nudge">
+            <strong>New to {stage.topic}?</strong>
+            <span>
+              Take the {stage.topic} quiz first for a head start — until you pass it, this mission runs in
+              Easier Mode with extra time, an extra life, and a free hint.
+            </span>
+            <button
+              className="secondary-action"
+              onClick={() => onNavigate("/app/training")}
+              type="button"
+            >
+              Take the quiz first
+            </button>
+          </div>
+        ) : null}
         <div className="briefing-grid">
           <div>
             <span>Cyber Chip Rule</span>
@@ -1023,11 +1043,15 @@ function MissionBriefing({
           </div>
           <div>
             <span>Power Move</span>
-            <strong>{powerMovesUnlocked ? "Available" : "Locked"}</strong>
+            <strong>{powerMovesUnlocked || assistActive ? "Available" : "Locked"}</strong>
+          </div>
+          <div>
+            <span>Difficulty</span>
+            <strong>{assistActive ? "Easier Mode" : "Standard"}</strong>
           </div>
         </div>
         <div className="briefing-instructions">
-          {getModeInstructions(config.mode, powerMovesUnlocked).map((instruction) => (
+          {getModeInstructions(config.mode, powerMovesUnlocked || assistActive).map((instruction) => (
             <span key={instruction}>{instruction}</span>
           ))}
         </div>
