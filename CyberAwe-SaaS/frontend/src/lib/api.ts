@@ -253,10 +253,25 @@ export type UserImportRecord = {
   } | null;
 };
 
+export type BaselineQuestionOption = {
+  id: string;
+  text: string;
+};
+
 export type BaselineQuestion = {
   id: string;
   topic: string;
   prompt: string;
+  options: BaselineQuestionOption[];
+};
+
+export type BaselineQuestionResult = {
+  id: string;
+  topic: string;
+  isCorrect: boolean;
+  selectedOptionId: string;
+  correctOptionId: string;
+  explanation: string;
 };
 
 export type RiskScore = {
@@ -1509,8 +1524,15 @@ export function getBaseline(token: string) {
   return request<{ questions: BaselineQuestion[] }>("/assessments/baseline", token);
 }
 
-export function submitBaseline(token: string, answers: Record<string, number>) {
-  return request<{ overallRisk: number; recommendedTopics: string[]; risks: RiskScore[] }>(
+export function submitBaseline(token: string, answers: Record<string, string>) {
+  return request<{
+    overallRisk: number;
+    recommendedTopics: string[];
+    risks: RiskScore[];
+    questionResults: BaselineQuestionResult[];
+    correctCount: number;
+    totalQuestions: number;
+  }>(
     "/assessments/baseline/submissions",
     token,
     {
