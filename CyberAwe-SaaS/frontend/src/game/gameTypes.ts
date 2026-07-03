@@ -190,10 +190,11 @@ export type SequenceStep = {
   detail: string;
 };
 
-export function getMissionConfig(stage: GameStage): MissionConfig {
+export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolean } = {}): MissionConfig {
   const directives = getObjectiveRecords(stage);
   const difficultyScale = getDifficultyScale(stage.difficulty);
-  const timeLimitSec = numberFromDirective(directives, "timeLimitSec") ?? Math.max(45, 105 - difficultyScale * 8);
+  const baseTimeLimitSec = numberFromDirective(directives, "timeLimitSec") ?? Math.max(45, 105 - difficultyScale * 8);
+  const timeLimitSec = opts.assistActive ? Math.round(baseTimeLimitSec * 1.25) : baseTimeLimitSec;
 
   return {
     mode: "MATCH3",

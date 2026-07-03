@@ -604,6 +604,7 @@ export type GameStage = {
     score: number;
   };
   unlocked: boolean;
+  relatedQuizPassed: boolean;
 };
 
 export type GameProfile = {
