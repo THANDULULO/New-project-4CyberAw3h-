@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { inputSecurity } from "./middleware/inputSecurity.js";
+import { notFound } from "./middleware/notFound.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { requestContext } from "./middleware/requestContext.js";
 import { aiRouter } from "./modules/ai/ai.routes.js";
@@ -129,6 +130,7 @@ export function createApp() {
   app.use("/api/assessments", assessmentsRouter);
   app.use("/api/compliance", complianceRouter);
   app.use("/api/threats", threatsRouter);
+  app.use("/api", notFound);
   app.use(errorHandler);
 
   return app;

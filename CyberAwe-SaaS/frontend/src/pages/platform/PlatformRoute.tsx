@@ -1,10 +1,25 @@
-import { PlaceholderView } from "../shared/PlaceholderView";
+import { ErrorPage } from "../shared/ErrorPage";
 import { ContentStorePage } from "./ContentStorePage";
 import { PlatformAnalyticsPage } from "./PlatformAnalyticsPage";
 import { PlatformAuditPage } from "./PlatformAuditPage";
 import { PlatformInstitutionsPage } from "./PlatformInstitutionsPage";
 
-export function PlatformRoute({ path, token }: { path: string; token: string }) {
+const knownPlatformRoutes = new Set([
+  "/platform/tenants",
+  "/platform/analytics",
+  "/platform/content-store",
+  "/platform/audit"
+]);
+
+export function PlatformRoute({
+  path,
+  token,
+  onNavigate
+}: {
+  path: string;
+  token: string;
+  onNavigate: (path: string) => void;
+}) {
   if (path === "/platform/analytics") {
     return <PlatformAnalyticsPage token={token} />;
   }
@@ -17,12 +32,12 @@ export function PlatformRoute({ path, token }: { path: string; token: string }) 
     return <PlatformAuditPage token={token} />;
   }
 
-  if (path !== "/platform/tenants") {
+  if (!knownPlatformRoutes.has(path)) {
     return (
-      <PlaceholderView
-        eyebrow="Operations Route"
-        title="This operations area is not available"
-        description="Use the navigation to open organizations, content library, or audit trail."
+      <ErrorPage
+        type="404"
+        defaultRoute="/platform/tenants"
+        onNavigate={onNavigate}
       />
     );
   }
