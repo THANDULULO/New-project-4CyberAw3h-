@@ -2,6 +2,7 @@ import { type LoginResponse } from "../../lib/api";
 import { ErrorPage } from "../shared/ErrorPage";
 import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
 import { type Theme } from "../types";
+import { BaselineAssessmentPage } from "./BaselineAssessmentPage";
 import { FaqFeedbackPage } from "./FaqFeedbackPage";
 import { GameLandingPage } from "./GameLandingPage";
 import { ProfilePage } from "./ProfilePage";
@@ -27,6 +28,9 @@ export function UserRoute({
 }) {
   if (path === "/app/settings") {
     return <UserSettingsPage session={session} theme={theme} onToggleTheme={onToggleTheme} />;
+  }
+  if (path === "/app/baseline") {
+    return <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />;
   }
   if (path === "/app/faq-feedback") return <FaqFeedbackPage token={session.accessToken} />;
   if (path === "/app/notifications") {
