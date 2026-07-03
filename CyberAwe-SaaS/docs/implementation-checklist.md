@@ -71,6 +71,7 @@ Status key:
 - `[x]` Persist normalized game telemetry rows for queryable evidence.
 - `[x]` Connect game risk signals into adaptive risk scoring and admin analytics.
 - `[x]` Isolate Phaser into a lazy game runtime chunk with explicit bundle budgets.
+- `[x]` Add quiz-linked assist mode: stages compute `relatedQuizPassed` against the learner's passed quiz attempts by topic, and missions run with extra time, an extra life, and a free hint until the related quiz is passed. The game stays fully open (no hard gate); the mission briefing shows a non-blocking nudge toward the related quiz instead.
 - `[~]` Build scalable worlds/stages/objectives/difficulty/rewards/unlock rules.
 - `[~]` Improve mobile gameplay layout, touch controls, HUD sizing, orientation behavior, and weaker-phone performance.
 - `[ ]` Add CyberAw3h leaderboards for organization-wide, department, cohort, and friend/peer comparison while protecting privacy and avoiding shame-based ranking.
@@ -84,6 +85,8 @@ Status key:
 - `[x]` Redesign navigation into a calmer enterprise sidebar pattern.
 - `[x]` Move theme switching into settings instead of random dashboard/header controls.
 - `[x]` Improve admin analytics with adaptive risk, department risk, reports, sessions, notifications, and game intelligence.
+- `[x]` Give admin and platform areas the same real 404 page as the app area instead of a generic "not available" placeholder for unknown routes.
+- `[x]` Fix dashboard layout bugs: single-panel `content-grid` sections (e.g. Personalized Insights) were only filling one of two grid columns, leaving half the row blank; centered and clamped insight-card text so uneven title wraps no longer misalign the row.
 - `[~]` Continue polishing People, Reports, Campaign Builder, Notifications Center, and Simulation Campaign Builder.
 - `[ ]` Add richer admin analytics patterns: saved filters, executive summary reports, benchmark comparison, risk trends, top-clicked templates, failure-type radar charts, and campaign coverage views.
 - `[ ]` Review every admin workflow for empty states, loading states, error states, responsive behavior, and dead buttons before final release.
@@ -102,6 +105,7 @@ Status key:
 - `[x]` Add production health/readiness checks.
 - `[x]` Harden Vite/esbuild audit warning with a safe Vite upgrade.
 - `[x]` Remove or reduce "demo" language across the product.
+- `[x]` Add a JSON `notFound` middleware ahead of the API error handler so unmatched `/api/*` routes return a controlled 404 payload instead of Express's default HTML 404 page.
 - `[~]` Redis-backed rate limits and lockouts exist but need production deployment validation.
 - `[~]` Session revocation UI exists and needs enterprise QA.
 - `[ ]` Add Azure deployment architecture and environment setup.
