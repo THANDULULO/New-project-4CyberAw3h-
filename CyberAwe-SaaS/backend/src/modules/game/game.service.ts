@@ -179,29 +179,50 @@ export async function getGameStages(tenantId: string, userId: string) {
   });
 }
 
+const BASELINE_TOPIC_PASS_THRESHOLD = 70;
+
 async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Set<string>> {
-  const attempts = await prisma.quizAttempt.findMany({
-    where: { tenantId, userId, passed: true },
-    select: {
-      assignment: {
-        select: {
-          campaign: {
-            select: {
-              contentModule: {
-                select: { topic: true }
+  const [attempts, assessmentResults] = await Promise.all([
+    prisma.quizAttempt.findMany({
+      where: { tenantId, userId, passed: true },
+      select: {
+        assignment: {
+          select: {
+            campaign: {
+              select: {
+                contentModule: {
+                  select: { topic: true }
+                }
               }
             }
           }
         }
       }
-    }
-  });
+    }),
+    prisma.assessmentResult.findMany({
+      where: { tenantId, userId },
+      select: { topicBreakdown: true }
+    })
+  ]);
 
   const topics = new Set<string>();
+
   for (const attempt of attempts) {
     const topic = attempt.assignment?.campaign?.contentModule?.topic;
     if (topic) topics.add(normalizeTopic(topic));
   }
+
+  for (const result of assessmentResults) {
+    const breakdown = result.topicBreakdown;
+    if (!breakdown || typeof breakdown !== "object" || Array.isArray(breakdown)) continue;
+
+    for (const [topic, score] of Object.entries(breakdown as Record<string, unknown>)) {
+      if (typeof score === "number" && score >= BASELINE_TOPIC_PASS_THRESHOLD) {
+        topics.add(normalizeTopic(topic));
+      }
+    }
+  }
+
   return topics;
 }
 
