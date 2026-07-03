@@ -21,11 +21,13 @@ export function CyberGameEngine({
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
 }) {
-  const config = useMemo(() => getMissionConfig(stage), [stage]);
+  const assistActive = !stage.relatedQuizPassed;
+  const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
 
   if (config.mode === "TRIAGE") {
     return (
       <TriageMission
+        assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
         stage={stage}
@@ -36,6 +38,7 @@ export function CyberGameEngine({
   if (config.mode === "SEQUENCE") {
     return (
       <SequenceMission
+        assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
         stage={stage}
@@ -45,6 +48,7 @@ export function CyberGameEngine({
 
   return (
     <CyberWordGame
+      assistActive={assistActive}
       onComplete={onComplete}
       powerMovesUnlocked={powerMovesUnlocked}
       stage={stage}
@@ -69,13 +73,16 @@ function UnavailableMission({ stage }: { stage: GameStage }) {
 function TriageMission({
   stage,
   onComplete,
-  powerMovesUnlocked
+  powerMovesUnlocked,
+  assistActive
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
+  assistActive: boolean;
 }) {
-  const config = useMemo(() => getMissionConfig(stage), [stage]);
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
   const scenarios = useMemo(() => shuffle(getTriageScenarios(stage)), [stage]);
   const targetCorrect = Math.min(config.targetCorrect || 6, scenarios.length);
   const totalTime = useRef(config.timeLimitSec);
@@ -402,7 +409,7 @@ function TriageMission({
             <span className="action-sub">Legitimate / Safe</span>
           </button>
 
-          {powerMovesUnlocked ? (
+          {effectivePowerMovesUnlocked ? (
             <button
               className="triage-hint-btn"
               disabled={usedHint || Boolean(decisionFeedback)}
@@ -433,12 +440,16 @@ function TriageMission({
 function SequenceMission({
   stage,
   onComplete,
-  powerMovesUnlocked
+  powerMovesUnlocked,
+  assistActive
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
+  assistActive: boolean;
 }) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const maxMistakes = assistActive ? 4 : 3;
   const steps = useMemo(() => getSequenceSteps(stage), [stage]);
   const shuffledSteps = useMemo(() => shuffle(steps), [steps]);
   const [selected, setSelected] = useState<SequenceStep[]>([]);
@@ -450,7 +461,7 @@ function SequenceMission({
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const startedAt = useRef(Date.now());
   const expected = steps[selected.length];
-  const livesLeft = Math.max(0, 3 - mistakes.length);
+  const livesLeft = Math.max(0, maxMistakes - mistakes.length);
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
@@ -509,7 +520,7 @@ function SequenceMission({
       setTelemetryEvents(nextTelemetry);
       setMistakes(nextMistakes);
 
-      if (nextMistakes.length >= 3) finish("FAILED", nextMistakes, selected.length, nextTelemetry);
+      if (nextMistakes.length >= maxMistakes) finish("FAILED", nextMistakes, selected.length, nextTelemetry);
       return;
     }
 
@@ -552,7 +563,7 @@ function SequenceMission({
         <div className="seq-hud-lives">
           <span className="kicker">Lives</span>
           <div className="seq-hearts">
-            {Array.from({ length: 3 }, (_, i) => (
+            {Array.from({ length: maxMistakes }, (_, i) => (
               <span key={i} className={i < livesLeft ? "heart is-alive" : "heart is-lost"}>
                 {i < livesLeft ? "♥" : "♡"}
               </span>
@@ -560,7 +571,7 @@ function SequenceMission({
           </div>
         </div>
 
-        {usedHint || !powerMovesUnlocked ? (
+        {usedHint || !effectivePowerMovesUnlocked ? (
           <div className="seq-hud-next">
             <span className="kicker">Next Step</span>
             <strong>{expected?.label ?? "Chain complete"}</strong>
@@ -630,7 +641,7 @@ function SequenceMission({
         })}
       </div>
 
-      {powerMovesUnlocked ? (
+      {effectivePowerMovesUnlocked ? (
         <div className="sequence-reveal-bar">
           <button
             className="reveal-step-btn"
@@ -692,22 +703,26 @@ function makeTileBank(word: string): LetterTile[] {
 function CyberWordGame({
   stage,
   onComplete,
-  powerMovesUnlocked
+  powerMovesUnlocked,
+  assistActive
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
+  assistActive: boolean;
 }) {
-  const config = useMemo(() => getMissionConfig(stage), [stage]);
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const startingLives = assistActive ? 4 : 3;
+  const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
   const puzzles = useMemo(() => getCyberWordPuzzles(stage), [stage]);
   const totalTime = useRef(config.timeLimitSec);
-  const showHint = config.timeLimitSec >= 85; // easy levels get hints
+  const showHint = assistActive || config.timeLimitSec >= 85; // easy levels (or assist mode) get hints
 
   const [wordIndex, setWordIndex] = useState(0);
   const [bank, setBank] = useState<LetterTile[]>(() => makeTileBank(puzzles[0]?.word ?? ""));
   const [filled, setFilled] = useState<string[]>([]);
   const [wordMistakes, setWordMistakes] = useState(0);
-  const [lives, setLives] = useState(3);
+  const [lives, setLives] = useState(startingLives);
   const [wordsCorrect, setWordsCorrect] = useState(0);
   const [streak, setStreak] = useState(0);
   const [shakingId, setShakingId] = useState<string | null>(null);
@@ -932,7 +947,7 @@ function CyberWordGame({
         <div className="hud-mistake-track">
           <span className="kicker">Lives</span>
           <div className="word-hearts">
-            {Array.from({ length: 3 }, (_, i) => (
+            {Array.from({ length: startingLives }, (_, i) => (
               <span key={i} className={i < lives ? "heart is-alive" : "heart is-lost"}>
                 {i < lives ? "❤️" : "♡"}
               </span>
@@ -1021,7 +1036,7 @@ function CyberWordGame({
       ) : null}
 
       {/* Power move */}
-      {phase === "playing" && powerMovesUnlocked ? (
+      {phase === "playing" && effectivePowerMovesUnlocked ? (
         <div className="word-power-bar">
           <button
             className="reveal-step-btn"
