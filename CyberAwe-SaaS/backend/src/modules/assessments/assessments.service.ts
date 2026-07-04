@@ -158,7 +158,7 @@ export const baselineSubmissionSchema = z.object({
   answers: z.record(z.string(), z.string())
 });
 
-export async function getBaselineAssessment() {
+export async function getBaselineAssessment(userContext?: { tenantId: string; userId: string }) {
   const existingAssessment = await prisma.assessment.findFirst({
     where: { title: "CyberAw3h Baseline Cybersecurity Assessment" }
   });
@@ -172,8 +172,17 @@ export async function getBaselineAssessment() {
       }
     }));
 
+  const existingResult = userContext
+    ? await prisma.assessmentResult.findFirst({
+        where: { tenantId: userContext.tenantId, userId: userContext.userId, assessmentId: assessment.id },
+        orderBy: { createdAt: "desc" }
+      })
+    : null;
+
   return {
     assessment,
+    alreadyCompleted: Boolean(existingResult),
+    existingResult,
     questions: BASELINE_QUESTIONS.map((question) => ({
       id: question.id,
       topic: question.topic,
@@ -188,7 +197,11 @@ export async function submitBaselineAssessment(
   userId: string,
   input: z.infer<typeof baselineSubmissionSchema>
 ) {
-  const { assessment } = await getBaselineAssessment();
+  const { assessment, existingResult } = await getBaselineAssessment({ tenantId, userId });
+
+  if (existingResult) {
+    return { ok: false as const, reason: "You've already completed the baseline assessment." };
+  }
 
   const gradedQuestions = BASELINE_QUESTIONS.map((question) => {
     const selectedOptionId = input.answers[question.id] ?? "";
@@ -262,6 +275,7 @@ export async function submitBaselineAssessment(
   );
 
   return {
+    ok: true as const,
     result,
     risks,
     questionResults: gradedQuestions,

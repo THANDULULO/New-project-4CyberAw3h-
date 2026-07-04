@@ -274,6 +274,13 @@ export type BaselineQuestionResult = {
   explanation: string;
 };
 
+export type BaselineExistingResult = {
+  id: string;
+  score: number;
+  topicBreakdown: Record<string, number>;
+  createdAt: string;
+};
+
 export type RiskScore = {
   id: string;
   topic: string;
@@ -1521,7 +1528,11 @@ export function getUserImports(token: string, pagination: { page?: number; pageS
 }
 
 export function getBaseline(token: string) {
-  return request<{ questions: BaselineQuestion[] }>("/assessments/baseline", token);
+  return request<{
+    questions: BaselineQuestion[];
+    alreadyCompleted: boolean;
+    existingResult: BaselineExistingResult | null;
+  }>("/assessments/baseline", token);
 }
 
 export function submitBaseline(token: string, answers: Record<string, string>) {
