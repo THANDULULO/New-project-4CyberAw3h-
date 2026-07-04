@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardCheck, Gauge, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Volume2, XCircle } from "lucide-react";
 import {
   type BaselineExistingResult,
   type BaselineQuestion,
@@ -7,7 +7,6 @@ import {
   getBaseline,
   submitBaseline
 } from "../../lib/api";
-import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
 
 type BaselineSubmitResult = {
@@ -27,12 +26,14 @@ export function BaselineAssessmentPage({
 }) {
   const [questions, setQuestions] = useState<BaselineQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [activeIndex, setActiveIndex] = useState(0);
   const [result, setResult] = useState<BaselineSubmitResult | null>(null);
   const [existingResult, setExistingResult] = useState<BaselineExistingResult | null>(null);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  const activeQuestion = questions[activeIndex] ?? null;
   const answeredCount = useMemo(
     () => questions.filter((question) => answers[question.id]).length,
     [answers, questions]
@@ -48,9 +49,24 @@ export function BaselineAssessmentPage({
       .finally(() => setIsLoading(false));
   }, [token]);
 
-  async function submit() {
-    if (answeredCount < questions.length) {
-      setNotice("Answer every question before submitting.");
+  function playPrompt() {
+    if (!activeQuestion || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(activeQuestion.prompt);
+    utterance.rate = 0.92;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function selectOption(questionId: string, optionId: string) {
+    if (isSubmitting) return;
+
+    const nextAnswers = { ...answers, [questionId]: optionId };
+    setAnswers(nextAnswers);
+
+    const isLastQuestion = activeIndex === questions.length - 1;
+
+    if (!isLastQuestion) {
+      setActiveIndex((current) => current + 1);
       return;
     }
 
@@ -58,9 +74,8 @@ export function BaselineAssessmentPage({
     setNotice("");
 
     try {
-      const response = await submitBaseline(token, answers);
+      const response = await submitBaseline(token, nextAnswers);
       setResult(response);
-      setNotice("Baseline recorded. Your dashboard and training path will now adapt to these results.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to submit the baseline assessment.");
     } finally {
@@ -75,19 +90,6 @@ export function BaselineAssessmentPage({
         title="Baseline Awareness Check"
         description="A quick, no-pressure set of scenarios so CyberAw3h can personalize your training path from day one. There's no passing grade here - it just helps us focus on what matters for you."
       />
-
-      {!existingResult || result ? (
-        <section className="metric-grid">
-          <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
-          <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
-          {result ? (
-            <>
-              <MetricCard label="Correct" value={`${result.correctCount}/${result.totalQuestions}`} icon={ShieldCheck} tone="blue" />
-              <MetricCard label="Starting Risk" value={`${result.overallRisk}/100`} icon={Gauge} tone="violet" />
-            </>
-          ) : null}
-        </section>
-      ) : null}
 
       {notice ? <div className="notice">{notice}</div> : null}
       {isLoading ? <div className="notice">Loading your baseline questions...</div> : null}
@@ -113,81 +115,68 @@ export function BaselineAssessmentPage({
         </section>
       ) : null}
 
-      {!isLoading && !existingResult && questions.length ? (
-        <section className="glass-panel quiz-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">CyberAw3h</span>
-              <h2>Quick scenario check</h2>
+      {!isLoading && !existingResult && !result && activeQuestion ? (
+        <div className="baseline-scenario-pane">
+          <div className="sim-email-full">
+            <div className="sim-email-toolbar">
+              <button className="secondary-action compact" type="button" onClick={playPrompt}>
+                <Volume2 size={14} /> Listen
+              </button>
+              <span className="sim-topic-tag">{activeQuestion.topic}</span>
             </div>
-            <button className="link-button" onClick={() => onNavigate("/app/dashboard")} type="button">
-              Back to dashboard
-            </button>
-          </div>
 
-          <div className="quiz-question-list">
-            {questions.map((question, index) => (
-              <article className="quiz-question" key={question.id}>
-                <div className="quiz-question-header">
-                  <span>Question {index + 1}</span>
-                  <strong>{question.topic}</strong>
+            <div className="sim-run-banner">
+              <div className="sim-run-banner-left">
+                <div>
+                  <strong>Baseline Awareness Check</strong>
+                  <span>Question {activeIndex + 1} of {questions.length}</span>
                 </div>
-                <h3>{question.prompt}</h3>
-                <div className="quiz-options">
-                  {question.options.map((option) => {
-                    const gradedQuestion = result?.questionResults.find((item) => item.id === question.id);
-                    const optionState = getBaselineOptionState({
-                      optionId: option.id,
-                      selectedOptionId: answers[question.id],
-                      gradedQuestion
-                    });
+              </div>
+              <div className="sim-run-stages">
+                {questions.map((question, index) => (
+                  <span
+                    key={question.id}
+                    className={[
+                      "sim-run-stage-pip",
+                      answers[question.id] ? "is-done" : "",
+                      index === activeIndex ? "is-active" : ""
+                    ].filter(Boolean).join(" ")}
+                  >
+                    {answers[question.id] ? <CheckCircle2 size={12} /> : <span>{index + 1}</span>}
+                  </span>
+                ))}
+              </div>
+              <span className="sim-run-progress-label">{answeredCount} / {questions.length} answered</span>
+            </div>
 
-                    return (
-                      <label
-                        className={["quiz-option", optionState].filter(Boolean).join(" ")}
-                        key={option.id}
-                      >
-                        <input
-                          checked={answers[question.id] === option.id}
-                          disabled={Boolean(result)}
-                          name={question.id}
-                          onChange={() =>
-                            setAnswers((current) => ({
-                              ...current,
-                              [question.id]: option.id
-                            }))
-                          }
-                          type="radio"
-                        />
-                        <span>{option.text}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {result?.questionResults.find((item) => item.id === question.id && !item.isCorrect) ? (
-                  <p className="quiz-feedback">
-                    {result.questionResults.find((item) => item.id === question.id)?.explanation}
-                  </p>
-                ) : null}
-              </article>
-            ))}
+            <div className="sim-email-envelope">
+              <h2 className="sim-email-subject-line">{activeQuestion.prompt}</h2>
+              <div className="sim-email-body">
+                <p className="sim-email-footer-copy">
+                  Choose the response that best matches what you'd actually do.
+                </p>
+              </div>
+            </div>
+
+            <div className="sim-action-panel">
+              <p className="sim-action-label">WHAT DO YOU DO?</p>
+              <div className="sim-action-grid">
+                {activeQuestion.options.map((option) => (
+                  <button
+                    className="sim-action-btn"
+                    disabled={isSubmitting}
+                    key={option.id}
+                    onClick={() => void selectOption(activeQuestion.id, option.id)}
+                    type="button"
+                  >
+                    <strong>{option.text}</strong>
+                  </button>
+                ))}
+              </div>
+              {isSubmitting ? <p className="sim-email-footer-copy">Submitting your baseline...</p> : null}
+            </div>
           </div>
-
-          {!result ? (
-            <button
-              className="gradient-button full-button"
-              disabled={isSubmitting || questions.length === 0 || answeredCount < questions.length}
-              onClick={submit}
-              type="button"
-            >
-              {isSubmitting ? "Submitting..." : "Submit baseline"}
-            </button>
-          ) : (
-            <button className="secondary-action full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
-              Continue to dashboard
-            </button>
-          )}
-        </section>
+        </div>
       ) : null}
 
       {result ? (
@@ -199,6 +188,10 @@ export function BaselineAssessmentPage({
             </div>
             <ShieldCheck size={24} />
           </div>
+          <p className="panel-copy">
+            You answered {result.correctCount} of {result.totalQuestions} correctly — starting risk score{" "}
+            {result.overallRisk}/100.
+          </p>
           {result.recommendedTopics.length ? (
             <p className="panel-copy">
               Based on your answers, CyberAw3h will prioritize: {result.recommendedTopics.join(", ")}.
@@ -209,24 +202,26 @@ export function BaselineAssessmentPage({
               activity to fine-tune recommendations from here.
             </p>
           )}
+
+          <div className="sim-red-flags-list">
+            {result.questionResults
+              .filter((question) => !question.isCorrect)
+              .map((question) => (
+                <div className="sim-red-flag" key={question.id}>
+                  <XCircle size={14} />
+                  <div>
+                    <strong>{question.topic}</strong>
+                    <span>{question.explanation}</span>
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          <button className="gradient-button full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+            Continue to dashboard
+          </button>
         </section>
       ) : null}
     </>
   );
-}
-
-function getBaselineOptionState({
-  optionId,
-  selectedOptionId,
-  gradedQuestion
-}: {
-  optionId: string;
-  selectedOptionId: string | undefined;
-  gradedQuestion: BaselineQuestionResult | undefined;
-}) {
-  if (!gradedQuestion) return selectedOptionId === optionId ? "is-selected" : "";
-  if (gradedQuestion.correctOptionId === optionId) return "is-correct";
-  if (gradedQuestion.selectedOptionId === optionId && !gradedQuestion.isCorrect) return "is-incorrect";
-  if (selectedOptionId === optionId) return "is-selected";
-  return "";
 }
