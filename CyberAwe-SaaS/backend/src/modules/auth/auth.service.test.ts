@@ -37,6 +37,10 @@ describe("getDefaultRoute", () => {
   it("routes learners to the user app", () => {
     assert.equal(getDefaultRoute([Role.LEARNER]), "/app/dashboard");
   });
+
+  it("routes learners without a completed baseline to the baseline check", () => {
+    assert.equal(getDefaultRoute([Role.LEARNER], false), "/app/baseline");
+  });
 });
 
 describe("hashRefreshToken", () => {
