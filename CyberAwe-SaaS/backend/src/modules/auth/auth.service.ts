@@ -460,7 +460,7 @@ async function buildAuthResponse(input: {
       defaultRoute
     },
     env.jwtSecret,
-    { expiresIn: env.accessTokenTtlSeconds }
+    { algorithm: "HS256", expiresIn: env.accessTokenTtlSeconds }
   );
 
   return {

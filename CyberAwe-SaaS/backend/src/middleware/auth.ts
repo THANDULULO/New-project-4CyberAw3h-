@@ -40,7 +40,7 @@ export async function requireAuth(request: Request, response: Response, next: Ne
   }
 
   try {
-    const payload = tokenPayloadSchema.parse(jwt.verify(token, env.jwtSecret));
+    const payload = tokenPayloadSchema.parse(jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] }));
     const activeSession = await prisma.userSession.findFirst({
       where: {
         id: payload.sid,
