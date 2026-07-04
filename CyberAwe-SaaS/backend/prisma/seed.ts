@@ -4467,6 +4467,8 @@ async function main() {
     });
   }
 
+  await linkGameStagesToContentModules(gameStages.map((stage) => ({ id: stage.id, topic: stage.topic })));
+
   const campaignStart = new Date();
   const campaignDue = new Date(campaignStart.getTime() + 14 * 24 * 60 * 60 * 1000);
 
@@ -5044,6 +5046,27 @@ async function main() {
     console.log("Legacy adaptive demo personas skipped. Set SEED_LEGACY_DEMO_EVIDENCE=true only when you need the old scripted demo evidence.");
   }
   console.log("Operations owner: owner@cyberaw3h.com / CyberAw3hOwner!2026 / workspace ID: cyberaw3h");
+}
+
+async function linkGameStagesToContentModules(stages: Array<{ id: string; topic: string }>) {
+  const platformModules = await prisma.contentModule.findMany({
+    where: { isPlatform: true, status: ContentStatus.PUBLISHED },
+    select: { id: true, topic: true }
+  });
+
+  const moduleIdByTopic = new Map<string, string>();
+  for (const module of platformModules) {
+    moduleIdByTopic.set(module.topic.trim().toLowerCase(), module.id);
+  }
+
+  for (const stage of stages) {
+    const linkedContentModuleId = moduleIdByTopic.get(stage.topic.trim().toLowerCase()) ?? null;
+
+    await prisma.gameStage.updateMany({
+      where: { id: stage.id, isPlatform: true },
+      data: { linkedContentModuleId }
+    });
+  }
 }
 
 async function preparePlatformGameStageReorder(stageIds: string[]) {

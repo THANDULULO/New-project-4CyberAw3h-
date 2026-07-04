@@ -6,7 +6,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
 enum UserStatus {
   ACTIVE
   INVITED
@@ -276,10 +275,10 @@ model User {
   cyberChipLedger     CyberChipLedger[]
   userImports         UserImport[]         @relation("UserImportCreatedBy")
   feedbackTickets     FeedbackTicket[]
-  authSessions         UserSession[]
-  notifications        Notification[]
-  passwordResetTokens  PasswordResetToken[]
-  emailDeliveryLogs    EmailDeliveryLog[]
+  authSessions        UserSession[]
+  notifications       Notification[]
+  passwordResetTokens PasswordResetToken[]
+  emailDeliveryLogs   EmailDeliveryLog[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -358,8 +357,8 @@ model Notification {
   dismissedAt DateTime?
   createdAt   DateTime         @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  user              User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   emailDeliveryLogs EmailDeliveryLog[]
 
   @@unique([tenantId, userId, dedupeKey])
@@ -369,19 +368,19 @@ model Notification {
 }
 
 model EmailDeliveryLog {
-  id             String              @id @default(uuid())
-  tenantId       String
-  userId         String?
-  notificationId String?
-  recipientEmail String
-  subject        String
-  status         EmailDeliveryStatus
-  provider       String              @default("smtp")
+  id                String              @id @default(uuid())
+  tenantId          String
+  userId            String?
+  notificationId    String?
+  recipientEmail    String
+  subject           String
+  status            EmailDeliveryStatus
+  provider          String              @default("smtp")
   providerMessageId String?
-  errorMessage   String?
-  createdAt      DateTime            @default(now())
-  sentAt         DateTime?
-  failedAt       DateTime?
+  errorMessage      String?
+  createdAt         DateTime            @default(now())
+  sentAt            DateTime?
+  failedAt          DateTime?
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -433,6 +432,7 @@ model ContentModule {
   quizQuestions     ContentQuizQuestion[]
   aiDrafts          AiDraft[]
   campaigns         Campaign[]
+  linkedGameStages  GameStage[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
@@ -601,27 +601,30 @@ model QuizAttempt {
 }
 
 model GameStage {
-  id             String   @id @default(uuid())
-  tenantId       String?
-  title          String
-  world          String
-  topic          String
-  levelNumber    Int
-  difficulty     String   @default("FOUNDATIONAL")
-  objectives     Json
-  maxMoves       Int?
-  chipCostOnFail Int      @default(1)
-  xpReward       Int      @default(50)
-  isPlatform     Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                    String   @id @default(uuid())
+  tenantId              String?
+  title                 String
+  world                 String
+  topic                 String
+  levelNumber           Int
+  difficulty            String   @default("FOUNDATIONAL")
+  objectives            Json
+  maxMoves              Int?
+  chipCostOnFail        Int      @default(1)
+  xpReward              Int      @default(50)
+  isPlatform            Boolean  @default(false)
+  linkedContentModuleId String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  tenant          Tenant?              @relation(fields: [tenantId], references: [id])
-  sessions        GameSession[]
-  telemetryEvents GameTelemetryEvent[]
+  tenant              Tenant?              @relation(fields: [tenantId], references: [id])
+  linkedContentModule ContentModule?       @relation(fields: [linkedContentModuleId], references: [id])
+  sessions            GameSession[]
+  telemetryEvents     GameTelemetryEvent[]
 
   @@unique([tenantId, world, levelNumber])
   @@index([tenantId, topic])
+  @@index([linkedContentModuleId])
 }
 
 model GameSession {
@@ -882,12 +885,12 @@ model AuditLog {
 }
 
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -895,7 +898,7 @@ model PasswordResetToken {
 }
 
 model EmailDelivery {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   tenantId    String?
   toEmail     String
   subject     String
@@ -904,7 +907,7 @@ model EmailDelivery {
   sentAt      DateTime?
   errorDetail String?
   metadata    Json?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([tenantId, createdAt])
   @@index([toEmail, createdAt])
