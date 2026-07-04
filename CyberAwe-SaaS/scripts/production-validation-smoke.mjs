@@ -20,7 +20,7 @@ const accounts = {
     institutionId: "ump",
     email: "student@ump.ac.za",
     password: "CyberAw3hStudent!2026",
-    expectedRoute: "/app/dashboard"
+    expectedRoute: "/app/baseline"
   }
 };
 
