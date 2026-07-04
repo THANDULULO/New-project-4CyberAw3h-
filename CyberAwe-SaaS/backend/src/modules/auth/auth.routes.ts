@@ -367,10 +367,7 @@ function sendAuthResponse(
 }
 
 function getRefreshTokenFromRequest(request: Request) {
-  const cookieToken = getCookie(request, refreshTokenCookieName);
-  const bodyToken = typeof request.body?.refreshToken === "string" ? request.body.refreshToken : null;
-
-  return cookieToken ?? bodyToken;
+  return getCookie(request, refreshTokenCookieName);
 }
 
 function getCookie(request: Request, name: string) {
