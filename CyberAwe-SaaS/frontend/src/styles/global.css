@@ -11069,6 +11069,41 @@ body[data-theme="light"] .mission-quiz-nudge span {
   color: #475569;
 }
 
+.mission-concept-card {
+  background: rgba(0, 255, 156, 0.06);
+  border: 1px solid rgba(0, 255, 156, 0.24);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.mission-concept-card strong {
+  color: #00ff9c;
+}
+
+.mission-concept-card span {
+  color: #91a4bd;
+  line-height: 1.5;
+}
+
+.mission-concept-example {
+  font-style: italic;
+}
+
+body[data-theme="light"] .mission-concept-card {
+  background: rgba(4, 120, 87, 0.06);
+  border-color: rgba(4, 120, 87, 0.24);
+}
+
+body[data-theme="light"] .mission-concept-card strong {
+  color: #047857;
+}
+
+body[data-theme="light"] .mission-concept-card span {
+  color: #475569;
+}
+
 .mission-verdict-strip.is-passed {
   border-color: rgba(0, 255, 156, 0.28);
 }
