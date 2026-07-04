@@ -158,7 +158,7 @@ export function ContentStorePage({ token }: { token: string }) {
       {notice ? <div className="notice">{notice}</div> : null}
 
       <section className="content-grid">
-        <article className="glass-panel">
+        <article className="glass-panel centered-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Add Content</span>
