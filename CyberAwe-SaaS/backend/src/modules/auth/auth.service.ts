@@ -91,12 +91,12 @@ export async function login(input: LoginInput, context: SessionIssueContext = {}
 
   return {
     ok: true as const,
-    ...buildAuthResponse({
+    ...(await buildAuthResponse({
       user,
       sessionId: session.id,
       refreshToken: session.refreshToken,
       refreshTokenExpiresAt: session.expiresAt
-    })
+    }))
   };
 }
 
@@ -269,12 +269,12 @@ export async function refreshSession(refreshToken: string | null | undefined, co
 
   return {
     ok: true as const,
-    ...buildAuthResponse({
+    ...(await buildAuthResponse({
       user,
       sessionId: session.id,
       refreshToken: nextRefreshToken,
       refreshTokenExpiresAt: session.expiresAt
-    })
+    }))
   };
 }
 
@@ -380,16 +380,16 @@ export async function loginWithSso(
 
   return {
     ok: true as const,
-    ...buildAuthResponse({
+    ...(await buildAuthResponse({
       user,
       sessionId: session.id,
       refreshToken: session.refreshToken,
       refreshTokenExpiresAt: session.expiresAt
-    })
+    }))
   };
 }
 
-export function getDefaultRoute(roles: Role[]) {
+export function getDefaultRoute(roles: Role[], hasCompletedBaseline = true) {
   if (roles.includes(Role.PLATFORM_OWNER)) return "/platform/analytics";
 
   const adminRoles: Role[] = [
@@ -402,6 +402,8 @@ export function getDefaultRoute(roles: Role[]) {
   if (roles.some((role) => adminRoles.includes(role))) {
     return "/admin/analytics";
   }
+
+  if (!hasCompletedBaseline) return "/app/baseline";
 
   return "/app/dashboard";
 }
@@ -433,14 +435,19 @@ async function createSession(user: AuthUser, context: SessionIssueContext) {
   };
 }
 
-function buildAuthResponse(input: {
+async function buildAuthResponse(input: {
   user: AuthUser;
   sessionId: string;
   refreshToken: string;
   refreshTokenExpiresAt: Date;
 }) {
   const roles = getRolesForTenant(input.user, input.user.tenantId);
-  const defaultRoute = getDefaultRoute(roles);
+  const hasCompletedBaseline = roles.includes(Role.LEARNER)
+    ? (await prisma.assessmentResult.count({
+        where: { tenantId: input.user.tenantId, userId: input.user.id }
+      })) > 0
+    : true;
+  const defaultRoute = getDefaultRoute(roles, hasCompletedBaseline);
   const accessToken = jwt.sign(
     {
       sub: input.user.id,
