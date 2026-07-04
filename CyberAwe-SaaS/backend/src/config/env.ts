@@ -6,6 +6,10 @@ dotenv.config();
 
 const defaultJwtSecret = "development-secret-change-before-production";
 const exampleJwtSecret = "replace-with-a-long-random-secret";
+// Previously committed verbatim in .env.example -- rejected explicitly in case it was
+// ever copied into a real .env. Rotate any production secret matching this value.
+const leakedExampleJwtSecret =
+  "77b98f3be8b9a61518d8fd719d93f647699a9290a831f91fa96477de5b2a94409e643cf4018aa2ccf97d739e7716ad4d56389e58585b9496e6c480d5055e1b54";
 const exampleApiKey = "replace-with-provider-api-key";
 const exampleSmtpPassword = "replace-with-gmail-app-password";
 
@@ -72,7 +76,7 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
 
   if (!hasExplicitValue(raw, "JWT_SECRET")) {
     issues.push("JWT_SECRET is required in production.");
-  } else if ([defaultJwtSecret, exampleJwtSecret].includes(parsed.JWT_SECRET)) {
+  } else if ([defaultJwtSecret, exampleJwtSecret, leakedExampleJwtSecret].includes(parsed.JWT_SECRET)) {
     issues.push("JWT_SECRET must not use the development or example value in production.");
   } else if (parsed.JWT_SECRET.length < 32) {
     issues.push("JWT_SECRET must be at least 32 characters in production.");
