@@ -11,6 +11,9 @@
     "frontend",
     "backend"
   ],
+  "overrides": {
+    "uuid": "^11.1.1"
+  },
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
     "preview": "concurrently \"npm run start --workspace backend\" \"npm run preview --workspace frontend\"",
