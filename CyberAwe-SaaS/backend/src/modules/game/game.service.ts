@@ -115,7 +115,7 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [rawStages, sessions, user, passedQuizTopics] = await Promise.all([
+  const [rawStages, sessions, user, passedQuizEvidence] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
@@ -142,8 +142,9 @@ export async function getGameStages(tenantId: string, userId: string) {
         }
       }
     }),
-    getPassedQuizTopics(tenantId, userId)
+    getPassedQuizEvidence(tenantId, userId)
   ]);
+  const { passedQuizTopics, passedContentModuleIds } = passedQuizEvidence;
   const stages = dedupeGameStages(rawStages, tenantId);
   const audienceSegments = getGameAudienceSegmentsForUser(user);
   const playableStages = stages.filter(
@@ -174,14 +175,29 @@ export async function getGameStages(tenantId: string, userId: string) {
       audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
       unlocked: isRoleDrill || isFirstStage || previousCleared,
-      relatedQuizPassed: passedQuizTopics.has(normalizeTopic(stage.topic))
+      relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds)
     };
   });
 }
 
 const BASELINE_TOPIC_PASS_THRESHOLD = 70;
 
-async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Set<string>> {
+function isRelatedQuizPassed(
+  stage: { topic: string; linkedContentModuleId: string | null },
+  passedQuizTopics: Set<string>,
+  passedContentModuleIds: Set<string>
+) {
+  if (stage.linkedContentModuleId && passedContentModuleIds.has(stage.linkedContentModuleId)) {
+    return true;
+  }
+
+  return passedQuizTopics.has(normalizeTopic(stage.topic));
+}
+
+async function getPassedQuizEvidence(
+  tenantId: string,
+  userId: string
+): Promise<{ passedQuizTopics: Set<string>; passedContentModuleIds: Set<string> }> {
   const [attempts, assessmentResults] = await Promise.all([
     prisma.quizAttempt.findMany({
       where: { tenantId, userId, passed: true },
@@ -191,7 +207,7 @@ async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Se
             campaign: {
               select: {
                 contentModule: {
-                  select: { topic: true }
+                  select: { id: true, topic: true, sourceModuleId: true }
                 }
               }
             }
@@ -206,10 +222,15 @@ async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Se
   ]);
 
   const topics = new Set<string>();
+  const contentModuleIds = new Set<string>();
 
   for (const attempt of attempts) {
-    const topic = attempt.assignment?.campaign?.contentModule?.topic;
-    if (topic) topics.add(normalizeTopic(topic));
+    const contentModule = attempt.assignment?.campaign?.contentModule;
+    if (!contentModule) continue;
+
+    topics.add(normalizeTopic(contentModule.topic));
+    contentModuleIds.add(contentModule.id);
+    if (contentModule.sourceModuleId) contentModuleIds.add(contentModule.sourceModuleId);
   }
 
   for (const result of assessmentResults) {
@@ -223,7 +244,7 @@ async function getPassedQuizTopics(tenantId: string, userId: string): Promise<Se
     }
   }
 
-  return topics;
+  return { passedQuizTopics: topics, passedContentModuleIds: contentModuleIds };
 }
 
 function normalizeTopic(topic: string) {
@@ -579,8 +600,11 @@ export async function startGameSession({
     return { ok: false as const, status: 404, reason: "Game stage not found." };
   }
 
-  const passedQuizTopics = await getPassedQuizTopics(tenantId, userId);
-  const stageWithQuizStatus = { ...stage, relatedQuizPassed: passedQuizTopics.has(normalizeTopic(stage.topic)) };
+  const { passedQuizTopics, passedContentModuleIds } = await getPassedQuizEvidence(tenantId, userId);
+  const stageWithQuizStatus = {
+    ...stage,
+    relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds)
+  };
 
   const user = await prisma.user.findFirstOrThrow({
     where: { id: userId, tenantId },
