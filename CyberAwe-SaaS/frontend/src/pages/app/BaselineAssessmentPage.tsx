@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ShieldCheck, Volume2, XCircle } from "lucide-react";
+import { CheckCircle2, Link, Paperclip, ShieldCheck, Volume2, XCircle } from "lucide-react";
 import {
   type BaselineExistingResult,
   type BaselineQuestion,
@@ -152,6 +152,19 @@ export function BaselineAssessmentPage({
             <div className="sim-email-envelope">
               <h2 className="sim-email-subject-line">{activeQuestion.prompt}</h2>
               <div className="sim-email-body">
+                {scenarioCue(activeQuestion) === "link" ? (
+                  <div className="sim-fake-link">
+                    <Link size={14} />
+                    <span>{fakeLinkFor(activeQuestion)}</span>
+                  </div>
+                ) : null}
+                {scenarioCue(activeQuestion) === "attachment" ? (
+                  <div className="sim-fake-attachment">
+                    <Paperclip size={14} />
+                    <span>{fakeAttachmentFor(activeQuestion)}</span>
+                    <small>284 KB</small>
+                  </div>
+                ) : null}
                 <p className="sim-email-footer-copy">
                   Choose the response that best matches what you'd actually do.
                 </p>
@@ -224,4 +237,33 @@ export function BaselineAssessmentPage({
       ) : null}
     </>
   );
+}
+
+function questionText(question: BaselineQuestion) {
+  return `${question.prompt} ${question.options.map((option) => option.text).join(" ")}`.toLowerCase();
+}
+
+function scenarioCue(question: BaselineQuestion): "link" | "attachment" | null {
+  const text = questionText(question);
+  if (text.includes("attachment")) return "attachment";
+  if (text.includes("link") || text.includes("click") || text.includes("http") || text.includes("domain")) {
+    return "link";
+  }
+  return null;
+}
+
+function fakeLinkFor(question: BaselineQuestion) {
+  const topic = question.topic.toLowerCase();
+  if (topic.includes("password")) return "secure-portal-login.account-verify-now.net/reset?token=a8f3k2m";
+  if (topic.includes("reporting") || topic.includes("phishing")) {
+    return "secure-portal-login.it-helpdesk.net/verify?token=a8f3k2m";
+  }
+  return "account-update.secure-verify-link.com/confirm?token=a8f3k2m";
+}
+
+function fakeAttachmentFor(question: BaselineQuestion) {
+  const topic = question.topic.toLowerCase();
+  if (topic.includes("phishing")) return "Invoice_Payment_Confirmation.pdf";
+  if (topic.includes("data")) return "Sensitive_Records_Export.xlsx";
+  return "Account_Verification.pdf";
 }
