@@ -5293,7 +5293,14 @@ textarea {
 }
 
 .wide-panel {
-  grid-column: span 1;
+  grid-column: 1 / -1;
+}
+
+.centered-panel {
+  grid-column: 1 / -1;
+  margin: 0 auto;
+  max-width: 880px;
+  width: 100%;
 }
 
 .glass-panel {
@@ -5455,6 +5462,61 @@ textarea {
 
 .content-module-row p {
   margin: 0;
+}
+
+.content-module-row.institution-row {
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(140px, 170px);
+}
+
+.content-module-row.institution-row .institution-row-brand {
+  display: block;
+}
+
+.institution-row-brand {
+  flex-shrink: 0;
+}
+
+.institution-row-logo,
+.institution-row-logo-placeholder {
+  border-radius: 10px;
+  flex-shrink: 0;
+  height: 56px;
+  object-fit: contain;
+  width: 56px;
+}
+
+.institution-row-logo-placeholder {
+  align-items: center;
+  color: #fff;
+  display: flex;
+  font-size: 1.1rem;
+  font-weight: 700;
+  justify-content: center;
+  text-transform: uppercase;
+}
+
+.institution-row-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.institution-row-info strong {
+  color: #f1f5f9;
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-module-row span.institution-row-id {
+  color: rgba(255,255,255,0.4);
+  font-size: 0.75rem;
+}
+
+body[data-theme="light"] .institution-row-info strong {
+  color: #0f172a;
 }
 
 .content-module-meta {
@@ -15107,6 +15169,245 @@ body[data-theme="light"] .library-badge-draft     { background: #f8fafc; color: 
   padding-top: 8px;
   border-top: 1px solid rgba(255,255,255,0.07);
   margin-top: 4px;
+}
+
+/* ─── Platform analytics dashboard ───────────────────────── */
+
+.platform-analytics-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.platform-stat-row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  font-size: 0.85rem;
+  color: rgba(255,255,255,0.6);
+}
+
+.platform-stat-row:last-child {
+  border-bottom: none;
+}
+
+.platform-stat-row strong {
+  color: #f1f5f9;
+  font-weight: 700;
+}
+
+.platform-org-leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.platform-leaderboard-row {
+  align-items: center;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.platform-leaderboard-row.attention-row {
+  border-color: rgba(245, 158, 11, 0.25);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.attention-icon {
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.leaderboard-org-logo,
+.leaderboard-org-logo-placeholder {
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 32px;
+  object-fit: cover;
+  width: 32px;
+}
+
+.leaderboard-org-logo-placeholder {
+  align-items: center;
+  color: #fff;
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 700;
+  justify-content: center;
+  text-transform: uppercase;
+}
+
+.leaderboard-org-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.leaderboard-org-info strong {
+  color: #f1f5f9;
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-org-info span {
+  color: rgba(255,255,255,0.45);
+  font-size: 0.75rem;
+}
+
+.leaderboard-org-metrics {
+  display: flex;
+  flex-shrink: 0;
+  gap: 14px;
+}
+
+.leaderboard-org-metrics span {
+  align-items: center;
+  color: rgba(255,255,255,0.55);
+  display: flex;
+  font-size: 0.78rem;
+  gap: 4px;
+}
+
+.platform-org-table-shell {
+  overflow-x: auto;
+}
+
+.platform-org-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.platform-org-table th {
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.45);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 10px 12px;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.platform-org-table td {
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.75);
+  font-size: 0.85rem;
+  padding: 12px;
+  white-space: nowrap;
+}
+
+.platform-org-table tbody tr:hover {
+  background: rgba(255,255,255,0.02);
+}
+
+.table-org-name {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.table-org-logo {
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 24px;
+  object-fit: cover;
+  width: 24px;
+}
+
+.table-empty-cell {
+  color: rgba(255,255,255,0.4);
+  padding: 24px 12px;
+  text-align: center;
+  white-space: normal;
+}
+
+.audit-event-row {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.audit-reason {
+  color: rgba(255,255,255,0.45);
+  font-size: 0.78rem;
+  margin: 4px 0 0;
+}
+
+.audit-ts {
+  color: rgba(255,255,255,0.4);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.platform-feedback-list {
+  max-height: none;
+}
+
+body[data-theme="light"] .platform-stat-row {
+  border-bottom-color: #e2e8f0;
+  color: #64748b;
+}
+
+body[data-theme="light"] .platform-stat-row strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .platform-leaderboard-row {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+body[data-theme="light"] .platform-leaderboard-row.attention-row {
+  background: rgba(245, 158, 11, 0.06);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+body[data-theme="light"] .leaderboard-org-info strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .leaderboard-org-info span {
+  color: #94a3b8;
+}
+
+body[data-theme="light"] .leaderboard-org-metrics span {
+  color: #64748b;
+}
+
+body[data-theme="light"] .platform-org-table th {
+  border-bottom-color: #e2e8f0;
+  color: #94a3b8;
+}
+
+body[data-theme="light"] .platform-org-table td {
+  border-bottom-color: #f1f5f9;
+  color: #334155;
+}
+
+body[data-theme="light"] .platform-org-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+body[data-theme="light"] .table-empty-cell {
+  color: #94a3b8;
+}
+
+body[data-theme="light"] .audit-reason {
+  color: #94a3b8;
+}
+
+body[data-theme="light"] .audit-ts {
+  color: #94a3b8;
 }
 
 body[data-theme="light"] .feedback-ticket-row { background: #fff; border-color: #e2e8f0; }
