@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardCheck, Gauge, ShieldCheck } from "lucide-react";
 import {
+  type BaselineExistingResult,
   type BaselineQuestion,
   type BaselineQuestionResult,
   getBaseline,
@@ -27,6 +28,7 @@ export function BaselineAssessmentPage({
   const [questions, setQuestions] = useState<BaselineQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<BaselineSubmitResult | null>(null);
+  const [existingResult, setExistingResult] = useState<BaselineExistingResult | null>(null);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,7 +40,10 @@ export function BaselineAssessmentPage({
 
   useEffect(() => {
     getBaseline(token)
-      .then((response) => setQuestions(response.questions))
+      .then((response) => {
+        setQuestions(response.questions);
+        setExistingResult(response.alreadyCompleted ? response.existingResult : null);
+      })
       .catch((error: Error) => setNotice(error.message))
       .finally(() => setIsLoading(false));
   }, [token]);
@@ -71,21 +76,44 @@ export function BaselineAssessmentPage({
         description="A quick, no-pressure set of scenarios so CyberAw3h can personalize your training path from day one. There's no passing grade here - it just helps us focus on what matters for you."
       />
 
-      <section className="metric-grid">
-        <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
-        <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
-        {result ? (
-          <>
-            <MetricCard label="Correct" value={`${result.correctCount}/${result.totalQuestions}`} icon={ShieldCheck} tone="blue" />
-            <MetricCard label="Starting Risk" value={`${result.overallRisk}/100`} icon={Gauge} tone="violet" />
-          </>
-        ) : null}
-      </section>
+      {!existingResult || result ? (
+        <section className="metric-grid">
+          <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
+          <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
+          {result ? (
+            <>
+              <MetricCard label="Correct" value={`${result.correctCount}/${result.totalQuestions}`} icon={ShieldCheck} tone="blue" />
+              <MetricCard label="Starting Risk" value={`${result.overallRisk}/100`} icon={Gauge} tone="violet" />
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
       {notice ? <div className="notice">{notice}</div> : null}
       {isLoading ? <div className="notice">Loading your baseline questions...</div> : null}
 
-      {!isLoading && questions.length ? (
+      {!isLoading && existingResult && !result ? (
+        <section className="glass-panel result-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Already completed</span>
+              <h2>Your baseline is on file</h2>
+            </div>
+            <ShieldCheck size={24} />
+          </div>
+          <p className="panel-copy">
+            You completed the baseline check on {new Date(existingResult.createdAt).toLocaleDateString("en")} with a
+            starting risk score of {Math.max(0, 100 - existingResult.score)}/100. The baseline is a one-time check —
+            your dashboard and training path now adapt based on your ongoing quiz, game, and simulation activity
+            instead.
+          </p>
+          <button className="secondary-action full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+            Back to dashboard
+          </button>
+        </section>
+      ) : null}
+
+      {!isLoading && !existingResult && questions.length ? (
         <section className="glass-panel quiz-panel">
           <div className="panel-heading">
             <div>

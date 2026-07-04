@@ -13,9 +13,10 @@ export const assessmentsRouter = Router();
 
 assessmentsRouter.use(requireAuth);
 
-assessmentsRouter.get("/baseline", async (_request, response, next) => {
+assessmentsRouter.get("/baseline", async (request, response, next) => {
   try {
-    response.json(await getBaselineAssessment());
+    const auth = request.auth;
+    response.json(await getBaselineAssessment(auth ? { tenantId: auth.tenantId, userId: auth.userId } : undefined));
   } catch (error) {
     next(error);
   }
@@ -35,6 +36,11 @@ assessmentsRouter.post("/baseline/submissions", async (request, response, next) 
       auth.userId,
       baselineSubmissionSchema.parse(request.body)
     );
+
+    if (!result.ok) {
+      response.status(409).json({ message: result.reason });
+      return;
+    }
 
     await writeAuditLog({
       request,
