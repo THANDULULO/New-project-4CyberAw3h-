@@ -89,8 +89,9 @@ export function PlatformAnalyticsPage({ token }: { token: string }) {
       const result = await updateFeedbackStatus(token, ticketId, status);
       setAllFeedback((prev) => prev.map((t) => (t.id === ticketId ? result.ticket : t)));
       if (selectedTicket?.id === ticketId) setSelectedTicket(result.ticket);
-    } catch {
-      // silently ignore — non-critical
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update this ticket's status.");
     } finally {
       setUpdatingTicket(false);
     }
