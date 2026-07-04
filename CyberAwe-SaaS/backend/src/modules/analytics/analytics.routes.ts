@@ -528,25 +528,35 @@ analyticsRouter.get("/me/adaptive-feed", async (request, response, next) => {
     const overallRisk = riskProfile.overallRisk;
     const practiceTopic = highestRisk?.topic ?? "Password Security";
     const phishingIsHighestRisk = highestRisk?.topic === "Phishing Awareness" && highestRisk.score >= 60;
+    const hasCompletedBaseline = assessmentResults.length > 0;
 
     const recommendations = [
-      highestRisk
+      !hasCompletedBaseline
         ? {
-            id: "risk-remediation",
-            title: `Complete ${highestRisk.topic} microlearning`,
-            reason: `Your current ${highestRisk.topic.toLowerCase()} risk score is ${highestRisk.score}/100.`,
-            source: "risk_score",
-            priority: highestRisk.score >= 60 ? "high" : "medium",
-            topic: highestRisk.topic
-          }
-        : {
             id: "baseline-first",
             title: "Complete your baseline assessment",
             reason: "CyberAw3h needs an initial signal before it can personalize your path.",
             source: "assessment",
             priority: "high",
             topic: "Baseline"
-          },
+          }
+        : highestRisk
+          ? {
+              id: "risk-remediation",
+              title: `Complete ${highestRisk.topic} microlearning`,
+              reason: `Your current ${highestRisk.topic.toLowerCase()} risk score is ${highestRisk.score}/100.`,
+              source: "risk_score",
+              priority: highestRisk.score >= 60 ? "high" : "medium",
+              topic: highestRisk.topic
+            }
+          : {
+              id: "keep-building-evidence",
+              title: "Keep building your evidence trail",
+              reason: "Complete a quiz, simulation, or game mission so CyberAw3h can keep refining your path.",
+              source: "evidence",
+              priority: "medium",
+              topic: "Training"
+            },
       latestFailedGame
         ? {
             id: "game-replay",
