@@ -21,7 +21,7 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { type GameMode, type Match3Result, getMissionConfig } from "../../game/gameTypes";
+import { type GameMode, type Match3Result, getMissionConfig, getStageConcept } from "../../game/gameTypes";
 import {
   type GameLeaderboard,
   type GameLeaderboardEntry,
@@ -997,6 +997,7 @@ function MissionBriefing({
   const config = getMissionConfig(stage, { assistActive });
   const modeCopy = getModeCopy(config.mode);
   const audienceRole = getStageAudienceRole(stage);
+  const concept = getStageConcept(stage);
 
   return (
     <div className="mission-briefing">
@@ -1004,6 +1005,11 @@ function MissionBriefing({
         <span className="kicker">{modeCopy.label}</span>
         <h2>{modeCopy.title}</h2>
         <p>{modeCopy.description}</p>
+        <div className="mission-concept-card">
+          <strong>Quick concept: {concept.label}</strong>
+          <span>{concept.tip}</span>
+          <span className="mission-concept-example">{concept.example}</span>
+        </div>
         <div className="mission-scenario-card">
           <strong>{audienceRole ? `${formatAudienceRole(audienceRole)} scenario` : "General awareness scenario"}</strong>
           <span>{getRoleMissionStory(audienceRole, stage)}</span>

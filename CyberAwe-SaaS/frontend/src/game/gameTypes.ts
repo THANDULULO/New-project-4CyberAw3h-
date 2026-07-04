@@ -227,6 +227,131 @@ export function getTilePool(stage: GameStage): TileKind[] {
   return ["LOCK", "MFA", "SHIELD", "KEY", "WARN"];
 }
 
+export type StageConcept = {
+  label: string;
+  tip: string;
+  example: string;
+};
+
+const STAGE_CONCEPTS: Array<{ keywords: string[]; concept: StageConcept }> = [
+  {
+    keywords: ["phish", "vish", "smish", "qr phishing", "business email compromise", "credential phishing", "student phishing", "finance phishing"],
+    concept: {
+      label: "Phishing",
+      tip: "Attackers fake a trusted sender to rush you into clicking a link, opening an attachment, or handing over credentials.",
+      example: "Check the actual sender domain, not just the display name, and slow down whenever a message creates urgency."
+    }
+  },
+  {
+    keywords: ["social engineering", "pretexting", "helpdesk social engineering", "tech support scam", "romance scam", "job scam", "ai-enabled social engineering", "ai-synthesised voice fraud", "executive social engineering", "executive compromise"],
+    concept: {
+      label: "Social Engineering",
+      tip: "People, not just technology, get targeted — attackers impersonate a boss, IT helpdesk, or new contact to manipulate you into an action.",
+      example: "Verify identity through a second, known channel before acting on any unusual request for money, access, or information."
+    }
+  },
+  {
+    keywords: ["password", "credential", "mfa", "two-factor", "identity protection", "account security", "passkey"],
+    concept: {
+      label: "Passwords & MFA",
+      tip: "A strong, unique password stops most break-ins, and multi-factor authentication stops the rest even if a password leaks.",
+      example: "Never reuse a password across accounts, and never approve an MFA prompt you didn't just trigger yourself."
+    }
+  },
+  {
+    keywords: ["malware", "ransomware", "virus", "trojan", "spyware", "vulnerability", "zero-day", "zero day"],
+    concept: {
+      label: "Malware",
+      tip: "Malicious software usually arrives disguised as a normal file, link, or update, then spreads or locks down data once opened.",
+      example: "Only install software from approved sources, and report unexpected pop-ups or slowdowns instead of clicking through them."
+    }
+  },
+  {
+    keywords: ["data", "privacy", "popia", "gdpr", "compliance", "hr data", "healthcare privacy", "healthcare data", "breach response", "data breach"],
+    concept: {
+      label: "Data Protection",
+      tip: "Personal and sensitive data has to be handled, stored, and shared deliberately — not left in the first convenient place.",
+      example: "Share sensitive files only through approved, encrypted channels, and only with people who genuinely need them."
+    }
+  },
+  {
+    keywords: ["device", "mobile security", "iot", "smart device", "smart home", "physical security", "home network", "home office", "remote work", "public wi-fi", "conference", "video conferencing", "tailgating"],
+    concept: {
+      label: "Device & Physical Security",
+      tip: "Unlocked devices, public Wi-Fi, and unfamiliar people in secure spaces are all easy ways in that don't require any hacking at all.",
+      example: "Lock your screen when you step away, and never let someone into a secure area just because they look like they belong."
+    }
+  },
+  {
+    keywords: ["access control", "zero trust", "privilege", "oauth", "cloud identity", "network security", "network lateral movement"],
+    concept: {
+      label: "Access Control",
+      tip: "Access should be limited to exactly what a person needs for their role, checked continuously rather than granted once and forgotten.",
+      example: "Question any request for broader access or app permissions than the task actually requires."
+    }
+  },
+  {
+    keywords: ["incident", "reporting", "crisis communication", "major incident", "recovery"],
+    concept: {
+      label: "Incident Response",
+      tip: "Fast, calm reporting limits the damage of almost any security event — the biggest mistake is staying quiet to avoid embarrassment.",
+      example: "If something looks wrong, report it immediately through the official channel instead of trying to fix or hide it yourself."
+    }
+  },
+  {
+    keywords: ["supply chain", "third party", "vendor"],
+    concept: {
+      label: "Third-Party Risk",
+      tip: "Attackers often go through a trusted vendor or supplier rather than attacking an organization head-on.",
+      example: "Treat a request from a partner or supplier account with the same scrutiny you'd give an unfamiliar sender."
+    }
+  },
+  {
+    keywords: ["insider", "governance", "board accountability"],
+    concept: {
+      label: "Insider Risk & Governance",
+      tip: "Not every risk comes from outside — mistakes or misuse by someone with legitimate access can be just as damaging.",
+      example: "Follow least-privilege access and speak up if you notice data being used or moved somewhere it shouldn't be."
+    }
+  },
+  {
+    keywords: ["ai-driven", "ai security", "ai-powered", "disinformation", "influence operations", "democratic process", "nation-state", "advanced persistent threat", "critical infrastructure", "industrial control", "open source intelligence"],
+    concept: {
+      label: "Emerging & Advanced Threats",
+      tip: "Modern attackers use AI-generated content and patient, well-resourced campaigns, so obvious red flags may not always be present.",
+      example: "Treat anything unusually convincing — a voice, video, or urgent request — as worth double-checking through another channel."
+    }
+  },
+  {
+    keywords: ["finance", "financial", "cryptocurrency", "tax scam", "online banking", "online shopping", "seasonal scam", "disaster scam"],
+    concept: {
+      label: "Financial Fraud",
+      tip: "Financial lures use urgency and a small window of opportunity to stop you from checking whether a request is genuine.",
+      example: "Confirm any payment, banking detail change, or financial request directly with the person through a known contact method first."
+    }
+  },
+  {
+    keywords: ["mastery", "elite cyber defender", "full spectrum", "sentinel final protocol", "cyber defence", "cyber defense"],
+    concept: {
+      label: "Applied Defense",
+      tip: "This stage draws on everything so far — spotting the lure, verifying identity, and reporting fast are still the core moves.",
+      example: "When in doubt, pause, verify through a separate trusted channel, and report rather than act."
+    }
+  }
+];
+
+const GENERAL_CONCEPT: StageConcept = {
+  label: "Security Awareness",
+  tip: "Most attacks rely on urgency, unfamiliarity, or authority to get you to skip a normal check.",
+  example: "Slow down, verify anything unusual through a separate trusted channel, and report it if something feels off."
+};
+
+export function getStageConcept(stage: GameStage): StageConcept {
+  const text = `${stage.topic} ${stage.world} ${stage.title}`.toLowerCase();
+  const match = STAGE_CONCEPTS.find(({ keywords }) => keywords.some((keyword) => text.includes(keyword)));
+  return match?.concept ?? GENERAL_CONCEPT;
+}
+
 export function inferGameBehaviorArea(topic: string): GameBehaviorArea {
   const normalized = topic.toLowerCase();
 
