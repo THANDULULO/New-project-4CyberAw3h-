@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, Request } from "express";
 import { ZodError } from "zod";
 import { env } from "../config/env.js";
+import { trackException } from "../config/appinsights.js";
 
 type HttpError = Error & {
   status?: number;
@@ -31,6 +32,7 @@ export const errorHandler: ErrorRequestHandler = (error: HttpError, request, res
   }
 
   console.error("[500]", request.method, request.path, error);
+  trackException(error, { method: request.method, path: request.path, env: env.nodeEnv });
   fireAlert(error, request).catch(() => undefined);
 
   response.status(500).json({

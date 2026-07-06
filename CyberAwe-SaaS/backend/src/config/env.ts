@@ -54,7 +54,8 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional()),
   FIELD_ENCRYPTION_KEY: z
     .preprocess(emptyStringToUndefined, z.string().regex(/^[0-9a-f]{64}$/i).optional())
-    .transform((val) => val ?? "0".repeat(64))
+    .transform((val) => val ?? "0".repeat(64)),
+  APPLICATIONINSIGHTS_CONNECTION_STRING: z.preprocess(emptyStringToUndefined, z.string().optional())
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -176,6 +177,7 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     stripePublishableKey: parsed.STRIPE_PUBLISHABLE_KEY,
     stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
     fieldEncryptionKey: parsed.FIELD_ENCRYPTION_KEY,
+    appInsightsConnectionString: parsed.APPLICATIONINSIGHTS_CONNECTION_STRING,
     isProduction: parsed.NODE_ENV === "production"
   };
 }

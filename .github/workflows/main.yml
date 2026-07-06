@@ -201,7 +201,8 @@ jobs:
               "stripe-secret-key=${{ secrets.STRIPE_SECRET_KEY }}" \
               "stripe-publishable-key=${{ secrets.STRIPE_PUBLISHABLE_KEY }}" \
               "stripe-webhook-secret=${{ secrets.STRIPE_WEBHOOK_SECRET }}" \
-              "field-encryption-key=${{ secrets.FIELD_ENCRYPTION_KEY }}"
+              "field-encryption-key=${{ secrets.FIELD_ENCRYPTION_KEY }}" \
+              "appinsights-connection-string=${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}"
 
       - name: Deploy backend to Azure Container Apps
         run: |
@@ -213,7 +214,8 @@ jobs:
               "STRIPE_SECRET_KEY=secretref:stripe-secret-key" \
               "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key" \
               "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret" \
-              "FIELD_ENCRYPTION_KEY=secretref:field-encryption-key"
+              "FIELD_ENCRYPTION_KEY=secretref:field-encryption-key" \
+              "APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-connection-string"
 
       - name: Deploy frontend to Azure Container Apps
         run: |
