@@ -192,6 +192,7 @@ model Tenant {
   authSessions        UserSession[]
   notifications       Notification[]
   emailDeliveryLogs   EmailDeliveryLog[]
+  moduleRatings       ContentModuleRating[]
 }
 
 model TenantBranding {
@@ -300,6 +301,7 @@ model User {
   notifications       Notification[]
   passwordResetTokens PasswordResetToken[]
   emailDeliveryLogs   EmailDeliveryLog[]
+  moduleRatings       ContentModuleRating[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -448,16 +450,34 @@ model ContentModule {
   sourceModule      ContentModule?        @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
   extractedCopies   ContentModule[]       @relation("ContentModuleSource")
   createdBy         User?                 @relation("ContentCreatedBy", fields: [createdById], references: [id])
-  sourceExtractions ContentExtraction[]   @relation("ExtractionSource")
-  tenantExtractions ContentExtraction[]   @relation("ExtractionCopy")
+  sourceExtractions ContentExtraction[]    @relation("ExtractionSource")
+  tenantExtractions ContentExtraction[]    @relation("ExtractionCopy")
   quizQuestions     ContentQuizQuestion[]
   aiDrafts          AiDraft[]
   campaigns         Campaign[]
   linkedGameStages  GameStage[]
+  ratings           ContentModuleRating[]
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
   @@index([sourceModuleId])
+}
+
+model ContentModuleRating {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  moduleId  String
+  rating    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module ContentModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, moduleId])
+  @@index([moduleId])
 }
 
 model ContentQuizQuestion {

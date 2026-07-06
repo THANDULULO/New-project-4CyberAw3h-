@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { ZodError } from "zod";
+import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { notifyTenantAdminsOfPlatformContent } from "../notifications/notifications.service.js";
@@ -622,3 +623,84 @@ contentRouter.get("/workspace-status", requireAuth, (request, response) => {
     message: "Institution module library, extraction, quizlets, and AI-assisted drafts workspace."
   });
 });
+
+// Learner: rate a content module (1–5 stars), upserts so re-rating is allowed
+contentRouter.post(
+  "/modules/:moduleId/rate",
+  requireAuth,
+  async (request, response, next) => {
+    try {
+      const { z } = await import("zod");
+      const { rating } = z.object({ rating: z.coerce.number().int().min(1).max(5) }).parse(request.body);
+      const { moduleId } = request.params;
+      const { tenantId, userId } = request.auth!;
+
+      const module = await prisma.contentModule.findFirst({
+        where: { id: moduleId, OR: [{ tenantId }, { isPlatform: true }] },
+        select: { id: true }
+      });
+      if (!module) {
+        response.status(404).json({ message: "Module not found." });
+        return;
+      }
+
+      await prisma.contentModuleRating.upsert({
+        where: { tenantId_userId_moduleId: { tenantId, userId, moduleId } },
+        create: { id: crypto.randomUUID(), tenantId, userId, moduleId, rating },
+        update: { rating }
+      });
+
+      const agg = await prisma.contentModuleRating.aggregate({
+        where: { moduleId },
+        _avg: { rating: true },
+        _count: { rating: true }
+      });
+
+      response.json({
+        moduleId,
+        userRating: rating,
+        averageRating: Math.round((agg._avg.rating ?? 0) * 10) / 10,
+        totalRatings: agg._count.rating
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Rating must be between 1 and 5." });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+// Get rating summary for a module (public within tenant)
+contentRouter.get(
+  "/modules/:moduleId/rating",
+  requireAuth,
+  async (request, response, next) => {
+    try {
+      const { moduleId } = request.params;
+      const { tenantId, userId } = request.auth!;
+
+      const [agg, userRating] = await Promise.all([
+        prisma.contentModuleRating.aggregate({
+          where: { moduleId },
+          _avg: { rating: true },
+          _count: { rating: true }
+        }),
+        prisma.contentModuleRating.findUnique({
+          where: { tenantId_userId_moduleId: { tenantId, userId, moduleId } },
+          select: { rating: true }
+        })
+      ]);
+
+      response.json({
+        moduleId,
+        averageRating: Math.round((agg._avg.rating ?? 0) * 10) / 10,
+        totalRatings: agg._count.rating,
+        userRating: userRating?.rating ?? null
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
