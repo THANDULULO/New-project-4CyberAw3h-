@@ -24,6 +24,7 @@ import { settingsRouter } from "./modules/settings/settings.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { supportRouter } from "./modules/support/support.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
+import { billingRouter } from "./modules/billing/billing.routes.js";
 import { threatsRouter } from "./modules/threats/threats.routes.js";
 import { trainingRouter } from "./modules/training/training.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
@@ -77,6 +78,9 @@ export function createApp() {
       allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"]
     })
   );
+  // Stripe webhook must receive the raw body before json() parses it
+  app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
+
   app.use(express.json({ limit: env.requestBodyLimit, strict: true }));
   app.use(requestContext);
   app.use(inputSecurity);
@@ -111,6 +115,7 @@ export function createApp() {
     }
   });
 
+  app.use("/api/billing", billingRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/auth/sso", ssoRouter);
   app.use("/api/audit", auditRouter);

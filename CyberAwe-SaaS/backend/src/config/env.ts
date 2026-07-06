@@ -48,7 +48,10 @@ const envSchema = z.object({
   EMAIL_LOCAL_MAX_RECIPIENTS: z.coerce.number().int().min(0).max(25).default(3),
   MICROSOFT_REDIRECT_URI: z
     .preprocess(emptyStringToUndefined, z.string().url().optional())
-    .transform((value) => value ?? "http://localhost:4000/api/auth/sso/microsoft/callback")
+    .transform((value) => value ?? "http://localhost:4000/api/auth/sso/microsoft/callback"),
+  STRIPE_SECRET_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  STRIPE_PUBLISHABLE_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  STRIPE_WEBHOOK_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional())
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -162,6 +165,9 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     emailFrom: parsed.EMAIL_FROM,
     emailDevRecipientOverride: parsed.EMAIL_DEV_RECIPIENT_OVERRIDE,
     emailLocalMaxRecipients: parsed.EMAIL_LOCAL_MAX_RECIPIENTS,
+    stripeSecretKey: parsed.STRIPE_SECRET_KEY,
+    stripePublishableKey: parsed.STRIPE_PUBLISHABLE_KEY,
+    stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
     isProduction: parsed.NODE_ENV === "production"
   };
 }

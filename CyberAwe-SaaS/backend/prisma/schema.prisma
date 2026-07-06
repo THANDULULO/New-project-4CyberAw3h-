@@ -134,16 +134,37 @@ enum LearningEventType {
   AUDIO_BRIEFING_PLAYED
 }
 
+enum PlanTier {
+  TRIAL
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
 model Tenant {
-  id                    String   @id @default(uuid())
+  id                    String             @id @default(uuid())
   name                  String
-  slug                  String   @unique
+  slug                  String             @unique
   domain                String?
-  isPilot               Boolean  @default(false)
-  maxCyberChips         Int      @default(5)
-  cyberChipRegenMinutes Int      @default(30)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  isPilot               Boolean            @default(false)
+  maxCyberChips         Int                @default(5)
+  cyberChipRegenMinutes Int                @default(30)
+  planTier              PlanTier           @default(TRIAL)
+  subscriptionStatus    SubscriptionStatus @default(TRIAL)
+  seatsTotal            Int                @default(25)
+  stripeCustomerId      String?
+  stripeSubscriptionId  String?
+  trialEndsAt           DateTime?
+  subscriptionRenewsAt  DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   branding            TenantBranding?
   ssoConfig           TenantSsoConfig?

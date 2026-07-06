@@ -4,7 +4,7 @@ import { apiFetch } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 
 type BillingOverview = {
-  plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE";
+  plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE" | "TRIAL";
   status: "ACTIVE" | "TRIAL" | "EXPIRED" | "CANCELLED";
   seatsUsed: number;
   seatsTotal: number;
@@ -13,6 +13,8 @@ type BillingOverview = {
   campaignsThisMonth: number;
   modulesPublished: number;
   simulationsRun: number;
+  stripeConfigured: boolean;
+  publishableKey: string | null;
 };
 
 const PLANS = {
@@ -42,24 +44,26 @@ const PLANS = {
 export function AdminBillingPage({ token }: { token: string }) {
   const [billing, setBilling] = useState<BillingOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch<BillingOverview>("/api/admin/billing/overview", token);
+        const data = await apiFetch<BillingOverview>("/api/billing/admin/overview", token);
         setBilling(data);
       } catch {
-        // Use representative data if endpoint not yet wired
         setBilling({
-          plan: "PROFESSIONAL",
-          status: "ACTIVE",
+          plan: "TRIAL",
+          status: "TRIAL",
           seatsUsed: 0,
-          seatsTotal: 250,
-          renewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          seatsTotal: 25,
+          renewalDate: null,
           trialEndsAt: null,
           campaignsThisMonth: 0,
           modulesPublished: 0,
-          simulationsRun: 0
+          simulationsRun: 0,
+          stripeConfigured: false,
+          publishableKey: null
         });
       } finally {
         setIsLoading(false);
@@ -68,7 +72,32 @@ export function AdminBillingPage({ token }: { token: string }) {
     void load();
   }, [token]);
 
-  const plan = billing ? PLANS[billing.plan] : null;
+  async function startCheckout(plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE") {
+    if (!billing?.stripeConfigured) {
+      window.alert("Payment processing is not yet configured. Contact your platform administrator.");
+      return;
+    }
+    setCheckoutLoading(plan);
+    try {
+      const origin = window.location.origin;
+      const result = await apiFetch<{ url: string | null }>("/api/billing/admin/checkout", token, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plan,
+          successUrl: `${origin}/admin/billing?success=1`,
+          cancelUrl: `${origin}/admin/billing`
+        })
+      });
+      if (result.url) window.location.href = result.url;
+    } catch {
+      window.alert("Could not start checkout. Please try again or contact support.");
+    } finally {
+      setCheckoutLoading(null);
+    }
+  }
+
+  const plan = billing && billing.plan in PLANS ? PLANS[billing.plan as keyof typeof PLANS] : null;
   const seatPct = billing && billing.seatsTotal > 0 ? Math.round((billing.seatsUsed / billing.seatsTotal) * 100) : 0;
   const renewalLabel = billing?.renewalDate
     ? new Date(billing.renewalDate).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
@@ -164,7 +193,7 @@ export function AdminBillingPage({ token }: { token: string }) {
                 <button
                   className="gradient-button"
                   type="button"
-                  onClick={() => window.alert("Stripe billing portal — coming soon. Contact support@cyberaw3h.com to manage your subscription.")}
+                  onClick={() => window.alert("Billing portal — contact support@cyberaw3h.com to manage your subscription.")}
                   style={{ display: "flex", alignItems: "center", gap: 6 }}
                 >
                   <CreditCard size={15} /> Manage Billing
@@ -173,10 +202,15 @@ export function AdminBillingPage({ token }: { token: string }) {
                   <button
                     className="secondary-action"
                     type="button"
-                    onClick={() => window.alert("Upgrade checkout — coming soon. Contact sales@cyberaw3h.com to upgrade your plan.")}
+                    disabled={checkoutLoading !== null}
+                    onClick={() => {
+                      const next = billing.plan === "TRIAL" || billing.plan === "STARTER" ? "PROFESSIONAL" : "ENTERPRISE";
+                      void startCheckout(next);
+                    }}
                     style={{ display: "flex", alignItems: "center", gap: 6 }}
                   >
-                    <ArrowUpRight size={15} /> Upgrade Plan
+                    <ArrowUpRight size={15} />
+                    {checkoutLoading ? "Redirecting…" : "Upgrade Plan"}
                   </button>
                 ) : null}
               </div>
@@ -227,14 +261,24 @@ export function AdminBillingPage({ token }: { token: string }) {
                   </div>
                 ))}
               </div>
-              {!isCurrent ? (
+              {!isCurrent && tier !== "ENTERPRISE" ? (
+                <button
+                  className="secondary-action"
+                  type="button"
+                  disabled={checkoutLoading === tier}
+                  style={{ marginTop: 16, width: "100%" }}
+                  onClick={() => void startCheckout(tier)}
+                >
+                  {checkoutLoading === tier ? "Redirecting…" : `Upgrade to ${p.name}`}
+                </button>
+              ) : !isCurrent && tier === "ENTERPRISE" ? (
                 <button
                   className="secondary-action"
                   type="button"
                   style={{ marginTop: 16, width: "100%" }}
-                  onClick={() => window.alert(`To upgrade to ${p.name}, contact sales@cyberaw3h.com`)}
+                  onClick={() => window.alert("Contact sales@cyberaw3h.com for Enterprise pricing.")}
                 >
-                  Upgrade to {p.name}
+                  Contact Sales
                 </button>
               ) : null}
             </article>
