@@ -5439,6 +5439,21 @@ async function cleanupLegacyDemoEvidence(tenantId: string) {
   }
 }
 
+function rotateQuizOptions(
+  options: { id: string; text: string }[],
+  correctId: string,
+  shifts: number
+): { options: { id: string; text: string }[]; correctOptionId: string } {
+  const ids = ["a", "b", "c", "d"] as const;
+  const n = options.length;
+  const s = ((shifts % n) + n) % n;
+  const rotated = [...options.slice(s), ...options.slice(0, s)];
+  const remapped = rotated.map((opt, i) => ({ id: ids[i], text: opt.text }));
+  const origIdx = options.findIndex((o) => o.id === correctId);
+  const newIdx = ((origIdx - s) % n + n) % n;
+  return { options: remapped, correctOptionId: ids[newIdx] };
+}
+
 function awarenessQuiz({
   topic,
   riskTag,
@@ -5456,44 +5471,65 @@ function awarenessQuiz({
   evidence: string;
   improvement: string;
 }) {
+  // Derive a deterministic per-topic rotation so correct answer varies across modules
+  const hash = topic.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0);
+
+  const q1raw = rotateQuizOptions(
+    [
+      { id: "a", text: unsafeAction },
+      { id: "b", text: safeAction },
+      { id: "c", text: "Forward it to a few colleagues and wait for a majority opinion." },
+      { id: "d", text: "Ignore it permanently without saving or reporting any details." }
+    ],
+    "b",
+    hash % 4
+  );
+
+  const q2raw = rotateQuizOptions(
+    [
+      { id: "a", text: "Only the user's opinion about whether it felt suspicious." },
+      { id: "b", text: `The important signals: ${evidence}.` },
+      { id: "c", text: "Only screenshots, because timing and source details do not matter." },
+      { id: "d", text: "No evidence is needed unless the incident is already public." }
+    ],
+    "b",
+    (hash + 1) % 4
+  );
+
+  const q3raw = rotateQuizOptions(
+    [
+      { id: "a", text: "Do nothing because every learner should receive identical follow-up." },
+      { id: "b", text: `${improvement}.` },
+      { id: "c", text: "Mark the account compromised without any review or supporting evidence." },
+      { id: "d", text: "Remove the learner from future awareness campaigns." }
+    ],
+    "b",
+    (hash + 2) % 4
+  );
+
   return [
     {
       topic,
       riskTag,
       prompt: `${scenario} What is the safest first action?`,
-      options: [
-        { id: "a", text: unsafeAction },
-        { id: "b", text: safeAction },
-        { id: "c", text: "Forward it to a few colleagues and wait for a majority opinion." },
-        { id: "d", text: "Ignore it permanently without saving or reporting any details." }
-      ],
-      correctOptionId: "b",
+      options: q1raw.options,
+      correctOptionId: q1raw.correctOptionId,
       explanation: `The safest response is to slow down and follow the approved process. ${safeAction}`
     },
     {
       topic,
       riskTag,
       prompt: `Which evidence should be captured or considered for this ${topic.toLowerCase()} event?`,
-      options: [
-        { id: "a", text: "Only the user's opinion about whether it felt suspicious." },
-        { id: "b", text: `The important signals: ${evidence}.` },
-        { id: "c", text: "Only screenshots, because timing and source details do not matter." },
-        { id: "d", text: "No evidence is needed unless the incident is already public." }
-      ],
-      correctOptionId: "b",
+      options: q2raw.options,
+      correctOptionId: q2raw.correctOptionId,
       explanation: "Useful evidence helps security teams connect patterns and respond before a small signal becomes a wider incident."
     },
     {
       topic,
       riskTag,
       prompt: `If a learner repeatedly struggles with ${riskTag}, what should CyberAw3h do next?`,
-      options: [
-        { id: "a", text: "Do nothing because every learner should receive identical follow-up." },
-        { id: "b", text: `${improvement}.` },
-        { id: "c", text: "Mark the account compromised without any review or supporting evidence." },
-        { id: "d", text: "Remove the learner from future awareness campaigns." }
-      ],
-      correctOptionId: "b",
+      options: q3raw.options,
+      correctOptionId: q3raw.correctOptionId,
       explanation: "Adaptive awareness uses quiz, simulation, and game evidence to recommend the next useful learning action."
     }
   ];
