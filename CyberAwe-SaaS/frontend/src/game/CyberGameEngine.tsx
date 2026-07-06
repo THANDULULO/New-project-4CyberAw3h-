@@ -11,6 +11,7 @@ import {
   getTriageScenarios,
   inferGameBehaviorArea
 } from "./gameTypes";
+import { playCorrect, playMissionClear, playMissionFail, playStreakHit, playWrong } from "./gameAudio.js";
 
 export function CyberGameEngine({
   stage,
@@ -93,6 +94,7 @@ function TriageMission({
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
   const [usedHint, setUsedHint] = useState(false);
+  const [streakBonus, setStreakBonus] = useState(false);
   const [decisionFeedback, setDecisionFeedback] = useState<{
     correct: boolean;
     expected: "Report" | "Allow";
@@ -101,6 +103,7 @@ function TriageMission({
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -118,6 +121,16 @@ function TriageMission({
     return () => window.clearInterval(timer);
   }, [correct, finished, mistakes]);
 
+  // Streak reward: auto-reveal analyst hint at streak 3
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finished) {
+      setUsedHint(true);
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+  }, [streak]);
+
   const scenario = scenarios[index] ?? scenarios[scenarios.length - 1];
   const recipient = filledEmailField(scenario.recipient, "you@institution.edu");
   const replyTo = filledEmailField(scenario.replyTo, scenario.sender);
@@ -132,6 +145,7 @@ function TriageMission({
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
     window.setTimeout(() => setScreenFlash(null), 480);
   }
 
@@ -142,7 +156,10 @@ function TriageMission({
     finalTelemetry = telemetryEvents
   ) {
     if (finished) return;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
     setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
     const completionEvent = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
       stage.topic,
@@ -430,7 +447,11 @@ function TriageMission({
         </div>
       ) : null}
 
-      {finished ? <MissionFinale outcome={finished} /> : null}
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Analyst Hint revealed!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
   );
 }
@@ -465,8 +486,11 @@ function SequenceMission({
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
     window.setTimeout(() => setScreenFlash(null), 480);
   }
+
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
 
   function finish(
     outcome: "PASSED" | "FAILED",
@@ -475,7 +499,10 @@ function SequenceMission({
     finalTelemetry = telemetryEvents
   ) {
     if (finished) return;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
     setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
     const completionEvent = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
       stage.topic,
@@ -662,19 +689,41 @@ function SequenceMission({
         </div>
       ) : null}
 
-      {finished ? <MissionFinale outcome={finished} /> : null}
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
   );
 }
 
 /* ─── MISSION FINALE ─────────────────────────────────────────── */
 
-function MissionFinale({ outcome }: { outcome: "PASSED" | "FAILED" }) {
+function MissionFinale({ outcome, stars }: { outcome: "PASSED" | "FAILED"; stars?: number }) {
   return (
-    <div className={outcome === "PASSED" ? "mission-finale is-win" : "mission-finale is-loss"}>
-      <strong>{outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}</strong>
-      <span>{outcome === "PASSED" ? "Progress saved — returning to map" : "Cyber Chip consumed — retry when ready"}</span>
-      <div />
+    <div className={`mission-finale ${outcome === "PASSED" ? "is-win" : "is-loss"}`}>
+      <div className="finale-burst" aria-hidden="true" />
+      <div className="finale-burst-2" aria-hidden="true" />
+      <strong className="finale-outcome-label">
+        {outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
+      </strong>
+      {outcome === "PASSED" && stars !== undefined && (
+        <div className="finale-stars" aria-label={`${stars} out of 3 stars`}>
+          {[1, 2, 3].map((i) => (
+            <svg
+              key={i}
+              className={`finale-star ${i <= stars ? "is-earned" : ""}`}
+              style={{ animationDelay: `${(i - 1) * 0.14}s` }}
+              viewBox="0 0 24 24"
+              width="38"
+              height="38"
+              aria-hidden="true"
+            >
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+          ))}
+        </div>
+      )}
+      <span className="finale-sub">
+        {outcome === "PASSED" ? "Progress saved — returning to map" : "Cyber Chip consumed — retry when ready"}
+      </span>
     </div>
   );
 }
@@ -725,11 +774,13 @@ function CyberWordGame({
   const [lives, setLives] = useState(startingLives);
   const [wordsCorrect, setWordsCorrect] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
   const [shakingId, setShakingId] = useState<string | null>(null);
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const [phase, setPhase] = useState<"playing" | "word-win" | "word-fail" | "done">("playing");
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
   const [revealUsed, setRevealUsed] = useState(false);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
   const startedAt = useRef(Date.now());
@@ -770,15 +821,28 @@ function CyberWordGame({
     setPhase("playing");
   }, [wordIndex]);
 
+  // Streak reward: auto-reveal next letter at streak 3
+  useEffect(() => {
+    if (streak === 3 && !revealUsed && !finished && phase === "playing") {
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+  }, [streak]);
+
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
     window.setTimeout(() => setScreenFlash(null), 480);
   }
 
   function endGame(outcome: "PASSED" | "FAILED") {
     if (finished) return;
+    const stars = outcome === "FAILED" ? 0 : wordsCorrect === puzzles.length ? 3 : wordsCorrect > passThreshold ? 2 : 1;
     setFinished(outcome);
+    setFinaleStars(stars);
     setPhase("done");
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
     const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
     const ev = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
@@ -1049,7 +1113,11 @@ function CyberWordGame({
         </div>
       ) : null}
 
-      {finished ? <MissionFinale outcome={finished} /> : null}
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Next letter revealed!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
   );
 }
