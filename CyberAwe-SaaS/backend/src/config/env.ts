@@ -51,7 +51,10 @@ const envSchema = z.object({
     .transform((value) => value ?? "http://localhost:4000/api/auth/sso/microsoft/callback"),
   STRIPE_SECRET_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   STRIPE_PUBLISHABLE_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
-  STRIPE_WEBHOOK_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional())
+  STRIPE_WEBHOOK_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  FIELD_ENCRYPTION_KEY: z
+    .preprocess(emptyStringToUndefined, z.string().regex(/^[0-9a-f]{64}$/i).optional())
+    .transform((val) => val ?? "0".repeat(64))
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -123,6 +126,10 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     }
   }
 
+  if (!hasExplicitValue(raw, "FIELD_ENCRYPTION_KEY")) {
+    issues.push("FIELD_ENCRYPTION_KEY is required in production (64-char hex, 32 bytes).");
+  }
+
   if (hasExplicitValue(raw, "MICROSOFT_REDIRECT_URI") && !parsed.MICROSOFT_REDIRECT_URI.startsWith("https://")) {
     issues.push("MICROSOFT_REDIRECT_URI must use HTTPS in production.");
   } else if (!hasExplicitValue(raw, "MICROSOFT_REDIRECT_URI")) {
@@ -168,6 +175,7 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     stripeSecretKey: parsed.STRIPE_SECRET_KEY,
     stripePublishableKey: parsed.STRIPE_PUBLISHABLE_KEY,
     stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
+    fieldEncryptionKey: parsed.FIELD_ENCRYPTION_KEY,
     isProduction: parsed.NODE_ENV === "production"
   };
 }
