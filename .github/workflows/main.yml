@@ -195,29 +195,39 @@ jobs:
             --password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
 
       - name: Sync secrets to Container App
+        env:
+          APPINSIGHTS_CS: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
+          FIELD_ENC_KEY: ${{ secrets.FIELD_ENCRYPTION_KEY }}
         run: |
+          SECRETS=(
+            "stripe-secret-key=${{ secrets.STRIPE_SECRET_KEY }}"
+            "stripe-publishable-key=${{ secrets.STRIPE_PUBLISHABLE_KEY }}"
+            "stripe-webhook-secret=${{ secrets.STRIPE_WEBHOOK_SECRET }}"
+          )
+          [ -n "$FIELD_ENC_KEY" ] && SECRETS+=("field-encryption-key=$FIELD_ENC_KEY")
+          [ -n "$APPINSIGHTS_CS" ] && SECRETS+=("appinsights-connection-string=$APPINSIGHTS_CS")
           az containerapp secret set \
             --name cyberaw3h-api \
             --resource-group cyberaw3h-prod \
-            --secrets \
-              "stripe-secret-key=${{ secrets.STRIPE_SECRET_KEY }}" \
-              "stripe-publishable-key=${{ secrets.STRIPE_PUBLISHABLE_KEY }}" \
-              "stripe-webhook-secret=${{ secrets.STRIPE_WEBHOOK_SECRET }}" \
-              "field-encryption-key=${{ secrets.FIELD_ENCRYPTION_KEY }}" \
-              "appinsights-connection-string=${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}"
+            --secrets "${SECRETS[@]}"
 
       - name: Deploy backend to Azure Container Apps
+        env:
+          APPINSIGHTS_CS: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
+          FIELD_ENC_KEY: ${{ secrets.FIELD_ENCRYPTION_KEY }}
         run: |
+          ENV_VARS=(
+            "STRIPE_SECRET_KEY=secretref:stripe-secret-key"
+            "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key"
+            "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
+          )
+          [ -n "$FIELD_ENC_KEY" ] && ENV_VARS+=("FIELD_ENCRYPTION_KEY=secretref:field-encryption-key")
+          [ -n "$APPINSIGHTS_CS" ] && ENV_VARS+=("APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-connection-string")
           az containerapp update \
             --name cyberaw3h-api \
             --resource-group cyberaw3h-prod \
             --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }} \
-            --set-env-vars \
-              "STRIPE_SECRET_KEY=secretref:stripe-secret-key" \
-              "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key" \
-              "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret" \
-              "FIELD_ENCRYPTION_KEY=secretref:field-encryption-key" \
-              "APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-connection-string"
+            --set-env-vars "${ENV_VARS[@]}"
 
       - name: Deploy frontend to Azure Container Apps
         run: |
