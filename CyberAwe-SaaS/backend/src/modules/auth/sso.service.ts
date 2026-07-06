@@ -3,6 +3,7 @@ import jwt, { type JwtHeader, type SigningKeyCallback } from "jsonwebtoken";
 import jwksClient from "jwks-rsa";
 import { prisma } from "../../config/prisma.js";
 import { logger } from "../../config/logger.js";
+import { decryptField, encryptField } from "../shared/crypto.service.js";
 
 const jwksClientCache = new Map<string, ReturnType<typeof jwksClient>>();
 
@@ -201,7 +202,7 @@ export async function exchangeMicrosoftCode(code: string, state: string): Promis
   try {
     const body = new URLSearchParams({
       client_id: ssoConfig.azureClientId,
-      client_secret: ssoConfig.azureClientSecret,
+      client_secret: decryptField(ssoConfig.azureClientSecret),
       grant_type: "authorization_code",
       code,
       redirect_uri: getMicrosoftRedirectUri(),
@@ -285,14 +286,14 @@ export async function upsertTenantSsoConfig(
       azureTenantId,
       azureClientId,
       enabled,
-      ...(azureClientSecret ? { azureClientSecret } : {})
+      ...(azureClientSecret ? { azureClientSecret: encryptField(azureClientSecret) } : {})
     },
     create: {
       tenantId,
       azureTenantId,
       azureClientId,
       enabled,
-      azureClientSecret: azureClientSecret ?? ""
+      azureClientSecret: azureClientSecret ? encryptField(azureClientSecret) : ""
     }
   });
 }
