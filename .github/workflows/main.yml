@@ -192,12 +192,26 @@ jobs:
             --username ${{ secrets.AZURE_REGISTRY_USERNAME }} \
             --password ${{ secrets.AZURE_REGISTRY_PASSWORD }}
 
+      - name: Sync Stripe secrets to Container App
+        run: |
+          az containerapp secret set \
+            --name cyberaw3h-api \
+            --resource-group cyberaw3h-prod \
+            --secrets \
+              "stripe-secret-key=${{ secrets.STRIPE_SECRET_KEY }}" \
+              "stripe-publishable-key=${{ secrets.STRIPE_PUBLISHABLE_KEY }}" \
+              "stripe-webhook-secret=${{ secrets.STRIPE_WEBHOOK_SECRET }}"
+
       - name: Deploy backend to Azure Container Apps
         run: |
           az containerapp update \
             --name cyberaw3h-api \
             --resource-group cyberaw3h-prod \
-            --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            --image ${{ env.BACKEND_IMAGE }}:${{ github.sha }} \
+            --set-env-vars \
+              "STRIPE_SECRET_KEY=secretref:stripe-secret-key" \
+              "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key" \
+              "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
 
       - name: Deploy frontend to Azure Container Apps
         run: |
