@@ -10,7 +10,8 @@ const validProductionEnv = {
   JWT_SECRET: "production-secret-with-at-least-32-characters",
   AUTH_THROTTLE_STORE: "redis",
   REDIS_URL: "redis://localhost:6379",
-  MICROSOFT_REDIRECT_URI: "https://app.cyberaw3h.example/api/auth/sso/microsoft/callback"
+  MICROSOFT_REDIRECT_URI: "https://app.cyberaw3h.example/api/auth/sso/microsoft/callback",
+  FIELD_ENCRYPTION_KEY: "a".repeat(64)
 };
 
 describe("createEnv", () => {
