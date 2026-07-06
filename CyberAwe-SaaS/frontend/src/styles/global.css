@@ -5062,6 +5062,28 @@ textarea {
   z-index: 1;
 }
 
+.streak-bonus-toast {
+  animation: streakToastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: rgba(245, 208, 97, 0.12);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  border-radius: 8px;
+  bottom: 6rem;
+  color: #f5d061;
+  font-size: 0.9rem;
+  font-weight: 700;
+  left: 50%;
+  padding: 10px 20px;
+  position: fixed;
+  text-align: center;
+  transform: translateX(-50%);
+  z-index: 5020;
+}
+
+@keyframes streakToastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
 /* Sequence slot: just-filled flash */
 .sequence-slot.is-just-filled {
   animation: slotFill 0.5s ease-out;
