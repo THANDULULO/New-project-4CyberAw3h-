@@ -41,7 +41,7 @@ const envSchema = z.object({
   SMTP_SECURE: z
     .preprocess(emptyStringToUndefined, z.enum(["true", "false"]).optional())
     .transform((value) => value === "true"),
-  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
+  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
   SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
   EMAIL_FROM: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
   EMAIL_DEV_RECIPIENT_OVERRIDE: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
