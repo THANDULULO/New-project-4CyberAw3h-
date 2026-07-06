@@ -2,13 +2,15 @@ import { ErrorPage } from "../shared/ErrorPage";
 import { ContentStorePage } from "./ContentStorePage";
 import { PlatformAnalyticsPage } from "./PlatformAnalyticsPage";
 import { PlatformAuditPage } from "./PlatformAuditPage";
+import { PlatformBillingPage } from "./PlatformBillingPage";
 import { PlatformInstitutionsPage } from "./PlatformInstitutionsPage";
 
 const knownPlatformRoutes = new Set([
   "/platform/tenants",
   "/platform/analytics",
   "/platform/content-store",
-  "/platform/audit"
+  "/platform/audit",
+  "/platform/billing"
 ]);
 
 export function PlatformRoute({
@@ -30,6 +32,10 @@ export function PlatformRoute({
 
   if (path === "/platform/audit") {
     return <PlatformAuditPage token={token} />;
+  }
+
+  if (path === "/platform/billing") {
+    return <PlatformBillingPage token={token} />;
   }
 
   if (!knownPlatformRoutes.has(path)) {

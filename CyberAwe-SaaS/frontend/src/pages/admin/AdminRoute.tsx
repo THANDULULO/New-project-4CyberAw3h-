@@ -69,6 +69,7 @@ import { CampaignDetailPage } from "./CampaignDetailPage";
 import { CampaignsPage } from "./CampaignsPage";
 import { CyberModStorePage } from "./CyberModStorePage";
 import { ReportsPage } from "./ReportsPage";
+import { AdminBillingPage } from "./AdminBillingPage";
 
 const knownAdminRoutes = new Set([
   "/admin/analytics",
@@ -85,7 +86,8 @@ const knownAdminRoutes = new Set([
   "/admin/reports",
   "/admin/audit",
   "/admin/sessions",
-  "/admin/feedback"
+  "/admin/feedback",
+  "/admin/billing"
 ]);
 
 export function AdminRoute({
@@ -193,6 +195,10 @@ export function AdminRoute({
 
   if (path === "/admin/sessions") {
     return <AdminSessionsPage token={token} />;
+  }
+
+  if (path === "/admin/billing") {
+    return <AdminBillingPage token={token} />;
   }
 
   if (view === "people") {
