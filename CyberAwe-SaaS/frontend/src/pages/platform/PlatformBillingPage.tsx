@@ -38,7 +38,7 @@ export function PlatformBillingPage({ token }: { token: string }) {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch<PlatformBillingOverview>("/api/platform/billing/overview", token);
+        const data = await apiFetch<PlatformBillingOverview>("/api/billing/platform/overview", token);
         setOverview(data);
       } catch {
         // Fallback: build representative data from tenants endpoint
