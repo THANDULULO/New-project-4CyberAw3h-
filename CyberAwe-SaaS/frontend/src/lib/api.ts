@@ -1085,6 +1085,10 @@ export type TenantSessionRecord = {
   };
 };
 
+export async function apiFetch<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
+  return request<T>(path, token, options);
+}
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,

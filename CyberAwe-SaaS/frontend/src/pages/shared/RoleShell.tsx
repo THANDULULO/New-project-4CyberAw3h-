@@ -4,6 +4,7 @@ import {
   Bell,
   Building2,
   CheckCheck,
+  CreditCard,
   FileText,
   Gamepad2,
   GraduationCap,
@@ -521,6 +522,12 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
         ]
       },
       {
+        title: "Revenue",
+        items: [
+          { path: "/platform/billing", label: "Billing & Revenue", icon: CreditCard, requiredPermission: "platform.tenants.read" }
+        ]
+      },
+      {
         title: "Governance",
         items: [
           { path: "/platform/audit", label: "Audit Trail", icon: FileText, requiredPermission: "platform.audit.read" }
@@ -556,6 +563,7 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
         title: "Governance",
         placement: "utility" as const,
         items: [
+          { path: "/admin/billing", label: "Billing", icon: CreditCard, requiredPermission: "settings.read" },
           { path: "/admin/audit", label: "Audit Trail", icon: ShieldCheck, requiredPermission: "audit.read" },
           { path: "/admin/sessions", label: "Sessions", icon: ShieldCheck, requiredPermission: "sessions.read" }
         ]
