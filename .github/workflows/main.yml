@@ -160,6 +160,8 @@ jobs:
         run: npm ci
 
       - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
         run: npm run db:generate --workspace backend
 
       - name: Log in to Azure Container Registry
