@@ -61,19 +61,8 @@ export default defineConfig({
         categories: ["education", "productivity", "security"]
       },
       workbox: {
+        cleanupOutdatedCaches: true,
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
-        runtimeCaching: [
-          {
-            urlPattern: /^\/api\//,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "cyberaw3h-api",
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 50, maxAgeSeconds: 300 },
-              cacheableResponse: { statuses: [0, 200] }
-            }
-          }
-        ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//]
       },
