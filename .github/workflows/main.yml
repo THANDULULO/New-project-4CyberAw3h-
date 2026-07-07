@@ -220,7 +220,6 @@ jobs:
             "STRIPE_SECRET_KEY=secretref:stripe-secret-key"
             "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key"
             "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
-            "SEED_DATABASE=true"
           )
           [ -n "$FIELD_ENC_KEY" ] && ENV_VARS+=("FIELD_ENCRYPTION_KEY=secretref:field-encryption-key")
           [ -n "$APPINSIGHTS_CS" ] && ENV_VARS+=("APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-connection-string")
@@ -236,3 +235,9 @@ jobs:
             --name cyberaw3h-frontend \
             --resource-group cyberaw3h-prod \
             --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+
+      - name: Seed production database
+        if: ${{ secrets.PROD_DATABASE_URL != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: npm run db:seed --workspace backend
