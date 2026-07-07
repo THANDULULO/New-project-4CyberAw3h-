@@ -250,7 +250,11 @@ jobs:
             --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
 
       - name: Seed production database
-        if: ${{ secrets.PROD_DATABASE_URL != '' }}
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-        run: npm run db:seed --workspace backend
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "PROD_DATABASE_URL secret not set — skipping seed"
+            exit 0
+          fi
+          npm run db:seed --workspace backend
