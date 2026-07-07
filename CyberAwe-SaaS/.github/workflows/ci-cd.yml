@@ -146,3 +146,10 @@ jobs:
           echo "Backend FQDN: $FQDN"
           curl --fail --silent --max-time 15 "https://${FQDN}/api/health/ready" \
             | tee /dev/stderr | grep -q '"status":"ok"'
+          FRONTEND_FQDN=$(az containerapp show \
+            --name ${{ secrets.FRONTEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          echo "Frontend FQDN: $FRONTEND_FQDN"
+          curl --fail --silent --max-time 15 "https://${FRONTEND_FQDN}/api/health" \
+            | tee /dev/stderr | grep -q '"status":"ok"'

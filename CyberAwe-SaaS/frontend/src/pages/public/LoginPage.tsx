@@ -71,8 +71,13 @@ export function LoginPage({
       setInstitutionBranding(result.institution.branding);
       setStep("credentials");
       setTimeout(() => emailRef.current?.focus(), 60);
-    } catch {
-      setError("Workspace ID not found. Check the ID issued by your organization.");
+    } catch (requestError) {
+      const msg = requestError instanceof Error ? requestError.message : "";
+      setError(
+        msg.toLowerCase().includes("workspace id not found")
+          ? "Workspace ID not found. Check the ID issued by your organization."
+          : "Could not reach the workspace service. Please try again shortly."
+      );
     } finally {
       setIsLoading(false);
     }
