@@ -149,21 +149,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22.12.0
-          cache: npm
-          cache-dependency-path: CyberAwe-SaaS/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Generate Prisma client
-        env:
-          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-        run: npm run db:generate --workspace backend
-
       - name: Log in to Azure Container Registry
         uses: docker/login-action@v3
         with:
@@ -235,6 +220,7 @@ jobs:
             "STRIPE_SECRET_KEY=secretref:stripe-secret-key"
             "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key"
             "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
+            "SEED_DATABASE=true"
           )
           [ -n "$FIELD_ENC_KEY" ] && ENV_VARS+=("FIELD_ENCRYPTION_KEY=secretref:field-encryption-key")
           [ -n "$APPINSIGHTS_CS" ] && ENV_VARS+=("APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-connection-string")
@@ -250,41 +236,3 @@ jobs:
             --name cyberaw3h-frontend \
             --resource-group cyberaw3h-prod \
             --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
-
-      - name: Open PostgreSQL firewall for CI runner
-        env:
-          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then exit 0; fi
-          RUNNER_IP=$(curl -s https://checkip.amazonaws.com)
-          PG_SERVER=$(az postgres flexible-server list \
-            --resource-group cyberaw3h-prod \
-            --query "[0].name" --output tsv)
-          echo "PG_SERVER=$PG_SERVER" >> "$GITHUB_ENV"
-          az postgres flexible-server firewall-rule create \
-            --resource-group cyberaw3h-prod \
-            --name "$PG_SERVER" \
-            --rule-name github-actions-seed \
-            --start-ip-address "$RUNNER_IP" \
-            --end-ip-address "$RUNNER_IP"
-
-      - name: Seed production database
-        env:
-          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "PROD_DATABASE_URL secret not set — skipping seed"
-            exit 0
-          fi
-          npm run db:seed --workspace backend
-
-      - name: Remove PostgreSQL CI firewall rule
-        if: always()
-        run: |
-          if [ -n "$PG_SERVER" ]; then
-            az postgres flexible-server firewall-rule delete \
-              --resource-group cyberaw3h-prod \
-              --name "$PG_SERVER" \
-              --rule-name github-actions-seed \
-              --yes || true
-          fi
