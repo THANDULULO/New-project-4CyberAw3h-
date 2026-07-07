@@ -233,6 +233,7 @@ jobs:
         run: |
           ENV_VARS=(
             "SEED_DATABASE=false"
+            "AI_PROVIDER=local-rules"
             "STRIPE_SECRET_KEY=secretref:stripe-secret-key"
             "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key"
             "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
