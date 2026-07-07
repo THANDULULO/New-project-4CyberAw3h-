@@ -266,11 +266,14 @@ jobs:
             --end-ip-address 0.0.0.0 || true
 
       - name: Seed production database
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "DATABASE_URL secret not set — skipping seed"
+          DB_URL=$(az containerapp show \
+            --name cyberaw3h-api \
+            --resource-group cyberaw3h-prod \
+            --query "properties.template.containers[0].env[?name=='DATABASE_URL'].value | [0]" \
+            --output tsv)
+          if [ -z "$DB_URL" ]; then
+            echo "Could not read DATABASE_URL from container config — skipping seed"
             exit 0
           fi
-          npm run db:seed --workspace backend
+          DATABASE_URL="$DB_URL" npm run db:seed --workspace backend
