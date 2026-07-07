@@ -265,15 +265,47 @@ jobs:
             --start-ip-address 0.0.0.0 \
             --end-ip-address 0.0.0.0 || true
 
-      - name: Seed production database
+      - name: Seed production database via Container App Job
         run: |
+          ENV_NAME=$(az containerapp show \
+            --name cyberaw3h-api \
+            --resource-group cyberaw3h-prod \
+            --query "properties.environmentId" --output tsv | sed 's|.*/||')
+
           DB_URL=$(az containerapp show \
             --name cyberaw3h-api \
             --resource-group cyberaw3h-prod \
             --query "properties.template.containers[0].env[?name=='DATABASE_URL'].value | [0]" \
             --output tsv)
-          if [ -z "$DB_URL" ]; then
-            echo "Could not read DATABASE_URL from container config — skipping seed"
-            exit 0
-          fi
-          DATABASE_URL="$DB_URL" npm run db:seed --workspace backend
+
+          JOB="seed-${{ github.run_number }}"
+
+          az containerapp job create \
+            --name "$JOB" \
+            --resource-group cyberaw3h-prod \
+            --environment "$ENV_NAME" \
+            --trigger-type Manual \
+            --replica-timeout 300 \
+            --image "${{ env.BACKEND_IMAGE }}:${{ github.sha }}" \
+            --cpu 0.5 --memory 1Gi \
+            --registry-server "${{ secrets.AZURE_REGISTRY_URL }}" \
+            --registry-username "${{ secrets.AZURE_REGISTRY_USERNAME }}" \
+            --registry-password "${{ secrets.AZURE_REGISTRY_PASSWORD }}" \
+            --env-vars "DATABASE_URL=$DB_URL" "SEED_DATABASE=true" "SEED_ONLY=true" "RUN_MIGRATIONS=false"
+
+          az containerapp job start --name "$JOB" --resource-group cyberaw3h-prod
+
+          for i in $(seq 1 15); do
+            STATUS=$(az containerapp job execution list \
+              --name "$JOB" --resource-group cyberaw3h-prod \
+              --query "[0].properties.status" --output tsv 2>/dev/null || echo "Running")
+            echo "[$i/15] Seed job: $STATUS"
+            [ "$STATUS" = "Succeeded" ] && { echo "Database seeded"; break; }
+            [ "$STATUS" = "Failed" ] && {
+              az containerapp job delete --name "$JOB" --resource-group cyberaw3h-prod --yes --no-wait || true
+              exit 1
+            }
+            sleep 20
+          done
+
+          az containerapp job delete --name "$JOB" --resource-group cyberaw3h-prod --yes --no-wait || true
