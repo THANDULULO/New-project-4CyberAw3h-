@@ -251,6 +251,23 @@ jobs:
             --resource-group cyberaw3h-prod \
             --image ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
 
+      - name: Open PostgreSQL firewall for CI runner
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then exit 0; fi
+          RUNNER_IP=$(curl -s https://checkip.amazonaws.com)
+          PG_SERVER=$(az postgres flexible-server list \
+            --resource-group cyberaw3h-prod \
+            --query "[0].name" --output tsv)
+          echo "PG_SERVER=$PG_SERVER" >> "$GITHUB_ENV"
+          az postgres flexible-server firewall-rule create \
+            --resource-group cyberaw3h-prod \
+            --name "$PG_SERVER" \
+            --rule-name github-actions-seed \
+            --start-ip-address "$RUNNER_IP" \
+            --end-ip-address "$RUNNER_IP"
+
       - name: Seed production database
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
@@ -260,3 +277,14 @@ jobs:
             exit 0
           fi
           npm run db:seed --workspace backend
+
+      - name: Remove PostgreSQL CI firewall rule
+        if: always()
+        run: |
+          if [ -n "$PG_SERVER" ]; then
+            az postgres flexible-server firewall-rule delete \
+              --resource-group cyberaw3h-prod \
+              --name "$PG_SERVER" \
+              --rule-name github-actions-seed \
+              --yes || true
+          fi
