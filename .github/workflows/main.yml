@@ -232,6 +232,7 @@ jobs:
           FIELD_ENC_KEY: ${{ secrets.FIELD_ENCRYPTION_KEY }}
         run: |
           ENV_VARS=(
+            "SEED_DATABASE=false"
             "STRIPE_SECRET_KEY=secretref:stripe-secret-key"
             "STRIPE_PUBLISHABLE_KEY=secretref:stripe-publishable-key"
             "STRIPE_WEBHOOK_SECRET=secretref:stripe-webhook-secret"
