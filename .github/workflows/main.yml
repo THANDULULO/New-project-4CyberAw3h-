@@ -288,6 +288,7 @@ jobs:
             --replica-timeout 300 \
             --image "${{ env.BACKEND_IMAGE }}:${{ github.sha }}" \
             --cpu 0.5 --memory 1Gi \
+            --replica-retry-limit 0 \
             --registry-server "${{ secrets.AZURE_REGISTRY_URL }}" \
             --registry-username "${{ secrets.AZURE_REGISTRY_USERNAME }}" \
             --registry-password "${{ secrets.AZURE_REGISTRY_PASSWORD }}" \
