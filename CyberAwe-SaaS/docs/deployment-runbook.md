@@ -19,6 +19,8 @@ Non-goals: this does not cover local development setup (`README.md`) or the rele
 
 Deploys are driven entirely by `.github/workflows/ci-cd.yml` on push to `main`. There is no manual `az` deploy path documented separately — if you need to deploy manually, mirror the steps in that workflow exactly so you don't skip the frontend/backend URL alignment or the post-deploy smoke check.
 
+**Correction found 2026-07-21, important:** the documented `npm run push:safe` script (`scripts/sync-remotes.mjs`) only pushes to the `backup` and `contributors` remotes — it does **not** push to `archive` (`CyberAw3h-archive`), which is the repo actually wired to the Azure deployment secrets and triggers real production deploys. All three remotes carry the identical `.github/workflows/ci-cd.yml`, so a push to `backup`/`contributors` alone silently does not deploy anything, with no error to indicate that. Confirmed by direct reproduction: a route fix pushed via `push:safe` did not appear on the live URL after 10 minutes of polling; pushing the same commits directly to `archive` (`git push archive main:main`) deployed within ~9 minutes and was confirmed live via a direct API call. **Until `sync-remotes.mjs` is updated to also push `archive`, always push there explicitly for any change that needs to reach production**, and treat `push:safe` as backup/collaborator-sync only, not as a deploy trigger.
+
 ## 2. Standard Release (via CI/CD)
 
 1. Confirm `main` is the branch you intend to ship and `git log -1` shows the expected commit.
