@@ -116,9 +116,9 @@ Status key:
 
 ## Deployment Direction
 
-- `[~]` Primary target: Azure-based deployment, aligned with available student credits during development.
-- `[ ]` Decide final Azure services for frontend hosting, backend API hosting, PostgreSQL, Redis, storage, monitoring, and secrets.
-- `[ ]` Add deployment runbook with rollback and environment promotion steps.
+- `[x]` Primary target: Azure-based deployment, aligned with available student credits during development. Live on Azure Container Apps as of the 2026-07-07 deploy fixes (Nginx proxy repair, PWA no longer intercepting `/api`).
+- `[x]` Decide final Azure services for frontend hosting, backend API hosting, PostgreSQL, Redis, storage, monitoring, and secrets — documented in `docs/production-deployment-checklist.md` section 3 (Container Apps, PostgreSQL Flexible Server, Managed Redis, ACR, Key Vault, Azure Monitor/Log Analytics/App Insights). Monitoring/alerting wiring itself is not yet confirmed live — see `docs/known-limitations.md`.
+- `[x]` Add deployment runbook with rollback and environment promotion steps: `docs/deployment-runbook.md`.
 
 ## Final Release Review
 

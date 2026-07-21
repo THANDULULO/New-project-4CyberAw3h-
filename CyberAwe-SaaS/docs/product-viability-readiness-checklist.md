@@ -53,9 +53,9 @@ Acceptance evidence:
 
 ### 2. End-to-End Product Journey
 
-- `[ ]` Platform owner can sign in and manage/view tenants, platform content, and platform audit.
-- `[ ]` Tenant admin can sign in and manage branding, users, departments, content, campaigns, reports, sessions, audit, and settings.
-- `[ ]` Learner can sign in and complete dashboard, training, quiz, simulation, game, threat pulse, profile, notifications, FAQ, and settings flows.
+- `[ ]` Platform owner can sign in and manage/view tenants, platform content, and platform audit. Not yet exercised live in this round — only the Aureon tenant-admin and learner journeys were driven.
+- `[~]` Tenant admin can sign in and manage branding, users, departments, content, campaigns, reports, sessions, audit, and settings. Live-verified 2026-07-21 for sign-in, CSV import, People/departments, content extraction, campaign creation, and audit (`docs/test-evidence-report.md` section 4). Branding, reports export, and sessions screens not yet clicked through live.
+- `[~]` Learner can sign in and complete dashboard, training, quiz, simulation, game, threat pulse, profile, notifications, FAQ, and settings flows. Live-verified 2026-07-21 for sign-in, training + quiz completion, and simulation action. Game, threat pulse, profile, notifications, FAQ, and settings not yet clicked through live; baseline assessment was reached but not completed (learner was routed to it, script proceeded straight to Training instead).
 - `[ ]` Role routing prevents normal learners from opening `/admin` or `/platform`.
 - `[ ]` Unknown or unauthorized routes show controlled error/placeholder states.
 - `[ ]` All visible buttons, filters, exports, forms, tabs, and navigation links either work or are intentionally removed.
@@ -74,7 +74,7 @@ Acceptance evidence:
 - `[ ]` Validate password fallback for local/manual accounts.
 - `[ ]` Validate password reset flow and email delivery.
 - `[ ]` Validate session timeout, refresh, logout, and admin session revocation.
-- `[ ]` Validate CSV import for valid rows, duplicate rows, invalid emails, invalid roles, missing departments, and partial failure reporting.
+- `[~]` Validate CSV import for valid rows, duplicate rows, invalid emails, invalid roles, missing departments, and partial failure reporting. Valid-row path live-verified 2026-07-21 (20/20 imported, 0 failed, correct department mapping — `docs/test-evidence-report.md` section 4). Duplicate/invalid/partial-failure paths remain unit-tested only (`users.service.test.ts`), not yet driven live.
 
 Acceptance evidence:
 
@@ -84,13 +84,13 @@ Acceptance evidence:
 
 ### 4. Learning, Risk, and Evidence
 
-- `[ ]` Complete a learner baseline assessment and confirm risk scores update.
-- `[ ]` Assign training through a campaign and complete the learner quiz.
-- `[ ]` Record at least one simulation action and confirm it affects learner/admin evidence.
-- `[ ]` Complete at least one game mission and confirm telemetry, XP, stars, and risk signals are stored.
-- `[ ]` Confirm the learner adaptive feed changes after assessment, quiz, simulation, and game evidence.
-- `[ ]` Confirm admin analytics can explain risk movement with visible evidence counts and topic weaknesses.
-- `[ ]` Confirm compliance, risk, audit, and report exports work in PDF, Excel, and CSV where applicable.
+- `[ ]` Complete a learner baseline assessment and confirm risk scores update. Learner was routed to `/app/baseline` on first login (correct behavior) but the assessment itself was not completed in this pass — go straight to Training instead, so this is a real gap, not just an oversight.
+- `[x]` Assign training through a campaign and complete the learner quiz. Live-verified 2026-07-21 — campaign assigned to 21 users, test learner completed the quiz (3/3 answered, submitted, scored 33%).
+- `[x]` Record at least one simulation action and confirm it affects learner/admin evidence. Live-verified 2026-07-21 — simulation action recorded and visible in both admin analytics and audit.
+- `[ ]` Complete at least one game mission and confirm telemetry, XP, stars, and risk signals are stored. Not exercised in this pass.
+- `[~]` Confirm the learner adaptive feed changes after assessment, quiz, simulation, and game evidence. Confirmed on the admin side (evidence counts, risk score, department activity all populated from zero). Not separately confirmed on the learner's own dashboard/adaptive feed view.
+- `[x]` Confirm admin analytics can explain risk movement with visible evidence counts and topic weaknesses. Live-verified 2026-07-21 — Org Risk 69/100, 3 evidence signals, 9 behavior events, department-level breakdown all populated from real learner activity, not seed data.
+- `[ ]` Confirm compliance, risk, audit, and report exports work in PDF, Excel, and CSV where applicable. Reports page was not exercised for actual export in this pass (only reached, not clicked through).
 
 Acceptance evidence:
 
@@ -102,7 +102,7 @@ Acceptance evidence:
 
 - `[~]` Security baseline is implemented in code: JWT sessions, refresh-token hashing, permission middleware, audit logging, rate limits, input sanitization, tenant query scoping, and database tenant guardrails.
 - `[ ]` Run security route permission smoke test.
-- `[ ]` Confirm Redis-backed rate limiting and lockout behavior outside local memory.
+- `[x]` Confirm Redis-backed rate limiting and lockout behavior outside local memory. Live-verified 2026-07-21 — `/api/health/ready` on the deployed Azure environment reports `throttleStore: { status: "ok", mode: "redis" }`.
 - `[ ]` Confirm `TRUST_PROXY_HOPS` matches the deployment ingress chain.
 - `[ ]` Configure HTTPS, CORS origin, secrets, JWT secret, database URL, Redis URL, and frontend URL for staging.
 - `[ ]` Confirm secrets are stored in deployment secrets/Key Vault, not source control.
@@ -170,16 +170,16 @@ The documentation must read like a maintained product, not a student afterthough
 - `[x]` Production deployment checklist: `docs/production-deployment-checklist.md`.
 - `[x]` Production validation path: `docs/production-validation-path.md`.
 - `[x]` Living implementation checklist: `docs/implementation-checklist.md`.
-- `[ ]` API reference with route, method, auth permission, request, response, error, and audit event.
-- `[ ]` Admin user guide with screenshots for users, departments, imports, campaigns, reports, sessions, audit, and settings.
-- `[ ]` Learner user guide with screenshots for dashboard, training, quiz, simulations, game, profile, and settings.
-- `[ ]` Platform owner guide for tenant management, platform content, and platform audit.
-- `[ ]` Deployment runbook with Azure setup, environment variables, migrations, smoke tests, rollback, and backup restore.
-- `[ ]` Test evidence report with command outputs, CI result, browser walkthrough, screenshots, known failures, and sign-off.
-- `[ ]` Traceability matrix mapping SRS requirements to implementation files, tests, docs, and demo evidence.
-- `[ ]` Data protection note covering tenant isolation, passwords, Microsoft identity, audit logs, backups, retention, and sensitive exports.
-- `[ ]` Known limitations and deferred scope register.
-- `[ ]` Final demo script with exact accounts, paths, data setup, expected proof points, and fallback plan.
+- `[x]` API reference with route, method, auth permission, request, response, error, and audit event: `docs/api-reference.md`.
+- `[~]` Admin user guide for users, departments, imports, campaigns, reports, sessions, audit, and settings: `docs/guide-admin.md`. Text/route-accurate; screenshots not yet embedded, pending live deployment verification pass.
+- `[~]` Learner user guide for dashboard, training, quiz, simulations, game, profile, and settings: `docs/guide-learner.md`. Same screenshot gap as above.
+- `[~]` Platform owner guide for tenant management, platform content, and platform audit: `docs/guide-platform-owner.md`. Same screenshot gap as above.
+- `[x]` Deployment runbook with Azure setup, environment variables, migrations, smoke tests, rollback, and backup restore: `docs/deployment-runbook.md`. Backup/restore procedure is documented but not yet rehearsed live — flagged honestly in the doc itself.
+- `[~]` Test evidence report with command outputs, CI result, browser walkthrough, screenshots, known failures, and sign-off: `docs/test-evidence-report.md`. Local command evidence captured 2026-07-15; CI run link, browser walkthrough, and screenshots still pending live verification pass.
+- `[x]` Traceability matrix mapping SRS requirements to implementation files, tests, docs, and demo evidence: `docs/traceability-matrix.md`. 88 requirement IDs traced; every file path and test name verified against the repo. ~30/88 have automated test coverage, ~35/88 have a mapped live-demo step — gaps folded into `docs/known-limitations.md`.
+- `[x]` Data protection note covering tenant isolation, passwords, Microsoft identity, audit logs, backups, retention, and sensitive exports: `docs/data-protection-note.md`.
+- `[x]` Known limitations and deferred scope register: `docs/known-limitations.md`.
+- `[x]` Final demo script with exact accounts, paths, data setup, expected proof points, and fallback plan: `docs/demo-script.md`.
 
 ### Documentation Quality Standard
 
