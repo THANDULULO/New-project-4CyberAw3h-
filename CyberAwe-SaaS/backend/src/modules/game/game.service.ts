@@ -1,4 +1,5 @@
 import { GameOutcome, Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import {
@@ -838,38 +839,23 @@ export async function completeGameSession({
       }
     }
 
+    // Single atomic upsert per signal instead of a separate findUnique read
+    // followed by an upsert (was 2 round trips per signal, held open inside this
+    // transaction). The clamp to [0, 100] happens in the same statement as the
+    // conflict-update, so there's no read-then-write gap where a concurrent game
+    // completion for the same user/topic could race with this one.
     for (const signal of riskSignals) {
-      const existingRisk = await tx.riskScore.findUnique({
-        where: {
-          tenantId_userId_topic: {
-            tenantId,
-            userId,
-            topic: signal.topic
-          }
-        }
-      });
-      const nextScore = Math.max(0, Math.min(100, (existingRisk?.score ?? 35) + signal.delta));
+      const baselineScore = Math.max(0, Math.min(100, 35 + signal.delta));
 
-      await tx.riskScore.upsert({
-        where: {
-          tenantId_userId_topic: {
-            tenantId,
-            userId,
-            topic: signal.topic
-          }
-        },
-        create: {
-          tenantId,
-          userId,
-          topic: signal.topic,
-          score: nextScore,
-          reason: signal.reason
-        },
-        update: {
-          score: nextScore,
-          reason: signal.reason
-        }
-      });
+      await tx.$executeRaw`
+        INSERT INTO "RiskScore" (id, "tenantId", "userId", topic, score, reason, "updatedAt")
+        VALUES (${randomUUID()}, ${tenantId}, ${userId}, ${signal.topic}, ${baselineScore}, ${signal.reason}, now())
+        ON CONFLICT ("tenantId", "userId", "topic")
+        DO UPDATE SET
+          score = GREATEST(0, LEAST(100, "RiskScore".score + ${signal.delta})),
+          reason = ${signal.reason},
+          "updatedAt" = now()
+      `;
     }
 
     if (telemetryRecords.length > 0) {

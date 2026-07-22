@@ -251,13 +251,20 @@ analyticsRouter.get(
         gameSessions,
         simulationEvents
       });
+      // Group each evidence array by userId once (O(n)) instead of re-scanning the
+      // full array per user inside the map below (O(users * n)) - at a few thousand
+      // users this turned a single request into millions of array comparisons.
+      const assessmentResultsByUser = groupByUserId(assessmentResults);
+      const quizAttemptsByUser = groupByUserId(quizAttempts);
+      const gameSessionsByUser = groupByUserId(gameSessions);
+      const simulationEventsByUser = groupByUserId(simulationEvents);
       const userRiskProfiles = users.map((user) => {
         const profile = buildAdaptiveRiskProfile({
           riskScores: user.riskScores,
-          assessmentResults: assessmentResults.filter((result) => result.userId === user.id),
-          quizAttempts: quizAttempts.filter((attempt) => attempt.userId === user.id),
-          gameSessions: gameSessions.filter((session) => session.userId === user.id),
-          simulationEvents: simulationEvents.filter((event) => event.userId === user.id)
+          assessmentResults: assessmentResultsByUser.get(user.id) ?? [],
+          quizAttempts: quizAttemptsByUser.get(user.id) ?? [],
+          gameSessions: gameSessionsByUser.get(user.id) ?? [],
+          simulationEvents: simulationEventsByUser.get(user.id) ?? []
         });
 
         return {
@@ -265,6 +272,11 @@ analyticsRouter.get(
           averageRisk: profile.overallRisk
         };
       });
+      // Same fix one level up: the department breakdown below used to re-filter the
+      // full userRiskProfiles/campaignAssignments arrays once per department
+      // (O(departments * users)). Pre-group once instead.
+      const userRiskProfilesByDepartment = groupBy(userRiskProfiles, (profile) => profile.user.departmentId);
+      const campaignAssignmentsByDepartment = groupBy(campaignAssignments, (assignment) => assignment.user.departmentId);
       const completionRate =
         campaignAssignments.length === 0
           ? 0
@@ -340,12 +352,8 @@ analyticsRouter.get(
           engagementScore,
           riskDistribution: buildRiskDistribution(userRiskProfiles.map((profile) => profile.averageRisk)),
           departmentRisk: departments.map((department) => {
-            const departmentUsers = userRiskProfiles.filter(
-              (profile) => profile.user.departmentId === department.id
-            );
-            const departmentAssignments = campaignAssignments.filter(
-              (assignment) => assignment.user.departmentId === department.id
-            );
+            const departmentUsers = userRiskProfilesByDepartment.get(department.id) ?? [];
+            const departmentAssignments = campaignAssignmentsByDepartment.get(department.id) ?? [];
             const departmentCompletion =
               departmentAssignments.length === 0
                 ? 0
@@ -663,6 +671,28 @@ export function buildThreatFeed(primaryTopic?: string) {
 function average(values: number[]) {
   if (values.length === 0) return null;
   return Math.round(values.reduce((total, value) => total + value, 0) / values.length);
+}
+
+function groupByUserId<T extends { userId: string }>(items: T[]): Map<string, T[]> {
+  return groupBy(items, (item) => item.userId);
+}
+
+function groupBy<T, K>(items: T[], keyFn: (item: T) => K | null | undefined): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+
+  for (const item of items) {
+    const key = keyFn(item);
+    if (key === null || key === undefined) continue;
+
+    const existing = groups.get(key);
+    if (existing) {
+      existing.push(item);
+    } else {
+      groups.set(key, [item]);
+    }
+  }
+
+  return groups;
 }
 
 function buildRiskDistribution(values: Array<number | null>) {

@@ -9,9 +9,9 @@ import {
   type RiskScore,
   type TenantUser,
   type UserPreferences,
+  getAllPeople,
   getBaseline,
   getDashboard,
-  getPeople,
   getRiskProfile,
   logoutSession,
   refreshSession as refreshAuthSession,
@@ -31,6 +31,7 @@ import {
 import { CrashBoundary } from "./shared/CrashBoundary";
 import { ErrorPage } from "./shared/ErrorPage";
 import { RoleShell } from "./shared/RoleShell";
+import { RouteFallback } from "./shared/RouteFallback";
 import { SessionTimeoutWarning } from "./shared/SessionTimeoutWarning";
 import { type Theme, type View } from "./types";
 
@@ -206,7 +207,7 @@ export function App() {
     setIsLoadingWorkspace(true);
     const [dashboardData, peopleData, baselineData, riskData] = await Promise.allSettled([
       getDashboard(activeToken),
-      getPeople(activeToken, { pageSize: 100 }),
+      getAllPeople(activeToken),
       getBaseline(activeToken),
       getRiskProfile(activeToken)
     ]);
@@ -552,14 +553,6 @@ export function App() {
         </CrashBoundary>
       </RoleShell>
     </>
-  );
-}
-
-function RouteFallback({ label }: { label: string }) {
-  return (
-    <div className="route-loading" role="status">
-      {label}
-    </div>
   );
 }
 

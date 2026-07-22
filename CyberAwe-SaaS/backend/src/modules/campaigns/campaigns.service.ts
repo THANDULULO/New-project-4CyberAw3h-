@@ -659,60 +659,77 @@ export async function createSimulationCampaign(
   const baitSender = inferBaitSender(primaryTemplate.topic, primaryTemplate.title);
   const pushId = randomUUID(); // shared across all per-user runs in this push
 
-  let totalAttempts = 0;
+  const orderedTemplates = input.templateIds
+    .map((id, index) => ({ id, index }))
+    .filter((item) => templates.some((t) => t.id === item.id));
+
+  // Pre-generate every run's id (and the first-stage click token) client-side so
+  // the run rows and their attempt rows can each be inserted with a single
+  // createMany, instead of one simulationRun.create + one simulationAttempt.createMany
+  // per targeted user - for a campaign pushed to hundreds/thousands of employees
+  // that was hundreds/thousands of sequential round trips in the request handler.
+  const perUserPlan = users.map((user) => {
+    const offsetMs = spreadMs > 0 ? Math.floor(Math.random() * spreadMs) : 0;
+    const firstTemplateId = orderedTemplates[0]?.id;
+
+    return {
+      user,
+      runId: randomUUID(),
+      assignedAt: new Date(now + offsetMs),
+      clickToken: firstTemplateId ? randomUUID() : undefined,
+      deliverNow: offsetMs < 24 * 60 * 60 * 1000
+    };
+  });
+
+  await prisma.simulationRun.createMany({
+    data: perUserPlan.map((plan) => ({
+      id: plan.runId,
+      tenantId,
+      pushId,
+      userId: plan.user.id,
+      runType: "CAMPAIGN",
+      name: input.name
+    }))
+  });
+
+  await prisma.simulationAttempt.createMany({
+    data: perUserPlan.flatMap((plan) =>
+      orderedTemplates.map(({ id, index }) => ({
+        tenantId,
+        userId: plan.user.id,
+        templateId: id,
+        runId: plan.runId,
+        stageIndex: index,
+        clickToken: index === 0 ? plan.clickToken : undefined,
+        status: SimulationAttemptStatus.ASSIGNED,
+        assignedAt: plan.assignedAt
+      }))
+    )
+  });
+
+  const totalAttempts = perUserPlan.length * orderedTemplates.length;
   const notifiedUserIds: string[] = [];
   let baitEmailsSent = 0;
 
-  for (const user of users) {
-    const offsetMs = spreadMs > 0 ? Math.floor(Math.random() * spreadMs) : 0;
-    const assignedAt = new Date(now + offsetMs);
+  // Bait email delivery is external I/O per recipient, not a DB write, so it stays
+  // a per-user loop - but it no longer does any DB work per iteration above.
+  for (const plan of perUserPlan) {
+    if (!plan.deliverNow) continue;
+    notifiedUserIds.push(plan.user.id);
 
-    const run = await prisma.simulationRun.create({
-      data: { tenantId, pushId, userId: user.id, runType: "CAMPAIGN", name: input.name }
-    });
+    if (plan.clickToken) {
+      const clickUrl = new URL(`/api/phishing/click/${plan.clickToken}`, env.frontendUrl).toString();
+      const baitResult = await sendBaitSimulationEmail({
+        to: plan.user.email,
+        displayName: plan.user.displayName,
+        senderName: baitSender.name,
+        senderDomain: baitSender.domain,
+        subject: primaryTemplate.title,
+        bodyHtml: buildBaitEmailBody(primaryTemplate.scenario ?? primaryTemplate.reason, baitSender),
+        clickUrl
+      }).catch(() => null);
 
-    const orderedTemplates = input.templateIds
-      .map((id, index) => ({ id, index }))
-      .filter((item) => templates.some((t) => t.id === item.id));
-
-    // First template in the run gets the bait click token
-    const firstTemplateId = orderedTemplates[0]?.id;
-    const clickToken = firstTemplateId ? randomUUID() : undefined;
-
-    await prisma.simulationAttempt.createMany({
-      data: orderedTemplates.map(({ id, index }) => ({
-        tenantId,
-        userId: user.id,
-        templateId: id,
-        runId: run.id,
-        stageIndex: index,
-        clickToken: index === 0 ? clickToken : undefined,
-        status: SimulationAttemptStatus.ASSIGNED,
-        assignedAt
-      }))
-    });
-
-    totalAttempts += orderedTemplates.length;
-
-    const deliverNow = offsetMs < 24 * 60 * 60 * 1000;
-    if (deliverNow) {
-      notifiedUserIds.push(user.id);
-
-      // Send bait phishing email if email delivery is configured
-      if (clickToken) {
-        const clickUrl = new URL(`/api/phishing/click/${clickToken}`, env.frontendUrl).toString();
-        const baitResult = await sendBaitSimulationEmail({
-          to: user.email,
-          displayName: user.displayName,
-          senderName: baitSender.name,
-          senderDomain: baitSender.domain,
-          subject: primaryTemplate.title,
-          bodyHtml: buildBaitEmailBody(primaryTemplate.scenario ?? primaryTemplate.reason, baitSender),
-          clickUrl
-        }).catch(() => null);
-
-        if (baitResult) baitEmailsSent++;
-      }
+      if (baitResult) baitEmailsSent++;
     }
   }
 

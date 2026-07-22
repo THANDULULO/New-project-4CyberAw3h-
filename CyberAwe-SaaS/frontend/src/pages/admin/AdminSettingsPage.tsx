@@ -8,6 +8,7 @@ import {
   type UserPreferences,
   getEmailDeliveries,
   getInstitutionSettings,
+  getMicrosoftAdminConsentUrl,
   getSsoConfig,
   getThreatFeedControls,
   getUserPreferences,
@@ -63,7 +64,8 @@ export function AdminSettingsPage({ token }: { token: string }) {
     maxCyberChips: 5,
     cyberChipRegenMinutes: 30
   });
-  const [ssoForm, setSsoForm] = useState({ azureTenantId: "", azureClientId: "", azureClientSecret: "", enabled: true });
+  const [ssoForm, setSsoForm] = useState({ enabled: true });
+  const [isConnectingMicrosoft, setIsConnectingMicrosoft] = useState(false);
   const [announcementForm, setAnnouncementForm] = useState({
     subject: "",
     heading: "",
@@ -110,12 +112,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
       .then((response) => {
         setSsoConfig(response.config);
         if (response.config) {
-          setSsoForm({
-            azureTenantId: response.config.azureTenantId,
-            azureClientId: response.config.azureClientId,
-            azureClientSecret: "",
-            enabled: response.config.enabled
-          });
+          setSsoForm({ enabled: response.config.enabled });
         }
       })
       .catch(() => {});
@@ -126,6 +123,41 @@ export function AdminSettingsPage({ token }: { token: string }) {
 
     refreshDeliveries();
   }, [token]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const consentResult = params.get("ssoConsent");
+    if (!consentResult) return;
+
+    if (consentResult === "success") {
+      setSsoNotice("Microsoft 365 connected. SSO is now enabled for this workspace.");
+      getSsoConfig(token)
+        .then((response) => {
+          setSsoConfig(response.config);
+          if (response.config) setSsoForm({ enabled: response.config.enabled });
+        })
+        .catch(() => {});
+    } else {
+      setSsoNotice(params.get("reason") ?? "Connecting Microsoft 365 did not complete. Please try again.");
+    }
+
+    params.delete("ssoConsent");
+    params.delete("reason");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, [token]);
+
+  async function connectMicrosoft() {
+    setSsoNotice("");
+    setIsConnectingMicrosoft(true);
+    try {
+      const response = await getMicrosoftAdminConsentUrl(token);
+      window.location.href = response.url;
+    } catch (error) {
+      setSsoNotice(error instanceof Error ? error.message : "Unable to start the Microsoft connection.");
+      setIsConnectingMicrosoft(false);
+    }
+  }
 
   function refreshDeliveries() {
     getEmailDeliveries(token, { page: 1, pageSize: 10 })
@@ -153,14 +185,9 @@ export function AdminSettingsPage({ token }: { token: string }) {
     setSsoNotice("");
     setIsSavingSso(true);
     try {
-      const { azureClientSecret, ...rest } = ssoForm;
-      const response = await updateSsoConfig(token, {
-        ...rest,
-        ...(azureClientSecret.trim() ? { azureClientSecret: azureClientSecret.trim() } : {})
-      });
+      const response = await updateSsoConfig(token, ssoForm);
       setSsoConfig(response.config);
-      setSsoForm((current) => ({ ...current, azureClientSecret: "" }));
-      setSsoNotice("Microsoft SSO configuration saved.");
+      setSsoNotice(response.config.enabled ? "Microsoft SSO is now enabled." : "Microsoft SSO is now disabled.");
     } catch (error) {
       setSsoNotice(error instanceof Error ? error.message : "Unable to save SSO configuration.");
     } finally {
@@ -393,79 +420,53 @@ export function AdminSettingsPage({ token }: { token: string }) {
             <KeyRound size={22} />
           </div>
           <p className="panel-copy">
-            When SSO is configured and enabled, users imported with the Microsoft Entra provider will be redirected
-            to Microsoft to authenticate. Your institution's Microsoft tenant handles passwords, MFA, and session
-            expiry — CyberAw3h never stores or sees any passwords.
+            CyberAw3h signs your organization in through its own Microsoft-registered app — there's nothing to
+            register or configure on your side. Click connect, sign in as a Microsoft 365 admin, and approve the
+            request once. Your organization's Microsoft tenant handles passwords, MFA, and session expiry —
+            CyberAw3h never stores or sees any passwords.
           </p>
           {ssoConfig ? (
             <div className="policy-callout">
               <Shield size={20} />
               <div>
                 <strong>SSO is {ssoConfig.enabled ? "active" : "disabled"}</strong>
-                <span>Provider: {ssoConfig.provider} — Client ID: {ssoConfig.azureClientId.slice(0, 8)}…</span>
-                <span>
-                  Client secret: {ssoConfig.hasClientSecret ? "configured" : "not set — Microsoft sign-in cannot complete without it"}
-                </span>
+                <span>Connected Microsoft tenant: {ssoConfig.azureTenantId}</span>
               </div>
             </div>
           ) : (
-            <div className="notice">No SSO configuration found. Enter your Azure App Registration details below.</div>
+            <div className="notice">Not connected yet. Connect Microsoft 365 below to enable SSO for this workspace.</div>
           )}
           {ssoNotice ? <div className="notice">{ssoNotice}</div> : null}
-          <form className="form-stack" onSubmit={saveSsoConfig}>
-            <label>
-              Azure Tenant ID
-              <input
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                value={ssoForm.azureTenantId}
-                onChange={(e) => setSsoForm({ ...ssoForm, azureTenantId: e.target.value })}
-              />
-              <small>Found in Azure Portal → Azure Active Directory → Overview → Tenant ID</small>
-            </label>
-            <label>
-              Azure App Client ID
-              <input
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                value={ssoForm.azureClientId}
-                onChange={(e) => setSsoForm({ ...ssoForm, azureClientId: e.target.value })}
-              />
-              <small>Found in Azure Portal → App Registrations → your app → Application (client) ID</small>
-            </label>
-            <label>
-              Azure Client Secret
-              <input
-                placeholder={ssoConfig?.hasClientSecret ? "•••••••••••• (leave blank to keep current secret)" : "Paste the client secret value"}
-                type="password"
-                value={ssoForm.azureClientSecret}
-                onChange={(e) => setSsoForm({ ...ssoForm, azureClientSecret: e.target.value })}
-              />
-              <small>Found in Azure Portal → App Registrations → your app → Certificates &amp; secrets → Client secrets</small>
-            </label>
-            <article className="setting-item">
-              <Building2 size={22} />
-              <div>
-                <strong>Enable Microsoft SSO for this workspace</strong>
-                <span>When enabled, MICROSOFT_ENTRA users will be redirected to Microsoft for authentication.</span>
-              </div>
-              <input
-                checked={ssoForm.enabled}
-                type="checkbox"
-                onChange={(e) => setSsoForm({ ...ssoForm, enabled: e.target.checked })}
-              />
-            </article>
+          <div className="form-stack">
             <button
               className="gradient-button"
-              disabled={
-                isSavingSso ||
-                !ssoForm.azureTenantId.trim() ||
-                !ssoForm.azureClientId.trim() ||
-                (!ssoConfig?.hasClientSecret && !ssoForm.azureClientSecret.trim())
-              }
-              type="submit"
+              disabled={isConnectingMicrosoft}
+              onClick={connectMicrosoft}
+              type="button"
             >
-              <Save size={16} /> {isSavingSso ? "Saving SSO Config..." : "Save SSO Configuration"}
+              <Building2 size={16} />{" "}
+              {isConnectingMicrosoft ? "Redirecting to Microsoft..." : ssoConfig ? "Reconnect Microsoft 365" : "Connect Microsoft 365"}
             </button>
-          </form>
+            {ssoConfig ? (
+              <form className="form-stack" onSubmit={saveSsoConfig}>
+                <article className="setting-item">
+                  <Building2 size={22} />
+                  <div>
+                    <strong>Enable Microsoft SSO for this workspace</strong>
+                    <span>When enabled, MICROSOFT_ENTRA users will be redirected to Microsoft for authentication.</span>
+                  </div>
+                  <input
+                    checked={ssoForm.enabled}
+                    type="checkbox"
+                    onChange={(e) => setSsoForm({ ...ssoForm, enabled: e.target.checked })}
+                  />
+                </article>
+                <button className="gradient-button" disabled={isSavingSso} type="submit">
+                  <Save size={16} /> {isSavingSso ? "Saving..." : "Save"}
+                </button>
+              </form>
+            ) : null}
+          </div>
         </article>
 
         <article className="glass-panel">

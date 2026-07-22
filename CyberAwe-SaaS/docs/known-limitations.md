@@ -18,6 +18,18 @@ Status key: `NOT IMPLEMENTED` (agreed scope, not built), `PARTIAL` (built but ne
 | SCIM provisioning | DEFERRED | P2, explicitly deferred past this review. |
 | Postgres row-level security / schema-per-tenant | NOT IMPLEMENTED | Isolation currently relies on application-layer `tenantId` scoping plus database write-time triggers, not native RLS. See `docs/data-protection-note.md` section 2. |
 
+## Data Protection / Legal Compliance (GDPR/POPIA)
+
+| Limitation | Status | Detail |
+| --- | --- | --- |
+| Privacy notice | NOT IMPLEMENTED (legal, not engineering) | A factually-accurate draft exists at `docs/privacy-policy-draft.md` with explicit `[LEGAL DECISION NEEDED]` markers, but it has not been reviewed or approved by legal counsel and must not be published or represented as a real policy until it is. |
+| Documented lawful basis for processing | NOT IMPLEMENTED (legal) | No consent-capture mechanism exists, and no lawful basis (contract/legitimate interest/consent) has been formally chosen and documented. |
+| Controller/processor relationship with tenants | NOT IMPLEMENTED (legal) | Assumed tenant-as-controller, CyberAw3h-as-processor in the draft policy, but no Data Processing Agreement exists per tenant yet. |
+| Right to erasure | CLOSED 2026-07-21 | `POST /api/users/:userId/erase` — anonymizes name/email/external identity, deactivates, revokes sessions. Live-verified end-to-end through the actual admin UI, not just the API. See `docs/data-protection-note.md` section 5. |
+| Right of access / data portability | CLOSED 2026-07-21 | `GET /api/users/me/export` — self-service JSON export of profile, risk, learning, and notification data. Live-verified through the actual Profile page UI. |
+| Data retention schedule | NOT IMPLEMENTED | Erasure is now a working manual action, but there's still no automated *scheduled* purge job and no legally-decided retention period to enforce. |
+| Sub-processor list / cross-border transfer assessment | NOT IMPLEMENTED (legal) | Azure is the only known sub-processor; no formal list or transfer-mechanism assessment exists. |
+
 ## Game Learning System
 
 | Limitation | Status | Detail |
@@ -79,6 +91,14 @@ These are checklist items that require a live walkthrough rather than a code cha
 - Dedicated database or schema-per-tenant automation.
 - Full external AI provider integration beyond reviewable local-rule draft generation.
 - Advanced game modes beyond the current learning contract.
+
+## Findings From the 2026-07-21 Performance/Architecture Audit and Mobile Pass
+
+A full performance and architecture audit (backend + frontend) was run, and every finding was fixed and live-verified — not left as a report. See `docs/test-evidence-report.md` for the full before/after evidence, including bundle-size proof (AdminRoute chunk 183.7KB→58.25KB gzip, UserRoute 154.2KB→5.25KB gzip) and a direct two-completion test proving the game risk-score raw-SQL upsert works correctly on both its insert and update branches. Fixed: the audit hash-chain race condition (now serialized via a transaction-scoped advisory lock, verified with 19/19 consecutive events linking correctly), several N+1/O(n²) query patterns (analytics dashboard, weekly digest, bulk simulation campaign launch, CSV import), duplicated compliance query logic (extracted to `compliance.service.ts`), the People-list silent 100-user cap (was real data loss for any tenant over 100 users, not just a perf issue), and unmemoized per-render filters in the admin People/Departments views.
+
+| Finding | Status | Detail |
+| --- | --- | --- |
+| Minor horizontal overflow on `/app/notifications` at 375px viewport width | UNRESOLVED, LOW PRIORITY | A 34-page mobile/tablet pass (phone 375×667, tablet 768×1024) across every learner and admin route found exactly one anomaly: `document.documentElement.scrollWidth` measures 384px vs a 375px viewport on the notifications page only, elsewhere clean. Investigated across four different diagnostic approaches; the shared `.mobile-bottom-nav` component was conclusively ruled out (identical markup/CSS on the clean dashboard page). Root cause not isolated to a specific element. Practical impact appears negligible — no visible scrollbar or clipped content in the actual screenshot, and 9px is below typical touch-scroll perception. Flagged honestly rather than claimed fixed; revisit if a real device report ever surfaces it as user-visible. |
 
 ## Findings From the 2026-07-21 Live Verification Pass
 

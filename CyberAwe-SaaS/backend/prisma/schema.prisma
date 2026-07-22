@@ -167,8 +167,9 @@ model Tenant {
   updatedAt             DateTime           @updatedAt
 
   branding            TenantBranding?
-  ssoConfig           TenantSsoConfig?
-  ssoStates           SsoState[]
+  ssoConfig            TenantSsoConfig?
+  ssoStates            SsoState[]
+  ssoAdminConsentStates SsoAdminConsentState[]
   threatSettings      TenantThreatSettings?
   departments         Department[]
   users               User[]
@@ -209,15 +210,13 @@ model TenantBranding {
 }
 
 model TenantSsoConfig {
-  id                String   @id @default(uuid())
-  tenantId          String   @unique
-  provider          String   @default("MICROSOFT_ENTRA")
-  azureTenantId     String
-  azureClientId     String
-  azureClientSecret String
-  enabled           Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String   @id @default(uuid())
+  tenantId      String   @unique
+  provider      String   @default("MICROSOFT_ENTRA")
+  azureTenantId String
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
@@ -227,6 +226,20 @@ model SsoState {
   state     String   @unique
   tenantId  String
   email     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+// State for the Microsoft admin-consent flow (customer admin connecting their
+// own Entra tenant to CyberAw3h's single shared multi-tenant app). Separate
+// from SsoState because this flow has no per-user email/login attempt yet --
+// it's a one-time, tenant-level "grant consent" round trip.
+model SsoAdminConsentState {
+  id        String   @id @default(uuid())
+  state     String   @unique
+  tenantId  String
   expiresAt DateTime
   createdAt DateTime @default(now())
 

@@ -10,6 +10,8 @@ import {
   createUser,
   createUserSchema,
   deactivateUser,
+  eraseUser,
+  exportMyData,
   getTenantPeople,
   importUsers,
   importUsersSchema,
@@ -263,6 +265,89 @@ usersRouter.delete("/:userId", requirePermission("users.delete"), async (request
     });
 
     response.json({ user: result.user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GDPR/POPIA-style erasure request - anonymizes the target user's identifying
+// fields rather than hard-deleting the row (see the comment on eraseUser() for
+// why). Deliberately a separate permission from users.delete/deactivate so
+// this consequential, hard-to-reverse action isn't reachable by anything that
+// merely has ordinary user-management access.
+usersRouter.post("/:userId/erase", requirePermission("users.erase"), async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const result = await eraseUser({
+      tenantId: auth.tenantId,
+      userId: request.params.userId,
+      actorUserId: auth.userId
+    });
+
+    if (!result.ok) {
+      response.status(result.status).json({ message: result.reason });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_DATA_ERASED",
+      targetType: "User",
+      targetId: result.user.id,
+      metadata: {
+        previousEmail: result.previousEmail
+      }
+    });
+
+    response.json({ user: result.user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Self-service data export (GDPR/POPIA right of access and data portability).
+// Any authenticated user can pull their own data - no special permission
+// needed beyond being the account in question, matching the existing
+// self-service pattern used by /analytics/me/* and /assessments/me/*.
+usersRouter.get("/me/export", async (request, response, next) => {
+  try {
+    const auth = request.auth;
+
+    if (!auth) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const data = await exportMyData({ tenantId: auth.tenantId, userId: auth.userId });
+
+    if (!data) {
+      response.status(404).json({ message: "User not found." });
+      return;
+    }
+
+    await writeAuditLog({
+      request,
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      actorEmail: auth.email,
+      actorRoles: auth.roles,
+      action: "USER_DATA_EXPORTED",
+      targetType: "User",
+      targetId: auth.userId
+    });
+
+    response.setHeader("Content-Disposition", `attachment; filename="cyberaw3h-my-data-${auth.userId}.json"`);
+    response.json(data);
   } catch (error) {
     next(error);
   }

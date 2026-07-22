@@ -49,6 +49,8 @@ const envSchema = z.object({
   MICROSOFT_REDIRECT_URI: z
     .preprocess(emptyStringToUndefined, z.string().url().optional())
     .transform((value) => value ?? "http://localhost:4000/api/auth/sso/microsoft/callback"),
+  MICROSOFT_SSO_CLIENT_ID: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  MICROSOFT_SSO_CLIENT_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional()),
   STRIPE_SECRET_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   STRIPE_PUBLISHABLE_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   STRIPE_WEBHOOK_SECRET: z.preprocess(emptyStringToUndefined, z.string().optional()),
@@ -139,6 +141,10 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     );
   }
 
+  if (hasExplicitValue(raw, "MICROSOFT_SSO_CLIENT_ID") !== hasExplicitValue(raw, "MICROSOFT_SSO_CLIENT_SECRET")) {
+    issues.push("MICROSOFT_SSO_CLIENT_ID and MICROSOFT_SSO_CLIENT_SECRET must be set together, or not at all.");
+  }
+
   if (issues.length > 0) {
     throw new Error(`Production configuration invalid:\n- ${issues.join("\n- ")}`);
   }
@@ -173,6 +179,9 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     emailFrom: parsed.EMAIL_FROM,
     emailDevRecipientOverride: parsed.EMAIL_DEV_RECIPIENT_OVERRIDE,
     emailLocalMaxRecipients: parsed.EMAIL_LOCAL_MAX_RECIPIENTS,
+    microsoftSsoClientId: parsed.MICROSOFT_SSO_CLIENT_ID,
+    microsoftSsoClientSecret: parsed.MICROSOFT_SSO_CLIENT_SECRET,
+    hasMicrosoftSso: Boolean(parsed.MICROSOFT_SSO_CLIENT_ID && parsed.MICROSOFT_SSO_CLIENT_SECRET),
     stripeSecretKey: parsed.STRIPE_SECRET_KEY,
     stripePublishableKey: parsed.STRIPE_PUBLISHABLE_KEY,
     stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
