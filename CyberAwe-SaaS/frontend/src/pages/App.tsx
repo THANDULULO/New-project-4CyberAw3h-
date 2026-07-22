@@ -272,7 +272,10 @@ export function App() {
   useEffect(() => {
     if (!session) return;
 
-    if (getRouteArea(path) === "public" || getRouteArea(path) === "login") {
+    if (
+      !path.startsWith("/reset-password") &&
+      (getRouteArea(path) === "public" || getRouteArea(path) === "login")
+    ) {
       const defaultRoute = normalizePath(session.user.defaultRoute);
       window.history.replaceState({}, "", defaultRoute);
       setPath(defaultRoute);
