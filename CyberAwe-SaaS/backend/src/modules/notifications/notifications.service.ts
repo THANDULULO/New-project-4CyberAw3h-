@@ -84,32 +84,29 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
       recipient.preferences?.notificationsInApp !== false || recipient.preferences?.notificationsEmail !== false
   );
 
-  const notificationRows: Prisma.NotificationCreateManyInput[] = activeRecipients.map((recipient) => ({
-      tenantId: input.tenantId,
-      userId: recipient.id,
-      type: input.type,
-      title: input.title,
-      message: input.message,
-      targetUrl: input.targetUrl ?? null,
-      dedupeKey: input.dedupeKeyPrefix ? `${input.dedupeKeyPrefix}:${recipient.id}` : null,
-      ...(input.metadata ? { metadata: input.metadata } : {})
-    }));
+  if (activeRecipients.length === 0) return 0;
 
-  if (notificationRows.length === 0) return 0;
+  // Single-recipient calls are the common case (per-user reminders and digest
+  // entries, one call per user) - there's nothing to batch for one row, so keep
+  // the direct create-then-maybe-email shape.
+  if (activeRecipients.length === 1) {
+    const recipient = activeRecipients[0];
 
-  let created = 0;
-  let localEmailsSent = 0;
-  for (const row of notificationRows) {
     try {
-      const notification = await prisma.notification.create({ data: row });
-      created += 1;
-
-      const recipient = activeRecipients.find((candidate) => candidate.id === row.userId);
-      if (recipient && recipient.preferences?.notificationsEmail !== false) {
-        if (!shouldSendLocalEmail(localEmailsSent)) {
-          continue;
+      const notification = await prisma.notification.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: recipient.id,
+          type: input.type,
+          title: input.title,
+          message: input.message,
+          targetUrl: input.targetUrl ?? null,
+          dedupeKey: input.dedupeKeyPrefix ? `${input.dedupeKeyPrefix}:${recipient.id}` : null,
+          ...(input.metadata ? { metadata: input.metadata } : {})
         }
+      });
 
+      if (recipient.preferences?.notificationsEmail !== false && shouldSendLocalEmail(0)) {
         await sendNotificationEmailSafely({
           tenantId: input.tenantId,
           userId: recipient.id,
@@ -120,11 +117,80 @@ export async function createNotificationsForUsers(input: NotificationSeed) {
           message: input.message,
           targetUrl: input.targetUrl
         });
-        localEmailsSent += 1;
       }
+
+      return 1;
     } catch (error) {
       if (!isPrismaUniqueConstraintError(error)) throw error;
+      return 0;
     }
+  }
+
+  // Multi-recipient calls (campaign assignment, admin announcements, platform
+  // content availability): batch the insert into one round trip instead of one
+  // INSERT per recipient, and use an O(1) Map lookup instead of Array.find()
+  // inside the email-sending loop below (was O(n) per iteration, O(n^2) overall
+  // for a large recipient list).
+  const recipientsById = new Map(activeRecipients.map((recipient) => [recipient.id, recipient]));
+  const notificationRows: Prisma.NotificationCreateManyInput[] = activeRecipients.map((recipient) => ({
+    tenantId: input.tenantId,
+    userId: recipient.id,
+    type: input.type,
+    title: input.title,
+    message: input.message,
+    targetUrl: input.targetUrl ?? null,
+    dedupeKey: input.dedupeKeyPrefix ? `${input.dedupeKeyPrefix}:${recipient.id}` : null,
+    ...(input.metadata ? { metadata: input.metadata } : {})
+  }));
+
+  // skipDuplicates replicates the previous per-row try/catch-and-skip behavior on
+  // a dedupeKey collision, without needing N round trips to discover it.
+  const { count: created } = await prisma.notification.createMany({
+    data: notificationRows,
+    skipDuplicates: true
+  });
+
+  if (created === 0) return 0;
+
+  const dedupeKeys = notificationRows
+    .map((row) => row.dedupeKey)
+    .filter((key): key is string => typeof key === "string");
+
+  // Fetch back only the rows this call just inserted, in one query, so we know
+  // their ids for email-delivery tracking instead of relying on N individual
+  // create() return values.
+  const createdNotifications = await prisma.notification.findMany({
+    where:
+      dedupeKeys.length === notificationRows.length
+        ? { tenantId: input.tenantId, dedupeKey: { in: dedupeKeys } }
+        : {
+            tenantId: input.tenantId,
+            userId: { in: activeRecipients.map((recipient) => recipient.id) },
+            type: input.type,
+            title: input.title
+          },
+    orderBy: { createdAt: "desc" },
+    take: notificationRows.length
+  });
+
+  let localEmailsSent = 0;
+  for (const notification of createdNotifications) {
+    if (!notification.userId) continue;
+    const recipient = recipientsById.get(notification.userId);
+    if (!recipient || recipient.preferences?.notificationsEmail === false) continue;
+    if (!shouldSendLocalEmail(localEmailsSent)) continue;
+
+    await sendNotificationEmailSafely({
+      tenantId: input.tenantId,
+      userId: recipient.id,
+      notificationId: notification.id,
+      to: recipient.email,
+      displayName: recipient.displayName,
+      title: input.title,
+      message: input.message,
+      targetUrl: input.targetUrl
+    });
+    localEmailsSent += 1;
   }
 
   return created;
@@ -437,47 +503,52 @@ export async function sendWeeklyDigest(tenantId: string, actorUserId: string, in
   }
 
   const dueBefore = new Date(Date.now() + DUE_REMINDER_WINDOW_MS);
+  const recipientIds = recipients.map((recipient) => recipient.id);
+  const recentSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  // Batch all four per-recipient metrics into one groupBy query each instead of
+  // 4 count() queries per recipient - a tenant-wide digest previously issued up
+  // to 4 * recipients sequential round trips before sending a single notification.
+  const [pendingRows, dueRows, simulationRows, quizRows] = await Promise.all([
+    prisma.campaignAssignment.groupBy({
+      by: ["userId"],
+      where: { tenantId, userId: { in: recipientIds }, completedAt: null },
+      _count: { _all: true }
+    }),
+    prisma.campaignAssignment.groupBy({
+      by: ["userId"],
+      where: {
+        tenantId,
+        userId: { in: recipientIds },
+        completedAt: null,
+        campaign: { dueDate: { not: null, lte: dueBefore } }
+      },
+      _count: { _all: true }
+    }),
+    prisma.simulationAttempt.groupBy({
+      by: ["userId"],
+      where: { tenantId, userId: { in: recipientIds }, completedAt: null },
+      _count: { _all: true }
+    }),
+    prisma.quizAttempt.groupBy({
+      by: ["userId"],
+      where: { tenantId, userId: { in: recipientIds }, createdAt: { gte: recentSince } },
+      _count: { _all: true }
+    })
+  ]);
+
+  const pendingByUser = new Map(pendingRows.map((row) => [row.userId, row._count._all]));
+  const dueByUser = new Map(dueRows.map((row) => [row.userId, row._count._all]));
+  const simulationsByUser = new Map(simulationRows.map((row) => [row.userId, row._count._all]));
+  const quizByUser = new Map(quizRows.map((row) => [row.userId, row._count._all]));
+
   let created = 0;
 
   for (const recipient of recipients) {
-    const [pendingAssignments, dueAssignments, assignedSimulations, recentQuizAttempts] = await Promise.all([
-      prisma.campaignAssignment.count({
-        where: {
-          tenantId,
-          userId: recipient.id,
-          completedAt: null
-        }
-      }),
-      prisma.campaignAssignment.count({
-        where: {
-          tenantId,
-          userId: recipient.id,
-          completedAt: null,
-          campaign: {
-            dueDate: {
-              not: null,
-              lte: dueBefore
-            }
-          }
-        }
-      }),
-      prisma.simulationAttempt.count({
-        where: {
-          tenantId,
-          userId: recipient.id,
-          completedAt: null
-        }
-      }),
-      prisma.quizAttempt.count({
-        where: {
-          tenantId,
-          userId: recipient.id,
-          createdAt: {
-            gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-          }
-        }
-      })
-    ]);
+    const pendingAssignments = pendingByUser.get(recipient.id) ?? 0;
+    const dueAssignments = dueByUser.get(recipient.id) ?? 0;
+    const assignedSimulations = simulationsByUser.get(recipient.id) ?? 0;
+    const recentQuizAttempts = quizByUser.get(recipient.id) ?? 0;
 
     const message = [
       `Hi ${recipient.displayName}, here is your CyberAw3h weekly summary.`,

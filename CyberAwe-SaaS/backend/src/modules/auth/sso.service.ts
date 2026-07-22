@@ -1,9 +1,25 @@
 import { randomBytes } from "node:crypto";
+import type { TenantSsoConfig } from "@prisma/client";
 import jwt, { type JwtHeader, type SigningKeyCallback } from "jsonwebtoken";
 import jwksClient from "jwks-rsa";
 import { prisma } from "../../config/prisma.js";
 import { logger } from "../../config/logger.js";
-import { decryptField, encryptField } from "../shared/crypto.service.js";
+
+// CyberAw3h uses a single, shared, multi-tenant Entra ID App Registration for
+// every customer -- not a "bring your own app registration" per tenant. A
+// tenant admin connects their organization via Microsoft's admin-consent flow
+// (see createAdminConsentUrl/completeAdminConsent below); we then only need to
+// remember which Azure tenant they consented from. The app's own client
+// id/secret are ours, not the customer's, so they live in env vars rather than
+// per-tenant DB rows.
+const ADMIN_CONSENT_STATE_PREFIX = "consent:";
+
+function getMicrosoftSsoClientCredentials(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.MICROSOFT_SSO_CLIENT_ID;
+  const clientSecret = process.env.MICROSOFT_SSO_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
 
 const jwksClientCache = new Map<string, ReturnType<typeof jwksClient>>();
 
@@ -96,8 +112,7 @@ export async function checkSsoProvider(institutionId: string, email: string): Pr
         select: {
           enabled: true,
           provider: true,
-          azureTenantId: true,
-          azureClientId: true
+          azureTenantId: true
         }
       }
     }
@@ -124,7 +139,14 @@ export async function checkSsoProvider(institutionId: string, email: string): Pr
   const branding = tenant.branding ?? null;
 
   if (user.authProvider === "MICROSOFT_ENTRA" && tenant.ssoConfig?.enabled) {
-    const { azureTenantId, azureClientId } = tenant.ssoConfig;
+    const credentials = getMicrosoftSsoClientCredentials();
+
+    if (!credentials) {
+      logger.error({ tenantSlug: slug }, "SSO check: workspace has SSO enabled but the app is not configured");
+      return { type: "password", tenantName: tenant.name, branding };
+    }
+
+    const { azureTenantId } = tenant.ssoConfig;
     const state = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + SSO_STATE_TTL_MINUTES * 60 * 1000);
 
@@ -137,7 +159,12 @@ export async function checkSsoProvider(institutionId: string, email: string): Pr
       }
     });
 
-    const authUrl = buildMicrosoftAuthUrl({ azureTenantId, azureClientId, state, email: normalizedEmail });
+    const authUrl = buildMicrosoftAuthUrl({
+      azureTenantId,
+      azureClientId: credentials.clientId,
+      state,
+      email: normalizedEmail
+    });
 
     logger.info({ tenantSlug: slug, provider: "MICROSOFT_ENTRA" }, "SSO check: redirecting to Microsoft");
 
@@ -197,12 +224,19 @@ export async function exchangeMicrosoftCode(code: string, state: string): Promis
     return { ok: false, reason: "Microsoft sign-in is not enabled for this workspace." };
   }
 
+  const credentials = getMicrosoftSsoClientCredentials();
+
+  if (!credentials) {
+    logger.error({ tenantId: ssoState.tenantId }, "Microsoft token exchange: app-wide SSO client is not configured");
+    return { ok: false, reason: "Microsoft sign-in is not configured for this deployment." };
+  }
+
   let tokenResponse: { id_token?: string; access_token?: string };
 
   try {
     const body = new URLSearchParams({
-      client_id: ssoConfig.azureClientId,
-      client_secret: decryptField(ssoConfig.azureClientSecret),
+      client_id: credentials.clientId,
+      client_secret: credentials.clientSecret,
       grant_type: "authorization_code",
       code,
       redirect_uri: getMicrosoftRedirectUri(),
@@ -239,7 +273,7 @@ export async function exchangeMicrosoftCode(code: string, state: string): Promis
   try {
     claims = await verifyMicrosoftIdToken(tokenResponse.id_token, {
       azureTenantId: ssoConfig.azureTenantId,
-      azureClientId: ssoConfig.azureClientId
+      azureClientId: credentials.clientId
     });
   } catch (error) {
     logger.warn({ err: error }, "Microsoft identity token failed signature verification");
@@ -274,26 +308,108 @@ export async function getTenantSsoConfig(tenantId: string) {
   return prisma.tenantSsoConfig.findUnique({ where: { tenantId } });
 }
 
+export type UpsertSsoConfigResult = { ok: true; config: TenantSsoConfig } | { ok: false; reason: string };
+
 export async function upsertTenantSsoConfig(
   tenantId: string,
-  config: { azureTenantId: string; azureClientId: string; azureClientSecret?: string; enabled: boolean }
-) {
-  const { azureClientSecret, azureTenantId, azureClientId, enabled } = config;
+  config: { azureTenantId?: string; enabled: boolean }
+): Promise<UpsertSsoConfigResult> {
+  const existing = await prisma.tenantSsoConfig.findUnique({ where: { tenantId } });
 
-  return prisma.tenantSsoConfig.upsert({
-    where: { tenantId },
-    update: {
-      azureTenantId,
-      azureClientId,
-      enabled,
-      ...(azureClientSecret ? { azureClientSecret: encryptField(azureClientSecret) } : {})
-    },
-    create: {
-      tenantId,
-      azureTenantId,
-      azureClientId,
-      enabled,
-      azureClientSecret: azureClientSecret ? encryptField(azureClientSecret) : ""
-    }
+  if (!existing && !config.azureTenantId) {
+    return {
+      ok: false,
+      reason: "Connect this workspace to Microsoft (admin consent) before enabling Microsoft sign-in."
+    };
+  }
+
+  // Prisma validates the shape of both the update and create branches of an
+  // upsert() up front, even the one that won't run -- so a create branch with
+  // an omitted azureTenantId throws even when `existing` guarantees only the
+  // update branch executes. Branch explicitly instead.
+  const updated = existing
+    ? await prisma.tenantSsoConfig.update({
+        where: { tenantId },
+        data: {
+          enabled: config.enabled,
+          ...(config.azureTenantId ? { azureTenantId: config.azureTenantId } : {})
+        }
+      })
+    : await prisma.tenantSsoConfig.create({
+        data: {
+          tenantId,
+          azureTenantId: config.azureTenantId!,
+          enabled: config.enabled
+        }
+      });
+
+  return { ok: true, config: updated };
+}
+
+const ADMIN_CONSENT_STATE_TTL_MINUTES = 10;
+
+export function isAdminConsentState(state: string) {
+  return state.startsWith(ADMIN_CONSENT_STATE_PREFIX);
+}
+
+export async function createAdminConsentUrl(tenantId: string): Promise<string | null> {
+  const credentials = getMicrosoftSsoClientCredentials();
+  if (!credentials) return null;
+
+  const state = `${ADMIN_CONSENT_STATE_PREFIX}${randomBytes(32).toString("hex")}`;
+  const expiresAt = new Date(Date.now() + ADMIN_CONSENT_STATE_TTL_MINUTES * 60 * 1000);
+
+  await prisma.ssoAdminConsentState.create({ data: { state, tenantId, expiresAt } });
+
+  const redirectUri = encodeURIComponent(getMicrosoftRedirectUri());
+  const scope = encodeURIComponent("https://graph.microsoft.com/.default");
+
+  return (
+    `https://login.microsoftonline.com/organizations/v2.0/adminconsent` +
+    `?client_id=${credentials.clientId}` +
+    `&redirect_uri=${redirectUri}` +
+    `&scope=${scope}` +
+    `&state=${state}`
+  );
+}
+
+export type AdminConsentCompletionResult =
+  | { ok: true; tenantId: string }
+  | { ok: false; tenantId: string | null; reason: string };
+
+export async function completeAdminConsent(opts: {
+  state: string;
+  adminConsentGranted: boolean;
+  azureTenantId: string | null;
+  errorDescription: string | null;
+}): Promise<AdminConsentCompletionResult> {
+  const record = await prisma.ssoAdminConsentState.findUnique({ where: { state: opts.state } });
+
+  if (!record) {
+    return { ok: false, tenantId: null, reason: "Microsoft connection request not recognized. Please try again." };
+  }
+
+  await prisma.ssoAdminConsentState.delete({ where: { id: record.id } }).catch(() => undefined);
+
+  if (record.expiresAt <= new Date()) {
+    return { ok: false, tenantId: record.tenantId, reason: "Microsoft connection request expired. Please try again." };
+  }
+
+  if (!opts.adminConsentGranted || !opts.azureTenantId) {
+    return {
+      ok: false,
+      tenantId: record.tenantId,
+      reason: opts.errorDescription ?? "Microsoft admin consent was not granted."
+    };
+  }
+
+  await prisma.tenantSsoConfig.upsert({
+    where: { tenantId: record.tenantId },
+    update: { azureTenantId: opts.azureTenantId, enabled: true },
+    create: { tenantId: record.tenantId, azureTenantId: opts.azureTenantId, enabled: true }
   });
+
+  logger.info({ tenantId: record.tenantId }, "Microsoft admin consent completed; SSO connected and enabled");
+
+  return { ok: true, tenantId: record.tenantId };
 }

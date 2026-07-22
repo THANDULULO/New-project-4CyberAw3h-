@@ -126,6 +126,21 @@ describe("createEnv", () => {
     assert.equal(env.smtpSecure, false);
   });
 
+  it("requires Microsoft SSO client id and secret to be set together in production", () => {
+    assert.throws(
+      () => createEnv({ ...validProductionEnv, MICROSOFT_SSO_CLIENT_ID: "client-id-only" }),
+      /must be set together/
+    );
+
+    const env = createEnv({
+      ...validProductionEnv,
+      MICROSOFT_SSO_CLIENT_ID: "client-id",
+      MICROSOFT_SSO_CLIENT_SECRET: "client-secret"
+    });
+
+    assert.equal(env.hasMicrosoftSso, true);
+  });
+
   it("accepts a local email recipient override", () => {
     const env = createEnv({
       EMAIL_DEV_RECIPIENT_OVERRIDE: "developer@example.com"

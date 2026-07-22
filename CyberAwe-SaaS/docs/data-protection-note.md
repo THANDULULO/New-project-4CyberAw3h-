@@ -40,11 +40,17 @@ Every protected API request re-loads the actor's user, tenant, department, and r
 
 All security-relevant actions are recorded in `audit.security_events`, a schema separate from normal product tables, append-only (database triggers block `UPDATE`/`DELETE`), and hash-chained (each event stores the previous event's hash, so tampering with a past row breaks the chain and is detectable). Recorded event types include authentication events, permission denials, tenant/user/department lifecycle actions, content and campaign actions, learning evidence submission, and report exports — full list in `docs/security-architecture.md` section 3.
 
-## 5. Retention
+## 5. Retention and Erasure
 
-There is currently **no automated retention or deletion policy** for tenant data, learner behavioral evidence, or audit events — data persists indefinitely once created. This is an open item, not an implemented control. Before onboarding a tenant with a contractual or regulatory retention requirement (e.g. "delete learner data N days after offboarding"), this gap must be closed and documented here with the actual policy and its enforcement mechanism.
+There is currently **no automated retention schedule** for tenant data, learner behavioral evidence, or audit events — data persists indefinitely until an admin acts on it. Before onboarding a tenant with a contractual or regulatory retention requirement (e.g. "delete learner data N days after offboarding"), an actual retention *period* needs to be decided (a policy/legal decision) and a scheduled job built to enforce it automatically (an engineering follow-up) — neither exists yet.
 
-Audit events are append-only by design (Section 4), which is good for tamper-evidence but means audit log growth and any legally-required audit purge schedule are not yet addressed.
+What **does** exist now, as of 2026-07-21: a manual erasure and self-service export path satisfying GDPR/POPIA-style rights of access, portability, and erasure —
+
+- **Erasure**: `POST /api/users/:userId/erase` (tenant admin/platform owner only, gated by a dedicated `users.erase` permission separate from ordinary user management). Anonymizes the target's `displayName`/`email`/`externalId`, clears their password hash, deactivates the account, and revokes all active sessions — in one transaction. The row itself is not hard-deleted, because `RiskScore`, `QuizAttempt`, `GameSession`, `CampaignAssignment`, and other evidence tables reference it by id and a tenant's aggregate compliance reporting needs those joins to keep resolving. Wired into the admin People UI as an "Erase Data" action with its own confirmation dialog, separate from and more consequential than "Deactivate."
+- **Self-service export**: `GET /api/users/me/export` (any authenticated user, their own data only). Returns a JSON download of profile, risk scores, assessment/quiz/simulation/game history, notifications, and cyber-chip ledger. Wired into the learner Profile page as "Download my data."
+- **Known, disclosed exception**: neither erasure nor export reaches `audit.security_events` — that table is append-only by design (see Section 4) and historical entries retain the actor's email as it was at the time of the logged action. New audit entries created after an erasure correctly show the anonymized identity; past ones don't retroactively change. This is a standard, defensible exception for security audit trails, not an oversight — see `docs/privacy-policy-draft.md` for how this is disclosed to end users.
+
+Audit events are append-only by design (Section 4), which is good for tamper-evidence but means audit log growth and any legally-required audit purge schedule are still not addressed — only the user-identity side of erasure is solved so far.
 
 ## 6. Backups
 
@@ -68,8 +74,10 @@ Carried forward from `docs/security-architecture.md` section 4 and restated here
 - No Postgres row-level security or completed schema/database-per-tenant provisioning yet — isolation relies on application + trigger enforcement (Section 2), not database-native tenant boundaries.
 - No centralized SIEM/export sink for audit events (Section 7).
 - No formal encryption-at-rest/KMS policy document (Section 8).
-- No automated data retention/deletion policy (Section 5).
+- No automated *scheduled* retention/purge job, and no legally-decided retention period, though manual erasure/export now work (Section 5).
 - No rehearsed backup/restore drill (Section 6).
-- Redis-backed rate limiting/lockout (`AUTH_THROTTLE_STORE=redis`) needs production deployment validation, not just configuration — see `docs/product-viability-readiness-checklist.md` P0 §5.
+- Privacy notice is a draft with explicit `[LEGAL DECISION NEEDED]` markers, not a reviewed/published policy — see `docs/privacy-policy-draft.md`. Controller/processor relationship with tenants, lawful basis, sub-processor list, cross-border transfer assessment, and a named privacy contact are all still open legal decisions, not engineering gaps.
 
-Do not describe CyberAw3h to a prospective enterprise or regulated tenant as having row-level tenant isolation, a retention policy, or a validated restore drill until these are closed and this section is updated.
+Closed since the last update: Redis-backed rate limiting/lockout is confirmed live in production (`/api/health/ready` reports `throttleStore: { mode: "redis" }`). Erasure and self-service data export are real and live-verified, not just designed (Section 5).
+
+Do not describe CyberAw3h to a prospective enterprise or regulated tenant as having row-level tenant isolation, a validated restore drill, or a legally-reviewed privacy policy until these are closed and this section is updated.

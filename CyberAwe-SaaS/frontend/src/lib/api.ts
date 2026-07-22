@@ -1213,6 +1213,30 @@ export function getPeople(token: string, pagination: { page?: number; pageSize?:
   );
 }
 
+// getPeople({ pageSize: 100 }) silently truncated any tenant with more than 100
+// users everywhere the People list is used - not just the People page, but
+// dashboard summary counts and department breakdowns derived from that same
+// array. This fetches every page and merges them, so callers always get the
+// tenant's complete roster instead of an arbitrary first slice of it.
+export async function getAllPeople(token: string): Promise<{ departments: Department[]; users: TenantUser[] }> {
+  const pageSize = 200;
+  const first = await getPeople(token, { page: 1, pageSize });
+  const users = [...first.users];
+
+  if (first.pagination.totalPages > 1) {
+    const remainingPages = await Promise.all(
+      Array.from({ length: first.pagination.totalPages - 1 }, (_, index) =>
+        getPeople(token, { page: index + 2, pageSize })
+      )
+    );
+    for (const page of remainingPages) {
+      users.push(...page.users);
+    }
+  }
+
+  return { departments: first.departments, users };
+}
+
 export function getPlatformInstitutions(token: string) {
   return request<{ institutions: PlatformInstitution[] }>("/tenants", token);
 }
@@ -1504,6 +1528,20 @@ export function deactivateTenantUser(token: string, userId: string) {
   return request<{ user: TenantUser }>(`/users/${encodeURIComponent(userId)}`, token, {
     method: "DELETE"
   });
+}
+
+// GDPR/POPIA-style erasure - anonymizes the user's name/email and locks the
+// account rather than deleting the row. See backend eraseUser() for why.
+export function eraseTenantUser(token: string, userId: string) {
+  return request<{ user: TenantUser }>(`/users/${encodeURIComponent(userId)}/erase`, token, {
+    method: "POST"
+  });
+}
+
+// Self-service data export (right of access / portability). Downloads a JSON
+// file of everything CyberAw3h holds about the current account.
+export function exportMyData(token: string) {
+  return requestFile("/users/me/export", token);
 }
 
 export function importUsers(token: string, fileName: string, rows: UserImportRow[]) {
@@ -2144,8 +2182,6 @@ export async function checkSsoProvider(institutionId: string, email: string): Pr
 
 export type SsoConfig = {
   azureTenantId: string;
-  azureClientId: string;
-  hasClientSecret: boolean;
   enabled: boolean;
   provider: string;
 };
@@ -2154,14 +2190,15 @@ export async function getSsoConfig(token: string) {
   return request<{ config: SsoConfig | null }>("/auth/sso/config", token);
 }
 
-export async function updateSsoConfig(
-  token: string,
-  config: { azureTenantId: string; azureClientId: string; azureClientSecret?: string; enabled: boolean }
-) {
+export async function updateSsoConfig(token: string, config: { enabled: boolean }) {
   return request<{ config: SsoConfig }>("/auth/sso/config", token, {
     method: "PUT",
     body: JSON.stringify(config)
   });
+}
+
+export async function getMicrosoftAdminConsentUrl(token: string) {
+  return request<{ url: string }>("/auth/sso/microsoft/admin-consent-url", token);
 }
 
 export type EmailDelivery = {

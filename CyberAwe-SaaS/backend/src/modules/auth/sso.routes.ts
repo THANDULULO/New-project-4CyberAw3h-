@@ -12,7 +12,15 @@ import {
   loginWithSso,
   refreshTokenCookieName
 } from "./auth.service.js";
-import { checkSsoProvider, exchangeMicrosoftCode, getTenantSsoConfig, upsertTenantSsoConfig } from "./sso.service.js";
+import {
+  checkSsoProvider,
+  completeAdminConsent,
+  createAdminConsentUrl,
+  exchangeMicrosoftCode,
+  getTenantSsoConfig,
+  isAdminConsentState,
+  upsertTenantSsoConfig
+} from "./sso.service.js";
 
 export const ssoRouter = Router();
 
@@ -22,9 +30,7 @@ const ssoCheckSchema = z.object({
 });
 
 const ssoConfigSchema = z.object({
-  azureTenantId: z.string().trim().min(8).max(120),
-  azureClientId: z.string().trim().min(8).max(120),
-  azureClientSecret: z.string().trim().min(8).max(300).optional(),
+  azureTenantId: z.string().trim().min(8).max(120).optional(),
   enabled: z.boolean().default(true)
 });
 
@@ -73,10 +79,50 @@ ssoRouter.post("/check", async (request, response, next) => {
 
 ssoRouter.get("/microsoft/callback", async (request, response, next) => {
   const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:5173";
-  const { code, state, error: oauthError, error_description } = request.query;
+  const { code, state, error: oauthError, error_description, admin_consent, tenant } = request.query;
 
   function redirectWithError(reason: string) {
     response.redirect(`${frontendUrl}/login?error=sso_failed&reason=${encodeURIComponent(reason)}`);
+  }
+
+  // Microsoft's admin-consent flow and the normal sign-in flow both land on
+  // this same redirect_uri (the app only has one registered). They're told
+  // apart by the "consent:" prefix on the state we generated when kicking off
+  // the admin-consent request -- see sso.service.ts createAdminConsentUrl.
+  if (typeof state === "string" && isAdminConsentState(state)) {
+    try {
+      const result = await completeAdminConsent({
+        state,
+        adminConsentGranted: admin_consent === "True",
+        azureTenantId: typeof tenant === "string" ? tenant : null,
+        errorDescription: typeof error_description === "string" ? error_description : null
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: result.tenantId,
+        actorUserId: null,
+        actorEmail: null,
+        actorRoles: [],
+        action: result.ok ? "SSO_ADMIN_CONSENT_COMPLETED" : "SSO_ADMIN_CONSENT_FAILED",
+        targetType: "TenantSsoConfig",
+        targetId: null,
+        outcome: result.ok ? "SUCCESS" : "FAILURE",
+        reason: result.ok ? null : result.reason,
+        metadata: { provider: "MICROSOFT_ENTRA" }
+      });
+
+      if (!result.ok) {
+        response.redirect(`${frontendUrl}/admin/settings?ssoConsent=failed&reason=${encodeURIComponent(result.reason)}`);
+        return;
+      }
+
+      response.redirect(`${frontendUrl}/admin/settings?ssoConsent=success`);
+      return;
+    } catch (error) {
+      next(error);
+      return;
+    }
   }
 
   if (oauthError) {
@@ -170,8 +216,6 @@ ssoRouter.get("/config", requireAuth, requirePermission("settings.sso.read"), as
       config: config
         ? {
             azureTenantId: config.azureTenantId,
-            azureClientId: config.azureClientId,
-            hasClientSecret: config.azureClientSecret.length > 0,
             enabled: config.enabled,
             provider: config.provider
           }
@@ -192,7 +236,14 @@ ssoRouter.put("/config", requireAuth, requirePermission("settings.sso.update"), 
     }
 
     const input = ssoConfigSchema.parse(request.body);
-    const config = await upsertTenantSsoConfig(auth.tenantId, input);
+    const result = await upsertTenantSsoConfig(auth.tenantId, input);
+
+    if (!result.ok) {
+      response.status(400).json({ message: result.reason });
+      return;
+    }
+
+    const { config } = result;
 
     await writeAuditLog({
       request,
@@ -212,8 +263,6 @@ ssoRouter.put("/config", requireAuth, requirePermission("settings.sso.update"), 
     response.json({
       config: {
         azureTenantId: config.azureTenantId,
-        azureClientId: config.azureClientId,
-        hasClientSecret: config.azureClientSecret.length > 0,
         enabled: config.enabled,
         provider: config.provider
       }
@@ -227,3 +276,42 @@ ssoRouter.put("/config", requireAuth, requirePermission("settings.sso.update"), 
     next(error);
   }
 });
+
+ssoRouter.get(
+  "/microsoft/admin-consent-url",
+  requireAuth,
+  requirePermission("settings.sso.update"),
+  async (request, response, next) => {
+    try {
+      const auth = request.auth;
+
+      if (!auth) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const url = await createAdminConsentUrl(auth.tenantId);
+
+      if (!url) {
+        response.status(503).json({ message: "Microsoft sign-in is not configured for this deployment yet." });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        actorEmail: auth.email,
+        actorRoles: auth.roles,
+        action: "SSO_ADMIN_CONSENT_INITIATED",
+        targetType: "TenantSsoConfig",
+        targetId: null,
+        metadata: { provider: "MICROSOFT_ENTRA" }
+      });
+
+      response.json({ url });
+    } catch (error) {
+      next(error);
+    }
+  }
+);

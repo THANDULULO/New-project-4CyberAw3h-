@@ -70,68 +70,89 @@ export async function writeAuditLog(input: {
   const userAgent = input.userAgent ?? request?.header("user-agent") ?? null;
   const requestId = input.requestId ?? request?.requestId ?? null;
   const metadata = sanitizeMetadata(input.metadata ?? {});
-  const previousHash = await getLatestAuditHash();
   const createdAt = new Date();
-  const payloadForHash = {
-    tenantId: input.tenantId ?? null,
-    actorUserId: input.actorUserId ?? null,
-    actorEmail: input.actorEmail ?? null,
-    actorRoles,
-    action: input.action,
-    targetType: input.targetType,
-    targetId: input.targetId ?? null,
-    outcome: input.outcome ?? "SUCCESS",
-    sourceIp,
-    userAgent,
-    requestId,
-    reason: input.reason ?? null,
-    metadata,
-    previousHash,
-    schemaVersion: 1,
-    createdAt: createdAt.toISOString()
-  };
-  const eventHash = createHash("sha256").update(stableStringify(payloadForHash)).digest("hex");
 
-  await prisma.$executeRaw`
-    INSERT INTO audit.security_events (
-      tenant_id,
-      actor_user_id,
-      actor_email,
-      actor_roles,
-      action,
-      target_type,
-      target_id,
-      outcome,
-      source_ip,
-      user_agent,
-      request_id,
-      reason,
-      metadata,
-      previous_hash,
-      event_hash,
-      schema_version,
-      created_at
-    )
-    VALUES (
-      ${input.tenantId ?? null},
-      ${input.actorUserId ?? null},
-      ${input.actorEmail ?? null},
-      ${actorRoles},
-      ${input.action},
-      ${input.targetType},
-      ${input.targetId ?? null},
-      ${input.outcome ?? "SUCCESS"},
-      ${sourceIp},
-      ${userAgent},
-      ${requestId},
-      ${input.reason ?? null},
-      ${JSON.stringify(metadata)}::jsonb,
-      ${previousHash},
-      ${eventHash},
-      1,
-      ${createdAt}
-    )
-  `;
+  // The chain requires "read the previous hash, then insert a row that references
+  // it" to happen atomically. Without serializing that sequence, two concurrent
+  // writers can read the same previous hash and both insert successfully (their
+  // payloads differ, so the hashes differ too, and the UNIQUE constraint on
+  // event_hash doesn't catch it) - forking the tamper-evident chain instead of
+  // extending it. pg_advisory_xact_lock is transaction-scoped: it queues concurrent
+  // writers here and releases automatically on commit/rollback, so the rest of the
+  // app never has to know this section is now strictly serialized.
+  const eventHash = await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cyberaw3h.audit_chain')::bigint)`;
+
+      const previousHash = await getLatestAuditHash(tx);
+      const payloadForHash = {
+        tenantId: input.tenantId ?? null,
+        actorUserId: input.actorUserId ?? null,
+        actorEmail: input.actorEmail ?? null,
+        actorRoles,
+        action: input.action,
+        targetType: input.targetType,
+        targetId: input.targetId ?? null,
+        outcome: input.outcome ?? "SUCCESS",
+        sourceIp,
+        userAgent,
+        requestId,
+        reason: input.reason ?? null,
+        metadata,
+        previousHash,
+        schemaVersion: 1,
+        createdAt: createdAt.toISOString()
+      };
+      const computedHash = createHash("sha256").update(stableStringify(payloadForHash)).digest("hex");
+
+      await tx.$executeRaw`
+        INSERT INTO audit.security_events (
+          tenant_id,
+          actor_user_id,
+          actor_email,
+          actor_roles,
+          action,
+          target_type,
+          target_id,
+          outcome,
+          source_ip,
+          user_agent,
+          request_id,
+          reason,
+          metadata,
+          previous_hash,
+          event_hash,
+          schema_version,
+          created_at
+        )
+        VALUES (
+          ${input.tenantId ?? null},
+          ${input.actorUserId ?? null},
+          ${input.actorEmail ?? null},
+          ${actorRoles},
+          ${input.action},
+          ${input.targetType},
+          ${input.targetId ?? null},
+          ${input.outcome ?? "SUCCESS"},
+          ${sourceIp},
+          ${userAgent},
+          ${requestId},
+          ${input.reason ?? null},
+          ${JSON.stringify(metadata)}::jsonb,
+          ${previousHash},
+          ${computedHash},
+          1,
+          ${createdAt}
+        )
+      `;
+
+      return computedHash;
+    },
+    // Concurrent audit writes queue on the advisory lock above rather than failing;
+    // a generous timeout keeps bursts (e.g. many logins at once) from spuriously
+    // erroring out while still failing fast on a genuinely stuck transaction.
+    { maxWait: 5000, timeout: 10000 }
+  );
 
   return { eventHash };
 }
@@ -331,8 +352,8 @@ function buildAuditWhere(input: {
   return filters.length ? Prisma.sql`WHERE ${Prisma.join(filters, " AND ")}` : Prisma.empty;
 }
 
-async function getLatestAuditHash() {
-  const rows = await prisma.$queryRaw<Array<{ event_hash: string }>>`
+async function getLatestAuditHash(client: Prisma.TransactionClient) {
+  const rows = await client.$queryRaw<Array<{ event_hash: string }>>`
     SELECT event_hash
     FROM audit.security_events
     ORDER BY created_at DESC, id DESC
@@ -370,7 +391,7 @@ function getClientIp(request: Request) {
   return forwardedFor || request.ip || request.socket.remoteAddress || null;
 }
 
-function sanitizeMetadata(value: unknown): unknown {
+export function sanitizeMetadata(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(sanitizeMetadata);
 
@@ -382,7 +403,7 @@ function sanitizeMetadata(value: unknown): unknown {
   );
 }
 
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
 

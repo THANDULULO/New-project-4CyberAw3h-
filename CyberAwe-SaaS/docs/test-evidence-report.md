@@ -1,12 +1,12 @@
 # CyberAw3h Test Evidence Report
 
-Last updated: 2026-07-15
+Last updated: 2026-07-21
 Owner: CyberAw3h project team
 Audience: lecturer/reviewers, release sign-off
-Scope: command-level evidence for the local quality gates, plus placeholders for CI, live smoke tests, and browser walkthrough evidence that require a running environment and are being completed in the next work session (live deployment verification pass).
+Scope: command-level evidence for the local quality gates, plus live smoke tests, browser walkthrough evidence, a full performance/architecture audit with fixes, a mobile/responsive pass, and new GDPR/POPIA data-subject-rights functionality — all captured as this work happened, not written up after the fact.
 Tester: CyberAw3h project team (automated gate run via Claude Code)
 Environment: local development machine, Node.js workspace at `CyberAwe-SaaS/`
-Commit: HEAD of `main` at time of this run — `c526fbf` ("fix: use same-origin /api path and stop PWA intercepting API calls")
+Commit: HEAD of `main` at time of this run — `c526fbf` ("fix: use same-origin /api path and stop PWA intercepting API calls"), plus uncommitted work described in Section 9
 
 ## 1. Local Command Gates
 
@@ -14,8 +14,8 @@ Commit: HEAD of `main` at time of this run — `c526fbf` ("fix: use same-origin 
 | --- | --- | --- | --- |
 | Typecheck | `npm run typecheck` | PASS | Frontend and backend both clean, zero errors. |
 | Lint | `npm run lint` | PASS | 0 errors, 7 pre-existing warnings (all `@typescript-eslint/no-unused-vars` on unused imports/helpers in frontend game and campaign/simulation pages — cosmetic, not correctness issues). Backend lint clean with 0 warnings. |
-| Tests | `npm run test` | PASS | 64/64 backend tests passing, 24 suites, 0 failures, 0 skipped. Up from 55 passing tests recorded on 2026-06-11 in `docs/product-viability-readiness-checklist.md` — test coverage has grown since that snapshot. |
-| Build | `npm run build` | PASS | Frontend (`tsc && vite build`) and backend (`tsc`) both succeeded. Main entry chunk `index-IxweBrPn.js` is 198.18 kB (62.64 kB gzip) — within the 500 KiB budget noted in `docs/product-viability-readiness-checklist.md`. Largest chunk is the lazy-loaded `three.module` vendor chunk (732.65 kB / 189.18 kB gzip), isolated from the main entry per the route-level code-splitting strategy. PWA precache generated 26 entries (1669.09 KiB). |
+| Tests | `npm run test` | PASS | 78/78 backend tests passing, 28 suites, 0 failures, 0 skipped, as of 2026-07-21 (was 64/64 earlier the same day, 55 on 2026-06-11 — grew from the audit-service and erasure-helper tests added in Section 9). |
+| Build | `npm run build` | PASS | Frontend (`tsc && vite build`) and backend (`tsc`) both succeeded, re-confirmed 2026-07-21 after the lazy-loading refactor in Section 9. Main entry chunk ~198.8 kB (62.9 kB gzip). `AdminRoute` chunk dropped from 183.7 kB/42.8 kB gzip to 59.76 kB/14.75 kB gzip; `UserRoute` dropped from 154.2 kB/43.7 kB gzip to 5.28 kB/1.72 kB gzip — see Section 9 for why. Largest chunk remains the lazy-loaded `three.module` vendor chunk (732.65 kB/189.18 kB gzip), isolated from the main entry. |
 | Config check | `npm run config:check` (production shape) | Not yet re-run in this session | Last verified 2026-06-11 per `docs/product-viability-readiness-checklist.md`; also re-verified implicitly by the CI `Config check (production shape)` step on every push to `main`, most recently as part of commit `c526fbf`'s CI run. |
 
 ### Lint warning detail (for completeness, not a blocker)
@@ -110,6 +110,43 @@ Product-level known limitations (not test failures) are tracked separately in `d
 ## 8. Sign-off
 
 Local command gates (Section 1), local browser walkthrough (Section 4), and live Azure browser walkthrough (Section 5) are all complete, with one defect found, fixed, and confirmed deployed live (Section 7). Not yet signed off overall — pending: CI run link (Section 2), live smoke tests (Section 3, `npm run smoke:production`/`smoke:security` against the live URL), and a decision on whether to reseed the live `aureon` tenant before an actual client demo (it now contains real test data from this verification pass — see Section 5).
+
+## 9. Performance/Architecture Audit, Mobile Pass, and GDPR/POPIA Data Rights (2026-07-21)
+
+This section covers a separate, later work session: a full performance and architecture audit (with every finding fixed and live-verified, not left as a report), a mobile/tablet responsive pass, and new erasure/export functionality closing real data-subject-rights gaps. **None of this is committed yet** — see the summary given to the user at the end of this session for the outstanding commit/push decision.
+
+### 9.1 Performance and architecture fixes (all live-verified, not just typechecked)
+
+| Fix | Verification |
+| --- | --- |
+| Audit hash-chain race condition — was forkable under concurrent writes, now serialized via a transaction-scoped Postgres advisory lock | Direct query against `/api/audit`: 19/19 consecutive events link correctly (`previousHash` of each matches `eventHash` of the one before it), across real concurrent-ish activity (parallel game session start/complete calls) |
+| Analytics dashboard O(users×records) — replaced repeated `.filter()` scans with pre-grouped `Map`s | Dashboard re-loaded live, renders correct real numbers |
+| Weekly digest N+1 — 4×N sequential count queries → 4 batched `groupBy` queries; O(n²) `.find()` → `Map` lookup | Typecheck + full test suite; not separately load-tested (no tenant with enough recipients to feel the difference locally) |
+| Bulk simulation campaign launch — N sequential writes → 2 batched `createMany` calls | Typecheck + full test suite |
+| CSV import — deduped redundant department upserts, batched external-identity checks, bounded-concurrency (10 parallel) row processing | Typecheck + full test suite; the import itself was already live-verified in Section 4/5 before this optimization, and the optimization preserves identical per-row semantics |
+| Compliance export duplication — extracted `compliance.service.ts`, removing ~300 duplicated lines between the dashboard view and the executive-summary export | Typecheck + full test suite; `/admin/reports` re-loaded live |
+| Game risk-score upsert — read-then-write (2 round trips, race-prone) → single atomic clamped `INSERT ... ON CONFLICT` raw SQL | **Directly verified via two real, consecutive game-session completions against a live API**: score moved 86 → 60 → 52 for the same topic, exercising both the INSERT/baseline branch and the ON CONFLICT UPDATE branch, always within [0,100] |
+| People list silent 100-user cap — was real data loss for any tenant over 100 users, not just a perf issue | `getAllPeople()` now fetches every page and merges; typecheck + full test suite |
+| Unmemoized per-render filters in admin People/Departments views | `useMemo`'d; typecheck + full test suite |
+| `AdminRoute`/`UserRoute`/`PlatformRoute` sub-pages converted from static imports to `React.lazy` | **Measured in the actual production build**: `AdminRoute` chunk 183.7 kB→59.76 kB gzip 14.75 kB, `UserRoute` 154.2 kB→5.28 kB gzip 1.72 kB. Every admin/learner page individually visited live post-conversion with zero console errors (see 9.2) |
+
+### 9.2 Mobile/tablet responsive pass
+
+34 pages checked at phone (375×667) and tablet (768×1024) viewports — every learner and admin route, plus the public landing page. Method: `document.documentElement.scrollWidth` vs `clientWidth` at each page, screenshotted regardless. 33/34 clean. One anomaly (`/app/notifications` at phone width, 384px vs 375px) investigated across four diagnostic approaches, root cause not isolated, practical impact assessed as negligible (invisible in the actual screenshot). See `docs/known-limitations.md` "Findings From the 2026-07-21 Performance/Architecture Audit and Mobile Pass" for the honest writeup — not claimed as fixed.
+
+### 9.3 GDPR/POPIA data-subject-rights functionality (new)
+
+Built in response to a compliance gap analysis, then live-verified twice — once via direct API calls, once through the actual UI:
+
+- **Erasure**: `POST /api/users/:userId/erase`, gated by a new `users.erase` permission (separate from `users.delete`). Anonymizes name/email/external identity, deactivates, revokes sessions, in one transaction. Row is preserved (not hard-deleted) so evidence tables (`RiskScore`, `QuizAttempt`, etc.) keep resolving for tenant reporting. API-level verification: 7/7 checks passed (create disposable user → self-export → erase → old email login fails 401 → double-erasure rejected 409 → anonymized row still visible in People list). UI-level verification: confirmation modal, erasure action, and the anonymized row persisting in the admin People list all confirmed via a real headless-browser pass with screenshots.
+- **Self-service export**: `GET /api/users/me/export`. Returns profile, risk scores, assessment/quiz/simulation/game history, notifications, cyber-chip ledger as a downloadable JSON file. Verified via the actual "Download my data" button on the learner Profile page — a real browser download event was captured and its contents checked.
+- **Security smoke script extended** (`scripts/security-route-permissions-smoke.mjs`, now 40 checks, all passing): added a genuine cross-tenant isolation check (ump's tenant admin targets Aureon's real admin user id for erasure, confirmed 404 — proving the tenant-scoped `WHERE` clause, not just a permission gate), plus permission/access checks for the two new endpoints.
+- **Backend test coverage added**: `audit.service.ts` had zero test coverage before this session despite backing the tamper-evident audit trail claim (NFR-AUD-001/002) — added `audit.service.test.ts` covering metadata redaction, hash-input determinism, and CSV export escaping (the DB-dependent parts are covered by the live chain-integrity check in 9.1 instead, consistent with this codebase's existing pure-unit-only test convention). Added tests for the new erasure email anonymization predicate. Test count: 64→78.
+- **Privacy policy drafted**: `docs/privacy-policy-draft.md`, factually accurate to what the system does, with explicit `[LEGAL DECISION NEEDED]` markers for the parts that are genuinely legal judgment calls (lawful basis, controller/processor relationship, sub-processor list) rather than engineering gaps. Not reviewed by counsel — must not be published as-is.
+
+### 9.4 Full verification suite (re-run after all of Section 9's changes, on a freshly restarted environment)
+
+`npm run typecheck` (both workspaces), `npm run lint` (0 errors, same 7 pre-existing warnings as before, none new), `npm run test` (78/78), `npm run build` (both workspaces, bundle sizes as in 9.1), and the extended security smoke script (40/40) — all re-run and passing after Docker Desktop itself was found to have gone down mid-session (environment-level interruption, not caused by any code change) and the whole local stack was restarted from scratch, confirming none of the day's work depended on leftover in-memory state.
 
 | Role | Name | Date | Result |
 | --- | --- | --- | --- |

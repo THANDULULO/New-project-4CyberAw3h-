@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
-import { normalizeImportUserRow } from "./users.service.js";
+import { buildErasedEmail, isErasedEmail, normalizeImportUserRow } from "./users.service.js";
 
 describe("normalizeImportUserRow", () => {
   it("defaults institution imports to Microsoft Entra provisioning without passwords", () => {
@@ -99,5 +99,26 @@ describe("normalizeImportUserRow", () => {
     if (result.ok) return;
 
     assert.equal(result.errors.some((error) => error.field === "authProvider"), true);
+  });
+});
+
+// GDPR/POPIA erasure (see eraseUser) relies on this pair of functions to know
+// whether an account has already been erased, so double-erasure is correctly
+// rejected instead of re-anonymizing an already-anonymized row. Live-verified
+// end-to-end separately (docs/test-evidence-report.md); these guard the pure
+// predicate/builder logic against a silent regression.
+describe("buildErasedEmail / isErasedEmail", () => {
+  it("builds an email that isErasedEmail recognizes", () => {
+    const email = buildErasedEmail("user-123");
+    assert.equal(isErasedEmail(email), true);
+  });
+
+  it("embeds the user id, so two different users get two different erased emails", () => {
+    assert.notEqual(buildErasedEmail("user-1"), buildErasedEmail("user-2"));
+  });
+
+  it("does not misclassify a normal email as already erased", () => {
+    assert.equal(isErasedEmail("student@ump.ac.za"), false);
+    assert.equal(isErasedEmail("erased-lookalike@gmail.com"), false);
   });
 });

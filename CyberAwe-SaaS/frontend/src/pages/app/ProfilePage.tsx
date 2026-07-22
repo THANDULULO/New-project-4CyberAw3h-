@@ -3,6 +3,7 @@ import {
   Award,
   BadgeCheck,
   CalendarClock,
+  Download,
   Eye,
   EyeOff,
   Gamepad2,
@@ -20,6 +21,7 @@ import {
   type LoginResponse,
   type TrainingAssignment,
   changePassword,
+  exportMyData,
   getAdaptiveFeed,
   getGameProfile,
   getMyTrainingAssignments
@@ -58,6 +60,8 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
   const [showNew, setShowNew] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState("");
+  const [isExportingData, setIsExportingData] = useState(false);
+  const [exportNotice, setExportNotice] = useState("");
 
   useEffect(() => {
     setIsLoading(true);
@@ -116,6 +120,25 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
       setPasswordNotice(error instanceof Error ? error.message : "Password change failed.");
     } finally {
       setIsChangingPassword(false);
+    }
+  }
+
+  async function handleExportData() {
+    setExportNotice("");
+    setIsExportingData(true);
+    try {
+      const file = await exportMyData(session.accessToken);
+      const url = URL.createObjectURL(file.content);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setExportNotice("Your data export has downloaded.");
+    } catch (error) {
+      setExportNotice(error instanceof Error ? error.message : "Unable to export your data right now.");
+    } finally {
+      setIsExportingData(false);
     }
   }
 
@@ -394,6 +417,34 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                   </button>
                 </div>
               </form>}
+        </article>
+      </section>
+
+      {/* Your data — GDPR/POPIA right of access and data portability */}
+      <section className="content-grid stack-section">
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Your Data</span>
+              <h2>Download your data</h2>
+            </div>
+            <Download size={22} />
+          </div>
+
+          {exportNotice ? <div className="notice">{exportNotice}</div> : null}
+
+          <div className="profile-password-row">
+            <div>
+              <strong>Export everything CyberAw3h holds about you</strong>
+              <span>
+                Downloads a JSON file with your profile, risk scores, training and quiz history, simulation and game
+                evidence, and notifications.
+              </span>
+            </div>
+            <button className="secondary-action" disabled={isExportingData} type="button" onClick={() => void handleExportData()}>
+              <Download size={16} /> {isExportingData ? "Preparing…" : "Download my data"}
+            </button>
+          </div>
         </article>
       </section>
     </>

@@ -3,6 +3,8 @@ import {
   type Dispatch,
   type FormEvent,
   type SetStateAction,
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useState
@@ -27,6 +29,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  ShieldOff,
   Siren,
   SlidersHorizontal,
   Sparkles,
@@ -47,6 +50,7 @@ import {
   createDepartment,
   createUser,
   deactivateTenantUser,
+  eraseTenantUser,
   generateUserRiskNarrative,
   getUserImports,
   importUsers as importInstitutionUsers,
@@ -58,18 +62,24 @@ import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { formatCategory, formatRole } from "../routeUtils";
 import { ErrorPage } from "../shared/ErrorPage";
 import { MetricCard } from "../shared/MetricCard";
-import { NotificationsCenterPage } from "../shared/NotificationsCenterPage";
+import { RouteFallback } from "../shared/RouteFallback";
 import { type View } from "../types";
-import { AdminAnnouncementsPage } from "./AdminAnnouncementsPage";
-import { AdminFeedbackPage } from "./AdminFeedbackPage";
-import { AdminSettingsPage } from "./AdminSettingsPage";
-import { AdminSessionsPage } from "./AdminSessionsPage";
-import { AdminAuditPage } from "./AdminAuditPage";
-import { CampaignDetailPage } from "./CampaignDetailPage";
-import { CampaignsPage } from "./CampaignsPage";
-import { CyberModStorePage } from "./CyberModStorePage";
-import { ReportsPage } from "./ReportsPage";
-import { AdminBillingPage } from "./AdminBillingPage";
+
+const NotificationsCenterPage = lazy(() =>
+  import("../shared/NotificationsCenterPage").then((module) => ({ default: module.NotificationsCenterPage }))
+);
+const AdminAnnouncementsPage = lazy(() =>
+  import("./AdminAnnouncementsPage").then((module) => ({ default: module.AdminAnnouncementsPage }))
+);
+const AdminFeedbackPage = lazy(() => import("./AdminFeedbackPage").then((module) => ({ default: module.AdminFeedbackPage })));
+const AdminSettingsPage = lazy(() => import("./AdminSettingsPage").then((module) => ({ default: module.AdminSettingsPage })));
+const AdminSessionsPage = lazy(() => import("./AdminSessionsPage").then((module) => ({ default: module.AdminSessionsPage })));
+const AdminAuditPage = lazy(() => import("./AdminAuditPage").then((module) => ({ default: module.AdminAuditPage })));
+const CampaignDetailPage = lazy(() => import("./CampaignDetailPage").then((module) => ({ default: module.CampaignDetailPage })));
+const CampaignsPage = lazy(() => import("./CampaignsPage").then((module) => ({ default: module.CampaignsPage })));
+const CyberModStorePage = lazy(() => import("./CyberModStorePage").then((module) => ({ default: module.CyberModStorePage })));
+const ReportsPage = lazy(() => import("./ReportsPage").then((module) => ({ default: module.ReportsPage })));
+const AdminBillingPage = lazy(() => import("./AdminBillingPage").then((module) => ({ default: module.AdminBillingPage })));
 
 const knownAdminRoutes = new Set([
   "/admin/analytics",
@@ -140,65 +150,119 @@ export function AdminRoute({
   }
 
   if (path === "/admin/cybermodstore") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="marketplace" />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading CyberModStore..." />}>
+        <CyberModStorePage token={token} onNavigate={onNavigate} mode="marketplace" />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/cybermodstore/library") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="library" />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading CyberModStore..." />}>
+        <CyberModStorePage token={token} onNavigate={onNavigate} mode="library" />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/cybermodstore/quiz") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="quiz" />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading CyberModStore..." />}>
+        <CyberModStorePage token={token} onNavigate={onNavigate} mode="quiz" />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/cybermodstore/ai") {
-    return <CyberModStorePage token={token} onNavigate={onNavigate} mode="ai" />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading CyberModStore..." />}>
+        <CyberModStorePage token={token} onNavigate={onNavigate} mode="ai" />
+      </Suspense>
+    );
   }
 
   if (campaignDetailMatch) {
     return (
-      <CampaignDetailPage
-        campaignId={decodeURIComponent(campaignDetailMatch[1])}
-        onNavigate={onNavigate}
-        token={token}
-      />
+      <Suspense fallback={<RouteFallback label="Loading campaign..." />}>
+        <CampaignDetailPage
+          campaignId={decodeURIComponent(campaignDetailMatch[1])}
+          onNavigate={onNavigate}
+          token={token}
+        />
+      </Suspense>
     );
   }
 
   if (path === "/admin/campaigns") {
-    return <CampaignsPage token={token} onNavigate={onNavigate} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading campaigns..." />}>
+        <CampaignsPage token={token} onNavigate={onNavigate} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/communications") {
-    return <AdminAnnouncementsPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading communications..." />}>
+        <AdminAnnouncementsPage token={token} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/feedback") {
-    return <AdminFeedbackPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading feedback..." />}>
+        <AdminFeedbackPage token={token} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/settings") {
-    return <AdminSettingsPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading settings..." />}>
+        <AdminSettingsPage token={token} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/notifications") {
-    return <NotificationsCenterPage token={token} onNavigate={onNavigate} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading notifications..." />}>
+        <NotificationsCenterPage token={token} onNavigate={onNavigate} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/reports") {
-    return <ReportsPage token={token} onNavigate={onNavigate} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading reports..." />}>
+        <ReportsPage token={token} onNavigate={onNavigate} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/audit") {
-    return <AdminAuditPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading audit trail..." />}>
+        <AdminAuditPage token={token} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/sessions") {
-    return <AdminSessionsPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading sessions..." />}>
+        <AdminSessionsPage token={token} />
+      </Suspense>
+    );
   }
 
   if (path === "/admin/billing") {
-    return <AdminBillingPage token={token} />;
+    return (
+      <Suspense fallback={<RouteFallback label="Loading billing..." />}>
+        <AdminBillingPage token={token} />
+      </Suspense>
+    );
   }
 
   if (view === "people") {
@@ -1076,8 +1140,43 @@ function DepartmentsView({
     }
   }
 
-  const totalUsers = users.filter((u) => u.status === "ACTIVE").length;
-  const unassigned = users.filter((u) => !u.department).length;
+  // Grouped once per users change instead of re-filtered per department on every
+  // render (including every keystroke in the "Add department" input above,
+  // which shares this component but doesn't affect these stats at all).
+  const usersByDepartmentId = useMemo(() => {
+    const groups = new Map<string, TenantUser[]>();
+    for (const user of users) {
+      const departmentId = user.department?.id;
+      if (!departmentId) continue;
+      const existing = groups.get(departmentId);
+      if (existing) existing.push(user);
+      else groups.set(departmentId, [user]);
+    }
+    return groups;
+  }, [users]);
+
+  const { totalUsers, unassigned } = useMemo(
+    () => ({
+      totalUsers: users.filter((u) => u.status === "ACTIVE").length,
+      unassigned: users.filter((u) => !u.department).length
+    }),
+    [users]
+  );
+
+  const departmentStats = useMemo(
+    () =>
+      departments.map((dept) => {
+        const deptUsers = usersByDepartmentId.get(dept.id) ?? [];
+        const activeCount = deptUsers.filter((u) => u.status === "ACTIVE").length;
+        const highRisk = deptUsers.filter((u) => (u.averageRisk ?? 0) >= 60).length;
+        const avgRisk =
+          deptUsers.length > 0
+            ? Math.round(deptUsers.reduce((sum, u) => sum + (u.averageRisk ?? 0), 0) / deptUsers.length)
+            : null;
+        return { dept, deptUsers, activeCount, highRisk, avgRisk };
+      }),
+    [departments, usersByDepartmentId]
+  );
 
   return (
     <>
@@ -1141,13 +1240,7 @@ function DepartmentsView({
             </div>
           ) : (
             <div className="dept-directory-grid">
-              {departments.map((dept) => {
-                const deptUsers = users.filter((u) => u.department?.id === dept.id);
-                const activeCount = deptUsers.filter((u) => u.status === "ACTIVE").length;
-                const highRisk = deptUsers.filter((u) => (u.averageRisk ?? 0) >= 60).length;
-                const avgRisk = deptUsers.length > 0
-                  ? Math.round(deptUsers.reduce((sum, u) => sum + (u.averageRisk ?? 0), 0) / deptUsers.length)
-                  : null;
+              {departmentStats.map(({ dept, deptUsers, activeCount, highRisk, avgRisk }) => {
                 return (
                   <div className="dept-directory-card" key={dept.id}>
                     <div className="dept-directory-header">
@@ -1239,6 +1332,8 @@ function UsersView({
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [isDeactivatingUser, setIsDeactivatingUser] = useState(false);
   const [pendingDeactivateUser, setPendingDeactivateUser] = useState<TenantUser | null>(null);
+  const [isErasingUser, setIsErasingUser] = useState(false);
+  const [pendingEraseUser, setPendingEraseUser] = useState<TenantUser | null>(null);
   const [copiedPassword, setCopiedPassword] = useState(false);
   const [userAiNarrative, setUserAiNarrative] = useState<string | null>(null);
   const [isLoadingUserNarrative, setIsLoadingUserNarrative] = useState(false);
@@ -1251,12 +1346,20 @@ function UsersView({
     () => users.find((user) => user.id === selectedUserId) ?? null,
     [selectedUserId, users]
   );
-  const activeUsers = users.filter((user) => user.status === "ACTIVE").length;
-  const unassignedUsers = users.filter((user) => !user.department).length;
-  const highRiskUsers = users.filter((user) => (user.averageRisk ?? 0) >= 60).length;
-  const managerCount = users.filter((user) =>
-    user.roles.some((role) => ["TENANT_ADMIN", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR"].includes(role))
-  ).length;
+  // Folded into one useMemo (was 4 separate unmemoized Array.filter passes over
+  // `users` re-run on every render - including every keystroke in the People
+  // search box below, which doesn't affect these tenant-wide summary counts).
+  const { activeUsers, unassignedUsers, highRiskUsers, managerCount } = useMemo(
+    () => ({
+      activeUsers: users.filter((user) => user.status === "ACTIVE").length,
+      unassignedUsers: users.filter((user) => !user.department).length,
+      highRiskUsers: users.filter((user) => (user.averageRisk ?? 0) >= 60).length,
+      managerCount: users.filter((user) =>
+        user.roles.some((role) => ["TENANT_ADMIN", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR"].includes(role))
+      ).length
+    }),
+    [users]
+  );
   const filteredUsers = useMemo(() => {
     const query = peopleSearch.trim().toLowerCase();
 
@@ -1452,6 +1555,25 @@ function UsersView({
       setMessage(error instanceof Error ? error.message : "Unable to deactivate this user right now.");
     } finally {
       setIsDeactivatingUser(false);
+    }
+  }
+
+  async function eraseSelectedUser(user = pendingEraseUser) {
+    if (!user) return;
+
+    setMessage("");
+    setIsErasingUser(true);
+
+    try {
+      await eraseTenantUser(token, user.id);
+      setSelectedUserId("");
+      setPendingEraseUser(null);
+      setMessage(`${user.displayName}'s personal data was erased (GDPR/POPIA request).`);
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to erase this user's data right now.");
+    } finally {
+      setIsErasingUser(false);
     }
   }
 
@@ -1816,6 +1938,15 @@ function UsersView({
               >
                 <Trash2 size={16} /> {isDeactivatingUser ? "Deactivating..." : "Deactivate"}
               </button>
+              <button
+                className="danger-action"
+                disabled={isErasingUser || selectedUser.email.endsWith("@erased.cyberaw3h.invalid")}
+                type="button"
+                title="GDPR/POPIA data erasure request"
+                onClick={() => setPendingEraseUser(selectedUser)}
+              >
+                <ShieldOff size={16} /> {isErasingUser ? "Erasing..." : "Erase Data"}
+              </button>
             </div>
 
             {/* AI Risk Narrative — admin generates for this user */}
@@ -2040,6 +2171,29 @@ function UsersView({
               </button>
               <button className="danger-action" disabled={isDeactivatingUser} type="button" onClick={() => void deactivateSelectedUser()}>
                 {isDeactivatingUser ? "Deactivating..." : "Deactivate User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingEraseUser ? (
+        <div className="confirmation-backdrop" role="dialog" aria-modal="true" aria-label="Confirm data erasure">
+          <div className="confirmation-modal">
+            <ShieldOff size={22} />
+            <h2>Erase {pendingEraseUser.displayName}'s personal data?</h2>
+            <p>
+              This permanently replaces their name and email with an anonymized placeholder and signs them out for
+              good. This cannot be undone. Training, risk, and audit evidence rows stay in place for reporting, but
+              no longer show who they belonged to. Use this only for a genuine data erasure request — for a normal
+              offboarding, use Deactivate instead.
+            </p>
+            <div className="confirmation-actions">
+              <button className="secondary-action" type="button" onClick={() => setPendingEraseUser(null)}>
+                Cancel
+              </button>
+              <button className="danger-action" disabled={isErasingUser} type="button" onClick={() => void eraseSelectedUser()}>
+                {isErasingUser ? "Erasing..." : "Erase Personal Data"}
               </button>
             </div>
           </div>

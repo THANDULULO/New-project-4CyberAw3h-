@@ -422,6 +422,191 @@ export async function deactivateUser({
   return { ok: true as const, user: serializeTenantUser(updatedUser) };
 }
 
+const ERASED_EMAIL_DOMAIN = "@erased.cyberaw3h.invalid";
+
+export function buildErasedEmail(userId: string): string {
+  return `erased-${userId}${ERASED_EMAIL_DOMAIN}`;
+}
+
+export function isErasedEmail(email: string): boolean {
+  return email.startsWith("erased-") && email.endsWith(ERASED_EMAIL_DOMAIN);
+}
+
+// GDPR/POPIA-style erasure request. This anonymizes the identifying fields on
+// the User row (name, email, external identity) and locks the account out
+// rather than hard-deleting the row, because the row's id is referenced by
+// RiskScore, QuizAttempt, GameSession, CampaignAssignment, and other evidence
+// tables that a real compliance/audit trail needs to keep resolvable in
+// aggregate reports. What actually identifies the person (name, email) is
+// removed; the behavioral evidence rows themselves are not personal contact
+// data and are left in place, linked to the now-anonymized account.
+//
+// One real limitation, disclosed rather than hidden: `audit.security_events`
+// stores the actor's email directly at the time of each historical action, and
+// that table is append-only by design (database triggers block UPDATE/DELETE
+// on it for tamper-evidence). Erasure cannot retroactively scrub the actor
+// email out of past audit entries - only new entries after erasure will show
+// the anonymized identity. This mirrors how most real systems handle the
+// tension between "right to erasure" and "immutable security audit log":
+// the historical record is treated as a legitimate retention exception, not
+// silently worked around.
+export async function eraseUser({
+  tenantId,
+  userId,
+  actorUserId
+}: {
+  tenantId: string;
+  userId: string;
+  actorUserId?: string;
+}) {
+  if (actorUserId === userId) {
+    return { ok: false as const, status: 400, reason: "You cannot erase your own active session account." };
+  }
+
+  const user = await prisma.user.findFirst({
+    where: { id: userId, tenantId }
+  });
+
+  if (!user) {
+    return { ok: false as const, status: 404, reason: "User not found in this workspace." };
+  }
+
+  if (isErasedEmail(user.email)) {
+    return { ok: false as const, status: 409, reason: "This account has already been erased." };
+  }
+
+  const now = new Date();
+  const anonymizedEmail = buildErasedEmail(userId);
+
+  const updatedUser = await prisma.$transaction(async (transaction) => {
+    const erased = await transaction.user.update({
+      where: { id: userId },
+      data: {
+        displayName: "Erased user",
+        email: anonymizedEmail,
+        externalId: null,
+        passwordHash: null,
+        status: UserStatus.DEACTIVATED
+      }
+    });
+
+    await transaction.refreshToken.updateMany({
+      where: {
+        revokedAt: null,
+        session: {
+          is: {
+            tenantId,
+            userId
+          }
+        }
+      },
+      data: { revokedAt: now }
+    });
+    await transaction.userSession.updateMany({
+      where: { tenantId, userId, revokedAt: null },
+      data: {
+        revokedAt: now,
+        revokedReason: "user_data_erased"
+      }
+    });
+
+    return transaction.user.findUniqueOrThrow({
+      where: { id: erased.id },
+      include: {
+        department: true,
+        roleAssignments: true,
+        riskScores: true
+      }
+    });
+  });
+
+  return { ok: true as const, user: serializeTenantUser(updatedUser), previousEmail: user.email };
+}
+
+// GDPR/POPIA right of access / data portability - a self-service export of
+// everything CyberAw3h holds about the requesting user. Covers the primary
+// personal and behavioral categories (profile, risk, learning evidence,
+// notifications); each list is capped at 2000 rows, which in practice means
+// "everything" for any real individual account rather than a meaningful
+// truncation.
+export async function exportMyData({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, tenantId },
+    include: {
+      department: true,
+      roleAssignments: true,
+      preferences: true
+    }
+  });
+
+  if (!user) return null;
+
+  const EXPORT_ROW_CAP = 2000;
+
+  const [
+    riskScores,
+    assessmentResults,
+    quizAttempts,
+    campaignAssignments,
+    simulationAttempts,
+    simulationEvents,
+    gameSessions,
+    learningEvents,
+    notifications,
+    cyberChipLedger
+  ] = await Promise.all([
+    prisma.riskScore.findMany({ where: { tenantId, userId } }),
+    prisma.assessmentResult.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.quizAttempt.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.campaignAssignment.findMany({
+      where: { tenantId, userId },
+      include: { campaign: { select: { name: true } } },
+      orderBy: { assignedAt: "desc" },
+      take: EXPORT_ROW_CAP
+    }),
+    prisma.simulationAttempt.findMany({ where: { tenantId, userId }, orderBy: { assignedAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.simulationEvent.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.gameSession.findMany({ where: { tenantId, userId }, orderBy: { startedAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.learningEvent.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.notification.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP }),
+    prisma.cyberChipLedger.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: EXPORT_ROW_CAP })
+  ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    schemaVersion: 1,
+    profile: {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      department: user.department?.name ?? null,
+      institutionCategory: user.institutionCategory,
+      roles: user.roleAssignments.map((role) => role.role),
+      status: user.status,
+      xp: user.xp,
+      cyberChips: user.cyberChips,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt,
+      notificationPreferences: user.preferences
+        ? {
+            notificationsEmail: user.preferences.notificationsEmail,
+            notificationsInApp: user.preferences.notificationsInApp
+          }
+        : null
+    },
+    riskScores,
+    assessmentResults,
+    quizAttempts,
+    campaignAssignments,
+    simulationAttempts,
+    simulationEvents,
+    gameSessions,
+    learningEvents,
+    notifications,
+    cyberChipLedger
+  };
+}
+
 export async function listUserImports(
   tenantId: string,
   paginationInput: PaginationInput = { page: 1, pageSize: 10 }
@@ -452,6 +637,14 @@ export async function listUserImports(
   };
 }
 
+// How many rows' worth of DB work (department resolution aside) run concurrently
+// during a bulk import. Each row is still its own transaction - a failure in one
+// row can't corrupt another - but up to this many are in flight at once instead
+// of exactly one, which is what made a 500-1000 row import take tens of seconds:
+// every row previously had to fully round-trip to the database before the next
+// one started.
+const CONCURRENT_IMPORT_ROWS = 10;
+
 export async function importUsers({
   tenantId,
   createdById,
@@ -477,8 +670,12 @@ export async function importUsers({
   });
   const errors: ImportUserRowError[] = [];
   const seenEmails = new Set<string>();
-  let importedRows = 0;
+  const validRows: Array<{ rowNumber: number; normalized: ImportUserRow }> = [];
 
+  // Pass 1: normalize, validate, and in-file-dedupe every row. This is all
+  // in-memory (no DB), so it stays a simple sequential loop - the row ordering
+  // here also determines which of two same-file duplicate emails is treated as
+  // the "original" vs the "duplicate", so it must stay sequential and in file order.
   for (const [index, row] of input.rows.entries()) {
     const rowNumber = index + 1;
     const normalizedResult = normalizeImportUserRow(row, rowNumber, tenant?.domain ?? null);
@@ -514,44 +711,67 @@ export async function importUsers({
       continue;
     }
 
-    if (normalized.externalId) {
-      const externalIdentityOwner = await prisma.user.findFirst({
-        where: {
-          tenantId,
-          authProvider: normalized.authProvider,
-          externalId: normalized.externalId,
-          NOT: { email }
-        }
-      });
+    validRows.push({ rowNumber, normalized });
+  }
 
-      if (externalIdentityOwner) {
+  // Batch step 1: resolve every distinct department name once instead of
+  // upserting it again for every row that happens to share it (a 500-row import
+  // for 5 departments previously issued 500 near-identical upserts).
+  const departmentNames = Array.from(
+    new Set(
+      validRows
+        .map(({ normalized }) => normalized.departmentName?.trim())
+        .filter((name): name is string => Boolean(name))
+    )
+  );
+  const departmentEntries = await Promise.all(
+    departmentNames.map((name) =>
+      prisma.department.upsert({
+        where: { tenantId_name: { tenantId, name } },
+        create: { tenantId, name },
+        update: {}
+      })
+    )
+  );
+  const departmentByName = new Map(departmentEntries.map((department) => [department.name, department]));
+
+  // Batch step 2: one query for every external-identity collision instead of one
+  // findFirst per row that has an externalId.
+  const externalIds = Array.from(
+    new Set(validRows.map(({ normalized }) => normalized.externalId).filter((id): id is string => Boolean(id)))
+  );
+  const externalIdentityOwners = externalIds.length
+    ? await prisma.user.findMany({
+        where: { tenantId, externalId: { in: externalIds } },
+        select: { email: true, authProvider: true, externalId: true }
+      })
+    : [];
+  const externalIdentityOwnerByKey = new Map(
+    externalIdentityOwners.map((owner) => [`${owner.authProvider}:${owner.externalId}`, owner])
+  );
+
+  let importedRows = 0;
+
+  // Batch step 3: upsert users + role assignments with bounded concurrency.
+  await runWithConcurrency(validRows, CONCURRENT_IMPORT_ROWS, async ({ rowNumber, normalized }) => {
+    const email = normalized.email;
+
+    if (normalized.externalId) {
+      const owner = externalIdentityOwnerByKey.get(`${normalized.authProvider}:${normalized.externalId}`);
+      if (owner && owner.email !== email) {
         errors.push({
           row: rowNumber,
           email,
           field: "externalId",
           reason: "This identity provider ID is already linked to another user."
         });
-        continue;
+        return;
       }
     }
 
     try {
       const departmentName = normalized.departmentName?.trim();
-      const department = departmentName
-        ? await prisma.department.upsert({
-            where: {
-              tenantId_name: {
-                tenantId,
-                name: departmentName
-              }
-            },
-            create: {
-              tenantId,
-              name: departmentName
-            },
-            update: {}
-          })
-        : null;
+      const department = departmentName ? (departmentByName.get(departmentName) ?? null) : null;
 
       await prisma.$transaction(async (transaction) => {
         const now = new Date();
@@ -611,7 +831,11 @@ export async function importUsers({
         reason: error instanceof Error ? error.message : "Import failed."
       });
     }
-  }
+  });
+
+  // Concurrent rows can finish out of order; sort so error messages still read
+  // top-to-bottom by row number the way a sequential import would have produced.
+  errors.sort((left, right) => left.row - right.row);
 
   const updatedImport = await prisma.userImport.update({
     where: { id: importRecord.id },
@@ -626,6 +850,19 @@ export async function importUsers({
     import: updatedImport,
     errors
   };
+}
+
+async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+  let nextIndex = 0;
+
+  async function runNext(): Promise<void> {
+    const currentIndex = nextIndex++;
+    if (currentIndex >= items.length) return;
+    await worker(items[currentIndex]);
+    await runNext();
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runNext));
 }
 
 export function normalizeImportUserRow(

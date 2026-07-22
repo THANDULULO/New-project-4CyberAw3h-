@@ -18,6 +18,18 @@ const accounts = {
     institutionId: "ump",
     email: "student@ump.ac.za",
     password: "CyberAw3hStudent!2026"
+  },
+  // A second, separate tenant - used only for cross-tenant isolation checks
+  // below (FR-TEN-002 / NFR-PRI-001). Every other check in this file proves
+  // role-based permission enforcement within one tenant; these prove the
+  // tenant boundary itself, using a real user id from a different tenant
+  // rather than a random/nonexistent one, so a 404 here actually demonstrates
+  // the tenant-scoped WHERE clause is doing real work.
+  otherTenantAdmin: {
+    label: "Aureon workspace manager",
+    institutionId: "aureon",
+    email: "security.admin@aureon.co.za",
+    password: "CyberAw3hAdmin!2026"
   }
 };
 
@@ -307,7 +319,7 @@ async function login(account) {
   }
 
   record(`${account.label} login`, Boolean(body.accessToken), `status ${response.status}`);
-  return body.accessToken;
+  return { accessToken: body.accessToken, userId: body.user?.id };
 }
 
 function permissionMatches(body, expectedPermission) {
@@ -321,14 +333,15 @@ function permissionMatches(body, expectedPermission) {
 async function main() {
   console.log(`CyberAw3h security route permission smoke against ${apiBase}`);
 
-  const tokens = {
+  const sessions = {
     platformOwner: await login(accounts.platformOwner),
     tenantAdmin: await login(accounts.tenantAdmin),
-    learner: await login(accounts.learner)
+    learner: await login(accounts.learner),
+    otherTenantAdmin: await login(accounts.otherTenantAdmin)
   };
 
   for (const check of routeChecks) {
-    const token = check.actor === "anonymous" ? null : tokens[check.actor];
+    const token = check.actor === "anonymous" ? null : sessions[check.actor]?.accessToken;
     const { response, body } = await request(check.path, token, { method: check.method });
     const statusMatches = response.status === check.expectedStatus;
     const expectedPermissionMatches = permissionMatches(body, check.expectedPermission);
@@ -340,6 +353,41 @@ async function main() {
         check.expectedPermission ? `, permission ${body?.requiredPermission ?? "missing"}` : ""
       }`
     );
+  }
+
+  // ── Cross-tenant isolation (FR-TEN-002 / NFR-PRI-001) ──────────────────────
+  // ump's tenant admin targets the Aureon admin's real user id. If tenant
+  // scoping in eraseUser()'s lookup (WHERE id = ? AND tenantId = ?) were
+  // broken, this would either succeed (200) or 403 on a permission check
+  // rather than 404 - a 404 here specifically proves the target row is
+  // invisible outside its own tenant, not just that the action is disallowed.
+  {
+    const { response, body } = await request(`/users/${sessions.otherTenantAdmin.userId}/erase`, sessions.tenantAdmin.accessToken, {
+      method: "POST"
+    });
+    record(
+      "workspace managers cannot erase a user from a different tenant (cross-tenant isolation)",
+      response.status === 404,
+      `expected 404, got ${response.status} ${JSON.stringify(body).slice(0, 120)}`
+    );
+  }
+
+  // ── users.erase permission gate (separate from users.delete/deactivate) ───
+  {
+    const { response, body } = await request("/users/smoke-test-nonexistent-id/erase", sessions.learner.accessToken, {
+      method: "POST"
+    });
+    record(
+      "learners cannot erase user data",
+      response.status === 403 && permissionMatches(body, "users.erase"),
+      `expected 403/users.erase, got ${response.status} ${JSON.stringify(body).slice(0, 120)}`
+    );
+  }
+
+  // ── Self-service data export is available to every authenticated role ─────
+  for (const actor of ["tenantAdmin", "learner"]) {
+    const { response } = await request("/users/me/export", sessions[actor].accessToken, { method: "GET" });
+    record(`${accounts[actor].label} can export their own data`, response.status === 200, `expected 200, got ${response.status}`);
   }
 
   const failures = checks.filter((check) => !check.ok);
