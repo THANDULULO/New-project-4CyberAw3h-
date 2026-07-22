@@ -2,6 +2,8 @@ import bcrypt from "bcryptjs";
 import { AuthProvider, InstitutionCategory, Prisma, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { logger } from "../../config/logger.js";
+import { sendNotificationEmail } from "../notifications/email.service.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
 import { type AuthContext, canAssignTenantRole } from "../security/authorization.js";
 
@@ -375,7 +377,8 @@ export async function deactivateUser({
   }
 
   const user = await prisma.user.findFirst({
-    where: { id: userId, tenantId }
+    where: { id: userId, tenantId },
+    include: { tenant: { select: { name: true } } }
   });
 
   if (!user) {
@@ -418,6 +421,19 @@ export async function deactivateUser({
       }
     });
   });
+
+  // Best-effort: the account is already deactivated regardless of whether this
+  // notification succeeds, so a delivery failure here must not fail the request.
+  if (!isErasedEmail(user.email)) {
+    sendNotificationEmail({
+      to: user.email,
+      displayName: user.displayName,
+      title: `Your access to ${user.tenant.name} on CyberAw3h has been removed`,
+      message: `An administrator has removed your account from ${user.tenant.name}. You will no longer be able to sign in with this workspace's ID. If you believe this was a mistake, please contact your institution's administrator.`
+    }).catch((error: unknown) => {
+      logger.warn({ err: error, userId }, "Failed to send account-removed notification email");
+    });
+  }
 
   return { ok: true as const, user: serializeTenantUser(updatedUser) };
 }
