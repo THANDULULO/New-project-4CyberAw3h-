@@ -13,13 +13,15 @@ export const forgotPasswordSchema = z.object({
   email: z.string().email()
 });
 
+export const newPasswordSchema = z
+  .string()
+  .min(10, "Password must be at least 10 characters.")
+  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
+  .regex(/[0-9]/, "Password must contain at least one number.");
+
 export const resetPasswordSchema = z.object({
   token: z.string().min(1),
-  newPassword: z
-    .string()
-    .min(10, "Password must be at least 10 characters.")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-    .regex(/[0-9]/, "Password must contain at least one number.")
+  newPassword: newPasswordSchema
 });
 
 function hashToken(token: string) {
@@ -94,7 +96,7 @@ export async function resetPassword(rawToken: string, newPassword: string) {
     where: { tokenHash },
     include: {
       user: {
-        select: { id: true, authProvider: true, status: true }
+        select: { id: true, email: true, displayName: true, authProvider: true, status: true }
       }
     }
   });
@@ -114,7 +116,8 @@ export async function resetPassword(rawToken: string, newPassword: string) {
       where: { id: record.userId },
       data: {
         passwordHash,
-        status: "ACTIVE"
+        status: "ACTIVE",
+        mustChangePassword: false
       }
     }),
     prisma.passwordResetToken.update({
@@ -124,6 +127,17 @@ export async function resetPassword(rawToken: string, newPassword: string) {
   ]);
 
   logger.info({ userId: record.userId }, "Password reset completed");
+
+  // Best-effort: the reset already succeeded regardless of this notification.
+  sendNotificationEmail({
+    to: record.user.email,
+    displayName: record.user.displayName,
+    title: "Your CyberAw3h password was changed",
+    message:
+      "Your CyberAw3h password was just changed. If this was you, no action is needed. If you didn't make this change, contact your institution's administrator right away."
+  }).catch((error: unknown) => {
+    logger.warn({ err: error, userId: record.userId }, "Failed to send password-changed confirmation email");
+  });
 
   return { ok: true };
 }

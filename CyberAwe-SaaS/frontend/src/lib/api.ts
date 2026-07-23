@@ -18,6 +18,7 @@ export type LoginResponse = {
     permissions: string[];
     preferences?: UserPreferences;
     defaultRoute: string;
+    mustChangePassword: boolean;
   };
   tenant: {
     id: string;

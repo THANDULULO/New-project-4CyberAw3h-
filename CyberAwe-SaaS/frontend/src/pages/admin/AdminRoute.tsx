@@ -1433,7 +1433,7 @@ function UsersView({
         role: "LEARNER"
       });
       setTempPassword(result.temporaryPassword ?? null);
-      setMessage("User provisioned.");
+      setMessage("User provisioned. A welcome email with their temporary password has been sent.");
       onChanged();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to provision this user right now.");

@@ -33,6 +33,18 @@ export function UserRoute({
   theme: Theme;
   onToggleTheme: () => void;
 }) {
+  if (
+    path !== "/app/baseline" &&
+    session.user.defaultRoute === "/app/baseline" &&
+    session.user.roles.includes("LEARNER")
+  ) {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
+        <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />
+      </Suspense>
+    );
+  }
+
   if (path === "/app/settings") {
     return (
       <Suspense fallback={<RouteFallback label="Loading settings..." />}>
