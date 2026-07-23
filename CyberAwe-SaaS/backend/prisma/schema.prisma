@@ -278,6 +278,7 @@ model User {
   email                      String
   displayName                String
   passwordHash               String?
+  mustChangePassword         Boolean             @default(false)
   authProvider               AuthProvider        @default(PASSWORD)
   externalId                 String?
   status                     UserStatus          @default(INVITED)

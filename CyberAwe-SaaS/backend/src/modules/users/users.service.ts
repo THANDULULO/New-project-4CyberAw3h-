@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { AuthProvider, InstitutionCategory, Prisma, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
@@ -6,6 +7,30 @@ import { logger } from "../../config/logger.js";
 import { sendNotificationEmail } from "../notifications/email.service.js";
 import { buildPaginationMeta, getPagination, type PaginationInput } from "../shared/pagination.js";
 import { type AuthContext, canAssignTenantRole } from "../security/authorization.js";
+
+// Excludes visually ambiguous characters (I/l/O/0/1) since a human has to
+// read and type this once from an email.
+const TEMP_PASSWORD_UPPER = "ABCDEFGHJKMNPQRSTUVWXYZ";
+const TEMP_PASSWORD_LOWER = "abcdefghjkmnpqrstuvwxyz";
+const TEMP_PASSWORD_DIGITS = "23456789";
+const TEMP_PASSWORD_SYMBOLS = "!@#$%*?";
+
+function shuffle<T>(items: T[]): T[] {
+  const array = [...items];
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+export function generateTemporaryPassword(): string {
+  const pools = [TEMP_PASSWORD_UPPER, TEMP_PASSWORD_LOWER, TEMP_PASSWORD_DIGITS, TEMP_PASSWORD_SYMBOLS];
+  const required = pools.map((pool) => pool[randomInt(pool.length)]);
+  const all = pools.join("");
+  const filler = Array.from({ length: 8 }, () => all[randomInt(all.length)]);
+  return shuffle([...required, ...filler]).join("");
+}
 
 export const createDepartmentSchema = z.object({
   name: z.string().min(2).max(80)
@@ -20,7 +45,7 @@ export const createUserSchema = z.object({
   ),
   institutionCategory: z.nativeEnum(InstitutionCategory).default(InstitutionCategory.STUDENT),
   role: z.nativeEnum(Role).default(Role.LEARNER),
-  password: z.string().min(8).default("CyberAweUser!2026")
+  password: z.string().min(8).optional()
 });
 
 const nullableDepartmentId = z.preprocess(
@@ -185,7 +210,8 @@ export async function createUser({
     }
   }
 
-  const passwordHash = await bcrypt.hash(input.password, 12);
+  const temporaryPassword = input.password ?? generateTemporaryPassword();
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
   try {
     const user = await prisma.user.create({
@@ -197,6 +223,7 @@ export async function createUser({
         institutionCategory: input.institutionCategory,
         authProvider: AuthProvider.PASSWORD,
         passwordHash,
+        mustChangePassword: true,
         status: UserStatus.ACTIVE,
         roleAssignments: {
           create: {
@@ -207,11 +234,27 @@ export async function createUser({
       },
       include: {
         department: true,
-        roleAssignments: true
+        roleAssignments: true,
+        tenant: { select: { name: true } }
       }
     });
 
-    return { ok: true as const, user, temporaryPassword: input.password };
+    // Best-effort: the account is already created regardless of whether this
+    // welcome email succeeds.
+    sendNotificationEmail({
+      to: user.email,
+      displayName: user.displayName,
+      title: `Welcome to CyberAw3h — your ${user.tenant.name} account is ready`,
+      message:
+        `An administrator has created a CyberAw3h account for you at ${user.tenant.name}. ` +
+        `Sign in with this email and the temporary password below. You'll be asked to set your own ` +
+        `password immediately after signing in.\n\nTemporary password: ${temporaryPassword}`,
+      targetUrl: "/login"
+    }).catch((error: unknown) => {
+      logger.warn({ err: error, userId: user.id }, "Failed to send welcome email to newly created user");
+    });
+
+    return { ok: true as const, user, temporaryPassword };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return {

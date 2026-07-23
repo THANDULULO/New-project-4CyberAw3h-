@@ -308,13 +308,16 @@ authRouter.post("/reset-password", passwordResetRateLimiter, async (request, res
 authRouter.post("/change-password", requireAuth, async (request, response, next) => {
   try {
     const { z } = await import("zod");
+    const { newPasswordSchema } = await import("./passwordReset.service.js");
     const schema = z.object({
       currentPassword: z.string().min(1),
-      newPassword: z.string().min(8)
+      newPassword: newPasswordSchema
     });
     const { currentPassword, newPassword } = schema.parse(request.body);
     const { prisma } = await import("../../config/prisma.js");
     const bcrypt = (await import("bcryptjs")).default;
+    const { sendNotificationEmail } = await import("../notifications/email.service.js");
+    const { logger } = await import("../../config/logger.js");
 
     const user = await prisma.user.findUnique({ where: { id: request.auth!.userId } });
     if (!user?.passwordHash) {
@@ -329,7 +332,10 @@ authRouter.post("/change-password", requireAuth, async (request, response, next)
     }
 
     const newHash = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: newHash } });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: newHash, mustChangePassword: false }
+    });
 
     await writeAuditLog({
       request,
@@ -341,6 +347,17 @@ authRouter.post("/change-password", requireAuth, async (request, response, next)
       targetType: "User",
       targetId: user.id,
       outcome: "SUCCESS"
+    });
+
+    // Best-effort: the password change already succeeded regardless of this notification.
+    sendNotificationEmail({
+      to: user.email,
+      displayName: user.displayName,
+      title: "Your CyberAw3h password was changed",
+      message:
+        "Your CyberAw3h password was just changed. If this was you, no action is needed. If you didn't make this change, contact your institution's administrator right away."
+    }).catch((error: unknown) => {
+      logger.warn({ err: error, userId: user.id }, "Failed to send password-changed confirmation email");
     });
 
     response.json({ message: "Password updated successfully." });

@@ -65,7 +65,7 @@ export async function sendNotificationEmail(input: EmailNotificationInput) {
       deliveryRecipient.isOverridden
         ? `<p><strong>Local dev redirect:</strong> this message was originally addressed to ${escapeHtml(input.to)}.</p>`
         : "",
-      `<p>${escapeHtml(input.message)}</p>`,
+      `<p>${escapeHtml(input.message).replaceAll("\n", "<br>")}</p>`,
       `<p><a href="${escapeHtml(actionUrl)}">Open CyberAw3h</a></p>`,
       "<p>You are receiving this because email notifications are enabled in your CyberAw3h settings.</p>"
     ].join("")

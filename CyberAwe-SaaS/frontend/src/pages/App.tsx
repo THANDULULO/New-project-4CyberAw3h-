@@ -18,6 +18,7 @@ import {
   updateUserPreferences
 } from "../lib/api";
 import { viewSubtitle, viewTitle } from "./admin/adminViewLabels";
+import { ChangePasswordRequiredPage } from "./public/ChangePasswordRequiredPage";
 import { LoginPage } from "./public/LoginPage";
 import { ResetPasswordPage } from "./public/ResetPasswordPage";
 import {
@@ -340,6 +341,12 @@ export function App() {
       .catch(() => expireSession());
   }
 
+  function onRequiredPasswordChanged() {
+    refreshBootSessionWithRetry()
+      .then((nextSession) => handleSession(nextSession))
+      .catch(() => expireSession());
+  }
+
   function expireSession() {
     localStorage.removeItem("cyberaw3h-session");
     setSession(null);
@@ -388,6 +395,12 @@ export function App() {
 
   if (path.startsWith("/reset-password")) {
     return <ResetPasswordPage onNavigate={navigate} />;
+  }
+
+  if (session && session.user.mustChangePassword) {
+    return (
+      <ChangePasswordRequiredPage token={session.accessToken} onPasswordChanged={onRequiredPasswordChanged} />
+    );
   }
 
   if (!session && routeArea === "public") {
