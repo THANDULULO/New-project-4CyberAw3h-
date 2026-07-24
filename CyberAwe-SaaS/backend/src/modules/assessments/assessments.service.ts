@@ -27,13 +27,13 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     topic: topicMap.phishing,
     prompt: "An email claims to be from IT and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
     options: [
-      { id: "a", text: "Click the link and enter your password to avoid losing access" },
-      { id: "b", text: "Reply asking IT to confirm the request first" },
-      { id: "c", text: "Ignore or report it - legitimate IT teams never ask for your password this way" },
+      { id: "a", text: "Ignore or report it — legitimate IT teams never ask for your password this way" },
+      { id: "b", text: "Click the link and enter your password to avoid losing access" },
+      { id: "c", text: "Reply asking IT to confirm the request first" },
       { id: "d", text: "Forward it to a colleague to double-check" }
     ],
-    correctOptionId: "c",
-    explanation: "IT and other legitimate services never ask you to confirm a password by clicking a link. Urgency plus a credential request is a classic phishing pattern - report it instead."
+    correctOptionId: "a",
+    explanation: "IT and other legitimate services never ask you to confirm a password by clicking a link. Urgency plus a credential request is a classic phishing pattern — report it instead."
   },
   {
     id: "phishing-2",
@@ -41,11 +41,11 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "You get an invoice email from a supplier's domain that's spelled slightly differently than usual (e.g. an extra letter). What's the safest response?",
     options: [
       { id: "a", text: "Pay it since the amount looks normal" },
-      { id: "b", text: "Verify the sender's real domain and confirm with the supplier through a known channel" },
-      { id: "c", text: "Forward it straight to accounts payable for processing" },
-      { id: "d", text: "Open the attachment to check the invoice details" }
+      { id: "b", text: "Open the attachment to check the invoice details" },
+      { id: "c", text: "Verify the sender's real domain and confirm with the supplier through a known channel" },
+      { id: "d", text: "Forward it straight to accounts payable for processing" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "c",
     explanation: "A slightly misspelled domain (lookalike domain) is a common spoofing technique. Always verify through a channel you already trust, not the email itself."
   },
   {
@@ -54,11 +54,11 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "Which password approach is the strongest practice?",
     options: [
       { id: "a", text: "One strong password reused across every account" },
-      { id: "b", text: "A unique password per account plus multi-factor authentication" },
-      { id: "c", text: "A short password that's easy to remember" },
-      { id: "d", text: "A password shared with a trusted colleague for convenience" }
+      { id: "b", text: "A short password that's easy to remember" },
+      { id: "c", text: "A password shared with a trusted colleague for convenience" },
+      { id: "d", text: "A unique password per account plus multi-factor authentication" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "d",
     explanation: "Unique passwords per account limit the damage of any single breach, and MFA blocks most account takeover attempts even if a password leaks."
   },
   {
@@ -66,12 +66,12 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     topic: topicMap.passwords,
     prompt: "You get an MFA prompt on your phone that you did not trigger. What should you do?",
     options: [
-      { id: "a", text: "Approve it - it's probably just a delayed login" },
-      { id: "b", text: "Deny it and change your password immediately" },
+      { id: "a", text: "Deny it and change your password immediately" },
+      { id: "b", text: "Approve it — it's probably just a delayed login" },
       { id: "c", text: "Ignore it and continue what you were doing" },
       { id: "d", text: "Approve it once to make the notification stop" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "a",
     explanation: "An unexpected MFA prompt usually means someone else already has your password and is trying to complete a sign-in. Deny it and reset your password right away."
   },
   {
@@ -80,12 +80,12 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "A classmate or colleague asks you to share a spreadsheet containing other people's personal details over a personal chat app. What's the right move?",
     options: [
       { id: "a", text: "Share it since they're a trusted contact" },
-      { id: "b", text: "Use only approved institutional storage/sharing tools and limit access to who needs it" },
-      { id: "c", text: "Send it but ask them to delete it after" },
+      { id: "b", text: "Send it but ask them to delete it after" },
+      { id: "c", text: "Use only approved institutional storage/sharing tools and limit access to who needs it" },
       { id: "d", text: "Compress it into a password-protected file and send it anyway" }
     ],
-    correctOptionId: "b",
-    explanation: "Personal data should only move through approved, monitored institutional channels with access limited to people who genuinely need it - not personal chat apps, regardless of trust."
+    correctOptionId: "c",
+    explanation: "Personal data should only move through approved, monitored institutional channels with access limited to people who genuinely need it — not personal chat apps, regardless of trust."
   },
   {
     id: "data-2",
@@ -93,24 +93,24 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "You finish a project and no longer need a file containing sensitive data. What should you do with it?",
     options: [
       { id: "a", text: "Leave it in your downloads folder in case it's needed later" },
-      { id: "b", text: "Delete or archive it following your institution's data retention policy" },
-      { id: "c", text: "Email it to your personal account as a backup" },
-      { id: "d", text: "Move it to a public shared drive so others can find it" }
+      { id: "b", text: "Email it to your personal account as a backup" },
+      { id: "c", text: "Move it to a public shared drive so others can find it" },
+      { id: "d", text: "Delete or archive it following your institution's data retention policy" }
     ],
-    correctOptionId: "b",
-    explanation: "Data you no longer need should be retired according to policy - keeping it around indefinitely, or moving it somewhere less controlled, increases exposure with no benefit."
+    correctOptionId: "d",
+    explanation: "Data you no longer need should be retired according to policy — keeping it around indefinitely, or moving it somewhere less controlled, increases exposure with no benefit."
   },
   {
     id: "reporting-1",
     topic: topicMap.reporting,
     prompt: "You accidentally clicked a suspicious link before realizing it might be a phishing attempt. What should you do first?",
     options: [
-      { id: "a", text: "Say nothing and hope it was harmless" },
-      { id: "b", text: "Report it immediately through the approved security channel" },
+      { id: "a", text: "Report it immediately through the approved security channel" },
+      { id: "b", text: "Say nothing and hope it was harmless" },
       { id: "c", text: "Delete the email and move on" },
       { id: "d", text: "Wait to see if anything bad happens before reporting" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "a",
     explanation: "Reporting immediately gives security teams the best chance to contain any damage. Delays and silence are what let small incidents turn into bigger ones."
   },
   {
@@ -119,11 +119,11 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "Why does reporting a suspected phishing email matter even if you didn't click anything?",
     options: [
       { id: "a", text: "It doesn't matter if you didn't interact with it" },
-      { id: "b", text: "It helps security teams block the sender and warn others who may have received the same email" },
-      { id: "c", text: "Only IT staff need to report suspicious emails" },
-      { id: "d", text: "Reporting is only useful after an account has already been compromised" }
+      { id: "b", text: "Only IT staff need to report suspicious emails" },
+      { id: "c", text: "Reporting is only useful after an account has already been compromised" },
+      { id: "d", text: "It helps security teams block the sender and warn others who may have received the same email" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "d",
     explanation: "A single reported email can help block a sender or domain for an entire organization before someone else falls for the same message."
   },
   {
@@ -132,11 +132,11 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "Your laptop keeps prompting you to install a security update. What's the best practice?",
     options: [
       { id: "a", text: "Postpone it indefinitely since updates can be disruptive" },
-      { id: "b", text: "Install it promptly - security updates patch known vulnerabilities" },
-      { id: "c", text: "Only install updates once a year" },
-      { id: "d", text: "Disable update notifications entirely" }
+      { id: "b", text: "Only install updates once a year" },
+      { id: "c", text: "Disable update notifications entirely" },
+      { id: "d", text: "Install it promptly — security updates patch known vulnerabilities" }
     ],
-    correctOptionId: "b",
+    correctOptionId: "d",
     explanation: "Security updates exist specifically to close known vulnerabilities that attackers actively target. Delaying them leaves an open door."
   },
   {

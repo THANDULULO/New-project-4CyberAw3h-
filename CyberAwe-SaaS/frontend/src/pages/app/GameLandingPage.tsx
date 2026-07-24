@@ -164,10 +164,16 @@ export function GameLandingPage({
     setIsBusy(true);
     setNotice("");
     const completedStage = activeStage;
+    const completedSessionId = activeSession.id;
+
+    // Close the game shell immediately so the user isn't stuck on the
+    // finale screen with a disabled button while the API call runs.
+    setActiveSession(null);
+    setActiveStage(null);
 
     try {
       const response = await completeGameSession(token, {
-        sessionId: activeSession.id,
+        sessionId: completedSessionId,
         outcome: result.outcome,
         clientScore: result.clientScore,
         movesUsed: result.movesUsed,
@@ -179,8 +185,6 @@ export function GameLandingPage({
       const nextState = await refresh();
       const nextStage = getContinueStage(nextState.stages);
 
-      setActiveSession(null);
-      setActiveStage(null);
       if (nextStage) setSelectedStageId(nextStage.id);
       setMissionResult({
         session: response.session,
