@@ -261,7 +261,7 @@ export function GameLandingPage({
 
         <div className="game-world-status" aria-label="Game profile status">
           <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
-          <StatusPill icon={<Sparkles size={17} />} label="XP" value={(profile?.xp ?? 0).toString()} />
+          <StatusPill icon={<Sparkles size={17} />} label="XP (Points)" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
         </div>
       </header>
@@ -276,7 +276,7 @@ export function GameLandingPage({
       ) : null}
       {!stages.length && !activeSession ? (
         <div className="game-world-notice">
-          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
+          Loading your department mission map. Technology (ICT), Finance, Human Resources (HR), Student, and Executive routes are filtered by your profile.
         </div>
       ) : null}
 
@@ -733,7 +733,7 @@ function MissionResultPanel({
           <strong>{passed ? "Reward feedback captured" : "Micro-remediation unlocked"}</strong>
           <span>
             {passed
-              ? `You earned ${result.session.stars} star(s), ${result.session.xpEarned} XP, and ${result.badgeLabel}.`
+              ? `You earned ${result.session.stars} star(s), ${result.session.xpEarned} experience points (XP), and ${result.badgeLabel}.`
               : result.coachingFeedback?.microLesson.retryPrompt ??
                 "Mistakes were logged as coaching evidence so the next recommendation can target the weak behavior."}
           </span>
@@ -1201,11 +1201,11 @@ function getRoleMissionStory(audienceRole: string | null, stage: GameStage) {
   }
 
   if (normalized === "IT" || normalized === "ICT") {
-    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, MFA context, and identity proofing before granting access.`;
+    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, verification status, and identity proofing before granting access.`;
   }
 
   if (normalized === "STUDENTS" || normalized === "STUDENT") {
-    return `You are navigating a student-facing account or portal issue tied to ${stage.topic}. Watch for fake login pages, QR lures, and scholarship pressure.`;
+    return `You are navigating a student-facing account or portal issue tied to ${stage.topic}. Watch for fake login pages, QR code traps, and scholarship pressure.`;
   }
 
   if (normalized === "EXECUTIVES" || normalized === "EXECUTIVE") {

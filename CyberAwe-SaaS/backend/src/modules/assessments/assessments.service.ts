@@ -25,15 +25,15 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
   {
     id: "phishing-1",
     topic: topicMap.phishing,
-    prompt: "An email claims to be from IT and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
+    prompt: "An email claims to be from your organisation's technology team and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
     options: [
-      { id: "a", text: "Ignore or report it — legitimate IT teams never ask for your password this way" },
+      { id: "a", text: "Ignore or report it — legitimate technology teams never ask for your password this way" },
       { id: "b", text: "Click the link and enter your password to avoid losing access" },
-      { id: "c", text: "Reply asking IT to confirm the request first" },
+      { id: "c", text: "Reply asking the technology team to confirm the request first" },
       { id: "d", text: "Forward it to a colleague to double-check" }
     ],
     correctOptionId: "a",
-    explanation: "IT and other legitimate services never ask you to confirm a password by clicking a link. Urgency plus a credential request is a classic phishing pattern — report it instead."
+    explanation: "Technology teams and other legitimate services never ask you to confirm a password by clicking a link. Urgency combined with a password request is a classic trick used by attackers — report it instead."
   },
   {
     id: "phishing-2",
@@ -59,12 +59,12 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
       { id: "d", text: "A unique password per account plus multi-factor authentication" }
     ],
     correctOptionId: "d",
-    explanation: "Unique passwords per account limit the damage of any single breach, and MFA blocks most account takeover attempts even if a password leaks."
+    explanation: "Unique passwords per account limit the damage of any single breach, and Multi-Factor Authentication (MFA) — where the system also sends a code to your phone — blocks most account takeover attempts even if a password leaks."
   },
   {
     id: "passwords-2",
     topic: topicMap.passwords,
-    prompt: "You get an MFA prompt on your phone that you did not trigger. What should you do?",
+    prompt: "You receive a verification prompt on your phone asking you to approve a login — but you did not try to log in anywhere. What should you do? (This type of prompt is called Multi-Factor Authentication, or MFA — it is a second security check sent to your phone when someone tries to sign into your account.)",
     options: [
       { id: "a", text: "Deny it and change your password immediately" },
       { id: "b", text: "Approve it — it's probably just a delayed login" },
@@ -72,7 +72,7 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
       { id: "d", text: "Approve it once to make the notification stop" }
     ],
     correctOptionId: "a",
-    explanation: "An unexpected MFA prompt usually means someone else already has your password and is trying to complete a sign-in. Deny it and reset your password right away."
+    explanation: "An unexpected login verification prompt usually means someone else already has your password and is trying to sign in as you. Deny it and reset your password straight away."
   },
   {
     id: "data-1",
@@ -119,7 +119,7 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "Why does reporting a suspected phishing email matter even if you didn't click anything?",
     options: [
       { id: "a", text: "It doesn't matter if you didn't interact with it" },
-      { id: "b", text: "Only IT staff need to report suspicious emails" },
+      { id: "b", text: "Only technology staff need to report suspicious emails" },
       { id: "c", text: "Reporting is only useful after an account has already been compromised" },
       { id: "d", text: "It helps security teams block the sender and warn others who may have received the same email" }
     ],
@@ -145,12 +145,12 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "You need to use public Wi-Fi at a cafe to access institutional systems. What's the safest approach?",
     options: [
       { id: "a", text: "Connect directly and log in as normal" },
-      { id: "b", text: "Use an approved VPN before accessing anything sensitive" },
+      { id: "b", text: "Use an approved Virtual Private Network (VPN) — a tool that encrypts your internet connection — before accessing anything sensitive" },
       { id: "c", text: "Use the Wi-Fi only for less sensitive tasks and hope for the best" },
       { id: "d", text: "Share the same login across multiple public networks for convenience" }
     ],
     correctOptionId: "b",
-    explanation: "Public Wi-Fi can expose unencrypted traffic to anyone else on the network. A VPN protects the connection before you touch anything sensitive."
+    explanation: "Public Wi-Fi can expose your internet activity to anyone else on the same network. A Virtual Private Network (VPN) encrypts your connection so your data stays private — always connect through one before accessing work or institution systems on public Wi-Fi."
   }
 ];
 
