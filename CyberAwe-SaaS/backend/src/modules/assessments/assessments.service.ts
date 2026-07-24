@@ -25,15 +25,15 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
   {
     id: "phishing-1",
     topic: topicMap.phishing,
-    prompt: "An email claims to be from your organisation's technology team and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
+    prompt: "An email claims to be from your organisation's IT team and asks you to confirm your password by clicking a link before your account is suspended. What should you do?",
     options: [
-      { id: "a", text: "Ignore or report it — legitimate technology teams never ask for your password this way" },
+      { id: "a", text: "Ignore or report it — legitimate IT teams never ask for your password this way" },
       { id: "b", text: "Click the link and enter your password to avoid losing access" },
-      { id: "c", text: "Reply asking the technology team to confirm the request first" },
+      { id: "c", text: "Reply asking IT to confirm the request first" },
       { id: "d", text: "Forward it to a colleague to double-check" }
     ],
     correctOptionId: "a",
-    explanation: "Technology teams and other legitimate services never ask you to confirm a password by clicking a link. Urgency combined with a password request is a classic trick used by attackers — report it instead."
+    explanation: "IT and other legitimate services never ask you to confirm a password by clicking a link. Urgency combined with a password request is a classic trick used by attackers — report it instead."
   },
   {
     id: "phishing-2",
@@ -119,7 +119,7 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
     prompt: "Why does reporting a suspected phishing email matter even if you didn't click anything?",
     options: [
       { id: "a", text: "It doesn't matter if you didn't interact with it" },
-      { id: "b", text: "Only technology staff need to report suspicious emails" },
+      { id: "b", text: "Only IT staff need to report suspicious emails" },
       { id: "c", text: "Reporting is only useful after an account has already been compromised" },
       { id: "d", text: "It helps security teams block the sender and warn others who may have received the same email" }
     ],

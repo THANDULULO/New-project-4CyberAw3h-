@@ -276,7 +276,7 @@ export function GameLandingPage({
       ) : null}
       {!stages.length && !activeSession ? (
         <div className="game-world-notice">
-          Loading your department mission map. Technology (ICT), Finance, Human Resources (HR), Student, and Executive routes are filtered by your profile.
+          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
         </div>
       ) : null}
 
@@ -1201,7 +1201,7 @@ function getRoleMissionStory(audienceRole: string | null, stage: GameStage) {
   }
 
   if (normalized === "IT" || normalized === "ICT") {
-    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, verification status, and identity proofing before granting access.`;
+    return `You are handling an access or support workflow tied to ${stage.topic}. Confirm device health, Multi-Factor Authentication (MFA) status, and identity proofing before granting access.`;
   }
 
   if (normalized === "STUDENTS" || normalized === "STUDENT") {

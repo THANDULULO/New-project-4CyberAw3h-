@@ -486,8 +486,8 @@ function buildModuleMicroLesson({
 
   if (normalized.includes("ict") || normalized.includes("access") || normalized.includes("mfa")) {
     return {
-      scenario: "A caller asks the technology support team (ICT) to reset their account verification from a phone number that is not on the support ticket.",
-      redFlags: ["identity mismatch", "account verification reset", "unknown phone number", "pressure to skip ticket checks"],
+      scenario: "A caller asks ICT to reset their Multi-Factor Authentication (MFA) from a phone number that is not on the support ticket.",
+      redFlags: ["identity mismatch", "MFA reset", "unknown phone number", "pressure to skip ticket checks"],
       safeAction: "Verify identity through the approved support process before changing access.",
       reportEvidence: ["ticket ID", "caller details", "requested reset", "verification gaps"],
       takeaway: "Access resets are high-risk moments; identity proofing matters more than speed."
@@ -496,7 +496,7 @@ function buildModuleMicroLesson({
 
   if (normalized.includes("executive") || normalized.includes("social engineering")) {
     return {
-      scenario: "A confidential supplier exception request claims an executive approved it and asks you not to involve the technology team (ICT).",
+      scenario: "A confidential supplier exception request claims an executive approved it and asks you not to involve ICT.",
       redFlags: ["secrecy", "authority pressure", "supplier exception", "bypassed verification"],
       safeAction: "Confirm through a second approved channel and involve the normal approval owner.",
       reportEvidence: ["request channel", "claimed approver", "supplier details", "requested exception"],
@@ -574,7 +574,7 @@ function getDepartmentPathLabel(department: string | null | undefined, category:
 }
 
 function getDepartmentPathCopy(pathLabel: string) {
-  if (pathLabel.includes("ICT")) return "Expect account verification resets, device health checks, helpdesk identity proofing, and access control practice.";
+  if (pathLabel.includes("ICT")) return "Expect Multi-Factor Authentication (MFA) resets, device health checks, helpdesk identity proofing, and access control practice.";
   if (pathLabel.includes("Finance")) return "Expect invoice fraud, payment-change verification, payroll lure, and supplier pressure practice.";
   if (pathLabel.includes("HR")) return "Expect CV malware, onboarding document, staff request, and personal data handling practice.";
   if (pathLabel.includes("Executive")) return "Expect authority pressure, supplier exception, confidential request, and high-value fraud practice.";

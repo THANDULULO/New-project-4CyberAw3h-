@@ -572,7 +572,7 @@ function getDepartmentPathLabel(department: string | null | undefined, category:
 }
 
 function getDepartmentPathCopy(pathLabel: string) {
-  if (pathLabel.includes("ICT")) return "Missions and modules cover account verification resets, helpdesk identity checks, device health, and access control.";
+  if (pathLabel.includes("ICT")) return "Missions and modules cover Multi-Factor Authentication (MFA) resets, helpdesk identity checks, device health, and access control.";
   if (pathLabel.includes("Finance")) return "Your queue prioritizes invoice fraud, payment-change verification, payroll lures, and approval pressure.";
   if (pathLabel.includes("HR")) return "Your path focuses on CV malware, onboarding documents, personal data handling, and staff requests.";
   if (pathLabel.includes("Executive")) return "Your path covers authority pressure, supplier exceptions, confidential requests, and high-value fraud.";
