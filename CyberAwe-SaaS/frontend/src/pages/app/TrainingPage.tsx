@@ -459,7 +459,7 @@ function buildModuleMicroLesson({
       scenario: "A WhatsApp message says your final results or bursary status are locked unless you verify through a new portal within 30 minutes.",
       redFlags: ["unofficial channel", "external portal", "urgent deadline", "credential request"],
       safeAction: "Open the official student portal yourself or ask student support through the approved channel.",
-      reportEvidence: ["sender number", "link or QR destination", "screenshot", "time received"],
+      reportEvidence: ["sender number", "link or QR code destination", "screenshot", "time received"],
       takeaway: "Do not trust result, bursary, or account-recovery links that arrive outside official university channels."
     };
   }
@@ -486,8 +486,8 @@ function buildModuleMicroLesson({
 
   if (normalized.includes("ict") || normalized.includes("access") || normalized.includes("mfa")) {
     return {
-      scenario: "A caller asks ICT to reset MFA from a phone number that is not on the support ticket.",
-      redFlags: ["identity mismatch", "MFA reset", "unknown phone number", "pressure to skip ticket checks"],
+      scenario: "A caller asks the technology support team (ICT) to reset their account verification from a phone number that is not on the support ticket.",
+      redFlags: ["identity mismatch", "account verification reset", "unknown phone number", "pressure to skip ticket checks"],
       safeAction: "Verify identity through the approved support process before changing access.",
       reportEvidence: ["ticket ID", "caller details", "requested reset", "verification gaps"],
       takeaway: "Access resets are high-risk moments; identity proofing matters more than speed."
@@ -496,7 +496,7 @@ function buildModuleMicroLesson({
 
   if (normalized.includes("executive") || normalized.includes("social engineering")) {
     return {
-      scenario: "A confidential supplier exception request claims an executive approved it and asks you not to involve ICT.",
+      scenario: "A confidential supplier exception request claims an executive approved it and asks you not to involve the technology team (ICT).",
       redFlags: ["secrecy", "authority pressure", "supplier exception", "bypassed verification"],
       safeAction: "Confirm through a second approved channel and involve the normal approval owner.",
       reportEvidence: ["request channel", "claimed approver", "supplier details", "requested exception"],
@@ -574,10 +574,10 @@ function getDepartmentPathLabel(department: string | null | undefined, category:
 }
 
 function getDepartmentPathCopy(pathLabel: string) {
-  if (pathLabel.includes("ICT")) return "Expect MFA reset, device health, helpdesk identity proofing, and access control practice.";
+  if (pathLabel.includes("ICT")) return "Expect account verification resets, device health checks, helpdesk identity proofing, and access control practice.";
   if (pathLabel.includes("Finance")) return "Expect invoice fraud, payment-change verification, payroll lure, and supplier pressure practice.";
   if (pathLabel.includes("HR")) return "Expect CV malware, onboarding document, staff request, and personal data handling practice.";
   if (pathLabel.includes("Executive")) return "Expect authority pressure, supplier exception, confidential request, and high-value fraud practice.";
-  if (pathLabel.includes("Student")) return "Expect fake portal, bursary scam, QR phishing, and classroom account safety practice.";
+  if (pathLabel.includes("Student")) return "Expect fake portal, bursary scam, QR code phishing, and classroom account safety practice.";
   return "CyberAw3h ranks assignments by your department, role, category, and behavior evidence.";
 }

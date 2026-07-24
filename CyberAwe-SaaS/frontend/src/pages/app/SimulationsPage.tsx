@@ -554,7 +554,7 @@ function SimEmailBody({
           ) : null}
 
           <p className="sim-email-footer-copy">
-            This is an automated message. If you did not request this action, contact your IT helpdesk immediately.
+            This is an automated message. If you did not request this action, contact your technology support helpdesk (IT) immediately.
           </p>
         </div>
       </div>
@@ -577,7 +577,7 @@ function SimEmailBody({
               >
                 <Flag size={18} />
                 <strong>{recordingAction === "REPORTED" ? "Recording…" : "Report it"}</strong>
-                <small>Send to IT security</small>
+                <small>Report to security team</small>
               </button>
               <button
                 className="sim-action-btn click"
@@ -673,7 +673,7 @@ function SimReveal({
         </div>
         <div>
           <span>Best response</span>
-          <strong>Report to IT security</strong>
+          <strong>Report to security team</strong>
         </div>
       </div>
 
@@ -774,7 +774,7 @@ function inferRedFlags(simulation: PhishingSimulation): RedFlag[] {
     flags.push({
       icon: AlertTriangle,
       label: "Credential request",
-      explanation: "Legitimate IT departments never ask for your password via email. This is a classic social engineering tactic."
+      explanation: "Legitimate technology teams never ask for your password via email. This is a classic social engineering tactic — attackers impersonate your organisation's support team to steal your credentials."
     });
   }
   if (text.includes("attachment") || text.includes("file") || text.includes("document")) {
