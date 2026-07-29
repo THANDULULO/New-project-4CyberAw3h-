@@ -33,7 +33,7 @@ We do not collect payment information (billing isn't built yet), and the marketi
 
 - **Your own organization's authorized administrators** — that's the point of the product; they assigned your training and see your progress and risk evidence.
 - **We do not sell personal data, and we do not share it across tenants.** Tenant isolation is enforced at the application and database level (see `docs/security-architecture.md` section 2) — another organization's admin cannot see your data.
-- **Infrastructure sub-processors**: the platform runs on Microsoft Azure (hosting, database, secrets). **[LEGAL DECISION NEEDED]** A documented sub-processor list and the underlying agreements with Azure (and any future SMTP/email provider) should be compiled here once finalized.
+- **Infrastructure sub-processors**: the platform runs on Microsoft Azure (hosting, database, secrets). **[LEGAL DECISION NEEDED]** A documented sub-processor list and the underlying agreements with Azure (and any future Brevo/email provider) should be compiled here once finalized.
 
 ## How long we keep it
 

@@ -47,7 +47,7 @@ Status key: `NOT IMPLEMENTED` (agreed scope, not built), `PARTIAL` (built but ne
 | Limitation | Status | Detail |
 | --- | --- | --- |
 | CyberModStore visual upgrade (covers, featured content, faceted filters, previews) | NOT IMPLEMENTED | |
-| Production email delivery (SMTP) | EXTERNAL DEPENDENCY | Environment-ready per config, not validated against a real provider. |
+| Production email delivery (Brevo) | EXTERNAL DEPENDENCY | Environment-ready per config, not validated against a real provider. |
 | Notification SSE streaming | PARTIAL | |
 
 ## Admin and Platform UX
