@@ -523,7 +523,7 @@ function DeliveryPanel({
           {isLoading ? (
             <div className="draft-row">
               <strong>Loading delivery logs</strong>
-              <span>Checking recent SMTP activity...</span>
+              <span>Checking recent Brevo activity...</span>
             </div>
           ) : null}
           {!isLoading && logs.length === 0 ? (
