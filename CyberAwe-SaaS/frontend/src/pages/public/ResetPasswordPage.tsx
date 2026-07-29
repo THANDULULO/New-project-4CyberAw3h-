@@ -44,7 +44,7 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
   }
 
   return (
-    <div className="login-shell">
+    <div className="login-screen">
       <div className="login-card">
         <div className="login-brand">
           <LockKeyhole size={28} />
