@@ -389,9 +389,7 @@ export async function loginWithSso(
   };
 }
 
-export function getDefaultRoute(roles: Role[], hasCompletedBaseline = true, mustChangePassword = false) {
-  if (mustChangePassword) return "/change-password";
-
+export function getDefaultRoute(roles: Role[], hasCompletedBaseline = true) {
   if (roles.includes(Role.PLATFORM_OWNER)) return "/platform/analytics";
 
   const adminRoles: Role[] = [
@@ -449,7 +447,7 @@ async function buildAuthResponse(input: {
         where: { tenantId: input.user.tenantId, userId: input.user.id }
       })) > 0
     : true;
-  const defaultRoute = getDefaultRoute(roles, hasCompletedBaseline, input.user.mustChangePassword);
+  const defaultRoute = getDefaultRoute(roles, hasCompletedBaseline);
   const accessToken = jwt.sign(
     {
       sub: input.user.id,
