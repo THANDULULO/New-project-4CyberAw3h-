@@ -412,7 +412,7 @@ model EmailDeliveryLog {
   recipientEmail    String
   subject           String
   status            EmailDeliveryStatus
-  provider          String              @default("smtp")
+  provider          String              @default("brevo")
   providerMessageId String?
   errorMessage      String?
   createdAt         DateTime            @default(now())
