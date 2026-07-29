@@ -1,4 +1,3 @@
-import nodemailer from "nodemailer";
 import { env } from "../../config/env.js";
 
 type EmailNotificationInput = {
@@ -9,35 +8,51 @@ type EmailNotificationInput = {
   targetUrl?: string | null;
 };
 
-let cachedTransport: nodemailer.Transporter | null = null;
+const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 
-function getTransport() {
-  if (env.emailDelivery !== "smtp") return null;
+function isBrevoConfigured() {
+  return env.emailDelivery === "brevo" && Boolean(env.brevoApiKey && env.emailFrom);
+}
 
-  if (!env.smtpHost || !env.smtpUser || !env.smtpPassword || !env.emailFrom) {
-    throw new Error("SMTP email delivery is enabled but SMTP settings are incomplete.");
+async function sendViaBrevo(payload: {
+  to: { email: string }[];
+  subject: string;
+  htmlContent: string;
+  textContent?: string;
+  sender?: { email: string; name?: string };
+}) {
+  if (!env.brevoApiKey || !env.emailFrom) {
+    throw new Error("Brevo email delivery is enabled but Brevo settings are incomplete.");
   }
 
-  cachedTransport ??= nodemailer.createTransport({
-    host: env.smtpHost,
-    port: env.smtpPort,
-    secure: env.smtpSecure,
-    auth: {
-      user: env.smtpUser,
-      pass: env.smtpPassword
-    }
+  const response = await fetch(BREVO_SEND_URL, {
+    method: "POST",
+    headers: {
+      "api-key": env.brevoApiKey,
+      "content-type": "application/json",
+      accept: "application/json"
+    },
+    body: JSON.stringify({
+      sender: payload.sender ?? { email: env.emailFrom, name: env.emailFromName },
+      ...payload
+    })
   });
 
-  return cachedTransport;
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`Brevo email delivery failed (${response.status}): ${body}`);
+  }
+
+  const result = (await response.json()) as { messageId?: string };
+  return { messageId: result.messageId ?? "" };
 }
 
 export function isEmailDeliveryEnabled() {
-  return env.emailDelivery === "smtp";
+  return env.emailDelivery === "brevo";
 }
 
 export async function sendNotificationEmail(input: EmailNotificationInput) {
-  const transport = getTransport();
-  if (!transport || !env.emailFrom) return false;
+  if (!isBrevoConfigured() || !env.emailFrom) return false;
 
   const actionUrl = input.targetUrl ? new URL(input.targetUrl, env.frontendUrl).toString() : env.frontendUrl;
   const deliveryRecipient = getDeliveryRecipient(input.to);
@@ -55,12 +70,11 @@ export async function sendNotificationEmail(input: EmailNotificationInput) {
     "You are receiving this because email notifications are enabled in your CyberAw3h settings."
   ].join("\n");
 
-  const result = await transport.sendMail({
-    from: env.emailFrom,
-    to: deliveryRecipient.to,
+  const result = await sendViaBrevo({
+    to: [{ email: deliveryRecipient.to }],
     subject: deliveryRecipient.isOverridden ? `[DEV REDIRECT] ${input.title}` : input.title,
-    text,
-    html: [
+    textContent: text,
+    htmlContent: [
       `<p>Hi ${escapeHtml(input.displayName)},</p>`,
       deliveryRecipient.isOverridden
         ? `<p><strong>Local dev redirect:</strong> this message was originally addressed to ${escapeHtml(input.to)}.</p>`
@@ -87,8 +101,7 @@ type BaitEmailInput = {
 };
 
 export async function sendBaitSimulationEmail(input: BaitEmailInput) {
-  const transport = getTransport();
-  if (!transport || !env.emailFrom) return false;
+  if (!isBrevoConfigured() || !env.emailFrom) return false;
 
   const deliveryRecipient = getDeliveryRecipient(input.to);
   const devBanner = deliveryRecipient.isOverridden
@@ -125,11 +138,11 @@ export async function sendBaitSimulationEmail(input: BaitEmailInput) {
 </body>
 </html>`;
 
-  const result = await transport.sendMail({
-    from: `"${input.senderName}" <${env.emailFrom}>`,
-    to: deliveryRecipient.to,
+  const result = await sendViaBrevo({
+    sender: { email: env.emailFrom, name: input.senderName },
+    to: [{ email: deliveryRecipient.to }],
     subject: deliveryRecipient.isOverridden ? `[SIM BAIT] ${input.subject}` : input.subject,
-    html
+    htmlContent: html
   });
 
   return { messageId: result.messageId };
