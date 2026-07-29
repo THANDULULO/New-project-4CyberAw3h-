@@ -30,7 +30,7 @@ Still requiring live or environment-backed validation:
 - `[ ]` `npm run smoke:security` against a running seeded API
 - `[ ]` Full browser walkthrough of learner, tenant admin, and platform owner journeys
 - `[ ]` Microsoft Entra ID sign-in against a real Azure App Registration
-- `[ ]` Brevo email delivery against a real provider
+- `[x]` Brevo email delivery against a real provider — validated in dev (real API key, real message ID, delivered to a real inbox). Production/pilot tenant still needs its own Brevo account.
 - `[ ]` Azure staging deployment, backup, monitoring, and rollback proof
 
 ## P0 Must Ship Before Lecturer Review
@@ -232,7 +232,7 @@ Use this as the sprint board while time is tight.
 ### Day 3: Deployment and Integrations
 
 - `[ ]` Validate Microsoft Entra ID with real Azure App Registration, or document it as unvalidated with exact setup steps.
-- `[ ]` Validate Brevo email delivery, or document it as environment-ready but unvalidated.
+- `[x]` Validate Brevo email delivery — done in dev against a real Brevo account; document the production/pilot tenant's own account as the remaining setup step.
 - `[ ]` Stand up Azure staging or document a deployment-ready runbook with missing external dependencies.
 - `[ ]` Verify backups, monitoring, logs, and rollback plan.
 
