@@ -15,6 +15,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { ssoRouter } from "./modules/auth/sso.routes.js";
 import { campaignsRouter } from "./modules/campaigns/campaigns.routes.js";
 import { complianceRouter } from "./modules/compliance/compliance.routes.js";
+import { communicationsRouter } from "./modules/communications/communications.routes.js";
 import { contentRouter } from "./modules/content/content.routes.js";
 import { gameRouter } from "./modules/game/game.routes.js";
 import { getReadinessHealth } from "./modules/health/health.service.js";
@@ -134,6 +135,7 @@ export function createApp() {
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/assessments", assessmentsRouter);
   app.use("/api/compliance", complianceRouter);
+  app.use("/api/communications", communicationsRouter);
   app.use("/api/threats", threatsRouter);
   app.use("/api", notFound);
   app.use(errorHandler);
