@@ -30,20 +30,7 @@ import { formatCategory, formatRole } from "../routeUtils";
 import { InitialsAvatar } from "../shared/InitialsAvatar";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
-
-function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
-  if (!pw) return { score: 0, label: "", color: "#334155" };
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (pw.length >= 12) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/[0-9]/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (score <= 1) return { score: (score / 5) * 100, label: "Weak", color: "#f87171" };
-  if (score <= 2) return { score: (score / 5) * 100, label: "Fair", color: "#fbbf24" };
-  if (score <= 3) return { score: (score / 5) * 100, label: "Good", color: "#60a5fa" };
-  return { score: (score / 5) * 100, label: "Strong", color: "#4ade80" };
-}
+import { PasswordRequirementsChecklist, passwordMeetsRequirements } from "../shared/PasswordRequirements";
 
 export function ProfilePage({ session }: { session: LoginResponse }) {
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
@@ -94,7 +81,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
     reportReady: Boolean(feed?.simulationPlan)
   });
   const earnedBadgeCount = badges.filter((b) => b.earned).length;
-  const strength = getPasswordStrength(newPassword);
+  const passwordValid = passwordMeetsRequirements(newPassword);
   const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
 
   async function handleChangePassword(event: FormEvent) {
@@ -103,8 +90,8 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
       setPasswordNotice("Passwords do not match.");
       return;
     }
-    if (strength.score < 40) {
-      setPasswordNotice("Password is too weak. Use at least 8 characters with mixed case and a number.");
+    if (!passwordValid) {
+      setPasswordNotice("Password does not meet all the requirements below yet.");
       return;
     }
     setIsChangingPassword(true);
@@ -366,19 +353,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                       {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
-                  {newPassword ? (
-                    <div className="password-strength-meter">
-                      <div className="password-strength-bar">
-                        <div
-                          className="password-strength-bar-fill"
-                          style={{ width: `${strength.score}%`, background: strength.color }}
-                        />
-                      </div>
-                      <span className="password-strength-label" style={{ color: strength.color }}>
-                        {strength.label}
-                      </span>
-                    </div>
-                  ) : null}
+                  <PasswordRequirementsChecklist password={newPassword} />
                 </label>
 
                 <label>
@@ -397,7 +372,13 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                 <div className="form-row-actions">
                   <button
                     className="gradient-button"
-                    disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
+                    disabled={
+                      isChangingPassword ||
+                      !currentPassword ||
+                      !confirmPassword ||
+                      !passwordValid ||
+                      passwordMismatch
+                    }
                     type="submit"
                   >
                     {isChangingPassword ? "Updating…" : "Update password"}

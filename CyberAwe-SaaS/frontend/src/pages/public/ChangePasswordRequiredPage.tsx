@@ -1,20 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { changePassword } from "../../lib/api";
-
-function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
-  if (!pw) return { score: 0, label: "", color: "#334155" };
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (pw.length >= 12) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/[0-9]/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (score <= 1) return { score: (score / 5) * 100, label: "Weak", color: "#f87171" };
-  if (score <= 2) return { score: (score / 5) * 100, label: "Fair", color: "#fbbf24" };
-  if (score <= 3) return { score: (score / 5) * 100, label: "Good", color: "#60a5fa" };
-  return { score: (score / 5) * 100, label: "Strong", color: "#4ade80" };
-}
+import { PasswordRequirementsChecklist, passwordMeetsRequirements } from "../shared/PasswordRequirements";
 
 export function ChangePasswordRequiredPage({
   token,
@@ -31,7 +18,7 @@ export function ChangePasswordRequiredPage({
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  const strength = getPasswordStrength(newPassword);
+  const passwordValid = passwordMeetsRequirements(newPassword);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -42,8 +29,8 @@ export function ChangePasswordRequiredPage({
       return;
     }
 
-    if (strength.score < 40) {
-      setError("Password is too weak. Use at least 10 characters with mixed case and a number.");
+    if (!passwordValid) {
+      setError("Password does not meet all the requirements below yet.");
       return;
     }
 
@@ -102,7 +89,7 @@ export function ChangePasswordRequiredPage({
               <span className="password-input-shell">
                 <input
                   minLength={10}
-                  placeholder="At least 10 characters"
+                  placeholder="Choose a new password"
                   required
                   type={showPassword ? "text" : "password"}
                   value={newPassword}
@@ -119,19 +106,7 @@ export function ChangePasswordRequiredPage({
               </span>
             </label>
 
-            {newPassword ? (
-              <div className="password-strength-meter">
-                <div className="password-strength-bar">
-                  <div
-                    className="password-strength-bar-fill"
-                    style={{ width: `${strength.score}%`, background: strength.color }}
-                  />
-                </div>
-                <span className="password-strength-label" style={{ color: strength.color }}>
-                  {strength.label}
-                </span>
-              </div>
-            ) : null}
+            <PasswordRequirementsChecklist password={newPassword} />
 
             <label>
               Confirm new password
@@ -148,7 +123,13 @@ export function ChangePasswordRequiredPage({
 
             <button
               className="gradient-button"
-              disabled={isLoading || !currentPassword || !newPassword || !confirmPassword}
+              disabled={
+                isLoading ||
+                !currentPassword ||
+                !confirmPassword ||
+                !passwordValid ||
+                newPassword !== confirmPassword
+              }
               type="submit"
             >
               {isLoading ? "Updating..." : "Set new password"}

@@ -13634,6 +13634,37 @@ body[data-theme="light"] .notification-priority-pill {
   margin-top: 4px;
 }
 
+.password-requirements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.password-requirements-list li {
+  align-items: center;
+  color: var(--text-secondary, rgba(255,255,255,0.45));
+  display: flex;
+  font-size: 0.8rem;
+  gap: 6px;
+  transition: color 0.2s ease;
+}
+
+.password-requirements-list li svg {
+  color: #f87171;
+  flex-shrink: 0;
+}
+
+.password-requirements-list li.met {
+  color: #4ade80;
+}
+
+.password-requirements-list li.met svg {
+  color: #4ade80;
+}
+
 /* ─── Inline field validation ─────────────────────────────────────── */
 
 .field-error {
