@@ -381,6 +381,8 @@ export type PlatformContentModule = {
   title: string;
   topic: string;
   summary: string | null;
+  body: string | null;
+  videoUrl: string | null;
   contentType: string;
   difficulty: string;
   estimatedMinutes: number | null;
@@ -2082,9 +2084,18 @@ export function getAssignmentQuiz(token: string, assignmentId: string) {
   return request<{
     assignment: TrainingAssignment;
     attempts: QuizAttempt[];
+    contentViewed: boolean;
     questions: QuizQuestion[];
     passScore: number;
   }>(`/training/assignments/${assignmentId}/quiz`, token);
+}
+
+export function markAssignmentContentViewed(token: string, assignmentId: string) {
+  return request<{
+    assignment: TrainingAssignment;
+    questions: QuizQuestion[];
+    passScore: number;
+  }>(`/training/assignments/${assignmentId}/content-viewed`, token, { method: "POST" });
 }
 
 export function submitAssignmentQuiz(

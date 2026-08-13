@@ -5611,7 +5611,7 @@ body[data-theme="light"] .institution-row-info strong {
 }
 
 .quiz-module-brief {
-  align-items: center;
+  align-items: start;
   display: grid;
   gap: 22px;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
@@ -5624,6 +5624,44 @@ body[data-theme="light"] .institution-row-info strong {
 
 .quiz-module-brief p {
   color: #a7b1ba;
+  margin: 0;
+}
+
+.quiz-brief-meta {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.quiz-brief-tag {
+  align-items: center;
+  background: rgba(161, 228, 255, 0.1);
+  border-radius: 999px;
+  color: #a1e4ff;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 600;
+  gap: 4px;
+  padding: 3px 10px;
+  text-transform: capitalize;
+}
+
+.quiz-brief-video {
+  border-radius: 10px;
+  margin-bottom: 14px;
+  max-width: 100%;
+  width: 100%;
+}
+
+.quiz-brief-body {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.quiz-brief-body p {
+  color: #a7b1ba;
+  line-height: 1.6;
   margin: 0;
 }
 

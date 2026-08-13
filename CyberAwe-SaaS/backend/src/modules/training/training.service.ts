@@ -117,8 +117,9 @@ export async function getAssignmentQuiz(tenantId: string, userId: string, assign
     return { ok: false as const, reason: "Training assignment not found." };
   }
 
+  const contentViewed = Boolean(assignment.contentViewedAt);
   const highRiskTopics = riskScores.map((r) => r.topic.toLowerCase());
-  const questions = buildQuizQuestions(assignment.campaign.contentModule, highRiskTopics);
+  const questions = contentViewed ? buildQuizQuestions(assignment.campaign.contentModule, highRiskTopics) : [];
   const attempts = await prisma.quizAttempt.findMany({
     where: { tenantId, userId, assignmentId },
     orderBy: { createdAt: "desc" }
@@ -128,6 +129,56 @@ export async function getAssignmentQuiz(tenantId: string, userId: string, assign
     ok: true as const,
     assignment,
     attempts,
+    contentViewed,
+    questions: questions.map(({ correctOptionId: _correctOptionId, ...question }) => question),
+    passScore: 70
+  };
+}
+
+// Learners must view the content brief before the quiz unlocks -- this marks
+// that moment and hands back the now-visible question set in one round trip.
+export async function markAssignmentContentViewed(tenantId: string, userId: string, assignmentId: string) {
+  const assignment = await findLearnerAssignment(tenantId, userId, assignmentId);
+
+  if (!assignment) {
+    return { ok: false as const, reason: "Training assignment not found." };
+  }
+
+  const updatedAssignment = assignment.contentViewedAt
+    ? assignment
+    : await prisma.campaignAssignment.update({
+        where: { id: assignment.id },
+        data: { contentViewedAt: new Date() },
+        include: {
+          campaign: {
+            include: {
+              contentModule: {
+                include: {
+                  quizQuestions: {
+                    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+                  }
+                }
+              }
+            }
+          },
+          quizAttempts: {
+            orderBy: { createdAt: "desc" }
+          }
+        }
+      });
+
+  const riskScores = await prisma.riskScore.findMany({
+    where: { tenantId, userId },
+    orderBy: { score: "desc" },
+    take: 5,
+    select: { topic: true }
+  });
+  const highRiskTopics = riskScores.map((r) => r.topic.toLowerCase());
+  const questions = buildQuizQuestions(updatedAssignment.campaign.contentModule, highRiskTopics);
+
+  return {
+    ok: true as const,
+    assignment: updatedAssignment,
     questions: questions.map(({ correctOptionId: _correctOptionId, ...question }) => question),
     passScore: 70
   };
@@ -155,7 +206,11 @@ export async function submitAssignmentQuiz({
   ]);
 
   if (!assignment) {
-    return { ok: false as const, reason: "Training assignment not found." };
+    return { ok: false as const, status: 404, reason: "Training assignment not found." };
+  }
+
+  if (!assignment.contentViewedAt) {
+    return { ok: false as const, status: 400, reason: "View the content brief before submitting the quiz." };
   }
 
   const highRiskTopics = riskScores.map((r) => r.topic.toLowerCase());

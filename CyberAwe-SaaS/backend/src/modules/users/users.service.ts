@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { AuthProvider, InstitutionCategory, Prisma, Role, UserStatus } from "@prisma/client";
+import { AuthProvider, CampaignStatus, InstitutionCategory, Prisma, Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { logger } from "../../config/logger.js";
@@ -180,6 +180,40 @@ export async function createDepartment(tenantId: string, input: z.infer<typeof c
   });
 }
 
+// New users otherwise sit idle until an admin manually assigns them something --
+// this mirrors the audience match campaign launch already does, just run in
+// reverse for a single freshly-created user against campaigns already running.
+async function autoAssignActiveCampaigns(
+  tenantId: string,
+  user: { id: string; departmentId: string | null; institutionCategory: InstitutionCategory },
+  role: Role
+) {
+  const activeCampaigns = await prisma.campaign.findMany({
+    where: { tenantId, status: CampaignStatus.ACTIVE },
+    select: { id: true, audienceDepartmentId: true, audienceRole: true, audienceCategory: true }
+  });
+
+  const matchingCampaignIds = activeCampaigns
+    .filter((campaign) => {
+      if (campaign.audienceDepartmentId && campaign.audienceDepartmentId !== user.departmentId) return false;
+      if (campaign.audienceCategory && campaign.audienceCategory !== user.institutionCategory) return false;
+      if (campaign.audienceRole && campaign.audienceRole !== role) return false;
+      return true;
+    })
+    .map((campaign) => campaign.id);
+
+  if (matchingCampaignIds.length === 0) {
+    return 0;
+  }
+
+  const result = await prisma.campaignAssignment.createMany({
+    data: matchingCampaignIds.map((campaignId) => ({ tenantId, campaignId, userId: user.id })),
+    skipDuplicates: true
+  });
+
+  return result.count;
+}
+
 export async function createUser({
   tenantId,
   actor,
@@ -237,6 +271,17 @@ export async function createUser({
         roleAssignments: true,
         tenant: { select: { name: true } }
       }
+    });
+
+    // Best-effort: the account is already created regardless of whether this
+    // auto-assignment succeeds -- a fresh user should never be stuck staring
+    // at an empty dashboard when there's already relevant training running.
+    autoAssignActiveCampaigns(
+      tenantId,
+      { id: user.id, departmentId: user.departmentId, institutionCategory: user.institutionCategory },
+      input.role
+    ).catch((error: unknown) => {
+      logger.warn({ err: error, userId: user.id }, "Failed to auto-assign active campaigns to new user");
     });
 
     // Best-effort: the account is already created regardless of whether this
