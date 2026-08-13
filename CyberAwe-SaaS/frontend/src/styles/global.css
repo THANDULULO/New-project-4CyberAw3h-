@@ -6732,6 +6732,10 @@ body[data-theme="light"] .sim-caught-banner span {
   color: #4b5563;
 }
 
+body[data-theme="light"] .sim-reported-banner span {
+  color: #4b5563;
+}
+
 body[data-theme="light"] .sim-run-banner {
   border-color: #bfdbfe;
 }
@@ -13792,6 +13796,12 @@ select.is-valid {
 .sim-caught-banner svg { color: #f87171; flex-shrink: 0; margin-top: 2px; }
 .sim-caught-banner strong { display: block; font-size: 0.95rem; font-weight: 700; }
 .sim-caught-banner span { color: rgba(255,255,255,0.6); display: block; font-size: 0.82rem; line-height: 1.55; margin-top: 4px; }
+
+/* --- Simulation reported banner (shown when user reported bait from email) --- */
+.sim-reported-banner { align-items: flex-start; background: linear-gradient(90deg, rgba(34,197,94,0.1), rgba(16,185,129,0.07)); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; display: flex; gap: 14px; margin-bottom: 12px; padding: 16px 20px; }
+.sim-reported-banner svg { color: #4ade80; flex-shrink: 0; margin-top: 2px; }
+.sim-reported-banner strong { display: block; font-size: 0.95rem; font-weight: 700; }
+.sim-reported-banner span { color: rgba(255,255,255,0.6); display: block; font-size: 0.82rem; line-height: 1.55; margin-top: 4px; }
 
 /* --- Simulation Run Banner --- */
 .sim-run-banner { align-items: center; background: linear-gradient(90deg, rgba(6,182,212,0.08), rgba(139,92,246,0.06)); border: 1px solid rgba(6,182,212,0.2); border-radius: 12px; display: flex; gap: 16px; margin-bottom: 12px; padding: 14px 20px; }

@@ -558,7 +558,16 @@ export async function listSimulationPushes(tenantId: string, departmentScopeId?:
     createdAt: Date;
     userCount: number;
     clickedCount: number;
-    users: Array<{ userId: string; displayName: string; email: string; department: string | null; clickedAt: Date | null; runId: string }>;
+    reportedCount: number;
+    users: Array<{
+      userId: string;
+      displayName: string;
+      email: string;
+      department: string | null;
+      clickedAt: Date | null;
+      reportedAt: Date | null;
+      runId: string;
+    }>;
   }>();
 
   for (const run of runs) {
@@ -573,6 +582,7 @@ export async function listSimulationPushes(tenantId: string, departmentScopeId?:
         createdAt: run.createdAt,
         userCount: 0,
         clickedCount: 0,
+        reportedCount: 0,
         users: []
       });
     }
@@ -580,12 +590,14 @@ export async function listSimulationPushes(tenantId: string, departmentScopeId?:
     const push = pushMap.get(run.pushId)!;
     push.userCount++;
     if (firstAttempt.clickedAt) push.clickedCount++;
+    if (firstAttempt.reportedAt) push.reportedCount++;
     push.users.push({
       userId: firstAttempt.user.id,
       displayName: firstAttempt.user.displayName,
       email: firstAttempt.user.email,
       department: firstAttempt.user.department?.name ?? null,
       clickedAt: firstAttempt.clickedAt,
+      reportedAt: firstAttempt.reportedAt,
       runId: run.id
     });
   }
@@ -593,7 +605,9 @@ export async function listSimulationPushes(tenantId: string, departmentScopeId?:
   return {
     pushes: Array.from(pushMap.values()).map((push) => ({
       ...push,
-      clickRate: push.userCount === 0 ? 0 : Math.round((push.clickedCount / push.userCount) * 100)
+      clickRate: push.userCount === 0 ? 0 : Math.round((push.clickedCount / push.userCount) * 100),
+      reportRate: push.userCount === 0 ? 0 : Math.round((push.reportedCount / push.userCount) * 100),
+      ignoredCount: push.userCount - push.clickedCount - push.reportedCount
     }))
   };
 }
@@ -725,8 +739,7 @@ export async function createSimulationCampaign(
         senderName: baitSender.name,
         senderDomain: baitSender.domain,
         subject: primaryTemplate.title,
-        bodyHtml: buildBaitEmailBody(primaryTemplate.scenario ?? primaryTemplate.reason, baitSender),
-        clickUrl
+        bodyHtml: buildBaitEmailBody(primaryTemplate.scenario ?? primaryTemplate.reason, baitSender, primaryTemplate.topic, clickUrl)
       }).catch(() => null);
 
       if (baitResult) baitEmailsSent++;
@@ -782,24 +795,133 @@ function inferBaitSender(topic: string, title: string) {
   return { name: "Information Security", domain: "security.internal" };
 }
 
-function buildBaitEmailBody(scenario: string, sender: { name: string; domain: string }) {
-  const escapedScenario = scenario
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+function buildBaitEmailBody(
+  scenario: string,
+  sender: { name: string; domain: string },
+  topic: string,
+  clickUrl: string
+) {
+  const e = (v: string) =>
+    v.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
+  const text = `${topic} ${scenario}`.toLowerCase();
+  const link = (label: string) =>
+    `<a href="${e(clickUrl)}" style="color:#1155cc;text-decoration:underline;">${e(label)}</a>`;
+
+  // Invoice / payment scenario
+  if (text.includes("invoice") || text.includes("payment") || text.includes("bank") || text.includes("finance")) {
+    const invoiceNum = `INV-${Math.floor(10000 + Math.random() * 90000)}`;
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Hi,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Please find the outstanding invoice ${invoiceNum} attached to this message. The amount is due for settlement before end of month to avoid suspension of services.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link(`View ${invoiceNum}.pdf`)}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Please contact us should you have any queries regarding this invoice.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  Kind regards,<br>
+  <strong>${e(sender.name)}</strong><br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
+  // Payslip / payroll / HR
+  if (text.includes("payslip") || text.includes("payroll") || text.includes("salary") || text.includes("leave") || text.includes("hr")) {
+    const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const month = months[new Date().getMonth()];
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Dear Employee,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Your payslip for <strong>${month}</strong> is now available. Please log in to the payroll portal to review your remuneration breakdown and confirm your banking details are up to date before the next payment run.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Access Payroll Portal")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  If your banking details have changed, please update them no later than 3 working days before month end.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  Regards,<br>
+  <strong>${e(sender.name)}</strong><br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
+  // Password / account expiry / IT
+  if (text.includes("password") || text.includes("account") || text.includes("credential") || text.includes("expire") || text.includes("it ")) {
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Good day,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Our records show that your network account password is due to expire within the next <strong>24 hours</strong>. To avoid losing access to your email, shared drives, and internal systems, please update your credentials at your earliest convenience.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Update your password")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  If you have already updated your password recently, you can disregard this notice.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  ${e(sender.name)}<br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
+  // Student portal / campus
+  if (text.includes("student") || text.includes("portal") || text.includes("campus") || text.includes("university") || text.includes("bursary") || text.includes("registration")) {
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Dear Student,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Action is required on your student account. Your registration status has been flagged and requires verification before the end of the academic period. Failure to complete this process may affect your results and module access.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Verify your student account")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Should you require assistance, contact the Student Support office during working hours.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  ${e(sender.name)}<br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
+  // CEO / executive / management urgency
+  if (text.includes("ceo") || text.includes("executive") || text.includes("management") || text.includes("urgent")) {
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Hi,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  I need you to review and action the attached document before this afternoon's board meeting. Please treat this as confidential and action it directly.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Open document")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Do not forward or discuss this with anyone until I have confirmed.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  ${e(sender.name)}<br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
+  // Default: generic document / notification
+  const escapedScenario = e(scenario);
   return `
-    <p style="color:#111827;font-size:14px;line-height:1.6;margin:0 0 16px;">
-      ${escapedScenario}
-    </p>
-    <p style="color:#111827;font-size:14px;line-height:1.6;margin:0 0 16px;">
-      Please click the button below to proceed. This action is required before the deadline.
-    </p>
-    <p style="color:#6b7280;font-size:12px;margin:16px 0 0;border-top:1px solid #e5e7eb;padding-top:12px;">
-      This message was sent by ${sender.name}. If you did not expect this message, do not click any links
-      and forward this email to your IT security team.
-    </p>
-  `;
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Hi,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  ${escapedScenario}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Click here to proceed")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  ${e(sender.name)}<br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
 }
 
 function buildCampaignEvidenceSummary(campaign: CampaignWithEvidence) {

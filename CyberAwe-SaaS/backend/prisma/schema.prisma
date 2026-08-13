@@ -793,6 +793,7 @@ model SimulationAttempt {
   stageIndex  Int                     @default(0)
   clickToken  String?                 @unique
   clickedAt   DateTime?
+  reportedAt  DateTime?
   status      SimulationAttemptStatus @default(ASSIGNED)
   assignedAt  DateTime                @default(now())
   startedAt   DateTime?

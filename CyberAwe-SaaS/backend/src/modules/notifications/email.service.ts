@@ -90,6 +90,8 @@ export async function sendNotificationEmail(input: EmailNotificationInput) {
   };
 }
 
+// bodyHtml must be a self-contained HTML body — the tracking URL is embedded
+// naturally inside it by buildBaitEmailBody. No buttons or report links here.
 type BaitEmailInput = {
   to: string;
   displayName: string;
@@ -97,7 +99,6 @@ type BaitEmailInput = {
   senderDomain: string;
   subject: string;
   bodyHtml: string;
-  clickUrl: string;
 };
 
 export async function sendBaitSimulationEmail(input: BaitEmailInput) {
@@ -105,35 +106,21 @@ export async function sendBaitSimulationEmail(input: BaitEmailInput) {
 
   const deliveryRecipient = getDeliveryRecipient(input.to);
   const devBanner = deliveryRecipient.isOverridden
-    ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;font-size:12px;margin-bottom:16px;padding:10px 14px;"><strong>DEV REDIRECT</strong> — Originally addressed to ${escapeHtml(input.to)}</div>`
+    ? `<p style="background:#fff3cd;border:1px solid #ffc107;font-size:12px;margin:0 0 16px;padding:10px 14px;"><strong>DEV REDIRECT</strong> — Originally addressed to ${escapeHtml(input.to)}</p>`
     : "";
 
-  const html = `
-<!DOCTYPE html>
+  // Deliberately plain — looks like a real business email, no CyberAw3h branding
+  const html = `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /></head>
-<body style="background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;margin:0;padding:24px 0;">
+<body style="background:#f9fafb;font-family:Calibri,Arial,Helvetica,sans-serif;margin:0;padding:32px 0;">
   <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">
-    <tr><td>
-      ${devBanner}
-      <div style="background:#ffffff;border:1px solid #e4e4e7;border-radius:8px;overflow:hidden;">
-        <div style="background:#1e40af;padding:16px 24px;">
-          <p style="color:#bfdbfe;font-size:11px;font-weight:600;letter-spacing:0.08em;margin:0;text-transform:uppercase;">${escapeHtml(input.senderName)}</p>
-        </div>
-        <div style="padding:24px 28px;">
-          ${input.bodyHtml}
-          <p style="margin:24px 0 8px;">
-            <a href="${escapeHtml(input.clickUrl)}"
-               style="background:#1e40af;border-radius:6px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:12px 24px;text-decoration:none;">
-              Continue →
-            </a>
-          </p>
-          <p style="color:#71717a;font-size:11px;margin-top:16px;">
-            ${escapeHtml(input.senderName)} · ${escapeHtml(input.senderDomain)}
-          </p>
-        </div>
-      </div>
-    </td></tr>
+    <tr>
+      <td style="background:#ffffff;border:1px solid #e5e7eb;padding:36px 40px;">
+        ${devBanner}
+        ${input.bodyHtml}
+      </td>
+    </tr>
   </table>
 </body>
 </html>`;

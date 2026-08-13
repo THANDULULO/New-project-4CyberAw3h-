@@ -611,6 +611,13 @@ export function CampaignsPage({
                         <span>{push.clickedCount} clicked</span>
                         <strong>{push.clickRate}%</strong>
                       </div>
+                      <div className="sim-click-rate-badge success">
+                        <span>{push.reportedCount} reported</span>
+                        <strong>{push.reportRate}%</strong>
+                      </div>
+                      <div className="sim-click-rate-badge">
+                        <span>{push.ignoredCount} pending</span>
+                      </div>
                       {expandedPush === push.pushId ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                     </div>
                   </button>
@@ -620,28 +627,34 @@ export function CampaignsPage({
                       <div className="sim-push-analytics-header">
                         <span>User</span>
                         <span>Department</span>
-                        <span>Clicked bait?</span>
-                        <span>Clicked at</span>
+                        <span>Response</span>
+                        <span>Timestamp</span>
                       </div>
-                      {push.users.map((u) => (
-                        <div className="sim-push-analytics-row" key={u.userId}>
-                          <div>
-                            <strong>{u.displayName}</strong>
-                            <small>{u.email}</small>
+                      {push.users.map((u) => {
+                        const status = u.clickedAt ? "clicked" : u.reportedAt ? "reported" : "pending";
+                        const actionAt = u.clickedAt ?? u.reportedAt ?? null;
+                        return (
+                          <div className="sim-push-analytics-row" key={u.userId}>
+                            <div>
+                              <strong>{u.displayName}</strong>
+                              <small>{u.email}</small>
+                            </div>
+                            <span>{u.department ?? "—"}</span>
+                            <span className={`status-pill ${status === "clicked" ? "danger" : status === "reported" ? "success" : ""}`}>
+                              {status === "clicked" ? (
+                                <><ShieldAlert size={12} /> Clicked bait</>
+                              ) : status === "reported" ? (
+                                <><ShieldCheck size={12} /> Reported</>
+                              ) : (
+                                <>— Pending</>
+                              )}
+                            </span>
+                            <span className="sim-push-analytics-time">
+                              {actionAt ? new Date(actionAt).toLocaleString() : "—"}
+                            </span>
                           </div>
-                          <span>{u.department ?? "—"}</span>
-                          <span className={`status-pill ${u.clickedAt ? "danger" : "success"}`}>
-                            {u.clickedAt ? (
-                              <><ShieldAlert size={12} /> Clicked</>
-                            ) : (
-                              <><ShieldCheck size={12} /> Safe</>
-                            )}
-                          </span>
-                          <span className="sim-push-analytics-time">
-                            {u.clickedAt ? new Date(u.clickedAt).toLocaleString() : "—"}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>

@@ -983,6 +983,7 @@ export type SimulationPushUser = {
   email: string;
   department: string | null;
   clickedAt: string | null;
+  reportedAt: string | null;
   runId: string;
 };
 
@@ -992,7 +993,10 @@ export type SimulationPush = {
   createdAt: string;
   userCount: number;
   clickedCount: number;
+  reportedCount: number;
+  ignoredCount: number;
   clickRate: number;
+  reportRate: number;
   users: SimulationPushUser[];
 };
 
