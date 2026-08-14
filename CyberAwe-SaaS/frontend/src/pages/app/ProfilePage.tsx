@@ -30,7 +30,11 @@ import { formatCategory, formatRole } from "../routeUtils";
 import { InitialsAvatar } from "../shared/InitialsAvatar";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
-import { PasswordRequirementsChecklist, passwordMeetsRequirements } from "../shared/PasswordRequirements";
+import {
+  PasswordRequirementsChecklist,
+  PasswordStrengthBar,
+  passwordMeetsRequirements
+} from "../shared/PasswordRequirements";
 
 export function ProfilePage({ session }: { session: LoginResponse }) {
   const [feed, setFeed] = useState<AdaptiveFeed | null>(null);
@@ -353,6 +357,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                       {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
+                  <PasswordStrengthBar password={newPassword} />
                   <PasswordRequirementsChecklist password={newPassword} />
                 </label>
 

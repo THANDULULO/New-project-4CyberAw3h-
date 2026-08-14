@@ -1,7 +1,11 @@
 import { type FormEvent, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { changePassword } from "../../lib/api";
-import { PasswordRequirementsChecklist, passwordMeetsRequirements } from "../shared/PasswordRequirements";
+import {
+  PasswordRequirementsChecklist,
+  PasswordStrengthBar,
+  passwordMeetsRequirements
+} from "../shared/PasswordRequirements";
 
 export function ChangePasswordRequiredPage({
   token,
@@ -106,6 +110,7 @@ export function ChangePasswordRequiredPage({
               </span>
             </label>
 
+            <PasswordStrengthBar password={newPassword} />
             <PasswordRequirementsChecklist password={newPassword} />
 
             <label>

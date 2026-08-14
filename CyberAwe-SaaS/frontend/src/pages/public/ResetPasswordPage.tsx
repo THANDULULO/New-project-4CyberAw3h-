@@ -1,7 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { resetPassword } from "../../lib/api";
-import { PasswordRequirementsChecklist, passwordMeetsRequirements } from "../shared/PasswordRequirements";
+import {
+  PasswordRequirementsChecklist,
+  PasswordStrengthBar,
+  passwordMeetsRequirements
+} from "../shared/PasswordRequirements";
 
 export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [token, setToken] = useState("");
@@ -101,6 +105,7 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
               </span>
             </label>
 
+            <PasswordStrengthBar password={newPassword} />
             <PasswordRequirementsChecklist password={newPassword} />
 
             <label>
