@@ -2,9 +2,10 @@
 
 This is a separate, additive deployment path. It does not touch the Azure
 Container Apps setup, `.github/workflows/ci-cd.yml`, or `docker-compose.yml`.
-Everything here lives on the `merge/reconcile-main-archive` branch (the
-reconciled codebase, after merging this repo's newer work with the line
-that's actually been deployed to Azure before) until you're happy with it.
+`main` now *is* the reconciled codebase -- this repo's newer work merged
+with the line that's actually been deployed to Azure before -- pushed to
+`https://github.com/THANDULULO/New-project-4` (the `backup` remote).
+Connect Render and Vercel to that repo, `main` branch.
 
 ## Email: Brevo, not SMTP
 
@@ -35,10 +36,9 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 ## 3. Backend — Render
 
 1. Sign up at render.com, connect your GitHub account, and give it access to
-   this repo.
-2. New → Blueprint → point it at this repo on the
-   `merge/reconcile-main-archive` branch. It should detect `render.yaml` at
-   the repo root automatically.
+   `THANDULULO/New-project-4`.
+2. New → Blueprint → point it at that repo, `main` branch. It should detect
+   `render.yaml` at the repo root automatically.
 3. Render will prompt you for the env vars marked `sync: false` in
    `render.yaml`. Fill in:
    - `DATABASE_URL` → the Neon connection string from step 1
@@ -59,11 +59,11 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 
 ## 4. Frontend — Vercel
 
-1. Sign up at vercel.com, connect GitHub, import this repo.
+1. Sign up at vercel.com, connect GitHub, import `THANDULULO/New-project-4`.
 2. Set **Root Directory** to `frontend`.
 3. Framework preset: Vite. Build command `npm run build`, output `dist`
    (Vercel should auto-detect both).
-4. Deploy on the `merge/reconcile-main-archive` branch.
+4. Deploy on the `main` branch.
 5. Confirm the assigned URL. If it's not `https://cyberaw3h.vercel.app`,
    update:
    - `frontend/vercel.json` — no change needed here (it only points *at* the
