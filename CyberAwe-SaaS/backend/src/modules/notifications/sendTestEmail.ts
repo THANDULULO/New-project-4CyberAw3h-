@@ -1,15 +1,14 @@
-import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { isEmailDeliveryEnabled, sendNotificationEmail } from "./email.service.js";
 
-const recipient = (process.argv[2] ?? env.smtpUser)?.trim().toLowerCase();
+const recipient = process.argv[2]?.trim().toLowerCase();
 
 if (!recipient) {
   throw new Error("Provide a recipient email address, for example: npm run email:test --workspace backend -- you@gmail.com");
 }
 
 if (!isEmailDeliveryEnabled()) {
-  throw new Error("Set EMAIL_DELIVERY=smtp before sending a test email.");
+  throw new Error("Set EMAIL_DELIVERY=brevo before sending a test email.");
 }
 
 const user = await prisma.user.findFirst({
@@ -21,7 +20,7 @@ const user = await prisma.user.findFirst({
   }
 });
 
-await sendNotificationEmail({
+const result = await sendNotificationEmail({
   to: recipient,
   displayName: user?.displayName ?? recipient.split("@")[0] ?? "CyberAw3h user",
   title: "CyberAw3h email test",
@@ -31,6 +30,10 @@ await sendNotificationEmail({
 
 await prisma.$disconnect();
 
+if (!result) {
+  throw new Error("Brevo did not send the email: EMAIL_DELIVERY, BREVO_API_KEY, or EMAIL_FROM is missing or misconfigured.");
+}
+
 console.log(
-  `CyberAw3h test email sent to ${recipient}${user ? ` for ${user.displayName}` : ""}.`
+  `CyberAw3h test email sent to ${recipient}${user ? ` for ${user.displayName}` : ""} (message id: ${result.messageId}).`
 );

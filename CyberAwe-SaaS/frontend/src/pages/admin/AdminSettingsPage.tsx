@@ -527,7 +527,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
             <Megaphone size={22} />
           </div>
           <p className="panel-copy">
-            Compose an email announcement for your workspace. Messages are delivered via SMTP and recorded in the
+            Compose an email announcement for your workspace. Messages are delivered via Brevo and recorded in the
             delivery log below — recipients who have opted out of email notifications are skipped automatically.
           </p>
           {announcementNotice ? <div className="notice">{announcementNotice}</div> : null}
@@ -629,7 +629,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
           </div>
           <p className="panel-copy">
             The most recent emails CyberAw3h has attempted to send for this workspace, including announcements,
-            digests, and notification emails. Status reflects whether SMTP delivery succeeded, failed, or was skipped
+            digests, and notification emails. Status reflects whether Brevo delivery succeeded, failed, or was skipped
             by the {" "}
             <code>EMAIL_DELIVERY_ENABLED</code> safety switch.
           </p>

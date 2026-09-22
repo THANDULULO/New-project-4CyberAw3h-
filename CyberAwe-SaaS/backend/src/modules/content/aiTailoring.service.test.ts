@@ -10,6 +10,8 @@ const module = {
   title: "Phishing Defense Basics",
   topic: "Phishing Awareness",
   summary: "Spot suspicious messages and report them through approved channels.",
+  body: null,
+  videoUrl: null,
   contentType: ContentType.MODULE,
   difficulty: "FOUNDATIONAL",
   estimatedMinutes: 10,

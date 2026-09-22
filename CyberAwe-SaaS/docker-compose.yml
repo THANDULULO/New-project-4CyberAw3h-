@@ -27,13 +27,6 @@ services:
       timeout: 5s
       retries: 5
 
-  mailpit:
-    image: axllent/mailpit:v1.22
-    container_name: cyberawe-mailpit
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-
   backend:
     profiles: ["app"]
     build:
@@ -53,12 +46,7 @@ services:
       JWT_SECRET: local-container-secret-change-before-production-2026
       AUTH_THROTTLE_STORE: redis
       REDIS_URL: redis://redis:6379
-      EMAIL_DELIVERY: smtp
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      SMTP_SECURE: "false"
-      SMTP_USER: dev@cyberaw3h.local
-      SMTP_PASSWORD: local-mailpit-password
+      EMAIL_DELIVERY: disabled
       EMAIL_FROM: dev@cyberaw3h.local
       RUN_MIGRATIONS: "true"
       SEED_DATABASE: "false"

@@ -96,39 +96,36 @@ cd CyberAwe-SaaS
 docker compose --profile app up -d --build
 ```
 
-## Local Gmail Email Notifications
+## Brevo Email Notifications
 
-CyberAw3h can send real local notification emails through Gmail SMTP while development email delivery is enabled. This is useful for testing quiz due reminders, content assignment changes, simulation reminders, and platform content updates without waiting for production email infrastructure.
+CyberAw3h sends notification emails through the Brevo transactional email API while email delivery is enabled. This is useful for testing quiz due reminders, content assignment changes, simulation reminders, and platform content updates without maintaining SMTP credentials.
 
 Add these values to `.env` or `backend\.env`:
 
 ```powershell
-EMAIL_DELIVERY=smtp
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER="your-gmail-address@gmail.com"
-SMTP_PASSWORD="your-google-app-password"
-EMAIL_FROM="your-gmail-address@gmail.com"
+EMAIL_DELIVERY=brevo
+BREVO_API_KEY="your-brevo-api-key"
+EMAIL_FROM="your-verified-sender@yourdomain.com"
+EMAIL_FROM_NAME="CyberAw3h"
 ```
 
-Use a Google app password rather than your normal Gmail password. Google documents Gmail SMTP as `smtp.gmail.com` with TLS on port `587` or SSL on port `465`.
+Generate the API key from the Brevo dashboard under SMTP & API > API Keys, and verify the sender address/domain under Senders & IP before sending.
 
-When testing with real Gmail locally, redirect every outgoing user email to one developer inbox:
+When testing locally, redirect every outgoing user email to one developer inbox:
 
 ```powershell
-EMAIL_DEV_RECIPIENT_OVERRIDE="your-gmail-address@gmail.com"
+EMAIL_DEV_RECIPIENT_OVERRIDE="your-address@example.com"
 ```
 
-With this set, CyberAw3h still personalizes the greeting and content for the registered user, but Gmail sends the message to the override inbox. Subjects are prefixed with `[DEV REDIRECT]` and the body shows the original intended recipient.
+With this set, CyberAw3h still personalizes the greeting and content for the registered user, but Brevo sends the message to the override inbox. Subjects are prefixed with `[DEV REDIRECT]` and the body shows the original intended recipient.
 
-Local SMTP sends are capped to protect your Gmail account:
+Local sends are capped to protect your Brevo quota:
 
 ```powershell
 EMAIL_LOCAL_MAX_RECIPIENTS=3
 ```
 
-The app still creates in-app notifications for the full audience, but only the first 3 eligible email recipients are sent through SMTP while not in production. Set this to `0` when you want no real local Gmail sends.
+The app still creates in-app notifications for the full audience, but only the first 3 eligible email recipients are sent through Brevo while not in production. Set this to `0` when you want no real local sends.
 
 Send a real test email:
 
@@ -136,42 +133,14 @@ Send a real test email:
 npm run email:test --workspace backend -- recipient@example.com
 ```
 
-Tenant admins can also manage outbound communication from `Admin > Announcements`. Announcements create in-app notifications and send email when `EMAIL_DELIVERY=smtp` is configured. Audiences include all active users, a department, a role, campaign assignees, or overdue learners in a campaign.
+Tenant admins can also manage outbound communication from `Admin > Announcements`. Announcements create in-app notifications and send email when `EMAIL_DELIVERY=brevo` is configured. Audiences include all active users, a department, a role, campaign assignees, or overdue learners in a campaign.
 
 The Communication Center includes:
 
 - Compose: targeted announcement form with a live email preview before sending.
 - Templates: reusable patterns for quiz reminders, new content, simulations, and policy/content updates.
 - Weekly Digest: per-user summary emails for open training, upcoming due items, simulations, and quiz activity.
-- Delivery: sent/failed SMTP logs, unique recipient counts, and recent failure rate.
-
-## Local Email Catcher
-
-For safe development testing without sending real email, use the included Mailpit service:
-
-```powershell
-docker compose up -d mailpit
-```
-
-Configure `.env` or `backend\.env`:
-
-```powershell
-EMAIL_DELIVERY=smtp
-SMTP_HOST=localhost
-SMTP_PORT=1025
-SMTP_SECURE=false
-SMTP_USER="dev@cyberaw3h.local"
-SMTP_PASSWORD="local-mailpit-password"
-EMAIL_FROM="dev@cyberaw3h.local"
-```
-
-Start the app and open the Mailpit inbox:
-
-```powershell
-npm run dev
-```
-
-Mailpit inbox: `http://localhost:8025`
+- Delivery: sent/failed Brevo delivery logs, unique recipient counts, and recent failure rate.
 
 Optional full container stack:
 

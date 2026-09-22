@@ -258,7 +258,7 @@ async function recordEmailDelivery(input: {
         recipientEmail: input.recipientEmail,
         subject: input.subject,
         status: input.status,
-        provider: "smtp",
+        provider: "brevo",
         providerMessageId: input.providerMessageId ?? null,
         errorMessage: input.errorMessage ?? null,
         sentAt: input.sentAt,

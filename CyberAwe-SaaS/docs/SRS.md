@@ -368,7 +368,7 @@ Initial institutional categories:
 | --- | --- | --- | --- |
 | FR-NOT-001 | P0 | The system shall create in-app notifications for assigned work, due dates, simulations, and platform actions. | Notification center shows generated notifications. |
 | FR-NOT-002 | P0 | Users shall manage notification preferences. | Settings save in-app and email preference choices. |
-| FR-NOT-003 | P1 | The system should send email notifications when SMTP is configured. | SMTP-backed delivery works in an environment-backed validation. |
+| FR-NOT-003 | P1 | The system should send email notifications when Brevo is configured. | Brevo-backed delivery is live-validated in dev; production/pilot tenant needs its own Brevo account. |
 | FR-NOT-004 | P1 | The system should stream notification updates. | SSE notification stream keeps the UI updated where supported. |
 
 ### 6.11 Public Website and Role-Aware UI
@@ -544,7 +544,7 @@ Live production validation requires real Azure tenant/app values and is tracked 
 
 ### 8.4 Email Interface
 
-The system should send notification and password reset emails through SMTP when configured. SMTP credentials and provider details must remain server-side and outside source control.
+The system should send notification and password reset emails through Brevo when configured. Brevo API key and provider details must remain server-side and outside source control.
 
 ### 8.5 Database Interface
 
@@ -561,7 +561,7 @@ The system integrates or is designed to integrate with:
 - PostgreSQL.
 - Redis.
 - Microsoft Entra ID/OIDC.
-- SMTP email providers.
+- Brevo email providers.
 - Browser PWA capabilities.
 - Azure hosting, secrets, logs, and monitoring services.
 
@@ -723,7 +723,7 @@ erDiagram
 
 - Tenant organizations can provide user lists or manually provision pilot users.
 - Real Microsoft Entra validation depends on access to Azure App Registration values.
-- SMTP validation depends on a configured provider.
+- Brevo has been live-validated in dev against a real Brevo account; the production/pilot tenant still needs its own account and verified sender.
 - The first production-style pilot can use Azure services.
 - Learners have browser access and internet connectivity.
 
@@ -733,7 +733,7 @@ erDiagram
 - PostgreSQL.
 - Redis for production throttling.
 - Microsoft Entra ID for institutional SSO.
-- SMTP provider for production email.
+- Brevo provider for production email.
 - Docker for local infrastructure.
 - Azure or equivalent deployment environment for staging/production.
 
@@ -800,7 +800,7 @@ CyberAw3h is review-ready when it can demonstrate:
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Microsoft Entra validation is delayed | SSO cannot be claimed as live-validated | Document implementation status, provide setup steps, and use password-backed pilot accounts for demo if necessary. |
-| SMTP provider is unavailable | Password reset/email notification cannot be shown live | Document SMTP readiness and use in-app notifications for demo evidence. |
+| Production/pilot tenant's Brevo account is not yet provisioned | Password reset/email notification cannot be shown live for that tenant | Brevo integration itself is live-validated in dev (see §12.1); provision a Brevo account and verified sender for the pilot tenant, and use in-app notifications as a fallback if that isn't ready in time. |
 | Product scope grows too late | Core review quality suffers | Follow P0/P1/P2 priorities in the product viability checklist. |
 | Documentation contradicts implementation | Lecturer loses confidence in claims | Run consistency pass across SRS, system design, security architecture, and pilot workflow. |
 | Mobile game or learner flow has layout defects | Demo quality drops | Run mobile viewport walkthrough and fix blocking issues first. |

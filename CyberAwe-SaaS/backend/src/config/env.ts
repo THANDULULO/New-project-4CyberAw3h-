@@ -11,7 +11,7 @@ const exampleJwtSecret = "replace-with-a-long-random-secret";
 const leakedExampleJwtSecret =
   "77b98f3be8b9a61518d8fd719d93f647699a9290a831f91fa96477de5b2a94409e643cf4018aa2ccf97d739e7716ad4d56389e58585b9496e6c480d5055e1b54";
 const exampleApiKey = "replace-with-provider-api-key";
-const exampleSmtpPassword = "replace-with-gmail-app-password";
+const exampleBrevoApiKey = "replace-with-brevo-api-key";
 
 function emptyStringToUndefined(value: unknown) {
   return typeof value === "string" && value.trim().length === 0 ? undefined : value;
@@ -35,15 +35,10 @@ const envSchema = z.object({
   AI_PROVIDER_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   ANTHROPIC_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   ALERT_WEBHOOK_URL: z.preprocess(emptyStringToUndefined, z.string().url().optional()),
-  EMAIL_DELIVERY: z.enum(["disabled", "smtp"]).default("disabled"),
-  SMTP_HOST: z.preprocess(emptyStringToUndefined, z.string().optional()),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
-  SMTP_SECURE: z
-    .preprocess(emptyStringToUndefined, z.enum(["true", "false"]).optional())
-    .transform((value) => value === "true"),
-  SMTP_USER: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
-  SMTP_PASSWORD: z.preprocess(emptyStringToUndefined, z.string().optional()),
+  EMAIL_DELIVERY: z.enum(["disabled", "brevo"]).default("disabled"),
+  BREVO_API_KEY: z.preprocess(emptyStringToUndefined, z.string().optional()),
   EMAIL_FROM: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
+  EMAIL_FROM_NAME: z.preprocess(emptyStringToUndefined, z.string().optional()),
   EMAIL_DEV_RECIPIENT_OVERRIDE: z.preprocess(emptyStringToUndefined, z.string().email().optional()),
   EMAIL_LOCAL_MAX_RECIPIENTS: z.coerce.number().int().min(0).max(25).default(3),
   MICROSOFT_REDIRECT_URI: z
@@ -109,23 +104,15 @@ function validateProductionConfig(parsed: ParsedEnv, raw: NodeJS.ProcessEnv) {
     }
   }
 
-  if (parsed.EMAIL_DELIVERY === "smtp") {
-    if (!hasExplicitValue(raw, "SMTP_HOST")) {
-      issues.push("SMTP_HOST is required when EMAIL_DELIVERY=smtp.");
-    }
-
-    if (!hasExplicitValue(raw, "SMTP_USER")) {
-      issues.push("SMTP_USER is required when EMAIL_DELIVERY=smtp.");
-    }
-
-    if (!hasExplicitValue(raw, "SMTP_PASSWORD")) {
-      issues.push("SMTP_PASSWORD is required when EMAIL_DELIVERY=smtp.");
-    } else if (parsed.SMTP_PASSWORD === exampleSmtpPassword) {
-      issues.push("SMTP_PASSWORD must not use the example value when EMAIL_DELIVERY=smtp.");
+  if (parsed.EMAIL_DELIVERY === "brevo") {
+    if (!hasExplicitValue(raw, "BREVO_API_KEY")) {
+      issues.push("BREVO_API_KEY is required when EMAIL_DELIVERY=brevo.");
+    } else if (parsed.BREVO_API_KEY === exampleBrevoApiKey) {
+      issues.push("BREVO_API_KEY must not use the example value when EMAIL_DELIVERY=brevo.");
     }
 
     if (!hasExplicitValue(raw, "EMAIL_FROM")) {
-      issues.push("EMAIL_FROM is required when EMAIL_DELIVERY=smtp.");
+      issues.push("EMAIL_FROM is required when EMAIL_DELIVERY=brevo.");
     }
   }
 
@@ -171,12 +158,9 @@ export function createEnv(raw: NodeJS.ProcessEnv = process.env) {
     anthropicApiKey: parsed.ANTHROPIC_API_KEY,
     alertWebhookUrl: parsed.ALERT_WEBHOOK_URL,
     emailDelivery: parsed.EMAIL_DELIVERY,
-    smtpHost: parsed.SMTP_HOST,
-    smtpPort: parsed.SMTP_PORT,
-    smtpSecure: parsed.SMTP_SECURE,
-    smtpUser: parsed.SMTP_USER,
-    smtpPassword: parsed.SMTP_PASSWORD,
+    brevoApiKey: parsed.BREVO_API_KEY,
     emailFrom: parsed.EMAIL_FROM,
+    emailFromName: parsed.EMAIL_FROM_NAME,
     emailDevRecipientOverride: parsed.EMAIL_DEV_RECIPIENT_OVERRIDE,
     emailLocalMaxRecipients: parsed.EMAIL_LOCAL_MAX_RECIPIENTS,
     microsoftSsoClientId: parsed.MICROSOFT_SSO_CLIENT_ID,

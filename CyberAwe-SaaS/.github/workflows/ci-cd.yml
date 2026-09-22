@@ -139,6 +139,21 @@ jobs:
             --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
             --image $BACKEND_IMAGE:${{ github.sha }}
 
+      - name: Configure email delivery (Brevo)
+        run: |
+          az containerapp secret set \
+            --name ${{ secrets.BACKEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --secrets "brevo-api-key=${{ secrets.BREVO_API_KEY }}"
+          az containerapp update \
+            --name ${{ secrets.BACKEND_APP_NAME }} \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --set-env-vars \
+              "EMAIL_DELIVERY=brevo" \
+              "EMAIL_FROM=${{ secrets.EMAIL_FROM }}" \
+              "EMAIL_FROM_NAME=CyberAw3h" \
+              "BREVO_API_KEY=secretref:brevo-api-key"
+
       - name: Deploy frontend Container App
         run: |
           az containerapp update \

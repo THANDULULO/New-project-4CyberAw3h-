@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
   type QuizAttempt,
@@ -7,6 +7,7 @@ import {
   type QuizResult,
   type TrainingAssignment,
   getAssignmentQuiz,
+  markAssignmentContentViewed,
   submitAssignmentQuiz
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
@@ -29,6 +30,8 @@ export function QuizPage({
   const [result, setResult] = useState<QuizResult | null>(null);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [contentViewed, setContentViewed] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const quizStartedAtRef = useRef(Date.now());
 
   const answeredCount = useMemo(
@@ -44,12 +47,31 @@ export function QuizPage({
     setQuestions(response.questions);
     setAttempts(response.attempts);
     setPassScore(response.passScore);
+    setContentViewed(response.contentViewed);
     quizStartedAtRef.current = Date.now();
   }
 
   useEffect(() => {
     refresh().catch((error: Error) => setNotice(error.message));
   }, [assignmentId, token]);
+
+  async function unlockQuiz() {
+    setIsUnlocking(true);
+    setNotice("");
+
+    try {
+      const response = await markAssignmentContentViewed(token, assignmentId);
+      setAssignment(response.assignment);
+      setQuestions(response.questions);
+      setPassScore(response.passScore);
+      setContentViewed(true);
+      quizStartedAtRef.current = Date.now();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to start the quiz.");
+    } finally {
+      setIsUnlocking(false);
+    }
+  }
 
   async function submit() {
     if (answeredCount < questions.length) {
@@ -86,17 +108,19 @@ export function QuizPage({
         description="Quiz scores and weak topics are recorded as risk signals for adaptive recommendations, reports, and campaign evidence."
       />
 
-      <section className="metric-grid">
-        <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
-        <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
-        <MetricCard label="Pass Mark" value={`${passScore}%`} icon={ShieldCheck} tone="blue" />
-        <MetricCard
-          label="Latest Score"
-          value={latestAttempt ? `${latestAttempt.score}%` : "None"}
-          icon={RotateCcw}
-          tone="violet"
-        />
-      </section>
+      {contentViewed ? (
+        <section className="metric-grid">
+          <MetricCard label="Questions" value={questions.length.toString()} icon={ClipboardCheck} tone="cyan" />
+          <MetricCard label="Answered" value={`${answeredCount}/${questions.length}`} icon={CheckCircle2} tone="green" />
+          <MetricCard label="Pass Mark" value={`${passScore}%`} icon={ShieldCheck} tone="blue" />
+          <MetricCard
+            label="Latest Score"
+            value={latestAttempt ? `${latestAttempt.score}%` : "None"}
+            icon={RotateCcw}
+            tone="violet"
+          />
+        </section>
+      ) : null}
 
       {notice ? <div className="notice">{notice}</div> : null}
 
@@ -106,11 +130,38 @@ export function QuizPage({
           <div>
             <span className="kicker">{content.topic}</span>
             <h2>{content.title}</h2>
-            <p>{content.summary ?? "Complete the quiz to create learning evidence for this assigned module."}</p>
+            <div className="quiz-brief-meta">
+              <span className="quiz-brief-tag">{content.difficulty}</span>
+              {content.estimatedMinutes ? (
+                <span className="quiz-brief-tag">
+                  <Clock size={12} /> {content.estimatedMinutes} min read
+                </span>
+              ) : null}
+            </div>
+            {content.videoUrl ? (
+              <video className="quiz-brief-video" controls src={content.videoUrl} />
+            ) : null}
+            <div className="quiz-brief-body">
+              {content.body
+                ? content.body
+                    .split("\n\n")
+                    .map((paragraph, index) => <p key={index}>{paragraph}</p>)
+                : (
+                  <p>
+                    {content.summary ?? "Review this topic, then complete the quiz to create learning evidence for this assigned module."}
+                  </p>
+                )}
+            </div>
+            {!contentViewed ? (
+              <button className="gradient-button" disabled={isUnlocking} onClick={unlockQuiz} type="button">
+                {isUnlocking ? "Loading quiz..." : "I've read this — start the quiz"}
+              </button>
+            ) : null}
           </div>
         </section>
       ) : null}
 
+      {contentViewed ? (
       <section className="glass-panel quiz-panel">
         <div className="panel-heading">
           <div>
@@ -188,6 +239,7 @@ export function QuizPage({
           </button>
         ) : null}
       </section>
+      ) : null}
 
       {result ? <QuizResultPanel result={result} /> : null}
     </>

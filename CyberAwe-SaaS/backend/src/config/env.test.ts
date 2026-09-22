@@ -90,40 +90,32 @@ describe("createEnv", () => {
     assert.equal(env.hasAiProviderApiKey, true);
   });
 
-  it("requires complete SMTP settings when email delivery is enabled", () => {
+  it("requires complete Brevo settings when email delivery is enabled", () => {
     assert.throws(
-      () => createEnv({ ...validProductionEnv, EMAIL_DELIVERY: "smtp" }),
-      /SMTP_HOST is required/
+      () => createEnv({ ...validProductionEnv, EMAIL_DELIVERY: "brevo" }),
+      /BREVO_API_KEY is required/
     );
 
     assert.throws(
       () =>
         createEnv({
           ...validProductionEnv,
-          EMAIL_DELIVERY: "smtp",
-          SMTP_HOST: "smtp.gmail.com",
-          SMTP_USER: "sender@gmail.com",
-          SMTP_PASSWORD: "replace-with-gmail-app-password",
-          EMAIL_FROM: "sender@gmail.com"
+          EMAIL_DELIVERY: "brevo",
+          BREVO_API_KEY: "replace-with-brevo-api-key",
+          EMAIL_FROM: "sender@cyberaw3h.example"
         }),
-      /SMTP_PASSWORD must not use/
+      /must not use the example value/
     );
 
     const env = createEnv({
       ...validProductionEnv,
-      EMAIL_DELIVERY: "smtp",
-      SMTP_HOST: "smtp.gmail.com",
-      SMTP_PORT: "587",
-      SMTP_SECURE: "false",
-      SMTP_USER: "sender@gmail.com",
-      SMTP_PASSWORD: "gmail-app-password-value",
-      EMAIL_FROM: "sender@gmail.com"
+      EMAIL_DELIVERY: "brevo",
+      BREVO_API_KEY: "xkeysib-real-brevo-api-key-value",
+      EMAIL_FROM: "sender@cyberaw3h.example"
     });
 
-    assert.equal(env.emailDelivery, "smtp");
-    assert.equal(env.smtpHost, "smtp.gmail.com");
-    assert.equal(env.smtpPort, 587);
-    assert.equal(env.smtpSecure, false);
+    assert.equal(env.emailDelivery, "brevo");
+    assert.equal(env.brevoApiKey, "xkeysib-real-brevo-api-key-value");
   });
 
   it("requires Microsoft SSO client id and secret to be set together in production", () => {

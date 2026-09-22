@@ -166,34 +166,34 @@ model Tenant {
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
-  branding            TenantBranding?
-  ssoConfig            TenantSsoConfig?
-  ssoStates            SsoState[]
+  branding              TenantBranding?
+  ssoConfig             TenantSsoConfig?
+  ssoStates             SsoState[]
   ssoAdminConsentStates SsoAdminConsentState[]
-  threatSettings      TenantThreatSettings?
-  departments         Department[]
-  users               User[]
-  modules             ContentModule[]
-  quizQuestions       ContentQuizQuestion[]
-  contentExtractions  ContentExtraction[]
-  aiDrafts            AiDraft[]
-  campaigns           Campaign[]
-  gameStages          GameStage[]
-  gameSessions        GameSession[]
-  gameTelemetryEvents GameTelemetryEvent[]
-  learningEvents      LearningEvent[]
-  simulationTemplates SimulationTemplate[]
-  simulationAttempts  SimulationAttempt[]
-  simulationEvents    SimulationEvent[]
-  simulationRuns      SimulationRun[]
-  cyberChipLedger     CyberChipLedger[]
-  userImports         UserImport[]
-  feedbackTickets     FeedbackTicket[]
-  auditLogs           AuditLog[]
-  authSessions        UserSession[]
-  notifications       Notification[]
-  emailDeliveryLogs   EmailDeliveryLog[]
-  moduleRatings       ContentModuleRating[]
+  threatSettings        TenantThreatSettings?
+  departments           Department[]
+  users                 User[]
+  modules               ContentModule[]
+  quizQuestions         ContentQuizQuestion[]
+  contentExtractions    ContentExtraction[]
+  aiDrafts              AiDraft[]
+  campaigns             Campaign[]
+  gameStages            GameStage[]
+  gameSessions          GameSession[]
+  gameTelemetryEvents   GameTelemetryEvent[]
+  learningEvents        LearningEvent[]
+  simulationTemplates   SimulationTemplate[]
+  simulationAttempts    SimulationAttempt[]
+  simulationEvents      SimulationEvent[]
+  simulationRuns        SimulationRun[]
+  cyberChipLedger       CyberChipLedger[]
+  userImports           UserImport[]
+  feedbackTickets       FeedbackTicket[]
+  auditLogs             AuditLog[]
+  authSessions          UserSession[]
+  notifications         Notification[]
+  emailDeliveryLogs     EmailDeliveryLog[]
+  moduleRatings         ContentModuleRating[]
 }
 
 model TenantBranding {
@@ -292,24 +292,24 @@ model User {
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
 
-  tenant              Tenant               @relation(fields: [tenantId], references: [id])
-  department          Department?          @relation(fields: [departmentId], references: [id])
+  tenant              Tenant                @relation(fields: [tenantId], references: [id])
+  department          Department?           @relation(fields: [departmentId], references: [id])
   preferences         UserPreference?
   roleAssignments     RoleAssignment[]
   results             AssessmentResult[]
   riskScores          RiskScore[]
   campaignAssignments CampaignAssignment[]
   quizAttempts        QuizAttempt[]
-  createdModules      ContentModule[]      @relation("ContentCreatedBy")
-  createdAiDrafts     AiDraft[]            @relation("AiDraftCreatedBy")
-  reviewedAiDrafts    AiDraft[]            @relation("AiDraftReviewedBy")
+  createdModules      ContentModule[]       @relation("ContentCreatedBy")
+  createdAiDrafts     AiDraft[]             @relation("AiDraftCreatedBy")
+  reviewedAiDrafts    AiDraft[]             @relation("AiDraftReviewedBy")
   gameSessions        GameSession[]
   gameTelemetryEvents GameTelemetryEvent[]
   learningEvents      LearningEvent[]
   simulationAttempts  SimulationAttempt[]
   simulationEvents    SimulationEvent[]
   cyberChipLedger     CyberChipLedger[]
-  userImports         UserImport[]         @relation("UserImportCreatedBy")
+  userImports         UserImport[]          @relation("UserImportCreatedBy")
   feedbackTickets     FeedbackTicket[]
   authSessions        UserSession[]
   notifications       Notification[]
@@ -412,7 +412,7 @@ model EmailDeliveryLog {
   recipientEmail    String
   subject           String
   status            EmailDeliveryStatus
-  provider          String              @default("smtp")
+  provider          String              @default("brevo")
   providerMessageId String?
   errorMessage      String?
   createdAt         DateTime            @default(now())
@@ -449,6 +449,8 @@ model ContentModule {
   title            String
   topic            String
   summary          String?
+  body             String?
+  videoUrl         String?
   contentType      ContentType           @default(MODULE)
   difficulty       String                @default("FOUNDATIONAL")
   estimatedMinutes Int?
@@ -464,8 +466,8 @@ model ContentModule {
   sourceModule      ContentModule?        @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
   extractedCopies   ContentModule[]       @relation("ContentModuleSource")
   createdBy         User?                 @relation("ContentCreatedBy", fields: [createdById], references: [id])
-  sourceExtractions ContentExtraction[]    @relation("ExtractionSource")
-  tenantExtractions ContentExtraction[]    @relation("ExtractionCopy")
+  sourceExtractions ContentExtraction[]   @relation("ExtractionSource")
+  tenantExtractions ContentExtraction[]   @relation("ExtractionCopy")
   quizQuestions     ContentQuizQuestion[]
   aiDrafts          AiDraft[]
   campaigns         Campaign[]
@@ -618,12 +620,13 @@ model Campaign {
 }
 
 model CampaignAssignment {
-  id          String    @id @default(uuid())
-  tenantId    String
-  campaignId  String
-  userId      String
-  assignedAt  DateTime  @default(now())
-  completedAt DateTime?
+  id              String    @id @default(uuid())
+  tenantId        String
+  campaignId      String
+  userId          String
+  assignedAt      DateTime  @default(now())
+  contentViewedAt DateTime?
+  completedAt     DateTime?
 
   campaign     Campaign      @relation(fields: [campaignId], references: [id])
   user         User          @relation(fields: [userId], references: [id])
@@ -793,6 +796,7 @@ model SimulationAttempt {
   stageIndex  Int                     @default(0)
   clickToken  String?                 @unique
   clickedAt   DateTime?
+  reportedAt  DateTime?
   status      SimulationAttemptStatus @default(ASSIGNED)
   assignedAt  DateTime                @default(now())
   startedAt   DateTime?

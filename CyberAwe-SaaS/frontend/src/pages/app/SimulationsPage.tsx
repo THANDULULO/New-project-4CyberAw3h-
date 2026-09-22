@@ -61,6 +61,7 @@ function groupIntoRuns(simulations: PhishingSimulation[]): RunGroup[] {
 
 export function SimulationsPage({ token }: { token: string }) {
   const wasCaught = new URLSearchParams(window.location.search).get("caught") === "1";
+  const wasReported = new URLSearchParams(window.location.search).get("reported") === "1";
 
   const [simulations, setSimulations] = useState<PhishingSimulation[]>([]);
   const [activeSimulationId, setActiveSimulationId] = useState<string | null>(null);
@@ -253,6 +254,16 @@ export function SimulationsPage({ token }: { token: string }) {
           <div>
             <strong>You clicked a simulated phishing link</strong>
             <span>This was a controlled security simulation. No harm done — but this is exactly how real attacks start. Complete your mandatory training below.</span>
+          </div>
+        </div>
+      )}
+
+      {wasReported && !wasCaught && (
+        <div className="sim-reported-banner">
+          <ShieldCheck size={20} />
+          <div>
+            <strong>Good catch — you reported that email!</strong>
+            <span>You correctly identified and reported a suspicious email directly from your inbox. That is exactly the right response. Your risk score has been updated to reflect this.</span>
           </div>
         </div>
       )}

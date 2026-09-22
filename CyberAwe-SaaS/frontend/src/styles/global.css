@@ -5611,7 +5611,7 @@ body[data-theme="light"] .institution-row-info strong {
 }
 
 .quiz-module-brief {
-  align-items: center;
+  align-items: start;
   display: grid;
   gap: 22px;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
@@ -5624,6 +5624,44 @@ body[data-theme="light"] .institution-row-info strong {
 
 .quiz-module-brief p {
   color: #a7b1ba;
+  margin: 0;
+}
+
+.quiz-brief-meta {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.quiz-brief-tag {
+  align-items: center;
+  background: rgba(161, 228, 255, 0.1);
+  border-radius: 999px;
+  color: #a1e4ff;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 600;
+  gap: 4px;
+  padding: 3px 10px;
+  text-transform: capitalize;
+}
+
+.quiz-brief-video {
+  border-radius: 10px;
+  margin-bottom: 14px;
+  max-width: 100%;
+  width: 100%;
+}
+
+.quiz-brief-body {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.quiz-brief-body p {
+  color: #a7b1ba;
+  line-height: 1.6;
   margin: 0;
 }
 
@@ -6729,6 +6767,10 @@ body[data-theme="light"] .sim-reveal-meta span {
 }
 
 body[data-theme="light"] .sim-caught-banner span {
+  color: #4b5563;
+}
+
+body[data-theme="light"] .sim-reported-banner span {
   color: #4b5563;
 }
 
@@ -13630,6 +13672,37 @@ body[data-theme="light"] .notification-priority-pill {
   margin-top: 4px;
 }
 
+.password-requirements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.password-requirements-list li {
+  align-items: center;
+  color: var(--text-secondary, rgba(255,255,255,0.45));
+  display: flex;
+  font-size: 0.8rem;
+  gap: 6px;
+  transition: color 0.2s ease;
+}
+
+.password-requirements-list li svg {
+  color: #f87171;
+  flex-shrink: 0;
+}
+
+.password-requirements-list li.met {
+  color: #4ade80;
+}
+
+.password-requirements-list li.met svg {
+  color: #4ade80;
+}
+
 /* ─── Inline field validation ─────────────────────────────────────── */
 
 .field-error {
@@ -13792,6 +13865,12 @@ select.is-valid {
 .sim-caught-banner svg { color: #f87171; flex-shrink: 0; margin-top: 2px; }
 .sim-caught-banner strong { display: block; font-size: 0.95rem; font-weight: 700; }
 .sim-caught-banner span { color: rgba(255,255,255,0.6); display: block; font-size: 0.82rem; line-height: 1.55; margin-top: 4px; }
+
+/* --- Simulation reported banner (shown when user reported bait from email) --- */
+.sim-reported-banner { align-items: flex-start; background: linear-gradient(90deg, rgba(34,197,94,0.1), rgba(16,185,129,0.07)); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; display: flex; gap: 14px; margin-bottom: 12px; padding: 16px 20px; }
+.sim-reported-banner svg { color: #4ade80; flex-shrink: 0; margin-top: 2px; }
+.sim-reported-banner strong { display: block; font-size: 0.95rem; font-weight: 700; }
+.sim-reported-banner span { color: rgba(255,255,255,0.6); display: block; font-size: 0.82rem; line-height: 1.55; margin-top: 4px; }
 
 /* --- Simulation Run Banner --- */
 .sim-run-banner { align-items: center; background: linear-gradient(90deg, rgba(6,182,212,0.08), rgba(139,92,246,0.06)); border: 1px solid rgba(6,182,212,0.2); border-radius: 12px; display: flex; gap: 16px; margin-bottom: 12px; padding: 14px 20px; }

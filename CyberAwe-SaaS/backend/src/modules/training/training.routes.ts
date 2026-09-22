@@ -11,6 +11,7 @@ import {
   completeTrainingAssignment,
   getAssignmentQuiz,
   getMyTrainingAssignments,
+  markAssignmentContentViewed,
   submitAssignmentQuiz,
   submitQuizSchema
 } from "./training.service.js";
@@ -111,8 +112,8 @@ trainingRouter.get("/assignments/:assignmentId/quiz", async (request, response, 
 
     const contentModule = result.assignment.campaign.contentModule;
 
-    await Promise.all([
-      recordLearningEvent({
+    if (!result.contentViewed) {
+      await recordLearningEvent({
         tenantId,
         userId,
         eventType: LearningEventType.CONTENT_STARTED,
@@ -125,28 +126,58 @@ trainingRouter.get("/assignments/:assignmentId/quiz", async (request, response, 
           campaignName: result.assignment.campaign.name,
           moduleTitle: contentModule?.title ?? null
         }
-      }),
-      recordLearningEvent({
-        tenantId,
-        userId,
-        eventType: LearningEventType.QUIZ_OPENED,
-        targetType: "CampaignAssignment",
-        targetId: result.assignment.id,
-        topic: contentModule?.topic ?? result.assignment.campaign.name,
-        riskSignal: "quiz_opened",
-        metadata: {
-          campaignId: result.assignment.campaignId,
-          campaignName: result.assignment.campaign.name,
-          moduleTitle: contentModule?.title ?? null,
-          questionCount: result.questions.length,
-          previousAttempts: result.attempts.length
-        }
-      })
-    ]);
+      });
+    }
 
     response.json({
       assignment: result.assignment,
       attempts: result.attempts,
+      contentViewed: result.contentViewed,
+      questions: result.questions,
+      passScore: result.passScore
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+trainingRouter.post("/assignments/:assignmentId/content-viewed", async (request, response, next) => {
+  try {
+    const tenantId = request.auth?.tenantId;
+    const userId = request.auth?.userId;
+
+    if (!tenantId || !userId) {
+      response.status(401).json({ message: "Authentication required." });
+      return;
+    }
+
+    const result = await markAssignmentContentViewed(tenantId, userId, request.params.assignmentId);
+
+    if (!result.ok) {
+      response.status(404).json({ message: result.reason });
+      return;
+    }
+
+    const contentModule = result.assignment.campaign.contentModule;
+
+    await recordLearningEvent({
+      tenantId,
+      userId,
+      eventType: LearningEventType.QUIZ_OPENED,
+      targetType: "CampaignAssignment",
+      targetId: result.assignment.id,
+      topic: contentModule?.topic ?? result.assignment.campaign.name,
+      riskSignal: "quiz_opened",
+      metadata: {
+        campaignId: result.assignment.campaignId,
+        campaignName: result.assignment.campaign.name,
+        moduleTitle: contentModule?.title ?? null,
+        questionCount: result.questions.length
+      }
+    });
+
+    response.json({
+      assignment: result.assignment,
       questions: result.questions,
       passScore: result.passScore
     });
@@ -174,7 +205,7 @@ trainingRouter.post("/assignments/:assignmentId/quiz-attempts", async (request, 
     });
 
     if (!result.ok) {
-      response.status(404).json({ message: result.reason });
+      response.status(result.status).json({ message: result.reason });
       return;
     }
 

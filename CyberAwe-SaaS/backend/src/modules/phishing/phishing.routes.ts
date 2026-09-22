@@ -146,6 +146,132 @@ const simulationEventSchema = z.object({
   action: z.nativeEnum(SimulationAction)
 });
 
+// Public endpoint — no auth — logs in-email report click and redirects to app
+phishingRouter.get("/report/:clickToken", async (request, response, next) => {
+  try {
+    const { clickToken } = request.params;
+    const attempt = await prisma.simulationAttempt.findUnique({
+      where: { clickToken },
+      include: { template: true }
+    });
+
+    if (!attempt) {
+      response.redirect(`${env.frontendUrl}/app/simulations?reported=1`);
+      return;
+    }
+
+    // Only process if not already handled (idempotent)
+    if (!attempt.reportedAt && !attempt.clickedAt) {
+      const now = new Date();
+      const riskDelta = -10;
+
+      const existingRisk = await prisma.riskScore.findUnique({
+        where: {
+          tenantId_userId_topic: {
+            tenantId: attempt.tenantId,
+            userId: attempt.userId,
+            topic: attempt.template.topic
+          }
+        }
+      });
+      const nextRiskScore = clampRiskScore((existingRisk?.score ?? 45) + riskDelta);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.simulationAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            reportedAt: now,
+            status: SimulationAttemptStatus.COMPLETED,
+            outcome: SimulationAction.REPORTED,
+            riskDelta,
+            feedback: "Good catch. You correctly identified and reported a suspicious email directly from your inbox.",
+            completedAt: now
+          }
+        });
+
+        await tx.riskScore.upsert({
+          where: {
+            tenantId_userId_topic: {
+              tenantId: attempt.tenantId,
+              userId: attempt.userId,
+              topic: attempt.template.topic
+            }
+          },
+          create: {
+            tenantId: attempt.tenantId,
+            userId: attempt.userId,
+            topic: attempt.template.topic,
+            score: nextRiskScore,
+            reason: "Reported simulated phishing email from inbox"
+          },
+          update: {
+            score: nextRiskScore,
+            reason: "Reported simulated phishing email from inbox"
+          }
+        });
+
+        await tx.simulationEvent.create({
+          data: {
+            tenantId: attempt.tenantId,
+            userId: attempt.userId,
+            attemptId: attempt.id,
+            templateId: attempt.templateId,
+            action: SimulationAction.REPORTED,
+            topic: attempt.template.topic,
+            riskDelta,
+            riskScore: nextRiskScore,
+            recommendation: "Good catch. You correctly identified and reported a suspicious email directly from your inbox.",
+            metadata: {
+              source: "email_report_link",
+              clickToken,
+              templateTitle: attempt.template.title
+            }
+          }
+        });
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: attempt.tenantId,
+        actorUserId: attempt.userId,
+        action: "PHISHING_SIMULATION_REPORTED_FROM_EMAIL",
+        targetType: "SimulationAttempt",
+        targetId: attempt.id,
+        outcome: "SUCCESS",
+        metadata: {
+          templateId: attempt.templateId,
+          topic: attempt.template.topic,
+          riskDelta,
+          riskScore: nextRiskScore,
+          source: "email_report_link"
+        }
+      });
+
+      await recordLearningEvent({
+        tenantId: attempt.tenantId,
+        userId: attempt.userId,
+        eventType: LearningEventType.SIMULATION_ACTION,
+        targetType: "SimulationTemplate",
+        targetId: attempt.templateId,
+        topic: attempt.template.topic,
+        riskSignal: "simulation_reported",
+        metadata: {
+          attemptId: attempt.id,
+          action: "REPORTED",
+          source: "email_report_link",
+          title: attempt.template.title,
+          riskDelta,
+          riskScore: nextRiskScore
+        }
+      });
+    }
+
+    response.redirect(`${env.frontendUrl}/app/simulations?reported=1`);
+  } catch (error) {
+    next(error);
+  }
+});
+
 phishingRouter.use(requireAuth);
 
 phishingRouter.get("/remediation-status", async (request, response, next) => {

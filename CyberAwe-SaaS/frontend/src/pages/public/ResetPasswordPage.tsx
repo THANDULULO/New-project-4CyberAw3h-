@@ -1,6 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { resetPassword } from "../../lib/api";
+import {
+  PasswordRequirementsChecklist,
+  PasswordStrengthBar,
+  passwordMeetsRequirements
+} from "../shared/PasswordRequirements";
 
 export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [token, setToken] = useState("");
@@ -17,12 +22,19 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
     if (tokenParam) setToken(tokenParam);
   }, []);
 
+  const passwordValid = passwordMeetsRequirements(newPassword);
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
 
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+
+    if (!passwordValid) {
+      setError("Password does not meet all the requirements below yet.");
       return;
     }
 
@@ -44,7 +56,7 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
   }
 
   return (
-    <div className="login-shell">
+    <div className="login-screen">
       <div className="login-card">
         <div className="login-brand">
           <LockKeyhole size={28} />
@@ -76,7 +88,7 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
                 <input
                   autoFocus
                   minLength={10}
-                  placeholder="At least 10 characters"
+                  placeholder="Choose a new password"
                   required
                   type={showPassword ? "text" : "password"}
                   value={newPassword}
@@ -93,6 +105,9 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
               </span>
             </label>
 
+            <PasswordStrengthBar password={newPassword} />
+            <PasswordRequirementsChecklist password={newPassword} />
+
             <label>
               Confirm new password
               <input
@@ -108,7 +123,13 @@ export function ResetPasswordPage({ onNavigate }: { onNavigate: (path: string) =
 
             <button
               className="gradient-button"
-              disabled={isLoading || !newPassword || !confirmPassword}
+              disabled={
+                isLoading ||
+                !newPassword ||
+                !confirmPassword ||
+                !passwordValid ||
+                newPassword !== confirmPassword
+              }
               type="submit"
             >
               {isLoading ? "Updating..." : "Set new password"}
