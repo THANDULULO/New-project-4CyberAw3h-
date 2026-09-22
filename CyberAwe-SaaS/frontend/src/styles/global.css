@@ -6279,6 +6279,18 @@ body[data-theme="light"] .rail-footer small {
   color: #6b7280;
 }
 
+body[data-theme="light"] .password-requirements-list li {
+  color: #6b7280;
+}
+
+body[data-theme="light"] .password-requirements-list li.met {
+  color: #16a34a;
+}
+
+body[data-theme="light"] .password-strength-track {
+  background: rgba(15, 23, 42, 0.1);
+}
+
 body[data-theme="light"] .kicker,
 body[data-theme="light"] .metric-card svg,
 body[data-theme="light"] .rail-nav button.is-active,
@@ -13701,6 +13713,22 @@ body[data-theme="light"] .notification-priority-pill {
 
 .password-requirements-list li.met svg {
   color: #4ade80;
+}
+
+.password-strength-track {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  height: 6px;
+  margin: 10px 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+.password-strength-fill {
+  border-radius: 999px;
+  height: 100%;
+  transition: width 0.25s ease, background 0.25s ease;
+  width: 0%;
 }
 
 /* ─── Inline field validation ─────────────────────────────────────── */
