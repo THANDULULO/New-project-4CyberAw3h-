@@ -2,8 +2,18 @@
 
 This is a separate, additive deployment path. It does not touch the Azure
 Container Apps setup, `.github/workflows/ci-cd.yml`, or `docker-compose.yml`.
-Everything here lives on the `deploy/vercel-render` branch until you're happy
-with it.
+Everything here lives on the `merge/reconcile-main-archive` branch (the
+reconciled codebase, after merging this repo's newer work with the line
+that's actually been deployed to Azure before) until you're happy with it.
+
+## Email: Brevo, not SMTP
+
+The merged codebase sends email through the Brevo transactional API
+(`EMAIL_DELIVERY=brevo`, `BREVO_API_KEY`), not Gmail SMTP -- that's what the
+already-proven Azure deployment used, and it avoids cloud providers blocking
+outbound SMTP from their IP ranges. Sign up at brevo.com (free tier), create
+an API key under SMTP & API → API Keys, and verify a sender address/domain
+under Senders & IP before sending.
 
 ## 1. Database — Neon
 
@@ -26,17 +36,17 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 
 1. Sign up at render.com, connect your GitHub account, and give it access to
    this repo.
-2. New → Blueprint → point it at this repo on the `deploy/vercel-render`
-   branch. It should detect `render.yaml` at the repo root automatically.
+2. New → Blueprint → point it at this repo on the
+   `merge/reconcile-main-archive` branch. It should detect `render.yaml` at
+   the repo root automatically.
 3. Render will prompt you for the env vars marked `sync: false` in
    `render.yaml`. Fill in:
    - `DATABASE_URL` → the Neon connection string from step 1
    - `REDIS_URL` → the Upstash connection string from step 2
    - `JWT_SECRET` → `KbKVsdnWZ5TpkmAx4gSuQ9abT1sDqQfyihPyR4T-RmlgDO74dl66Rgust1JZUzbj`
    - `FIELD_ENCRYPTION_KEY` → `7efb26c370e28b3f9532fc50d3ad0651713e78bfc7eb2b6f090f3e94bc19d95c`
-   - `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` → same Gmail values already in
-     your local `backend/.env` (not reproduced here since this file is
-     committed to git)
+   - `BREVO_API_KEY`, `EMAIL_FROM` → your Brevo API key and verified sender
+     address from the Email section above
 4. Deploy. The service name is set to `cyberaw3h-backend`, so it should come
    up at `https://cyberaw3h-backend.onrender.com` — confirm this matches
    what Render actually assigned. If it picked a different name (already
@@ -53,7 +63,7 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 2. Set **Root Directory** to `frontend`.
 3. Framework preset: Vite. Build command `npm run build`, output `dist`
    (Vercel should auto-detect both).
-4. Deploy on the `deploy/vercel-render` branch.
+4. Deploy on the `merge/reconcile-main-archive` branch.
 5. Confirm the assigned URL. If it's not `https://cyberaw3h.vercel.app`,
    update:
    - `frontend/vercel.json` — no change needed here (it only points *at* the
