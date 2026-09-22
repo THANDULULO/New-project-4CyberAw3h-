@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: cyberaw3h-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: API_PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
+        value: https://cyberaw3h.vercel.app
+      - key: JWT_SECRET
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: AUTH_THROTTLE_STORE
+        value: redis
+      - key: REDIS_URL
+        sync: false
+      - key: MICROSOFT_REDIRECT_URI
+        value: https://cyberaw3h-backend.onrender.com/api/auth/sso/microsoft/callback
+      - key: EMAIL_DELIVERY
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: SEED_DATABASE
+        value: "false"
