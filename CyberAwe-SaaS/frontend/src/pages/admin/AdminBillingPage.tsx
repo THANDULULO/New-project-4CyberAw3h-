@@ -49,7 +49,7 @@ export function AdminBillingPage({ token }: { token: string }) {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch<BillingOverview>("/api/billing/admin/overview", token);
+        const data = await apiFetch<BillingOverview>("/billing/admin/overview", token);
         setBilling(data);
       } catch {
         setBilling({
@@ -80,7 +80,7 @@ export function AdminBillingPage({ token }: { token: string }) {
     setCheckoutLoading(plan);
     try {
       const origin = window.location.origin;
-      const result = await apiFetch<{ url: string | null }>("/api/billing/admin/checkout", token, {
+      const result = await apiFetch<{ url: string | null }>("/billing/admin/checkout", token, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
