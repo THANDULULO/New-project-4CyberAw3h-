@@ -37,14 +37,22 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 
 1. Sign up at render.com, connect your GitHub account, and give it access to
    `THANDULULO/New-project-4`.
-2. New → Blueprint → point it at that repo, `main` branch. It should detect
-   `render.yaml` at the repo root automatically.
+2. New → Blueprint → point it at that repo, `main` branch, and set
+   **Blueprint Path** to `CyberAwe-SaaS/render.yaml` (the app lives in the
+   `CyberAwe-SaaS/` folder, not at the repo root). If a later change to
+   `render.yaml` isn't picked up by the existing service, update the
+   matching field under the service's Settings instead.
 3. Render will prompt you for the env vars marked `sync: false` in
    `render.yaml`. Fill in:
    - `DATABASE_URL` → the Neon connection string from step 1
    - `REDIS_URL` → the Upstash connection string from step 2
-   - `JWT_SECRET` → `KbKVsdnWZ5TpkmAx4gSuQ9abT1sDqQfyihPyR4T-RmlgDO74dl66Rgust1JZUzbj`
-   - `FIELD_ENCRYPTION_KEY` → `7efb26c370e28b3f9532fc50d3ad0651713e78bfc7eb2b6f090f3e94bc19d95c`
+   - `JWT_SECRET` → generate one, at least 32 characters:
+     `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+   - `FIELD_ENCRYPTION_KEY` → generate exactly 64 hex characters:
+     `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+   - Never commit either value. Changing `JWT_SECRET` signs everyone out;
+     changing `FIELD_ENCRYPTION_KEY` makes anything already encrypted with
+     the old key (such as stored SSO client secrets) unreadable.
    - `BREVO_API_KEY`, `EMAIL_FROM` → your Brevo API key and verified sender
      address from the Email section above
 4. Deploy. The service name is set to `cyberaw3h-backend`, so it should come
@@ -60,7 +68,9 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 ## 4. Frontend — Vercel
 
 1. Sign up at vercel.com, connect GitHub, import `THANDULULO/New-project-4`.
-2. Set **Root Directory** to `frontend`.
+2. Set **Root Directory** to `CyberAwe-SaaS/frontend`. Make sure the repo's
+   default branch on GitHub is `main`, or Vercel will build a stale
+   `master` branch.
 3. Framework preset: Vite. Build command `npm run build`, output `dist`
    (Vercel should auto-detect both).
 4. Deploy on the `main` branch.
