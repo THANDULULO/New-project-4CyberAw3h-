@@ -25,6 +25,7 @@ import { settingsRouter } from "./modules/settings/settings.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { supportRouter } from "./modules/support/support.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
+import { LOGO_UPLOADS_DISK_PATH, LOGO_UPLOADS_URL_PREFIX } from "./modules/tenants/logoUpload.service.js";
 import { billingRouter } from "./modules/billing/billing.routes.js";
 import { threatsRouter } from "./modules/threats/threats.routes.js";
 import { trainingRouter } from "./modules/training/training.routes.js";
@@ -120,6 +121,10 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/auth/sso", ssoRouter);
   app.use("/api/audit", auditRouter);
+  // Served under /api so the Vite dev proxy and the production nginx
+  // proxy_pass (both scoped to /api/) reach it without extra config. Local-disk
+  // only - see logoUpload.service.ts for the production/Azure Blob Storage note.
+  app.use(LOGO_UPLOADS_URL_PREFIX, express.static(LOGO_UPLOADS_DISK_PATH));
   app.use("/api/tenants", tenantsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/content", contentRouter);

@@ -1,12 +1,14 @@
-import { type FormEvent, useEffect, useState } from "react";
-import { Building2, KeyRound, Plus, ShieldCheck, UsersRound } from "lucide-react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
+import { AlertTriangle, Building2, KeyRound, Plus, ShieldCheck, Trash2, UploadCloud, UsersRound } from "lucide-react";
 import {
   type PlatformInstitution,
   createInstitutionAdmin,
   createPlatformInstitution,
+  eraseInstitution,
   getPlatformInstitutions,
   resetInstitutionAdminPassword,
-  updatePlatformInstitution
+  updatePlatformInstitution,
+  uploadPlatformInstitutionLogo
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
@@ -17,8 +19,11 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
   const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
   const [isCreatingManager, setIsCreatingManager] = useState(false);
   const [isUpdatingOrganization, setIsUpdatingOrganization] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [isResettingManager, setIsResettingManager] = useState(false);
+  const [isErasing, setIsErasing] = useState(false);
   const [workspaceIdWarning, setWorkspaceIdWarning] = useState("");
+  const [eraseForm, setEraseForm] = useState({ reason: "", confirmSlug: "" });
   const [form, setForm] = useState({
     name: "",
     institutionId: "",
@@ -154,6 +159,30 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     }
   }
 
+  async function handleEditLogoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !editForm.tenantId) return;
+
+    setNotice("");
+    setIsUploadingLogo(true);
+
+    try {
+      const { branding } = await uploadPlatformInstitutionLogo(token, editForm.tenantId, file);
+      setEditForm((current) => ({ ...current, logoUrl: branding.logoUrl ?? "" }));
+      setInstitutions((current) =>
+        current.map((institution) =>
+          institution.id === editForm.tenantId ? { ...institution, branding } : institution
+        )
+      );
+      setNotice("Logo uploaded. Save the organization to keep this version.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to upload logo right now.");
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  }
+
   async function submitManagerPasswordReset(event: FormEvent) {
     event.preventDefault();
     if (!resetForm.tenantId) {
@@ -191,6 +220,40 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       cyberChipRegenMinutes: institution.cyberChipRegenMinutes
     });
     setResetForm((current) => ({ ...current, tenantId: institution.id }));
+    setEraseForm({ reason: "", confirmSlug: "" });
+  }
+
+  async function submitErase(event: FormEvent) {
+    event.preventDefault();
+    const institution = institutions.find((item) => item.id === editForm.tenantId);
+    if (!institution) return;
+
+    if (eraseForm.confirmSlug !== institution.institutionId) {
+      setNotice("Type the workspace ID exactly to confirm erasure.");
+      return;
+    }
+
+    setNotice("");
+    setIsErasing(true);
+
+    try {
+      const result = await eraseInstitution(token, institution.id, eraseForm.reason);
+      setInstitutions((current) =>
+        current.map((item) =>
+          item.id === institution.id
+            ? { ...item, erasedAt: result.institution.erasedAt, erasedReason: result.institution.erasedReason }
+            : item
+        )
+      );
+      setEraseForm({ reason: "", confirmSlug: "" });
+      setNotice(
+        `${institution.name} erased — ${result.institution.erasedUserCount} account(s) anonymized and signed out.`
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to erase this organization right now.");
+    } finally {
+      setIsErasing(false);
+    }
   }
 
   const totalUsers = institutions.reduce((total, institution) => total + institution.counts.users, 0);
@@ -198,6 +261,9 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     (total, institution) => total + institution.counts.campaigns,
     0
   );
+  const activeInstitutions = institutions.filter((institution) => !institution.erasedAt);
+  const selectedEditInstitution = institutions.find((institution) => institution.id === editForm.tenantId);
+  const isEditingErasedInstitution = Boolean(selectedEditInstitution?.erasedAt);
 
   return (
     <>
@@ -341,6 +407,22 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                 onChange={(event) => setEditForm({ ...editForm, logoUrl: event.target.value })}
               />
             </label>
+            <label className="field-label-stack">
+              <span>
+                <UploadCloud size={14} /> Or upload a logo file (PNG, JPEG, or WebP, up to 2MB)
+                {isUploadingLogo ? " — uploading..." : ""}
+              </span>
+              <input
+                accept="image/png,image/jpeg,image/webp"
+                disabled={!editForm.tenantId || isUploadingLogo || isEditingErasedInstitution}
+                id="edit-logo-file"
+                onChange={handleEditLogoFile}
+                type="file"
+              />
+              {!editForm.tenantId ? (
+                <span className="field-hint">Choose an organization above first.</span>
+              ) : null}
+            </label>
             {editForm.logoUrl.trim() ? (
               <div className="logo-preview-shell">
                 <img
@@ -372,7 +454,9 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
             <button
               aria-busy={isUpdatingOrganization}
               className="secondary-action"
-              disabled={isUpdatingOrganization || !editForm.tenantId || !editForm.name.trim()}
+              disabled={
+                isUpdatingOrganization || !editForm.tenantId || !editForm.name.trim() || isEditingErasedInstitution
+              }
               type="submit"
             >
               {isUpdatingOrganization ? "Saving Organization..." : "Save Organization"}
@@ -391,6 +475,61 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               </div>
             </div>
           ) : null}
+
+          {selectedEditInstitution && isEditingErasedInstitution ? (
+            <div className="notice warning">
+              <AlertTriangle size={16} /> This organization was erased
+              {selectedEditInstitution.erasedReason ? ` — reason: "${selectedEditInstitution.erasedReason}"` : ""}.
+              Its accounts are anonymized and can no longer sign in.
+            </div>
+          ) : null}
+
+          {selectedEditInstitution && !isEditingErasedInstitution ? (
+            <div className="danger-zone">
+              <div className="danger-zone-heading">
+                <AlertTriangle size={16} /> Erase organization
+              </div>
+              <p className="panel-copy">
+                Anonymizes every user's name, email, and login for{" "}
+                <strong>{selectedEditInstitution.name}</strong>, revokes all active sessions, and blocks sign-in.
+                This does not delete historical records — evidence and audit rows are kept, but no longer
+                identify anyone by name. This cannot be undone from this screen.
+              </p>
+              <form className="form-stack" onSubmit={submitErase}>
+                <label className="field-label-stack">
+                  <span>Reason for erasure (required)</span>
+                  <textarea
+                    placeholder="e.g. Customer offboarded, contract ended 2026-09-01"
+                    rows={2}
+                    value={eraseForm.reason}
+                    onChange={(event) => setEraseForm({ ...eraseForm, reason: event.target.value })}
+                  />
+                </label>
+                <label className="field-label-stack">
+                  <span>
+                    Type <strong>{selectedEditInstitution.institutionId}</strong> to confirm
+                  </span>
+                  <input
+                    placeholder={selectedEditInstitution.institutionId}
+                    value={eraseForm.confirmSlug}
+                    onChange={(event) => setEraseForm({ ...eraseForm, confirmSlug: event.target.value })}
+                  />
+                </label>
+                <button
+                  aria-busy={isErasing}
+                  className="danger-action"
+                  disabled={
+                    isErasing ||
+                    eraseForm.reason.trim().length < 3 ||
+                    eraseForm.confirmSlug !== selectedEditInstitution.institutionId
+                  }
+                  type="submit"
+                >
+                  <Trash2 size={16} /> {isErasing ? "Erasing..." : "Erase Organization"}
+                </button>
+              </form>
+            </div>
+          ) : null}
         </article>
 
         <article className="glass-panel">
@@ -407,7 +546,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               onChange={(event) => setAdminForm({ ...adminForm, tenantId: event.target.value })}
             >
               <option value="">Choose organization</option>
-              {institutions.map((institution) => (
+              {activeInstitutions.map((institution) => (
                 <option key={institution.id} value={institution.id}>
                   {institution.name} ({institution.institutionId})
                 </option>
@@ -466,7 +605,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
               onChange={(event) => setResetForm({ ...resetForm, tenantId: event.target.value })}
             >
               <option value="">Choose organization</option>
-              {institutions.map((institution) => (
+              {activeInstitutions.map((institution) => (
                 <option key={institution.id} value={institution.id}>
                   {institution.name} ({institution.institutionId})
                 </option>
@@ -540,8 +679,8 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                   </div>
                   <div className="content-module-meta">
                     <span>{institution.branding?.productName ?? "CyberAw3h"}</span>
-                    <strong className={institution.isPilot ? "status-pilot" : "status-active"}>
-                      {institution.isPilot ? "PILOT" : "ACTIVE"}
+                    <strong className={institution.erasedAt ? "status-erased" : institution.isPilot ? "status-pilot" : "status-active"}>
+                      {institution.erasedAt ? "ERASED" : institution.isPilot ? "PILOT" : "ACTIVE"}
                     </strong>
                     <button
                       className="secondary-action compact-action"

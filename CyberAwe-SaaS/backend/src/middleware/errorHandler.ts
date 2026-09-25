@@ -7,6 +7,12 @@ type HttpError = Error & {
   status?: number;
   statusCode?: number;
   type?: string;
+  code?: string;
+};
+
+const MULTER_ERROR_MESSAGES: Record<string, string> = {
+  LIMIT_FILE_SIZE: "File is too large.",
+  LIMIT_UNEXPECTED_FILE: "Unexpected file field."
 };
 
 export const errorHandler: ErrorRequestHandler = (error: HttpError, request, response, _next) => {
@@ -28,6 +34,13 @@ export const errorHandler: ErrorRequestHandler = (error: HttpError, request, res
 
   if (error.type === "entity.too.large" || error.status === 413 || error.statusCode === 413) {
     response.status(413).json({ message: "Request body is too large." });
+    return;
+  }
+
+  if (error.name === "MulterError") {
+    response.status(400).json({
+      message: MULTER_ERROR_MESSAGES[error.code ?? ""] ?? "Unable to process the uploaded file."
+    });
     return;
   }
 

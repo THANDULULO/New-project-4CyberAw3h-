@@ -6,6 +6,7 @@ export const permissions = [
   "platform.tenants.read",
   "platform.tenants.create",
   "platform.tenants.admin.create",
+  "platform.tenants.erase",
   "platform.audit.read",
   "platform.content.read",
   "platform.content.write",

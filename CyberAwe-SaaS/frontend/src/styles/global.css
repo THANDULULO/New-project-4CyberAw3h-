@@ -779,6 +779,41 @@ textarea {
   object-fit: contain;
 }
 
+/* Logo preview box in the platform owner's org-creation/edit forms
+   (PlatformInstitutionsPage) - had no rules at all, so a large logo rendered
+   at native pixel size and just overflowed/got cropped by the surrounding
+   layout instead of scaling to fit. Matches .access-institution-logo above
+   and .settings-logo-preview below so every logo preview in the app frames
+   the same way the sign-in page will actually render it. */
+.logo-preview-shell {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+}
+
+.logo-preview-img {
+  display: block;
+  max-height: 120px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.field-hint {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-top: 4px;
+}
+
+input[type="file"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .access-card h2 {
   color: #ffffff;
   font-size: 2rem;
@@ -14828,6 +14863,32 @@ textarea:focus-visible {
   border-color: rgba(248,113,113,0.4);
 }
 .danger-action:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* Erase-organization confirmation block on the platform Organizations page */
+.danger-zone {
+  background: rgba(248, 113, 113, 0.05);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  border-radius: 10px;
+  margin-top: 18px;
+  padding: 16px;
+}
+.danger-zone-heading {
+  align-items: center;
+  color: #f87171;
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.danger-zone textarea {
+  font: inherit;
+  resize: vertical;
+}
+
+.status-erased {
+  color: #f87171;
+}
 
 /* Typography: consistent notice styles */
 .notice.error {

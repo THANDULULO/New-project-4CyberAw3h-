@@ -819,6 +819,8 @@ export type PlatformInstitution = {
   maxCyberChips: number;
   cyberChipRegenMinutes: number;
   branding: InstitutionSettings["branding"];
+  erasedAt: string | null;
+  erasedReason: string | null;
   counts: {
     users: number;
     departments: number;
@@ -1116,6 +1118,25 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   return response.json() as Promise<T>;
 }
 
+async function requestMultipart<T>(path: string, token: string, formData: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    credentials: "include",
+    // No Content-Type here - the browser sets multipart/form-data with the
+    // correct boundary itself; setting it manually breaks the upload.
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    notifyAuthExpired(response.status, token);
+    throw new Error(body.message ?? "CyberAw3h request failed.");
+  }
+
+  return response.json() as Promise<T>;
+}
+
 async function requestFile(path: string, token?: string, options: RequestInit = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -1285,6 +1306,35 @@ export function updatePlatformInstitution(
     method: "PATCH",
     body: JSON.stringify(payload)
   });
+}
+
+export function eraseInstitution(token: string, tenantId: string, reason: string) {
+  return request<{
+    institution: { id: string; erasedAt: string; erasedReason: string; erasedUserCount: number };
+  }>(`/tenants/${encodeURIComponent(tenantId)}/erase`, token, {
+    method: "POST",
+    body: JSON.stringify({ reason })
+  });
+}
+
+export function uploadPlatformInstitutionLogo(token: string, tenantId: string, file: File) {
+  const formData = new FormData();
+  formData.append("logo", file);
+  return requestMultipart<{ branding: NonNullable<PlatformInstitution["branding"]> }>(
+    `/tenants/${encodeURIComponent(tenantId)}/logo`,
+    token,
+    formData
+  );
+}
+
+export function uploadCurrentTenantLogo(token: string, file: File) {
+  const formData = new FormData();
+  formData.append("logo", file);
+  return requestMultipart<{ branding: NonNullable<InstitutionSettings["branding"]> }>(
+    "/tenants/current/logo",
+    token,
+    formData
+  );
 }
 
 export function createInstitutionAdmin(
