@@ -98,7 +98,11 @@ export function UserRoute({
   if (path === "/app/simulations") {
     return (
       <Suspense fallback={<RouteFallback label="Loading simulations..." />}>
-        <SimulationsPage token={session.accessToken} />
+        <SimulationsPage
+          token={session.accessToken}
+          learnerName={session.user.displayName}
+          learnerEmail={session.user.email}
+        />
       </Suspense>
     );
   }
