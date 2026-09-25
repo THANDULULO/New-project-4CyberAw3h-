@@ -25,7 +25,7 @@ artifact called `cyberaw3h-db-backup-N` means it works.
 4. Restore into it:
    `pg_restore --no-owner --no-privileges --clean --if-exists --dbname "<target url>" restore.dump`
    If you have no local PostgreSQL tools, run it through Docker instead:
-   `docker run --rm -v "%cd%:/b" postgres:17 pg_restore --no-owner --no-privileges --dbname "<target url>" /b/restore.dump`
+   `docker run --rm -v "%cd%:/b" postgres:18 pg_restore --no-owner --no-privileges --dbname "<target url>" /b/restore.dump`
 5. Point the API at it: in Render, change `DATABASE_URL` on `cyberaw3h-backend` and redeploy.
 6. Sign in and check that people, campaigns and reports are there.
 
@@ -40,4 +40,4 @@ artifact called `cyberaw3h-db-backup-N` means it works.
 
 ## Manual backup from your own computer
 
-`docker run --rm postgres:17 pg_dump --format=custom --no-owner --no-privileges "<direct url>" > backup.dump`
+`docker run --rm postgres:18 pg_dump --format=custom --no-owner --no-privileges "<direct url>" > backup.dump`

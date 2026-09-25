@@ -25,7 +25,7 @@ jobs:
             echo "The BACKUP_DATABASE_URL secret is not set. See docs/backup-and-restore.md."
             exit 1
           fi
-          docker run --rm -e URL="$BACKUP_DATABASE_URL" postgres:17 \
+          docker run --rm -e URL="$BACKUP_DATABASE_URL" postgres:18 \
             sh -c 'pg_dump --format=custom --no-owner --no-privileges "$URL"' > backup.dump
           size=$(stat -c%s backup.dump)
           echo "Dump size: $size bytes"
