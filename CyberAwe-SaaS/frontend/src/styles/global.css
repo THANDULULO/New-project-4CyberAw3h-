@@ -16003,6 +16003,7 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
 }
 
 /* --- Self-serve sign-up --- */
-.signup-hint { color: var(--text-secondary, rgba(255,255,255,0.6)); font-size: 0.8rem; margin: -6px 0 4px; min-height: 1.2em; }
+.signup-hint { color: var(--text-secondary, rgba(255,255,255,0.6)); font-size: 0.8rem; margin: -4px 0 12px; min-height: 1.2em; }
 .signup-check { align-items: flex-start; display: flex; flex-direction: row; gap: 10px; font-size: 0.88rem; }
 .signup-check input { flex: none; height: 18px; margin-top: 2px; width: 18px; }
+.signup-check span { font-size: 0.9rem; font-weight: 500; letter-spacing: normal; line-height: 1.45; text-transform: none; }
