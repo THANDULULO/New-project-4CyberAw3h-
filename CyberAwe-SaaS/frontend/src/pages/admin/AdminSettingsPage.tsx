@@ -1,5 +1,5 @@
-import { type FormEvent, useEffect, useState } from "react";
-import { Bell, Building2, History, KeyRound, Mail, Megaphone, Palette, Save, Send, Settings, Shield, Zap } from "lucide-react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
+import { Bell, Building2, History, KeyRound, Mail, Megaphone, Palette, Save, Send, Settings, Shield, UploadCloud, Zap } from "lucide-react";
 import {
   type AnnouncementAudience,
   type EmailDelivery,
@@ -17,7 +17,8 @@ import {
   updateInstitutionSettings,
   updateSsoConfig,
   updateThreatFeedControls,
-  updateUserPreferences
+  updateUserPreferences,
+  uploadCurrentTenantLogo
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
@@ -82,6 +83,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
   const [digestNotice, setDigestNotice] = useState("");
   const [deliveriesNotice, setDeliveriesNotice] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [isSavingSso, setIsSavingSso] = useState(false);
   const [isSavingThreat, setIsSavingThreat] = useState(false);
   const [isSendingAnnouncement, setIsSendingAnnouncement] = useState(false);
@@ -177,6 +179,25 @@ export function AdminSettingsPage({ token }: { token: string }) {
       setNotice(error instanceof Error ? error.message : "Unable to save workspace settings right now.");
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleLogoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setNotice("");
+    setIsUploadingLogo(true);
+
+    try {
+      const { branding } = await uploadCurrentTenantLogo(token, file);
+      setForm((current) => ({ ...current, logoUrl: branding.logoUrl ?? "" }));
+      setNotice("Logo uploaded and saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to upload logo right now.");
+    } finally {
+      setIsUploadingLogo(false);
     }
   }
 
@@ -310,6 +331,17 @@ export function AdminSettingsPage({ token }: { token: string }) {
                 placeholder="/institutions/ump-logo.png"
                 value={form.logoUrl}
                 onChange={(event) => setForm({ ...form, logoUrl: event.target.value })}
+              />
+            </label>
+            <label>
+              <UploadCloud size={14} /> Or upload a logo file (PNG, JPEG, or WebP, up to 2MB)
+              {isUploadingLogo ? " — uploading..." : ""}
+              <input
+                accept="image/png,image/jpeg,image/webp"
+                disabled={isUploadingLogo}
+                id="workspace-logo-file"
+                onChange={handleLogoFile}
+                type="file"
               />
             </label>
             {form.logoUrl ? (

@@ -163,6 +163,8 @@ model Tenant {
   stripeSubscriptionId  String?
   trialEndsAt           DateTime?
   subscriptionRenewsAt  DateTime?
+  erasedAt              DateTime?
+  erasedReason          String?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
