@@ -4,10 +4,10 @@ This is the release-validation path that must stay working before new feature wo
 
 ## Local Start
 
-1. Start PostgreSQL.
+1. Start PostgreSQL and Redis.
 
 ```powershell
-docker compose up -d
+docker compose up -d postgres redis
 ```
 
 2. Apply migrations and seed the pilot workspace.

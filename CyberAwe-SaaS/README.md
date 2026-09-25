@@ -51,11 +51,13 @@ Install dependencies after Node.js is available:
 npm install
 ```
 
-Start PostgreSQL and Redis locally with Docker:
+Start just PostgreSQL and Redis locally with Docker (you run the app yourself with `npm run dev`):
 
 ```powershell
-docker compose up -d
+docker compose up -d postgres redis
 ```
+
+> A plain `docker compose up` now starts the whole stack (see below), including an API on port 4000 - don't run it together with `npm run dev`.
 
 Redis is optional for local development unless `AUTH_THROTTLE_STORE=redis` is set, but it is included so staging and production-style auth throttling can be tested before deployment.
 
@@ -79,14 +81,24 @@ Run frontend and backend together:
 npm run dev
 ```
 
-Optional full container stack:
+## Run everything with Docker
+
+One command starts PostgreSQL, Redis, the API and the web app, in that order, each waiting for the previous one to be healthy:
 
 ```powershell
-docker compose --profile app up --build -d
-docker compose exec backend npm run db:seed
+docker compose up --build
 ```
 
-The full container stack serves the app at `http://localhost:8080` and the API at `http://localhost:4000`. Database seeding is intentionally manual so staging and production-like environments do not reseed themselves on every container start.
+- **Web app** `http://localhost:8080` - **API** `http://localhost:4000`
+- **First run** on an empty database applies the migrations and seeds demo data. Sign in with workspace ID `cyberaw3h`, `owner@cyberaw3h.com` / `CyberAw3hOwner!2026`. The seed only runs when no workspaces exist, so later starts keep whatever you created.
+- **Your data persists** in two volumes: `cyberawe-postgres-data` (the database) and `cyberawe-uploads` (uploaded videos, PDFs and logos).
+- **Stop** with `docker compose down` (data kept). **Reset everything** with `docker compose down -v`.
+- **After changing code**, run `docker compose up --build` again - containers run a built copy, not live-reloading source. For live reload use `docker compose up -d postgres redis` plus `npm run dev`.
+- **502 after rebuilding only the API** (`docker compose up -d --build backend`)? The web container looked up the API's address at startup; run `docker compose restart frontend`.
+- **Ports busy?** Put `FRONTEND_PORT=8090` and/or `BACKEND_PORT=4010` in a `.env` file next to `docker-compose.yml`.
+- **Email is off** in containers. Real keys in `backend/.env` are deliberately not read. To enable it, set `EMAIL_DELIVERY`, `BREVO_API_KEY` and `EMAIL_FROM` in the root `.env`, and set `EMAIL_DEV_RECIPIENT_OVERRIDE` to your own address so seeded demo users (who have fake addresses) do not receive real messages.
+
+Production-like environments never seed themselves: the API only seeds when `SEED_DATABASE` is set, and only the compose file sets it.
 
 ## Development URLs
 

@@ -1,3 +1,22 @@
+# Whole stack in one command:
+#
+#   docker compose up --build
+#
+# Starts PostgreSQL, Redis, the API and the web app, in that order, each waiting
+# for the previous one to be healthy. On the very first run against an empty
+# database it applies the migrations and seeds demo data; later starts keep
+# your data.
+#
+#   Web app  http://localhost:8080   (change with FRONTEND_PORT)
+#   API      http://localhost:4000   (change with BACKEND_PORT)
+#
+# Only need the databases (running the app with `npm run dev` on your machine)?
+#
+#   docker compose up -d postgres redis
+#
+# Optional settings (ports, email) go in a `.env` file next to this one; see
+# the "Run everything with Docker" section of the README.
+
 services:
   postgres:
     image: postgres:16
@@ -28,11 +47,11 @@ services:
       retries: 5
 
   backend:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: backend/Dockerfile
     container_name: cyberawe-backend
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,33 +61,55 @@ services:
       NODE_ENV: development
       API_PORT: 4000
       DATABASE_URL: postgresql://cyberawe:cyberawe@postgres:5432/cyberawe
-      FRONTEND_URL: http://localhost:8080
-      JWT_SECRET: local-container-secret-change-before-production-2026
-      AUTH_THROTTLE_STORE: redis
       REDIS_URL: redis://redis:6379
-      EMAIL_DELIVERY: disabled
-      EMAIL_FROM: dev@cyberaw3h.local
+      AUTH_THROTTLE_STORE: redis
+      # The API sits behind the web container's nginx; without this every user
+      # would appear to come from the nginx container and share one rate limit.
+      TRUST_PROXY_HOPS: 1
+      FRONTEND_URL: http://localhost:${FRONTEND_PORT:-8080}
+      JWT_SECRET: ${JWT_SECRET:-local-container-secret-change-before-production-2026}
+      # Email stays off unless you turn it on in .env. Secrets in backend/.env
+      # are deliberately NOT read here, so a plain `docker compose up` can never
+      # send real email.
+      EMAIL_DELIVERY: ${EMAIL_DELIVERY:-disabled}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-dev@cyberaw3h.local}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-CyberAw3h}
+      EMAIL_DEV_RECIPIENT_OVERRIDE: ${EMAIL_DEV_RECIPIENT_OVERRIDE:-}
       RUN_MIGRATIONS: "true"
-      SEED_DATABASE: "false"
+      # "auto" = seed demo data only when the database has no workspaces yet.
+      SEED_DATABASE: ${SEED_DATABASE:-auto}
     ports:
-      - "4000:4000"
+      - "${BACKEND_PORT:-4000}:4000"
+    volumes:
+      # Uploaded videos, PDFs and logos. Without this they live inside the
+      # container and disappear whenever it is recreated.
+      - cyberawe-uploads:/app/backend/uploads
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/health >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+      # Migrations and the first-run seed happen before the API starts listening.
+      start_period: 120s
 
   frontend:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: frontend/Dockerfile
     container_name: cyberawe-frontend
+    restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "8080:80"
+      - "${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   cyberawe-postgres-data:
+  cyberawe-uploads:
