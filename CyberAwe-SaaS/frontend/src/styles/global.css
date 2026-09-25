@@ -16014,3 +16014,70 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
   position: absolute;
   top: 0;
 }
+
+/* Learner "Learn" page: platform-owner educational videos */
+.learn-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.learn-section-heading {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.learn-section-heading h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.learn-video-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.learn-video-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.learn-video-card h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.learn-video-player {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 10px;
+  width: 100%;
+}
+
+.learn-video-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.learn-recommended-badge {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.35);
+  border-radius: 999px;
+  color: #f5d061;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.learn-video-duration {
+  align-items: center;
+  color: rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  font-size: 0.75rem;
+  gap: 4px;
+}

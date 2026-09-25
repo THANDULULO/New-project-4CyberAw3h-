@@ -1828,6 +1828,22 @@ export function createPlatformModule(
   });
 }
 
+export type LearnVideo = {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string | null;
+  videoUrl: string;
+  difficulty: string;
+  estimatedMinutes: number | null;
+  recommended: boolean;
+  riskScore: number | null;
+};
+
+export function getLearnVideos(token: string) {
+  return request<{ videos: LearnVideo[] }>("/training/videos", token);
+}
+
 export const MODULE_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 export const MODULE_VIDEO_ACCEPTED_TYPES = ["video/mp4", "video/webm"];
 
