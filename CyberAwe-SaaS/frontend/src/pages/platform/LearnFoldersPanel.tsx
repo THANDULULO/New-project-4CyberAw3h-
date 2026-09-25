@@ -166,63 +166,7 @@ function FolderCard({
   const [isEditing, setIsEditing] = useState(false);
   const [edit, setEdit] = useState({ name: folder.name, description: folder.description ?? "" });
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [addForm, setAddForm] = useState({ title: "", topic: "", summary: "" });
-  const [file, setFile] = useState<File | null>(null);
-  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
-  const isUploading = uploadPercent !== null;
   const videos = folder.modules.filter((module) => module.videoUrl);
-
-  function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0] ?? null;
-    if (!selected) {
-      setFile(null);
-      return;
-    }
-
-    // Validate before sending - a rejected 200MB upload wastes minutes.
-    if (!MODULE_VIDEO_ACCEPTED_TYPES.includes(selected.type)) {
-      onNotice("Unsupported file type. Upload an MP4 or WebM video.");
-      event.target.value = "";
-      setFile(null);
-      return;
-    }
-    if (selected.size > MODULE_VIDEO_MAX_BYTES) {
-      onNotice(`That video is ${(selected.size / 1024 / 1024).toFixed(0)}MB. The limit is 200MB.`);
-      event.target.value = "";
-      setFile(null);
-      return;
-    }
-
-    setFile(selected);
-  }
-
-  async function submitVideo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file) return;
-
-    const form = event.currentTarget;
-    setUploadPercent(0);
-    onNotice("");
-
-    try {
-      await addVideoToLearnFolder(
-        token,
-        folder.id,
-        { title: addForm.title, topic: addForm.topic, summary: addForm.summary },
-        file,
-        setUploadPercent
-      );
-      setAddForm({ title: "", topic: "", summary: "" });
-      setFile(null);
-      form.reset();
-      await refresh();
-      onNotice(`Video added to ${folder.name}. Learners can see it now.`);
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "Unable to upload this video right now.");
-    } finally {
-      setUploadPercent(null);
-    }
-  }
 
   function saveEdit(event: FormEvent) {
     event.preventDefault();
@@ -260,7 +204,8 @@ function FolderCard({
             <div>
               <strong>{folder.name}</strong>
               <span className="learn-admin-count">
-                {videos.length} video{videos.length === 1 ? "" : "s"}
+                {videos.length} video{videos.length === 1 ? "" : "s"} &middot; {folder.resources.length} guide
+                {folder.resources.length === 1 ? "" : "s"}/link{folder.resources.length === 1 ? "" : "s"}
               </span>
               {folder.description ? <p className="panel-copy">{folder.description}</p> : null}
             </div>
@@ -312,52 +257,9 @@ function FolderCard({
         />
       ))}
 
-      <MaterialsSection folder={folder} token={token} onNotice={onNotice} refresh={refresh} />
+      <ResourceList folder={folder} token={token} onNotice={onNotice} refresh={refresh} />
 
-      <form className="learn-admin-addvideo" onSubmit={submitVideo}>
-        <span className="kicker">
-          <UploadCloud size={12} /> Add a video to {folder.name}
-        </span>
-        <input
-          aria-label="Video title"
-          placeholder="Video title, e.g. How to spot a phishing email"
-          value={addForm.title}
-          onChange={(event) => setAddForm({ ...addForm, title: event.target.value })}
-        />
-        <input
-          aria-label="Topic"
-          placeholder={`Topic (defaults to "${folder.name}")`}
-          value={addForm.topic}
-          onChange={(event) => setAddForm({ ...addForm, topic: event.target.value })}
-        />
-        <input
-          aria-label="Description"
-          placeholder="Short description (optional)"
-          value={addForm.summary}
-          onChange={(event) => setAddForm({ ...addForm, summary: event.target.value })}
-        />
-        <input
-          accept="video/mp4,video/webm"
-          aria-label="Video file"
-          disabled={isUploading}
-          id={`folder-video-${folder.id}`}
-          onChange={handleFile}
-          type="file"
-        />
-        <span className="field-hint">MP4 or WebM, up to 200MB.</span>
-        <button
-          className="gradient-button"
-          disabled={isUploading || !file || addForm.title.trim().length < 3}
-          type="submit"
-        >
-          {isUploading ? `Uploading... ${uploadPercent}%` : "Upload video"}
-        </button>
-        {isUploading ? (
-          <div className="module-video-progress" role="progressbar" aria-valuenow={uploadPercent ?? 0}>
-            <div className="module-video-progress-fill" style={{ width: `${uploadPercent}%` }} />
-          </div>
-        ) : null}
-      </form>
+      <AddToFolderForm folder={folder} token={token} onNotice={onNotice} refresh={refresh} />
     </section>
   );
 }
@@ -431,7 +333,7 @@ function resourceLabel(resource: LearnResource) {
 }
 
 // PDFs, slide decks and external links that sit alongside a folder's videos.
-function MaterialsSection({
+function ResourceList({
   folder,
   token,
   onNotice,
@@ -442,77 +344,6 @@ function MaterialsSection({
   onNotice: (message: string) => void;
   refresh: () => Promise<void>;
 }) {
-  const [mode, setMode] = useState<"file" | "link">("file");
-  const [form, setForm] = useState({ title: "", description: "", url: "" });
-  const [file, setFile] = useState<File | null>(null);
-  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const isBusy = uploadPercent !== null || isSaving;
-  const validUrl = /^https?:\/\//i.test(form.url.trim());
-  const canSubmit =
-    !isBusy && form.title.trim().length >= 3 && (mode === "file" ? Boolean(file) : validUrl);
-
-  function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0] ?? null;
-    if (!selected) {
-      setFile(null);
-      return;
-    }
-
-    const extension = selected.name.slice(selected.name.lastIndexOf(".")).toLowerCase();
-    if (!LEARN_RESOURCE_EXTENSIONS.includes(extension)) {
-      onNotice("Unsupported file. Upload a PDF, PPT or PPTX file.");
-      event.target.value = "";
-      setFile(null);
-      return;
-    }
-    if (selected.size > LEARN_RESOURCE_MAX_BYTES) {
-      onNotice(`That file is ${(selected.size / 1024 / 1024).toFixed(0)}MB. The limit is 50MB.`);
-      event.target.value = "";
-      setFile(null);
-      return;
-    }
-
-    setFile(selected);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    onNotice("");
-
-    try {
-      if (mode === "file" && file) {
-        setUploadPercent(0);
-        await addFileToLearnFolder(
-          token,
-          folder.id,
-          { title: form.title, description: form.description },
-          file,
-          setUploadPercent
-        );
-      } else {
-        setIsSaving(true);
-        await addLinkToLearnFolder(token, folder.id, {
-          title: form.title,
-          url: form.url.trim(),
-          description: form.description
-        });
-      }
-
-      setForm({ title: "", description: "", url: "" });
-      setFile(null);
-      formElement.reset();
-      await refresh();
-      onNotice(`Added to ${folder.name}. Learners can see it now.`);
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "Unable to add this right now.");
-    } finally {
-      setUploadPercent(null);
-      setIsSaving(false);
-    }
-  }
-
   async function remove(resource: LearnResource) {
     onNotice("");
     try {
@@ -524,10 +355,11 @@ function MaterialsSection({
     }
   }
 
+  if (folder.resources.length === 0) return null;
+
   return (
     <div className="learn-admin-materials">
       <span className="kicker">Guides &amp; links ({folder.resources.length})</span>
-
       {folder.resources.map((resource) => {
         const Icon = resource.kind === "LINK" ? ExternalLink : resource.kind === "SLIDES" ? Presentation : FileText;
         return (
@@ -543,67 +375,209 @@ function MaterialsSection({
           </div>
         );
       })}
-
-      <form className="learn-admin-addvideo" onSubmit={submit}>
-        <span className="kicker">
-          <UploadCloud size={12} /> Add a guide or link to {folder.name}
-        </span>
-        <select
-          aria-label="What are you adding"
-          disabled={isBusy}
-          onChange={(event) => setMode(event.target.value as "file" | "link")}
-          value={mode}
-        >
-          <option value="file">PDF or slide deck (upload a file)</option>
-          <option value="link">Link to a website or article</option>
-        </select>
-        <input
-          aria-label="Title"
-          placeholder="Title, e.g. Phishing red flags checklist"
-          value={form.title}
-          onChange={(event) => setForm({ ...form, title: event.target.value })}
-        />
-        <input
-          aria-label="Description"
-          placeholder="Short description (optional)"
-          value={form.description}
-          onChange={(event) => setForm({ ...form, description: event.target.value })}
-        />
-        {mode === "file" ? (
-          <>
-            <input
-              accept=".pdf,.ppt,.pptx"
-              aria-label="PDF or slide file"
-              disabled={isBusy}
-              id={`folder-resource-${folder.id}`}
-              onChange={handleFile}
-              type="file"
-            />
-            <span className="field-hint">PDF, PPT or PPTX, up to 50MB.</span>
-          </>
-        ) : (
-          <>
-            <input
-              aria-label="Link"
-              inputMode="url"
-              placeholder="https://..."
-              value={form.url}
-              onChange={(event) => setForm({ ...form, url: event.target.value })}
-            />
-            {form.url.trim() && !validUrl ? (
-              <span className="field-hint">The link has to start with http:// or https://</span>
-            ) : null}
-          </>
-        )}
-        <button className="gradient-button" disabled={!canSubmit} type="submit">
-          {uploadPercent !== null ? `Uploading... ${uploadPercent}%` : isSaving ? "Saving..." : "Add to folder"}
-        </button>
-        {uploadPercent !== null ? (
-          <div className="module-video-progress" role="progressbar" aria-valuenow={uploadPercent}>
-            <div className="module-video-progress-fill" style={{ width: `${uploadPercent}%` }} />
-          </div>
-        ) : null}
-      </form>
     </div>
+  );
+}
+
+type AddMode = "video" | "file" | "link";
+
+const ADD_MODES: Record<AddMode, { label: string; hint: string; accept: string; submit: string }> = {
+  video: { label: "Video", hint: "MP4 or WebM, up to 200MB.", accept: "video/mp4,video/webm", submit: "Upload video" },
+  file: {
+    label: "PDF or slide deck",
+    hint: "PDF, PPT or PPTX, up to 50MB.",
+    accept: ".pdf,.ppt,.pptx",
+    submit: "Upload file"
+  },
+  link: { label: "Link to a website or article", hint: "", accept: "", submit: "Add link" }
+};
+
+// One form for everything a folder can hold: a video, a PDF/slide deck, or a link.
+function AddToFolderForm({
+  folder,
+  token,
+  onNotice,
+  refresh
+}: {
+  folder: LearnFolderAdmin;
+  token: string;
+  onNotice: (message: string) => void;
+  refresh: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<AddMode>("video");
+  const [form, setForm] = useState({ title: "", description: "", topic: "", url: "" });
+  const [file, setFile] = useState<File | null>(null);
+  // Changing this remounts the file input, which is the reliable way to clear it.
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const isBusy = uploadPercent !== null || isSaving;
+  const validUrl = /^https?:\/\//i.test(form.url.trim());
+  const canSubmit =
+    !isBusy && form.title.trim().length >= 3 && (mode === "link" ? validUrl : Boolean(file));
+
+  function resetFile() {
+    setFile(null);
+    setFileInputKey((key) => key + 1);
+  }
+
+  function changeMode(next: AddMode) {
+    setMode(next);
+    resetFile();
+  }
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0] ?? null;
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+
+    // Validate before sending - a rejected 200MB upload wastes minutes.
+    if (mode === "video") {
+      if (!MODULE_VIDEO_ACCEPTED_TYPES.includes(selected.type)) {
+        onNotice("Unsupported file type. Upload an MP4 or WebM video.");
+        resetFile();
+        return;
+      }
+      if (selected.size > MODULE_VIDEO_MAX_BYTES) {
+        onNotice(`That video is ${(selected.size / 1024 / 1024).toFixed(0)}MB. The limit is 200MB.`);
+        resetFile();
+        return;
+      }
+    } else {
+      const extension = selected.name.slice(selected.name.lastIndexOf(".")).toLowerCase();
+      if (!LEARN_RESOURCE_EXTENSIONS.includes(extension)) {
+        onNotice("Unsupported file. Upload a PDF, PPT or PPTX file.");
+        resetFile();
+        return;
+      }
+      if (selected.size > LEARN_RESOURCE_MAX_BYTES) {
+        onNotice(`That file is ${(selected.size / 1024 / 1024).toFixed(0)}MB. The limit is 50MB.`);
+        resetFile();
+        return;
+      }
+    }
+
+    setFile(selected);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onNotice("");
+
+    try {
+      if (mode === "video" && file) {
+        setUploadPercent(0);
+        await addVideoToLearnFolder(
+          token,
+          folder.id,
+          { title: form.title, topic: form.topic, summary: form.description },
+          file,
+          setUploadPercent
+        );
+      } else if (mode === "file" && file) {
+        setUploadPercent(0);
+        await addFileToLearnFolder(token, folder.id, { title: form.title, description: form.description }, file, setUploadPercent);
+      } else if (mode === "link") {
+        setIsSaving(true);
+        await addLinkToLearnFolder(token, folder.id, {
+          title: form.title,
+          url: form.url.trim(),
+          description: form.description
+        });
+      } else {
+        return;
+      }
+
+      setForm({ title: "", description: "", topic: "", url: "" });
+      resetFile();
+      await refresh();
+      onNotice(`Added to ${folder.name}. Learners can see it now.`);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Unable to add this right now.");
+    } finally {
+      setUploadPercent(null);
+      setIsSaving(false);
+    }
+  }
+
+  const config = ADD_MODES[mode];
+
+  return (
+    <form className="learn-admin-addvideo" onSubmit={submit}>
+      <span className="kicker">
+        <UploadCloud size={12} /> Add to {folder.name}
+      </span>
+      <select
+        aria-label="What are you adding"
+        disabled={isBusy}
+        onChange={(event) => changeMode(event.target.value as AddMode)}
+        value={mode}
+      >
+        {(Object.keys(ADD_MODES) as AddMode[]).map((key) => (
+          <option key={key} value={key}>
+            {ADD_MODES[key].label}
+          </option>
+        ))}
+      </select>
+      <input
+        aria-label="Title"
+        placeholder={
+          mode === "video" ? "Title, e.g. How to spot a phishing email" : "Title, e.g. Phishing red flags checklist"
+        }
+        value={form.title}
+        onChange={(event) => setForm({ ...form, title: event.target.value })}
+      />
+      {mode === "video" ? (
+        <input
+          aria-label="Topic"
+          placeholder={`Topic (defaults to "${folder.name}")`}
+          value={form.topic}
+          onChange={(event) => setForm({ ...form, topic: event.target.value })}
+        />
+      ) : null}
+      <input
+        aria-label="Description"
+        placeholder="Short description (optional)"
+        value={form.description}
+        onChange={(event) => setForm({ ...form, description: event.target.value })}
+      />
+      {mode === "link" ? (
+        <>
+          <input
+            aria-label="Link"
+            inputMode="url"
+            placeholder="https://..."
+            value={form.url}
+            onChange={(event) => setForm({ ...form, url: event.target.value })}
+          />
+          {form.url.trim() && !validUrl ? (
+            <span className="field-hint">The link has to start with http:// or https://</span>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <input
+            accept={config.accept}
+            aria-label={mode === "video" ? "Video file" : "PDF or slide file"}
+            disabled={isBusy}
+            id={`folder-add-${folder.id}`}
+            key={fileInputKey}
+            onChange={handleFile}
+            type="file"
+          />
+          <span className="field-hint">{config.hint}</span>
+        </>
+      )}
+      <button className="gradient-button" disabled={!canSubmit} type="submit">
+        {uploadPercent !== null ? `Uploading... ${uploadPercent}%` : isSaving ? "Saving..." : config.submit}
+      </button>
+      {uploadPercent !== null ? (
+        <div className="module-video-progress" role="progressbar" aria-valuenow={uploadPercent}>
+          <div className="module-video-progress-fill" style={{ width: `${uploadPercent}%` }} />
+        </div>
+      ) : null}
+    </form>
   );
 }
