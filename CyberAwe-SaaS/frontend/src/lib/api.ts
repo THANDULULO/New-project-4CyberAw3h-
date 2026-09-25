@@ -1116,6 +1116,45 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   return response.json() as Promise<T>;
 }
 
+// fetch() can't report upload progress, and a 100MB+ video upload with a frozen
+// button looks broken - XHR gives real progress events.
+function uploadWithProgress<T>(
+  path: string,
+  token: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}${path}`);
+    xhr.withCredentials = true;
+    // No Content-Type: the browser sets multipart/form-data with the boundary.
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => {
+      let body: { message?: string } = {};
+      try {
+        body = JSON.parse(xhr.responseText) as { message?: string };
+      } catch {
+        // non-JSON error body (e.g. a proxy error page) - fall through to the generic message
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as T);
+        return;
+      }
+
+      notifyAuthExpired(xhr.status, token);
+      const tooLarge = xhr.status === 413 ? "That file is too large to upload." : undefined;
+      reject(new Error(body.message ?? tooLarge ?? "CyberAw3h request failed."));
+    };
+    xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
+    xhr.send(formData);
+  });
+}
+
 async function requestFile(path: string, token?: string, options: RequestInit = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -1787,6 +1826,33 @@ export function createPlatformModule(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export const MODULE_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+export const MODULE_VIDEO_ACCEPTED_TYPES = ["video/mp4", "video/webm"];
+
+export function uploadPlatformModuleVideo(
+  token: string,
+  moduleId: string,
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("video", file);
+  return uploadWithProgress<{ module: PlatformContentModule }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/video`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export function removePlatformModuleVideo(token: string, moduleId: string) {
+  return request<{ module: PlatformContentModule }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/video`,
+    token,
+    { method: "DELETE" }
+  );
 }
 
 export function getCyberModStoreModules(token: string) {

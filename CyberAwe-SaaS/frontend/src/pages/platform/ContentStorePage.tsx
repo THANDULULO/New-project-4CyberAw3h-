@@ -1,9 +1,13 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, ExternalLink, Plus, ShieldCheck, Store } from "lucide-react";
+import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "react";
+import { BookOpen, CheckCircle2, ExternalLink, Plus, ShieldCheck, Store, Trash2, UploadCloud, Video } from "lucide-react";
 import {
+  MODULE_VIDEO_ACCEPTED_TYPES,
+  MODULE_VIDEO_MAX_BYTES,
   type PlatformContentModule,
   createPlatformModule,
-  getPlatformModules
+  getPlatformModules,
+  removePlatformModuleVideo,
+  uploadPlatformModuleVideo
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
@@ -301,7 +305,16 @@ export function ContentStorePage({ token }: { token: string }) {
                 </span>
               </div>
             ) : (
-              modules.map((module) => <ContentModuleRow key={module.id} module={module} />)
+              modules.map((module) => (
+                <ContentModuleRow
+                  key={module.id}
+                  module={module}
+                  token={token}
+                  onModuleUpdated={(updated) =>
+                    setModules((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+                  }
+                />
+              ))
             )}
           </div>
         </article>
@@ -310,7 +323,20 @@ export function ContentStorePage({ token }: { token: string }) {
   );
 }
 
-function ContentModuleRow({ module }: { module: PlatformContentModule }) {
+function ContentModuleRow({
+  module,
+  token,
+  onModuleUpdated
+}: {
+  module: PlatformContentModule;
+  token: string;
+  onModuleUpdated: (module: PlatformContentModule) => void;
+}) {
+  const [videoNotice, setVideoNotice] = useState("");
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const isUploading = uploadPercent !== null;
+
   const sourceTag = module.riskTags.find((tag) => tag.startsWith("source:"));
   const source = sourceTag?.replace("source:", "") ?? "Reviewed source";
   const statusClass =
@@ -319,6 +345,50 @@ function ContentModuleRow({ module }: { module: PlatformContentModule }) {
       : module.status === "REVIEW"
         ? "status-review"
         : "status-pilot";
+
+  async function handleVideoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    // Validate before sending - a rejected 200MB upload wastes minutes.
+    if (!MODULE_VIDEO_ACCEPTED_TYPES.includes(file.type)) {
+      setVideoNotice("Unsupported file type. Upload an MP4 or WebM video.");
+      return;
+    }
+    if (file.size > MODULE_VIDEO_MAX_BYTES) {
+      setVideoNotice(`That video is ${(file.size / 1024 / 1024).toFixed(0)}MB. The limit is 200MB.`);
+      return;
+    }
+
+    setVideoNotice("");
+    setUploadPercent(0);
+
+    try {
+      const response = await uploadPlatformModuleVideo(token, module.id, file, setUploadPercent);
+      onModuleUpdated(response.module);
+      setVideoNotice("Video uploaded. It is now visible to every workspace that has this module.");
+    } catch (error) {
+      setVideoNotice(error instanceof Error ? error.message : "Unable to upload this video right now.");
+    } finally {
+      setUploadPercent(null);
+    }
+  }
+
+  async function handleRemoveVideo() {
+    setVideoNotice("");
+    setIsRemoving(true);
+
+    try {
+      const response = await removePlatformModuleVideo(token, module.id);
+      onModuleUpdated(response.module);
+      setVideoNotice("Video removed.");
+    } catch (error) {
+      setVideoNotice(error instanceof Error ? error.message : "Unable to remove this video right now.");
+    } finally {
+      setIsRemoving(false);
+    }
+  }
 
   return (
     <div className="content-module-row">
@@ -330,6 +400,44 @@ function ContentModuleRow({ module }: { module: PlatformContentModule }) {
           {module.targetCategories.map((cat) => (
             <span className="tag-pill" key={cat}>{cat.replace("_", " ")}</span>
           ))}
+        </div>
+
+        <div className="module-video-panel">
+          <span className="kicker">
+            <Video size={12} /> Educational video
+          </span>
+          {module.videoUrl ? (
+            <>
+              <video className="module-video-preview" controls preload="metadata" src={module.videoUrl} />
+              <button
+                className="danger-action"
+                disabled={isRemoving || isUploading}
+                onClick={handleRemoveVideo}
+                type="button"
+              >
+                <Trash2 size={14} /> {isRemoving ? "Removing..." : "Remove video"}
+              </button>
+            </>
+          ) : null}
+          <label className="field-label-stack">
+            <span>
+              <UploadCloud size={14} /> {module.videoUrl ? "Replace video" : "Upload video"} (MP4 or WebM, up to 200MB)
+            </span>
+            <input
+              accept="video/mp4,video/webm"
+              disabled={isUploading || isRemoving}
+              id={`module-video-${module.id}`}
+              onChange={handleVideoFile}
+              type="file"
+            />
+          </label>
+          {isUploading ? (
+            <div className="module-video-progress" role="progressbar" aria-valuenow={uploadPercent ?? 0}>
+              <div className="module-video-progress-fill" style={{ width: `${uploadPercent}%` }} />
+              <span>Uploading... {uploadPercent}%</span>
+            </div>
+          ) : null}
+          {videoNotice ? <span className="field-hint">{videoNotice}</span> : null}
         </div>
       </div>
       <div className="content-module-meta">

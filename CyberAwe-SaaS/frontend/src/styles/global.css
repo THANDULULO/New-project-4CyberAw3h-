@@ -15973,3 +15973,44 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
   border-color: #2563eb;
   color: #ffffff;
 }
+
+/* Platform content store: per-module educational video upload/preview */
+.module-video-panel {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.module-video-preview {
+  background: #000;
+  border-radius: 8px;
+  max-height: 220px;
+  max-width: 360px;
+  width: 100%;
+}
+
+.module-video-progress {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  height: 22px;
+  overflow: hidden;
+  position: relative;
+}
+
+.module-video-progress-fill {
+  background: linear-gradient(90deg, #5fd0c5, #3fa9ff);
+  height: 100%;
+  transition: width 0.2s ease-out;
+}
+
+.module-video-progress span {
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  left: 10px;
+  line-height: 22px;
+  position: absolute;
+  top: 0;
+}
