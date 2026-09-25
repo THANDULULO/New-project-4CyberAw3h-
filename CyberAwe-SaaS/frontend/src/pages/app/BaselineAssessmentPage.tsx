@@ -230,7 +230,16 @@ export function BaselineAssessmentPage({
               ))}
           </div>
 
-          <button className="gradient-button full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+          {result.recommendedTopics.length ? (
+            <button className="gradient-button full-button" onClick={() => onNavigate("/app/learn")} type="button">
+              Watch videos on these topics
+            </button>
+          ) : null}
+          <button
+            className={result.recommendedTopics.length ? "secondary-action full-button" : "gradient-button full-button"}
+            onClick={() => onNavigate("/app/dashboard")}
+            type="button"
+          >
             Continue to dashboard
           </button>
         </section>

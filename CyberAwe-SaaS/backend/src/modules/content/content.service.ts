@@ -681,6 +681,7 @@ export async function extractPlatformModule({
         title: sourceModule.title,
         topic: sourceModule.topic,
         summary: sourceModule.summary,
+        videoUrl: sourceModule.videoUrl,
         contentType: sourceModule.contentType,
         difficulty: sourceModule.difficulty,
         estimatedMinutes: sourceModule.estimatedMinutes,

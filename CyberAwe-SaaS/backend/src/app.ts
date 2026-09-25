@@ -17,6 +17,11 @@ import { campaignsRouter } from "./modules/campaigns/campaigns.routes.js";
 import { complianceRouter } from "./modules/compliance/compliance.routes.js";
 import { communicationsRouter } from "./modules/communications/communications.routes.js";
 import { contentRouter } from "./modules/content/content.routes.js";
+import { MODULE_VIDEOS_DISK_PATH, MODULE_VIDEOS_URL_PREFIX } from "./modules/content/videoUpload.service.js";
+import {
+  LEARN_RESOURCES_DISK_PATH,
+  LEARN_RESOURCES_URL_PREFIX
+} from "./modules/content/learnResourceUpload.service.js";
 import { gameRouter } from "./modules/game/game.routes.js";
 import { getReadinessHealth } from "./modules/health/health.service.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
@@ -127,6 +132,11 @@ export function createApp() {
   app.use(LOGO_UPLOADS_URL_PREFIX, express.static(LOGO_UPLOADS_DISK_PATH));
   app.use("/api/tenants", tenantsRouter);
   app.use("/api/users", usersRouter);
+  // Served under /api so the Vite dev proxy and production nginx /api/ proxy_pass
+  // reach it with no extra config. express.static supports HTTP Range requests,
+  // so video seeking works. Local-disk only - see videoUpload.service.ts.
+  app.use(MODULE_VIDEOS_URL_PREFIX, express.static(MODULE_VIDEOS_DISK_PATH));
+  app.use(LEARN_RESOURCES_URL_PREFIX, express.static(LEARN_RESOURCES_DISK_PATH));
   app.use("/api/content", contentRouter);
   app.use("/api/campaigns", campaignsRouter);
   app.use("/api/training", trainingRouter);

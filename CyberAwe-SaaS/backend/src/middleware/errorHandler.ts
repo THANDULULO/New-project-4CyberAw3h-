@@ -44,6 +44,11 @@ export const errorHandler: ErrorRequestHandler = (error: HttpError, request, res
     return;
   }
 
+  if (error.name === "UnsupportedUploadTypeError") {
+    response.status(400).json({ message: error.message });
+    return;
+  }
+
   console.error("[500]", request.method, request.path, error);
   trackException(error, { method: request.method, path: request.path, env: env.nodeEnv });
   fireAlert(error, request).catch(() => undefined);
