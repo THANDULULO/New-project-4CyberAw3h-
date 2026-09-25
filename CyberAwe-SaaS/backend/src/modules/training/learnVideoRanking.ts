@@ -46,3 +46,46 @@ export function rankLearnVideos<T extends { topic: string; title: string }>(
     return left.topic.localeCompare(right.topic) || left.title.localeCompare(right.title);
   });
 }
+
+export type LearnFolderInfo = { id: string; name: string; description: string | null };
+
+// Learners see folders as the primary structure. A folder with any recommended
+// video is listed first (highest risk topic first), the rest alphabetically;
+// videos inside a folder keep the order rankLearnVideos gave them. Folders with
+// no visible video are omitted, and videos with no (or an unknown) folder land
+// in `ungrouped`.
+export function groupLearnVideos<
+  V extends { learnFolderId: string | null; recommended: boolean; riskScore: number | null }
+>(videos: V[], folders: LearnFolderInfo[]) {
+  const videosByFolder = new Map<string, V[]>();
+  const ungrouped: V[] = [];
+  const knownFolderIds = new Set(folders.map((folder) => folder.id));
+
+  for (const video of videos) {
+    if (video.learnFolderId && knownFolderIds.has(video.learnFolderId)) {
+      videosByFolder.set(video.learnFolderId, [...(videosByFolder.get(video.learnFolderId) ?? []), video]);
+    } else {
+      ungrouped.push(video);
+    }
+  }
+
+  const groups = folders
+    .filter((folder) => videosByFolder.has(folder.id))
+    .map((folder) => {
+      const folderVideos = videosByFolder.get(folder.id) ?? [];
+      const topRisk = Math.max(-1, ...folderVideos.map((video) => video.riskScore ?? -1));
+      return {
+        ...folder,
+        recommended: folderVideos.some((video) => video.recommended),
+        topRisk,
+        videos: folderVideos
+      };
+    })
+    .sort((left, right) => {
+      if (left.recommended !== right.recommended) return left.recommended ? -1 : 1;
+      if (left.recommended) return right.topRisk - left.topRisk || left.name.localeCompare(right.name);
+      return left.name.localeCompare(right.name);
+    });
+
+  return { folders: groups, ungrouped };
+}

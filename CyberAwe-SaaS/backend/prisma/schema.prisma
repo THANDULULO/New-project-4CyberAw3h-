@@ -442,6 +442,16 @@ model RoleAssignment {
   @@index([userId])
 }
 
+model LearnFolder {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  modules ContentModule[]
+}
+
 model ContentModule {
   id               String                @id @default(uuid())
   tenantId         String?
@@ -451,6 +461,7 @@ model ContentModule {
   summary          String?
   body             String?
   videoUrl         String?
+  learnFolderId    String?
   contentType      ContentType           @default(MODULE)
   difficulty       String                @default("FOUNDATIONAL")
   estimatedMinutes Int?
@@ -463,6 +474,7 @@ model ContentModule {
   updatedAt        DateTime              @updatedAt
 
   tenant            Tenant?               @relation(fields: [tenantId], references: [id])
+  learnFolder       LearnFolder?          @relation(fields: [learnFolderId], references: [id], onDelete: SetNull)
   sourceModule      ContentModule?        @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
   extractedCopies   ContentModule[]       @relation("ContentModuleSource")
   createdBy         User?                 @relation("ContentCreatedBy", fields: [createdById], references: [id])
@@ -477,6 +489,7 @@ model ContentModule {
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
   @@index([sourceModuleId])
+  @@index([learnFolderId])
 }
 
 model ContentModuleRating {

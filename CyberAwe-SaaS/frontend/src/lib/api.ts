@@ -1836,12 +1836,102 @@ export type LearnVideo = {
   videoUrl: string;
   difficulty: string;
   estimatedMinutes: number | null;
+  learnFolderId: string | null;
   recommended: boolean;
   riskScore: number | null;
 };
 
+export type LearnFolderGroup = {
+  id: string;
+  name: string;
+  description: string | null;
+  recommended: boolean;
+  videos: LearnVideo[];
+};
+
+export type LearnLibrary = { folders: LearnFolderGroup[]; ungrouped: LearnVideo[] };
+
 export function getLearnVideos(token: string) {
-  return request<{ videos: LearnVideo[] }>("/training/videos", token);
+  return request<LearnLibrary>("/training/videos", token);
+}
+
+// ---- Platform owner: Learn library folders ----
+
+export type LearnFolderVideo = {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string | null;
+  videoUrl: string | null;
+  status: string;
+  learnFolderId: string | null;
+};
+
+export type LearnFolderAdmin = {
+  id: string;
+  name: string;
+  description: string | null;
+  modules: LearnFolderVideo[];
+};
+
+export function getLearnFoldersAdmin(token: string) {
+  return request<{ folders: LearnFolderAdmin[]; unfiled: LearnFolderVideo[] }>(
+    "/content/platform/learn-folders",
+    token
+  );
+}
+
+export function createLearnFolder(token: string, payload: { name: string; description?: string }) {
+  return request<{ folder: LearnFolderAdmin }>("/content/platform/learn-folders", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateLearnFolder(
+  token: string,
+  folderId: string,
+  payload: { name?: string; description?: string }
+) {
+  return request<{ folder: Omit<LearnFolderAdmin, "modules"> }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(payload) }
+  );
+}
+
+export function deleteLearnFolder(token: string, folderId: string) {
+  return request<{ ok: true }>(`/content/platform/learn-folders/${encodeURIComponent(folderId)}`, token, {
+    method: "DELETE"
+  });
+}
+
+export function addVideoToLearnFolder(
+  token: string,
+  folderId: string,
+  fields: { title: string; topic?: string; summary?: string },
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("title", fields.title);
+  if (fields.topic?.trim()) formData.append("topic", fields.topic.trim());
+  if (fields.summary?.trim()) formData.append("summary", fields.summary.trim());
+  formData.append("video", file);
+  return uploadWithProgress<{ module: LearnFolderVideo }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/videos`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export function moveModuleToLearnFolder(token: string, moduleId: string, folderId: string | null) {
+  return request<{ module: LearnFolderVideo }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/folder`,
+    token,
+    { method: "PATCH", body: JSON.stringify({ folderId }) }
+  );
 }
 
 export const MODULE_VIDEO_MAX_BYTES = 200 * 1024 * 1024;

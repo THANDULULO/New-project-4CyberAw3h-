@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RECOMMENDED_RISK_THRESHOLD, rankLearnVideos } from "./learnVideoRanking.js";
+import { RECOMMENDED_RISK_THRESHOLD, groupLearnVideos, rankLearnVideos } from "./learnVideoRanking.js";
 
 const videos = [
   { id: "a", title: "Passwords 101", topic: "Credential Hygiene" },
@@ -56,5 +56,53 @@ describe("rankLearnVideos", () => {
       ["Credential Hygiene", "Incident Reporting", "Malware", "Phishing"]
     );
     assert.ok(ranked.every((video) => video.riskScore === null));
+  });
+});
+
+describe("groupLearnVideos", () => {
+  const folders = [
+    { id: "f-phish", name: "Phishing", description: null },
+    { id: "f-pass", name: "Password Security", description: "Keep accounts safe" },
+    { id: "f-empty", name: "Empty folder", description: null }
+  ];
+  const v = (id: string, learnFolderId: string | null, recommended = false, riskScore: number | null = null) => ({
+    id,
+    learnFolderId,
+    recommended,
+    riskScore
+  });
+
+  it("groups videos by folder and puts unfiled ones in ungrouped", () => {
+    const result = groupLearnVideos([v("1", "f-phish"), v("2", "f-pass"), v("3", null), v("4", "f-phish")], folders);
+
+    assert.deepEqual(
+      result.folders.map((folder) => [folder.name, folder.videos.map((video) => video.id)]),
+      [
+        ["Password Security", ["2"]],
+        ["Phishing", ["1", "4"]]
+      ]
+    );
+    assert.deepEqual(result.ungrouped.map((video) => video.id), ["3"]);
+  });
+
+  it("omits folders that have no videos", () => {
+    const result = groupLearnVideos([v("1", "f-phish")], folders);
+    assert.ok(!result.folders.some((folder) => folder.id === "f-empty"));
+  });
+
+  it("lists folders with a recommended video first, highest risk first", () => {
+    const result = groupLearnVideos(
+      [v("1", "f-phish", true, 55), v("2", "f-pass", true, 80), v("3", null)],
+      folders
+    );
+
+    assert.deepEqual(result.folders.map((folder) => folder.name), ["Password Security", "Phishing"]);
+    assert.equal(result.folders[0].recommended, true);
+  });
+
+  it("treats a video pointing at an unknown folder as ungrouped instead of dropping it", () => {
+    const result = groupLearnVideos([v("1", "deleted-folder")], folders);
+    assert.equal(result.folders.length, 0);
+    assert.deepEqual(result.ungrouped.map((video) => video.id), ["1"]);
   });
 });

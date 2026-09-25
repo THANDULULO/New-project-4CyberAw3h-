@@ -37,8 +37,11 @@ import {
   deleteUploadedTempFile,
   moduleVideoUpload
 } from "./videoUpload.service.js";
+import { learnFoldersRouter } from "./learnFolders.routes.js";
 
 export const contentRouter = Router();
+
+contentRouter.use("/platform", learnFoldersRouter);
 
 contentRouter.get("/platform/modules", requireAuth, requirePermission("platform.content.read"), async (_request, response, next) => {
   try {

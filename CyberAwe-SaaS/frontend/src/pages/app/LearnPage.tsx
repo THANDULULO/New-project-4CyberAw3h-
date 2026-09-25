@@ -1,36 +1,35 @@
 import { useEffect, useState } from "react";
-import { Clock, Sparkles, Video } from "lucide-react";
-import { type LearnVideo, getLearnVideos } from "../../lib/api";
+import { Clock, FolderOpen, Sparkles, Video } from "lucide-react";
+import { type LearnLibrary, type LearnVideo, getLearnVideos } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
 export function LearnPage({ token }: { token: string }) {
-  const [videos, setVideos] = useState<LearnVideo[]>([]);
+  const [library, setLibrary] = useState<LearnLibrary>({ folders: [], ungrouped: [] });
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     getLearnVideos(token)
-      .then((response) => setVideos(response.videos))
+      .then(setLibrary)
       .catch((error: Error) => setNotice(error.message))
       .finally(() => setIsLoading(false));
   }, [token]);
 
-  const recommended = videos.filter((video) => video.recommended);
-  const others = videos.filter((video) => !video.recommended);
+  const isEmpty = library.folders.length === 0 && library.ungrouped.length === 0;
 
   return (
     <>
       <PageHeader
         eyebrow="Learn"
         title="Short videos on staying safe online"
-        description="Quick lessons on the threats you're most likely to meet, and exactly what to do about them. Videos on your weakest topics are listed first."
+        description="Quick lessons on the threats you're most likely to meet, and exactly what to do about them. Topics you're weakest on are listed first."
       />
 
       {notice ? <div className="notice">{notice}</div> : null}
 
       {isLoading ? <p className="panel-copy">Loading videos...</p> : null}
 
-      {!isLoading && !notice && videos.length === 0 ? (
+      {!isLoading && !notice && isEmpty ? (
         <div className="empty-state compact">
           <Video size={24} />
           <strong>No videos yet</strong>
@@ -38,33 +37,46 @@ export function LearnPage({ token }: { token: string }) {
         </div>
       ) : null}
 
-      {recommended.length > 0 ? (
-        <section className="learn-section">
-          <div className="learn-section-heading">
-            <Sparkles size={16} />
-            <h2>Recommended for you</h2>
-          </div>
-          <p className="panel-copy">Based on your assessment results, these topics are worth watching first.</p>
+      {library.folders.map((folder, index) => (
+        // Recommended folders (and the first one, so the page never opens fully
+        // collapsed) start expanded; the rest stay collapsed to keep it scannable.
+        <details className="learn-folder" key={folder.id} open={folder.recommended || index === 0}>
+          <summary className="learn-folder-summary">
+            <FolderOpen size={18} />
+            <span className="learn-folder-name">{folder.name}</span>
+            <span className="learn-folder-count">
+              {folder.videos.length} video{folder.videos.length === 1 ? "" : "s"}
+            </span>
+            {folder.recommended ? (
+              <span className="learn-recommended-badge">
+                <Sparkles size={11} /> Recommended for you
+              </span>
+            ) : null}
+          </summary>
+          {folder.description ? <p className="panel-copy learn-folder-description">{folder.description}</p> : null}
           <div className="learn-video-grid">
-            {recommended.map((video) => (
+            {folder.videos.map((video) => (
               <LearnVideoCard key={video.id} video={video} />
             ))}
           </div>
-        </section>
-      ) : null}
+        </details>
+      ))}
 
-      {others.length > 0 ? (
-        <section className="learn-section">
-          <div className="learn-section-heading">
-            <Video size={16} />
-            <h2>{recommended.length > 0 ? "All other videos" : "All videos"}</h2>
-          </div>
+      {library.ungrouped.length > 0 ? (
+        <details className="learn-folder" open={library.folders.length === 0}>
+          <summary className="learn-folder-summary">
+            <Video size={18} />
+            <span className="learn-folder-name">{library.folders.length > 0 ? "Other videos" : "All videos"}</span>
+            <span className="learn-folder-count">
+              {library.ungrouped.length} video{library.ungrouped.length === 1 ? "" : "s"}
+            </span>
+          </summary>
           <div className="learn-video-grid">
-            {others.map((video) => (
+            {library.ungrouped.map((video) => (
               <LearnVideoCard key={video.id} video={video} />
             ))}
           </div>
-        </section>
+        </details>
       ) : null}
     </>
   );

@@ -56,7 +56,7 @@ trainingRouter.get("/videos", async (request, response, next) => {
       return;
     }
 
-    response.json({ videos: await getLearnVideos(tenantId, userId) });
+    response.json(await getLearnVideos(tenantId, userId));
   } catch (error) {
     next(error);
   }

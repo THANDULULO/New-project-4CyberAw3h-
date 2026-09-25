@@ -10,6 +10,7 @@ import {
   uploadPlatformModuleVideo
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
+import { LearnFoldersPanel } from "./LearnFoldersPanel";
 
 const trustedSources = [
   "CISA",
@@ -162,6 +163,8 @@ export function ContentStorePage({ token }: { token: string }) {
       {notice ? <div className="notice">{notice}</div> : null}
 
       <section className="content-grid">
+        <LearnFoldersPanel token={token} />
+
         <article className="glass-panel centered-panel">
           <div className="panel-heading">
             <div>
