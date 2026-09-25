@@ -1,10 +1,18 @@
-import { ContentStatus, ContentType, Prisma } from "@prisma/client";
+import { ContentStatus, ContentType, LearnResourceKind, Prisma } from "@prisma/client";
 import { Router, type Request } from "express";
 import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { requirePermission } from "../security/authorization.js";
+import {
+  buildLearnResourceUrl,
+  deleteLearnResourceFile,
+  deleteUploadedResourceTempFile,
+  learnResourceUpload,
+  readableFileName,
+  resourceKindForFileName
+} from "./learnResourceUpload.service.js";
 import { buildModuleVideoUrl, deleteUploadedTempFile, moduleVideoUpload } from "./videoUpload.service.js";
 
 // Folders group related lesson videos (all the phishing ones together, all the
@@ -24,6 +32,35 @@ const addVideoFieldsSchema = z.object({
 });
 
 const moveModuleSchema = z.object({ folderId: z.string().uuid().nullable() });
+
+const linkResourceSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  // Only http(s): a stored javascript: URL would run script when a learner clicks it.
+  url: z
+    .string()
+    .trim()
+    .max(2000)
+    .url()
+    .refine((value) => /^https?:\/\//i.test(value), "Links must start with http:// or https://"),
+  description: z.string().trim().max(300).optional()
+});
+
+const fileResourceFieldsSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().max(300).optional()
+});
+
+const resourceSelect = {
+  id: true,
+  folderId: true,
+  kind: true,
+  title: true,
+  description: true,
+  url: true,
+  fileName: true,
+  fileSize: true,
+  createdAt: true
+} satisfies Prisma.LearnResourceSelect;
 
 const folderModuleSelect = {
   id: true,
@@ -63,7 +100,8 @@ learnFoldersRouter.get(
         prisma.learnFolder.findMany({
           orderBy: { name: "asc" },
           include: {
-            modules: { where: { isPlatform: true }, select: folderModuleSelect, orderBy: { createdAt: "asc" } }
+            modules: { where: { isPlatform: true }, select: folderModuleSelect, orderBy: { createdAt: "asc" } },
+            resources: { select: resourceSelect, orderBy: { createdAt: "asc" } }
           }
         }),
         // Platform modules that already have an uploaded video but aren't in any
@@ -146,16 +184,25 @@ learnFoldersRouter.patch(
 
 // Deleting a folder does NOT delete its videos: the FK is ON DELETE SET NULL,
 // so they simply become unfiled (and still show on the Learn page under
-// "Other videos").
+// "Other videos"). Its documents, slides and links belong to the folder and are
+// deleted with it (ON DELETE CASCADE), including their stored files.
 learnFoldersRouter.delete(
   "/learn-folders/:folderId",
   requireAuth,
   requirePermission("platform.content.write"),
   async (request, response, next) => {
     try {
+      const storedFiles = await prisma.learnResource.findMany({
+        where: { folderId: request.params.folderId, kind: { not: LearnResourceKind.LINK } },
+        select: { url: true }
+      });
       const folder = await prisma.learnFolder.delete({ where: { id: request.params.folderId } });
+      await Promise.all(storedFiles.map((file) => deleteLearnResourceFile(file.url)));
 
-      await audit(request, "LEARN_FOLDER_DELETED", folder.id, { name: folder.name });
+      await audit(request, "LEARN_FOLDER_DELETED", folder.id, {
+        name: folder.name,
+        resourcesDeleted: storedFiles.length
+      });
       response.json({ ok: true });
     } catch (error) {
       if (isPrismaError(error, "P2025")) {
@@ -278,6 +325,150 @@ learnFoldersRouter.patch(
         response.status(400).json({ message: "Invalid folder.", issues: error.issues });
         return;
       }
+      next(error);
+    }
+  }
+);
+
+// ---- Documents, slides and links inside a folder ----
+
+learnFoldersRouter.post(
+  "/learn-folders/:folderId/resources/link",
+  requireAuth,
+  requirePermission("platform.content.write"),
+  async (request, response, next) => {
+    try {
+      const input = linkResourceSchema.parse(request.body);
+      const folder = await prisma.learnFolder.findUnique({
+        where: { id: request.params.folderId },
+        select: { id: true, name: true }
+      });
+
+      if (!folder) {
+        response.status(404).json({ message: "Folder not found." });
+        return;
+      }
+
+      const resource = await prisma.learnResource.create({
+        data: {
+          folderId: folder.id,
+          kind: LearnResourceKind.LINK,
+          title: input.title,
+          description: input.description || null,
+          url: input.url,
+          createdById: request.auth?.userId
+        },
+        select: resourceSelect
+      });
+
+      await audit(request, "LEARN_RESOURCE_ADDED", folder.id, { folder: folder.name, kind: "LINK", title: input.title });
+      response.status(201).json({ resource });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({
+          message: "Enter a title (3+ characters) and a full link starting with http:// or https://.",
+          issues: error.issues
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+learnFoldersRouter.post(
+  "/learn-folders/:folderId/resources/file",
+  requireAuth,
+  requirePermission("platform.content.write"),
+  learnResourceUpload.single("file"),
+  async (request, response, next) => {
+    let resourceCreated = false;
+
+    try {
+      const folder = await prisma.learnFolder.findUnique({
+        where: { id: request.params.folderId },
+        select: { id: true, name: true }
+      });
+
+      if (!folder) {
+        response.status(404).json({ message: "Folder not found." });
+        return;
+      }
+
+      if (!request.file) {
+        response.status(400).json({ message: "Choose a PDF or slide file to upload." });
+        return;
+      }
+
+      const fields = fileResourceFieldsSchema.parse(request.body);
+      const displayName = readableFileName(request.file.originalname);
+      const kind = resourceKindForFileName(displayName);
+
+      if (!kind) {
+        response.status(400).json({ message: "Unsupported file. Upload a PDF, PPT or PPTX file." });
+        return;
+      }
+
+      const resource = await prisma.learnResource.create({
+        data: {
+          folderId: folder.id,
+          kind,
+          title: fields.title,
+          description: fields.description || null,
+          url: buildLearnResourceUrl(request.file.filename),
+          fileName: displayName,
+          fileSize: request.file.size,
+          createdById: request.auth?.userId
+        },
+        select: resourceSelect
+      });
+      resourceCreated = true;
+
+      await audit(request, "LEARN_RESOURCE_ADDED", folder.id, {
+        folder: folder.name,
+        kind,
+        title: fields.title,
+        fileSize: request.file.size
+      });
+      response.status(201).json({ resource });
+    } catch (error) {
+      // The file is on disk before validation runs; if no row points at it, remove it.
+      if (!resourceCreated) await deleteUploadedResourceTempFile(request.file?.path);
+
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "Enter a title of at least 3 characters.", issues: error.issues });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+learnFoldersRouter.delete(
+  "/learn-folders/:folderId/resources/:resourceId",
+  requireAuth,
+  requirePermission("platform.content.write"),
+  async (request, response, next) => {
+    try {
+      const resource = await prisma.learnResource.findFirst({
+        where: { id: request.params.resourceId, folderId: request.params.folderId },
+        select: { id: true, title: true, kind: true, url: true }
+      });
+
+      if (!resource) {
+        response.status(404).json({ message: "Item not found." });
+        return;
+      }
+
+      await prisma.learnResource.delete({ where: { id: resource.id } });
+      if (resource.kind !== LearnResourceKind.LINK) await deleteLearnResourceFile(resource.url);
+
+      await audit(request, "LEARN_RESOURCE_REMOVED", request.params.folderId, {
+        title: resource.title,
+        kind: resource.kind
+      });
+      response.json({ ok: true });
+    } catch (error) {
       next(error);
     }
   }

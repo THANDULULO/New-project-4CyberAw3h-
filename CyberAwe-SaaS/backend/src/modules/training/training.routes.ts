@@ -3,7 +3,7 @@ import { LearningEventType, Role } from "@prisma/client";
 import { requireAuth } from "../../middleware/auth.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import { hasRole } from "../security/authorization.js";
-import { getLearnVideos } from "./learnVideos.service.js";
+import { getLearnLibrary } from "./learnVideos.service.js";
 import {
   getContentCompletionRiskSignal,
   getQuizSubmissionRiskSignal,
@@ -38,10 +38,10 @@ trainingRouter.get("/me", async (request, response, next) => {
   }
 });
 
-// Educational videos uploaded by the platform owner. Visible to every learner,
+// Educational videos, documents, slides and links uploaded by the platform owner. Visible to every learner,
 // but not to institution admins (their workspace is for administering, and the
 // videos are learner-facing). Enforced here, not just by hiding the nav item.
-trainingRouter.get("/videos", async (request, response, next) => {
+trainingRouter.get("/learn", async (request, response, next) => {
   try {
     const tenantId = request.auth?.tenantId;
     const userId = request.auth?.userId;
@@ -52,11 +52,11 @@ trainingRouter.get("/videos", async (request, response, next) => {
     }
 
     if (hasRole(request.auth, Role.TENANT_ADMIN)) {
-      response.status(403).json({ message: "Learning videos are available to learners, not workspace admins." });
+      response.status(403).json({ message: "The Learn library is available to learners, not workspace admins." });
       return;
     }
 
-    response.json(await getLearnVideos(tenantId, userId));
+    response.json(await getLearnLibrary(tenantId, userId));
   } catch (error) {
     next(error);
   }

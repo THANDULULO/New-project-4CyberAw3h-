@@ -47,16 +47,24 @@ export function rankLearnVideos<T extends { topic: string; title: string }>(
   });
 }
 
-export type LearnFolderInfo = { id: string; name: string; description: string | null };
+export type LearnFolderInfo = {
+  id: string;
+  name: string;
+  description: string | null;
+  // Documents, slides and links in the folder. A folder that has these but no
+  // video is still worth showing.
+  resources?: unknown[];
+};
 
 // Learners see folders as the primary structure. A folder with any recommended
 // video is listed first (highest risk topic first), the rest alphabetically;
 // videos inside a folder keep the order rankLearnVideos gave them. Folders with
-// no visible video are omitted, and videos with no (or an unknown) folder land
+// no visible video or material are omitted, and videos with no (or an unknown) folder land
 // in `ungrouped`.
 export function groupLearnVideos<
-  V extends { learnFolderId: string | null; recommended: boolean; riskScore: number | null }
->(videos: V[], folders: LearnFolderInfo[]) {
+  V extends { learnFolderId: string | null; recommended: boolean; riskScore: number | null },
+  F extends LearnFolderInfo
+>(videos: V[], folders: F[]) {
   const videosByFolder = new Map<string, V[]>();
   const ungrouped: V[] = [];
   const knownFolderIds = new Set(folders.map((folder) => folder.id));
@@ -70,7 +78,7 @@ export function groupLearnVideos<
   }
 
   const groups = folders
-    .filter((folder) => videosByFolder.has(folder.id))
+    .filter((folder) => videosByFolder.has(folder.id) || (folder.resources?.length ?? 0) > 0)
     .map((folder) => {
       const folderVideos = videosByFolder.get(folder.id) ?? [];
       const topRisk = Math.max(-1, ...folderVideos.map((video) => video.riskScore ?? -1));

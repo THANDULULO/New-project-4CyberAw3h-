@@ -16230,3 +16230,74 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
   gap: 10px;
   margin-top: 20px;
 }
+
+/* Learner Learn page: PDFs, slides and links inside a folder */
+.learn-resource-section {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.learn-resource-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.learn-resource-item {
+  align-items: flex-start;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  color: inherit;
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.learn-resource-item:hover,
+.learn-resource-item:focus-visible {
+  background: rgba(95, 208, 197, 0.08);
+  border-color: rgba(95, 208, 197, 0.45);
+}
+
+.learn-resource-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.learn-resource-text span {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8rem;
+}
+
+.learn-resource-text .learn-resource-meta {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+/* Platform owner: materials in a folder */
+.learn-admin-materials {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.learn-admin-resource {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.learn-admin-resource .learn-admin-video-info span {
+  overflow-wrap: anywhere;
+}

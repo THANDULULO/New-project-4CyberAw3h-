@@ -100,6 +100,18 @@ describe("groupLearnVideos", () => {
     assert.equal(result.folders[0].recommended, true);
   });
 
+  it("keeps a folder that has only documents or links and no videos", () => {
+    const withResources = [
+      ...folders,
+      { id: "f-docs", name: "Reading list", description: null, resources: [{ id: "r1" }] }
+    ];
+    const result = groupLearnVideos([v("1", "f-phish")], withResources);
+
+    assert.ok(result.folders.some((folder) => folder.id === "f-docs"));
+    assert.equal(result.folders.find((folder) => folder.id === "f-docs")?.videos.length, 0);
+    assert.ok(!result.folders.some((folder) => folder.id === "f-empty"));
+  });
+
   it("treats a video pointing at an unknown folder as ungrouped instead of dropping it", () => {
     const result = groupLearnVideos([v("1", "deleted-folder")], folders);
     assert.equal(result.folders.length, 0);

@@ -1,13 +1,19 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
-import { FolderOpen, FolderPlus, Pencil, Trash2, UploadCloud } from "lucide-react";
+import { ExternalLink, FileText, FolderOpen, FolderPlus, Pencil, Presentation, Trash2, UploadCloud } from "lucide-react";
 import {
+  LEARN_RESOURCE_EXTENSIONS,
+  LEARN_RESOURCE_MAX_BYTES,
   MODULE_VIDEO_ACCEPTED_TYPES,
   MODULE_VIDEO_MAX_BYTES,
   type LearnFolderAdmin,
   type LearnFolderVideo,
+  type LearnResource,
+  addFileToLearnFolder,
+  addLinkToLearnFolder,
   addVideoToLearnFolder,
   createLearnFolder,
   deleteLearnFolder,
+  deleteLearnResource,
   getLearnFoldersAdmin,
   moveModuleToLearnFolder,
   removePlatformModuleVideo,
@@ -72,8 +78,8 @@ export function LearnFoldersPanel({ token }: { token: string }) {
         <FolderOpen size={22} />
       </div>
       <p className="panel-copy">
-        Group related lesson videos into folders. Every learner sees these on their Learn page (workspace admins
-        do not). A video only appears once its module is published.
+        Group related lesson videos, PDFs, slide decks and links into folders. Every learner sees these on their
+        Learn page (workspace admins do not). A video only appears once its module is published.
       </p>
 
       {notice ? <div className="notice">{notice}</div> : null}
@@ -271,7 +277,7 @@ function FolderCard({
               </button>
               {confirmingDelete ? (
                 <span className="learn-admin-confirm">
-                  Delete this folder? Its videos are kept and become unfiled.
+                  Delete this folder? Its videos are kept and become unfiled; its PDFs, slides and links are deleted.
                   <button
                     className="danger-action"
                     onClick={() =>
@@ -305,6 +311,8 @@ function FolderCard({
           runAndRefresh={runAndRefresh}
         />
       ))}
+
+      <MaterialsSection folder={folder} token={token} onNotice={onNotice} refresh={refresh} />
 
       <form className="learn-admin-addvideo" onSubmit={submitVideo}>
         <span className="kicker">
@@ -408,6 +416,194 @@ function VideoRow({
           <Trash2 size={13} /> Remove video
         </button>
       </div>
+    </div>
+  );
+}
+
+function formatBytes(bytes: number | null) {
+  if (!bytes) return "";
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function resourceLabel(resource: LearnResource) {
+  if (resource.kind === "LINK") return resource.url;
+  return `${resource.kind === "PDF" ? "PDF" : "Slides"}${resource.fileSize ? ` · ${formatBytes(resource.fileSize)}` : ""}${resource.fileName ? ` · ${resource.fileName}` : ""}`;
+}
+
+// PDFs, slide decks and external links that sit alongside a folder's videos.
+function MaterialsSection({
+  folder,
+  token,
+  onNotice,
+  refresh
+}: {
+  folder: LearnFolderAdmin;
+  token: string;
+  onNotice: (message: string) => void;
+  refresh: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"file" | "link">("file");
+  const [form, setForm] = useState({ title: "", description: "", url: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const isBusy = uploadPercent !== null || isSaving;
+  const validUrl = /^https?:\/\//i.test(form.url.trim());
+  const canSubmit =
+    !isBusy && form.title.trim().length >= 3 && (mode === "file" ? Boolean(file) : validUrl);
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0] ?? null;
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+
+    const extension = selected.name.slice(selected.name.lastIndexOf(".")).toLowerCase();
+    if (!LEARN_RESOURCE_EXTENSIONS.includes(extension)) {
+      onNotice("Unsupported file. Upload a PDF, PPT or PPTX file.");
+      event.target.value = "";
+      setFile(null);
+      return;
+    }
+    if (selected.size > LEARN_RESOURCE_MAX_BYTES) {
+      onNotice(`That file is ${(selected.size / 1024 / 1024).toFixed(0)}MB. The limit is 50MB.`);
+      event.target.value = "";
+      setFile(null);
+      return;
+    }
+
+    setFile(selected);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    onNotice("");
+
+    try {
+      if (mode === "file" && file) {
+        setUploadPercent(0);
+        await addFileToLearnFolder(
+          token,
+          folder.id,
+          { title: form.title, description: form.description },
+          file,
+          setUploadPercent
+        );
+      } else {
+        setIsSaving(true);
+        await addLinkToLearnFolder(token, folder.id, {
+          title: form.title,
+          url: form.url.trim(),
+          description: form.description
+        });
+      }
+
+      setForm({ title: "", description: "", url: "" });
+      setFile(null);
+      formElement.reset();
+      await refresh();
+      onNotice(`Added to ${folder.name}. Learners can see it now.`);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Unable to add this right now.");
+    } finally {
+      setUploadPercent(null);
+      setIsSaving(false);
+    }
+  }
+
+  async function remove(resource: LearnResource) {
+    onNotice("");
+    try {
+      await deleteLearnResource(token, folder.id, resource.id);
+      await refresh();
+      onNotice(`"${resource.title}" removed.`);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Unable to remove this right now.");
+    }
+  }
+
+  return (
+    <div className="learn-admin-materials">
+      <span className="kicker">Guides &amp; links ({folder.resources.length})</span>
+
+      {folder.resources.map((resource) => {
+        const Icon = resource.kind === "LINK" ? ExternalLink : resource.kind === "SLIDES" ? Presentation : FileText;
+        return (
+          <div className="learn-admin-resource" key={resource.id}>
+            <Icon size={16} />
+            <div className="learn-admin-video-info">
+              <strong>{resource.title}</strong>
+              <span>{resourceLabel(resource)}</span>
+            </div>
+            <button className="danger-action" onClick={() => void remove(resource)} type="button">
+              <Trash2 size={13} /> Remove
+            </button>
+          </div>
+        );
+      })}
+
+      <form className="learn-admin-addvideo" onSubmit={submit}>
+        <span className="kicker">
+          <UploadCloud size={12} /> Add a guide or link to {folder.name}
+        </span>
+        <select
+          aria-label="What are you adding"
+          disabled={isBusy}
+          onChange={(event) => setMode(event.target.value as "file" | "link")}
+          value={mode}
+        >
+          <option value="file">PDF or slide deck (upload a file)</option>
+          <option value="link">Link to a website or article</option>
+        </select>
+        <input
+          aria-label="Title"
+          placeholder="Title, e.g. Phishing red flags checklist"
+          value={form.title}
+          onChange={(event) => setForm({ ...form, title: event.target.value })}
+        />
+        <input
+          aria-label="Description"
+          placeholder="Short description (optional)"
+          value={form.description}
+          onChange={(event) => setForm({ ...form, description: event.target.value })}
+        />
+        {mode === "file" ? (
+          <>
+            <input
+              accept=".pdf,.ppt,.pptx"
+              aria-label="PDF or slide file"
+              disabled={isBusy}
+              id={`folder-resource-${folder.id}`}
+              onChange={handleFile}
+              type="file"
+            />
+            <span className="field-hint">PDF, PPT or PPTX, up to 50MB.</span>
+          </>
+        ) : (
+          <>
+            <input
+              aria-label="Link"
+              inputMode="url"
+              placeholder="https://..."
+              value={form.url}
+              onChange={(event) => setForm({ ...form, url: event.target.value })}
+            />
+            {form.url.trim() && !validUrl ? (
+              <span className="field-hint">The link has to start with http:// or https://</span>
+            ) : null}
+          </>
+        )}
+        <button className="gradient-button" disabled={!canSubmit} type="submit">
+          {uploadPercent !== null ? `Uploading... ${uploadPercent}%` : isSaving ? "Saving..." : "Add to folder"}
+        </button>
+        {uploadPercent !== null ? (
+          <div className="module-video-progress" role="progressbar" aria-valuenow={uploadPercent}>
+            <div className="module-video-progress-fill" style={{ width: `${uploadPercent}%` }} />
+          </div>
+        ) : null}
+      </form>
     </div>
   );
 }

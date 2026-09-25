@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Clock, FolderOpen, Sparkles, Video } from "lucide-react";
-import { type LearnLibrary, type LearnVideo, getLearnVideos } from "../../lib/api";
+import { Clock, ExternalLink, FileText, FolderOpen, Presentation, Sparkles, Video } from "lucide-react";
+import { type LearnLibrary, type LearnResource, type LearnVideo, getLearnLibrary } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
 export function LearnPage({ token }: { token: string }) {
@@ -9,7 +9,7 @@ export function LearnPage({ token }: { token: string }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getLearnVideos(token)
+    getLearnLibrary(token)
       .then(setLibrary)
       .catch((error: Error) => setNotice(error.message))
       .finally(() => setIsLoading(false));
@@ -21,18 +21,18 @@ export function LearnPage({ token }: { token: string }) {
     <>
       <PageHeader
         eyebrow="Learn"
-        title="Short videos on staying safe online"
-        description="Quick lessons on the threats you're most likely to meet, and exactly what to do about them. Topics you're weakest on are listed first."
+        title="Short lessons on staying safe online"
+        description="Quick videos, guides and links on the threats you're most likely to meet, and exactly what to do about them. Topics you're weakest on are listed first."
       />
 
       {notice ? <div className="notice">{notice}</div> : null}
 
-      {isLoading ? <p className="panel-copy">Loading videos...</p> : null}
+      {isLoading ? <p className="panel-copy">Loading lessons...</p> : null}
 
       {!isLoading && !notice && isEmpty ? (
         <div className="empty-state compact">
           <Video size={24} />
-          <strong>No videos yet</strong>
+          <strong>Nothing here yet</strong>
           <span>New lessons are added regularly. Check back soon.</span>
         </div>
       ) : null}
@@ -44,9 +44,7 @@ export function LearnPage({ token }: { token: string }) {
           <summary className="learn-folder-summary">
             <FolderOpen size={18} />
             <span className="learn-folder-name">{folder.name}</span>
-            <span className="learn-folder-count">
-              {folder.videos.length} video{folder.videos.length === 1 ? "" : "s"}
-            </span>
+            <span className="learn-folder-count">{describeFolderContents(folder.videos.length, folder.resources.length)}</span>
             {folder.recommended ? (
               <span className="learn-recommended-badge">
                 <Sparkles size={11} /> Recommended for you
@@ -54,11 +52,14 @@ export function LearnPage({ token }: { token: string }) {
             ) : null}
           </summary>
           {folder.description ? <p className="panel-copy learn-folder-description">{folder.description}</p> : null}
-          <div className="learn-video-grid">
-            {folder.videos.map((video) => (
-              <LearnVideoCard key={video.id} video={video} />
-            ))}
-          </div>
+          {folder.videos.length > 0 ? (
+            <div className="learn-video-grid">
+              {folder.videos.map((video) => (
+                <LearnVideoCard key={video.id} video={video} />
+              ))}
+            </div>
+          ) : null}
+          {folder.resources.length > 0 ? <LearnResourceList resources={folder.resources} /> : null}
         </details>
       ))}
 
@@ -67,9 +68,7 @@ export function LearnPage({ token }: { token: string }) {
           <summary className="learn-folder-summary">
             <Video size={18} />
             <span className="learn-folder-name">{library.folders.length > 0 ? "Other videos" : "All videos"}</span>
-            <span className="learn-folder-count">
-              {library.ungrouped.length} video{library.ungrouped.length === 1 ? "" : "s"}
-            </span>
+            <span className="learn-folder-count">{describeFolderContents(library.ungrouped.length, 0)}</span>
           </summary>
           <div className="learn-video-grid">
             {library.ungrouped.map((video) => (
@@ -79,6 +78,65 @@ export function LearnPage({ token }: { token: string }) {
         </details>
       ) : null}
     </>
+  );
+}
+
+function describeFolderContents(videoCount: number, materialCount: number) {
+  const parts: string[] = [];
+  if (videoCount > 0) parts.push(`${videoCount} video${videoCount === 1 ? "" : "s"}`);
+  if (materialCount > 0) parts.push(`${materialCount} material${materialCount === 1 ? "" : "s"}`);
+  return parts.join(" · ");
+}
+
+function formatFileSize(bytes: number | null) {
+  if (!bytes) return "";
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function linkHost(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function LearnResourceList({ resources }: { resources: LearnResource[] }) {
+  return (
+    <div className="learn-resource-section">
+      <span className="kicker">Guides &amp; links</span>
+      <ul className="learn-resource-list">
+        {resources.map((resource) => {
+          const Icon = resource.kind === "LINK" ? ExternalLink : resource.kind === "SLIDES" ? Presentation : FileText;
+          const isFile = resource.kind !== "LINK";
+
+          return (
+            <li key={resource.id}>
+              <a
+                className="learn-resource-item"
+                // Links open in a new tab and never hand the new page a reference
+                // back to this one; slide decks download (browsers can't show them).
+                href={resource.url}
+                rel="noopener noreferrer"
+                target="_blank"
+                {...(resource.kind === "SLIDES" ? { download: resource.fileName ?? true } : {})}
+              >
+                <Icon size={18} />
+                <span className="learn-resource-text">
+                  <strong>{resource.title}</strong>
+                  {resource.description ? <span>{resource.description}</span> : null}
+                  <span className="learn-resource-meta">
+                    {resource.kind === "LINK"
+                      ? `Opens ${linkHost(resource.url)}`
+                      : `${resource.kind === "PDF" ? "PDF" : "Slides"}${resource.fileSize ? ` · ${formatFileSize(resource.fileSize)}` : ""}${isFile && resource.kind === "SLIDES" ? " · downloads" : ""}`}
+                  </span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

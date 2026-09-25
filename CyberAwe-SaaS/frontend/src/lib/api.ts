@@ -1841,18 +1841,29 @@ export type LearnVideo = {
   riskScore: number | null;
 };
 
+export type LearnResource = {
+  id: string;
+  kind: "PDF" | "SLIDES" | "LINK";
+  title: string;
+  description: string | null;
+  url: string;
+  fileName: string | null;
+  fileSize: number | null;
+};
+
 export type LearnFolderGroup = {
   id: string;
   name: string;
   description: string | null;
   recommended: boolean;
   videos: LearnVideo[];
+  resources: LearnResource[];
 };
 
 export type LearnLibrary = { folders: LearnFolderGroup[]; ungrouped: LearnVideo[] };
 
-export function getLearnVideos(token: string) {
-  return request<LearnLibrary>("/training/videos", token);
+export function getLearnLibrary(token: string) {
+  return request<LearnLibrary>("/training/learn", token);
 }
 
 // ---- Platform owner: Learn library folders ----
@@ -1872,6 +1883,7 @@ export type LearnFolderAdmin = {
   name: string;
   description: string | null;
   modules: LearnFolderVideo[];
+  resources: LearnResource[];
 };
 
 export function getLearnFoldersAdmin(token: string) {
@@ -1923,6 +1935,48 @@ export function addVideoToLearnFolder(
     token,
     formData,
     onProgress
+  );
+}
+
+export const LEARN_RESOURCE_MAX_BYTES = 50 * 1024 * 1024;
+export const LEARN_RESOURCE_EXTENSIONS = [".pdf", ".ppt", ".pptx"];
+
+export function addLinkToLearnFolder(
+  token: string,
+  folderId: string,
+  payload: { title: string; url: string; description?: string }
+) {
+  return request<{ resource: LearnResource }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/link`,
+    token,
+    { method: "POST", body: JSON.stringify(payload) }
+  );
+}
+
+export function addFileToLearnFolder(
+  token: string,
+  folderId: string,
+  fields: { title: string; description?: string },
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("title", fields.title);
+  if (fields.description?.trim()) formData.append("description", fields.description.trim());
+  formData.append("file", file);
+  return uploadWithProgress<{ resource: LearnResource }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/file`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export function deleteLearnResource(token: string, folderId: string, resourceId: string) {
+  return request<{ ok: true }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/${encodeURIComponent(resourceId)}`,
+    token,
+    { method: "DELETE" }
   );
 }
 

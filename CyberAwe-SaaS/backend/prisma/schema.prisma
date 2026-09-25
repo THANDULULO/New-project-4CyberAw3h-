@@ -442,6 +442,30 @@ model RoleAssignment {
   @@index([userId])
 }
 
+enum LearnResourceKind {
+  PDF
+  SLIDES
+  LINK
+}
+
+model LearnResource {
+  id          String            @id @default(uuid())
+  folderId    String
+  kind        LearnResourceKind
+  title       String
+  description String?
+  url         String
+  fileName    String?
+  fileSize    Int?
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  folder LearnFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([folderId])
+}
+
 model LearnFolder {
   id          String   @id @default(uuid())
   name        String   @unique
@@ -449,7 +473,8 @@ model LearnFolder {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  modules ContentModule[]
+  modules   ContentModule[]
+  resources LearnResource[]
 }
 
 model ContentModule {
