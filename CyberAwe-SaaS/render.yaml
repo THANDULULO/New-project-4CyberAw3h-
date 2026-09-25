@@ -15,6 +15,10 @@ services:
         value: 4000
       - key: DATABASE_URL
         sync: false
+      # Direct (non-pooler) Neon address, used only for migrations: they need an advisory lock that
+      # does not work reliably through the pooler. Same as DATABASE_URL with "-pooler" removed from the host.
+      - key: MIGRATION_DATABASE_URL
+        sync: false
       - key: FRONTEND_URL
         value: https://new-project-4-h4to.vercel.app
       - key: JWT_SECRET

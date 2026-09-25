@@ -45,6 +45,8 @@ Production mode requires `AUTH_THROTTLE_STORE=redis` (enforced by
 3. Render will prompt you for the env vars marked `sync: false` in
    `render.yaml`. Fill in:
    - `DATABASE_URL` → the Neon connection string from step 1
+   - `MIGRATION_DATABASE_URL` → the same address with `-pooler` removed from the host name (a direct
+     connection, used only for migrations; a pooled one can fail with Prisma error P1002)
    - `REDIS_URL` → the Upstash connection string from step 2
    - `JWT_SECRET` → generate one, at least 32 characters:
      `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
