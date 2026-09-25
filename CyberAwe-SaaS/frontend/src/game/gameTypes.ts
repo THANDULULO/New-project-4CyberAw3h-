@@ -196,9 +196,20 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   const baseTimeLimitSec = numberFromDirective(directives, "timeLimitSec") ?? Math.max(45, 105 - difficultyScale * 8);
   const timeLimitSec = opts.assistActive ? Math.round(baseTimeLimitSec * 1.25) : baseTimeLimitSec;
 
+  // The MISSION_CONFIG directive (seeded per-stage, e.g. { type: "MISSION_CONFIG",
+  // mode: "TRIAGE", ... }) is the source of truth for which mission type a stage
+  // runs. Previously this always returned "MATCH3" regardless of that directive,
+  // silently making every TRIAGE/SEQUENCE stage render as the word-guessing game
+  // instead - normalizeMode()/deriveMode() already existed to handle this, they
+  // just weren't wired in here.
+  const configuredMode = directives
+    .map((directive) => normalizeMode(directive.mode))
+    .find((mode): mode is GameMode => mode !== null);
+  const mode = configuredMode ?? deriveMode(stage);
+
   return {
-    mode: "MATCH3",
-    targetCorrect: 0,
+    mode,
+    targetCorrect: numberFromDirective(directives, "targetCorrect") ?? 0,
     timeLimitSec,
     gridRows: numberFromDirective(directives, "rows") ?? Math.min(9, 6 + Math.floor(difficultyScale / 2)),
     gridCols: numberFromDirective(directives, "cols") ?? Math.min(9, 6 + Math.floor(difficultyScale / 2))
