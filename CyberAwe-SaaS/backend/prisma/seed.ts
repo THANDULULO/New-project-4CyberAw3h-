@@ -2540,6 +2540,16 @@ async function main() {
         "A user receives a password reset email they did not request and must choose between clicking the email link or using the official login path.",
       reason: "Password reset lures test account recovery safety and phishing-resistant habits.",
       riskTags: ["account security", "password recovery", "passkeys"]
+    },
+    {
+      id: "nsfas-banking-update",
+      title: "NSFAS banking details update",
+      topic: "Student Phishing",
+      difficulty: "FOUNDATIONAL",
+      scenario:
+        "A student receives an email saying their NSFAS funding allowance will be put on hold unless they verify their banking details through a link within 24 hours, and must decide whether to click, ignore it, or report it.",
+      reason: "Fake NSFAS and bursary messages target students when funding is due and push them to share banking details under time pressure.",
+      riskTags: ["student phishing", "nsfas", "bursary scam", "banking details", "urgency"]
     }
   ];
 
