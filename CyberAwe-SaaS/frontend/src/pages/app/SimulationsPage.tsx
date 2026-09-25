@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   ChevronRight,
   Eye,
+  FileArchive,
+  FileSpreadsheet,
+  FileText,
   Flag,
+  Forward,
   Inbox,
+  Info,
   Link,
   Lock,
   MailWarning,
+  MoreHorizontal,
   MousePointerClick,
   Paperclip,
+  Reply,
+  ReplyAll,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Star,
   Target,
   TimerReset,
   Trash2,
@@ -30,6 +40,7 @@ import {
 } from "../../lib/api";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
+import { type SimEmail, buildSimulationEmail } from "./simulationEmail";
 
 type RedFlag = { icon: typeof Zap; label: string; explanation: string };
 
@@ -59,7 +70,15 @@ function groupIntoRuns(simulations: PhishingSimulation[]): RunGroup[] {
   });
 }
 
-export function SimulationsPage({ token }: { token: string }) {
+export function SimulationsPage({
+  token,
+  learnerName,
+  learnerEmail
+}: {
+  token: string;
+  learnerName?: string;
+  learnerEmail?: string;
+}) {
   const wasCaught = new URLSearchParams(window.location.search).get("caught") === "1";
   const wasReported = new URLSearchParams(window.location.search).get("reported") === "1";
 
@@ -295,7 +314,7 @@ export function SimulationsPage({ token }: { token: string }) {
                     setLastResult(null);
                   }
                 }}
-                title={stage.isLocked ? "Complete previous stage first" : stage.title}
+                title={stage.isLocked ? "Complete previous stage first" : buildSimulationEmail(stage).subject}
               >
                 {stage.completedAt
                   ? <CheckCircle2 size={12} />
@@ -357,7 +376,7 @@ export function SimulationsPage({ token }: { token: string }) {
                           ? <ShieldAlert size={14} className="sim-inbox-mandatory-dot" />
                           : <span className="sim-inbox-dot" />}
                       <div>
-                        <strong>{sim.title}</strong>
+                        <strong>{buildSimulationEmail(sim).subject}</strong>
                         <small>
                           {run.runType === "REMEDIATION"
                             ? `MANDATORY · Stage ${(sim.stageIndex ?? 0) + 1} of ${sim.totalInRun}`
@@ -393,7 +412,7 @@ export function SimulationsPage({ token }: { token: string }) {
                       {activeRun.stages.map((s, i) => (
                         <span key={s.id} className={`sim-stage-pill ${s.completedAt ? "done" : s.id === activeSimulationId ? "current" : "locked"}`}>
                           {s.completedAt ? <CheckCircle2 size={12} /> : <span>{i + 1}</span>}
-                          {s.title}
+                          {buildSimulationEmail(s).subject}
                         </span>
                       ))}
                     </div>
@@ -411,6 +430,8 @@ export function SimulationsPage({ token }: { token: string }) {
                       simulation={activeSimulation}
                       isCompleted={isActiveCompleted}
                       recordingAction={recordingAction}
+                      learnerName={learnerName}
+                      learnerEmail={learnerEmail}
                       onRecord={(action) => void record(activeSimulation.id, action)}
                       onPlayAudio={playScenarioBriefing}
                     />
@@ -448,7 +469,8 @@ function SimEmailPreview({
   onOpen: () => void;
   onPlayAudio: () => void;
 }) {
-  const sender = inferSender(simulation);
+  const email = buildSimulationEmail(simulation);
+  const sender = email.sender;
   return (
     <div className="sim-email-preview">
       {simulation.runType === "REMEDIATION" && !simulation.completedAt && (
@@ -466,15 +488,15 @@ function SimEmailPreview({
         </div>
       )}
       <div className="sim-email-preview-header">
-        <div className="sim-sender-avatar">{sender.name.charAt(0)}</div>
+        <div className="sim-sender-avatar is-solid" style={{ background: sender.color }}>{sender.name.charAt(0)}</div>
         <div className="sim-email-preview-meta">
           <strong>{sender.name}</strong>
           <span>{sender.address}</span>
         </div>
         <span className="sim-difficulty-badge">{simulation.difficulty}</span>
       </div>
-      <h3 className="sim-email-subject">{simulation.title}</h3>
-      <p className="sim-email-teaser">{simulation.reason}</p>
+      <h3 className="sim-email-subject">{email.subject}</h3>
+      <p className="sim-email-teaser">{email.preview}</p>
       {isCompleted
         ? <div className="sim-completed-banner">
             <ShieldCheck size={18} />
@@ -495,26 +517,50 @@ function SimEmailPreview({
   );
 }
 
+function InlineText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+const ATTACHMENT_ICONS = { pdf: FileText, xls: FileSpreadsheet, zip: FileArchive, doc: FileText } as const;
+
 function SimEmailBody({
   simulation,
   isCompleted,
   recordingAction,
+  learnerName,
+  learnerEmail,
   onRecord,
   onPlayAudio
 }: {
   simulation: PhishingSimulation;
   isCompleted: boolean;
   recordingAction: string | null;
+  learnerName?: string;
+  learnerEmail?: string;
   onRecord: (action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS") => void;
   onPlayAudio: () => void;
 }) {
-  const sender = inferSender(simulation);
+  // Built once per opened email so the received time doesn't tick while reading.
+  const email: SimEmail = useMemo(
+    () => buildSimulationEmail(simulation, { recipientName: learnerName, recipientEmail: learnerEmail }),
+    [simulation, learnerName, learnerEmail]
+  );
   const redFlags = inferRedFlags(simulation);
-  const hasAttachment = simulation.scenario?.toLowerCase().includes("attachment") ||
-    simulation.scenario?.toLowerCase().includes("file") || false;
-  const hasLink = simulation.scenario?.toLowerCase().includes("link") ||
-    simulation.scenario?.toLowerCase().includes("click") ||
-    simulation.scenario?.toLowerCase().includes("http") || true;
+  // The link target shows in a status bar (like a browser) on hover/focus - the
+  // real skill being taught is checking where a link goes before clicking it.
+  const [linkHover, setLinkHover] = useState(false);
+  const [linkPinned, setLinkPinned] = useState(false);
+  const AttachmentIcon = email.attachment ? ATTACHMENT_ICONS[email.attachment.kind] : null;
 
   return (
     <div className="sim-email-full">
@@ -531,44 +577,131 @@ function SimEmailBody({
         )}
       </div>
 
-      <div className="sim-email-envelope">
-        <div className="sim-email-header-row">
-          <div className="sim-sender-avatar large">{sender.name.charAt(0)}</div>
-          <div className="sim-email-header-info">
-            <div className="sim-email-from">
-              <strong>{sender.name}</strong>
-              <span className="sim-email-address">&lt;{sender.address}&gt;</span>
-            </div>
-            <div className="sim-email-to">To: me</div>
+      <details className="sim-scenario-brief">
+        <summary>
+          <Info size={13} /> Scenario brief
+        </summary>
+        <p>{simulation.scenario ?? simulation.reason}</p>
+      </details>
+
+      <article aria-label="Simulated email" className="sim-mail-window">
+        <div aria-hidden="true" className="sim-mail-actions">
+          <span><Reply size={15} /> Reply</span>
+          <span><ReplyAll size={15} /> Reply all</span>
+          <span><Forward size={15} /> Forward</span>
+          <span className="sim-mail-actions-spacer" />
+          <span><Archive size={15} /></span>
+          <span><Trash2 size={15} /></span>
+          <span><MoreHorizontal size={15} /></span>
+        </div>
+
+        <div className="sim-mail-head">
+          <div className="sim-mail-avatar" style={{ background: email.sender.color }}>
+            {email.sender.name.charAt(0).toUpperCase()}
           </div>
-          <time className="sim-email-time">{getSimTime()}</time>
+          <div className="sim-mail-from">
+            <div>
+              <strong>{email.sender.name}</strong>{" "}
+              <span className="sim-mail-address">&lt;{email.sender.address}&gt;</span>
+            </div>
+            <div className="sim-mail-to">To: me</div>
+          </div>
+          <div className="sim-mail-when">
+            <time>{email.dateLabel}, {email.timeLabel}</time>
+            <Star aria-hidden="true" size={15} />
+          </div>
         </div>
 
-        <h2 className="sim-email-subject-line">{simulation.title}</h2>
+        <div className="sim-mail-subject-row">
+          <h2 className="sim-mail-subject">{email.subject}</h2>
+          {email.importance ? (
+            <span className="sim-mail-importance">
+              <Flag size={12} /> High importance
+            </span>
+          ) : null}
+        </div>
 
-        <div className="sim-email-body">
-          <p>{simulation.scenario ?? simulation.reason}</p>
+        <div className="sim-mail-body">
+          {email.greeting ? <p>{email.greeting}</p> : null}
+          {email.paragraphs.map((paragraph, index) => (
+            <p key={index}>
+              <InlineText text={paragraph} />
+            </p>
+          ))}
 
-          {hasLink ? (
-            <div className="sim-fake-link">
-              <Link size={14} />
-              <span>secure-portal-login.{sender.domain}/verify?token=a8f3k2m</span>
+          {email.facts.length > 0 ? (
+            <dl className="sim-mail-facts">
+              {email.facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+
+          {email.attachment && AttachmentIcon ? (
+            <div className={`sim-mail-attachment is-${email.attachment.kind}`}>
+              <span className="sim-mail-attachment-icon">
+                <AttachmentIcon size={20} />
+              </span>
+              <span className="sim-mail-attachment-text">
+                <strong>{email.attachment.name}</strong>
+                <small>{email.attachment.sizeLabel}</small>
+              </span>
             </div>
           ) : null}
 
-          {hasAttachment ? (
-            <div className="sim-fake-attachment">
-              <Paperclip size={14} />
-              <span>Invoice_Payment_Confirmation.pdf</span>
-              <small>284 KB</small>
-            </div>
+          {email.cta ? (
+            <a
+              className="sim-mail-cta"
+              href="#"
+              onBlur={() => setLinkHover(false)}
+              onClick={(event) => {
+                // Never navigates: this is a simulation. Clicking pins the link
+                // target so touch users (no hover) can still inspect it.
+                event.preventDefault();
+                setLinkPinned(true);
+              }}
+              onFocus={() => setLinkHover(true)}
+              onMouseEnter={() => setLinkHover(true)}
+              onMouseLeave={() => setLinkHover(false)}
+              style={{ background: email.cta.color }}
+            >
+              {email.cta.label}
+            </a>
           ) : null}
 
-          <p className="sim-email-footer-copy">
-            This is an automated message. If you did not request this action, contact your IT helpdesk immediately.
-          </p>
+          {email.afterCta.map((paragraph, index) => (
+            <p key={`after-${index}`}>
+              <InlineText text={paragraph} />
+            </p>
+          ))}
+
+          {email.signature ? (
+            <p className="sim-mail-signature">
+              Kind regards,
+              <br />
+              <strong>{email.signature.name}</strong>
+              {email.signature.title ? <span>{email.signature.title}</span> : null}
+              {email.signature.org ? <span>{email.signature.org}</span> : null}
+            </p>
+          ) : null}
+          {email.trailingNote ? <p className="sim-mail-trailing">{email.trailingNote}</p> : null}
+
+          {email.footer ? (
+            <p className="sim-mail-footer">
+              {email.footer}
+              <br />
+              <span className="sim-mail-footer-links">Unsubscribe · Privacy policy · View in browser</span>
+            </p>
+          ) : null}
         </div>
-      </div>
+
+        <div aria-live="polite" className={`sim-mail-status ${email.cta && (linkHover || linkPinned) ? "is-visible" : ""}`}>
+          {email.cta && (linkHover || linkPinned) ? email.cta.hoverUrl : ""}
+        </div>
+      </article>
 
       {isCompleted
         ? <div className="sim-completed-banner">
@@ -586,7 +719,7 @@ function SimEmailBody({
                 type="button"
                 onClick={() => onRecord("REPORTED")}
               >
-                <Flag size={18} />
+                <span className="sim-action-icon"><Flag size={18} /></span>
                 <strong>{recordingAction === "REPORTED" ? "Recording…" : "Report it"}</strong>
                 <small>Report to security team</small>
               </button>
@@ -597,7 +730,7 @@ function SimEmailBody({
                 type="button"
                 onClick={() => onRecord("CLICKED_LINK")}
               >
-                <MousePointerClick size={18} />
+                <span className="sim-action-icon"><MousePointerClick size={18} /></span>
                 <strong>{recordingAction === "CLICKED_LINK" ? "Recording…" : "Click the link"}</strong>
                 <small>Follow the instructions</small>
               </button>
@@ -608,7 +741,7 @@ function SimEmailBody({
                 type="button"
                 onClick={() => onRecord("IGNORED")}
               >
-                <Trash2 size={18} />
+                <span className="sim-action-icon"><Trash2 size={18} /></span>
                 <strong>{recordingAction === "IGNORED" ? "Recording…" : "Delete it"}</strong>
                 <small>Looks suspicious, ignore</small>
               </button>
@@ -619,7 +752,7 @@ function SimEmailBody({
                 type="button"
                 onClick={() => onRecord("SUBMITTED_CREDENTIALS")}
               >
-                <AlertTriangle size={18} />
+                <span className="sim-action-icon"><AlertTriangle size={18} /></span>
                 <strong>{recordingAction === "SUBMITTED_CREDENTIALS" ? "Recording…" : "Enter credentials"}</strong>
                 <small>Log in as requested</small>
               </button>
@@ -743,26 +876,6 @@ function SimReveal({
   );
 }
 
-function inferSender(simulation: PhishingSimulation) {
-  const text = `${simulation.title} ${simulation.reason} ${simulation.scenario ?? ""}`.toLowerCase();
-  if (text.includes("it") || text.includes("helpdesk") || text.includes("support")) {
-    return { name: "IT Support Desk", address: "support@it-helpdesk.net", domain: "it-helpdesk.net" };
-  }
-  if (text.includes("hr") || text.includes("human resource") || text.includes("payroll")) {
-    return { name: "HR Department", address: "hr-noreply@hr-portal.co.za", domain: "hr-portal.co.za" };
-  }
-  if (text.includes("microsoft") || text.includes("office") || text.includes("account")) {
-    return { name: "Microsoft Account Team", address: "account-security@microsoft-alerts.com", domain: "microsoft-alerts.com" };
-  }
-  if (text.includes("bank") || text.includes("payment") || text.includes("invoice")) {
-    return { name: "Finance & Payments", address: "noreply@secure-payments-verify.com", domain: "secure-payments-verify.com" };
-  }
-  if (text.includes("student") || text.includes("university") || text.includes("portal")) {
-    return { name: "Student Portal Admin", address: "admin@student-portal-secure.ac.za", domain: "student-portal-secure.ac.za" };
-  }
-  return { name: "Security Notification", address: "security@verify-account-now.net", domain: "verify-account-now.net" };
-}
-
 function inferRedFlags(simulation: PhishingSimulation): RedFlag[] {
   const text = `${simulation.title} ${simulation.reason} ${simulation.scenario ?? ""}`.toLowerCase();
   const flags: RedFlag[] = [];
@@ -812,13 +925,6 @@ function inferRedFlags(simulation: PhishingSimulation): RedFlag[] {
   }
 
   return flags.slice(0, 3);
-}
-
-function getSimTime() {
-  const now = new Date();
-  const h = now.getHours().toString().padStart(2, "0");
-  const m = now.getMinutes().toString().padStart(2, "0");
-  return `${h}:${m}`;
 }
 
 function formatAction(action: string) {
