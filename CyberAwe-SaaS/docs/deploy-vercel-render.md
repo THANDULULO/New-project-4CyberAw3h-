@@ -1,7 +1,7 @@
 # Deploying to Vercel + Render + Neon (free-tier alternative to Azure)
 
 This is a separate, additive deployment path. It does not touch the Azure
-Container Apps setup, `.github/workflows/ci-cd.yml`, or `docker-compose.yml`.
+Container Apps setup, `.github/workflows/main.yml` (at the repository root), or `docker-compose.yml`.
 `main` now *is* the reconciled codebase -- this repo's newer work merged
 with the line that's actually been deployed to Azure before -- pushed to
 `https://github.com/THANDULULO/New-project-4` (the `backup` remote).
@@ -97,3 +97,31 @@ Visit the Vercel URL, log in with the seeded accounts (same credentials as
 local/Azure), and confirm login, dashboard load, and navigation all work.
 If login succeeds but you get logged out on refresh, the `vercel.json`
 rewrite isn't matching — double check the backend URL in it is correct.
+
+## 7. After the first deploy
+
+**Client IP addresses (`TRUST_PROXY_HOPS`).** Traffic reaches the API through Vercel, Cloudflare and
+Render's own proxy. With the default of `0` the API sees the loopback address `::1` for every visitor:
+all users then share one rate-limit bucket (20 logins and 60 session refreshes per minute for the whole
+site) and the audit trail shows `::1` as everyone's IP. Set `TRUST_PROXY_HOPS=3` on Render, redeploy,
+sign in, and check **Admin -> Sessions**. If it shows your real public IP you are done; if it shows a
+Vercel or Cloudflare address, raise the value by one; if it still shows `::1`, lower it.
+Requests that reach Render directly (not through Vercel) can spoof their address at this setting, which
+is an accepted trade-off for a pilot.
+
+**Microsoft sign-in.** In the Microsoft Entra app registration add the redirect URI
+`https://<your-vercel-host>/api/auth/sso/microsoft/callback` (the Vercel host, not the Render one:
+the login cookie is `SameSite=Strict`, so the callback must arrive through the Vercel proxy). Then set
+`MICROSOFT_SSO_CLIENT_ID`, `MICROSOFT_SSO_CLIENT_SECRET` and `MICROSOFT_REDIRECT_URI` on Render.
+The client ID and secret must be set together or not at all. If the Vercel host ever changes, update
+the redirect URI in both places and `FRONTEND_URL`.
+
+**Demo data.** `npx tsx prisma/seed-demo-activity.ts` (run from `backend/` with `DATABASE_URL` set)
+adds about 30 fictional learners with ten weeks of activity to the `ump` workspace, so dashboards are
+not empty. They use `@ump-demo.example` addresses with email switched off, so nothing is ever sent to
+them. Re-running is safe. `--remove` deletes them and all of their activity.
+
+**Monitoring and backups.** See `backup-and-restore.md`. For uptime, point a monitor at
+`/health` (cheap, no database) every 5 minutes. Use `/api/health/ready` only every 30 minutes or so:
+it queries the database, and a probe every few minutes would keep Neon's compute awake around the
+clock and could use up its free monthly compute allowance.

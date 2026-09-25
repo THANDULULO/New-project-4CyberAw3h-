@@ -1,0 +1,58 @@
+name: Database backup
+
+# Nightly encrypted dump of the production database (Neon), kept as a workflow artifact.
+# Setup and restore steps: CyberAwe-SaaS/docs/backup-and-restore.md
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 03:00 South Africa time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump and encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Dump database
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ]; then
+            echo "The BACKUP_DATABASE_URL secret is not set. See docs/backup-and-restore.md."
+            exit 1
+          fi
+          docker run --rm -e URL="$BACKUP_DATABASE_URL" postgres:17 \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges "$URL"' > backup.dump
+          size=$(stat -c%s backup.dump)
+          echo "Dump size: $size bytes"
+          if [ "$size" -lt 20000 ]; then
+            echo "Dump is suspiciously small - refusing to store it."
+            exit 1
+          fi
+
+      - name: Encrypt dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "The BACKUP_PASSPHRASE secret is not set."
+            rm -f backup.dump
+            exit 1
+          fi
+          out="cyberaw3h-$(date -u +%Y%m%d-%H%M).dump.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "$out" backup.dump
+          rm -f backup.dump
+          ls -l "$out"
+
+      - name: Store encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberaw3h-db-backup-${{ github.run_number }}
+          path: "*.dump.gpg"
+          retention-days: 30
+          if-no-files-found: error

@@ -16,7 +16,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: FRONTEND_URL
-        value: https://cyberaw3h.vercel.app
+        value: https://new-project-4-h4to.vercel.app
       - key: JWT_SECRET
         sync: false
       - key: FIELD_ENCRYPTION_KEY
@@ -25,8 +25,18 @@ services:
         value: redis
       - key: REDIS_URL
         sync: false
+      # Must be the FRONTEND host, not the Render host: the login cookie is SameSite=Strict, so the
+      # callback has to arrive through the Vercel proxy for the cookie to be set on the right domain.
       - key: MICROSOFT_REDIRECT_URI
-        value: https://cyberaw3h-backend.onrender.com/api/auth/sso/microsoft/callback
+        value: https://new-project-4-h4to.vercel.app/api/auth/sso/microsoft/callback
+      - key: MICROSOFT_SSO_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_SSO_CLIENT_SECRET
+        sync: false
+      # Requests reach the app via Vercel -> Cloudflare -> Render's proxy. Without this every visitor
+      # appears as ::1 and shares one rate-limit bucket. Verify on the admin Sessions page.
+      - key: TRUST_PROXY_HOPS
+        value: "3"
       - key: EMAIL_DELIVERY
         value: brevo
       - key: BREVO_API_KEY

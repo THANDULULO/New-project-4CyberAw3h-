@@ -36,7 +36,7 @@ frontend/src/pages/app/SimulationsPage.tsx  119:9   'isActiveRemediation' unused
 
 ## 2. CI Result
 
-Not yet captured in this report. The GitHub Actions `CI / CD` workflow (`.github/workflows/ci-cd.yml`) runs the same quality gates (typecheck, lint, Trivy filesystem scan, test, build, frontend-API-routing regression check, config check) on every push/PR to `main`, followed by a deploy job with image Trivy scans and a live `/api/health*` smoke check. To close this item: capture the Actions run URL or a screenshot of the latest green run on the commit used for final review, and paste it here.
+Not yet captured in this report. The GitHub Actions `CI` workflow (`.github/workflows/main.yml` (at the repository root)) runs the same quality gates (typecheck, lint, Trivy filesystem scan, test, build, frontend-API-routing regression check, config check) on every push/PR to `main`, followed by a deploy job with image Trivy scans and a live `/api/health*` smoke check. To close this item: capture the Actions run URL or a screenshot of the latest green run on the commit used for final review, and paste it here.
 
 ## 3. Live Smoke Tests
 
