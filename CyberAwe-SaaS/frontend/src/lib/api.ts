@@ -2292,3 +2292,24 @@ export async function updateThreatFeedControls(
     { method: "POST", body: JSON.stringify(controls) }
   );
 }
+
+export type SignupOrganizationInput = {
+  organizationName: string;
+  workspaceId: string;
+  adminName: string;
+  adminEmail: string;
+  confirmedAuthority: boolean;
+};
+
+export function signupOrganization(payload: SignupOrganizationInput) {
+  return request<{
+    workspaceId: string;
+    organizationName: string;
+    adminEmail: string;
+    trialEndsAt: string;
+    emailSent: boolean;
+  }>("/signup", undefined, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}

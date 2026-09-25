@@ -21,6 +21,7 @@ import { viewSubtitle, viewTitle } from "./admin/adminViewLabels";
 import { ChangePasswordRequiredPage } from "./public/ChangePasswordRequiredPage";
 import { LoginPage } from "./public/LoginPage";
 import { ResetPasswordPage } from "./public/ResetPasswordPage";
+import { SignupPage } from "./public/SignupPage";
 import {
   canAccessArea,
   formatRole,
@@ -395,6 +396,10 @@ export function App() {
 
   if (path.startsWith("/reset-password")) {
     return <ResetPasswordPage onNavigate={navigate} />;
+  }
+
+  if (!session && path.startsWith("/signup")) {
+    return <SignupPage onNavigate={navigate} />;
   }
 
   if (session && session.user.mustChangePassword) {

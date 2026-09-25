@@ -208,8 +208,8 @@ export function LoginPage({
               </span>
               <span>
                 Don't have one?{" "}
-                <button className="link-button inline" type="button" onClick={() => onNavigate("/contact")}>
-                  Contact us to set up your organization →
+                <button className="link-button inline" type="button" onClick={() => onNavigate("/signup")}>
+                  Start a free 14-day trial →
                 </button>
               </span>
             </div>

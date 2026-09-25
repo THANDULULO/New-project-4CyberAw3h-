@@ -16001,3 +16001,8 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
   border-color: #2563eb;
   color: #ffffff;
 }
+
+/* --- Self-serve sign-up --- */
+.signup-hint { color: var(--text-secondary, rgba(255,255,255,0.6)); font-size: 0.8rem; margin: -6px 0 4px; min-height: 1.2em; }
+.signup-check { align-items: flex-start; display: flex; flex-direction: row; gap: 10px; font-size: 0.88rem; }
+.signup-check input { flex: none; height: 18px; margin-top: 2px; width: 18px; }

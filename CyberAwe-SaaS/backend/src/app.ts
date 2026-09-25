@@ -24,6 +24,7 @@ import { phishingRouter } from "./modules/phishing/phishing.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { supportRouter } from "./modules/support/support.routes.js";
+import { signupRouter } from "./modules/tenants/signup.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
 import { billingRouter } from "./modules/billing/billing.routes.js";
 import { threatsRouter } from "./modules/threats/threats.routes.js";
@@ -120,6 +121,7 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/auth/sso", ssoRouter);
   app.use("/api/audit", auditRouter);
+  app.use("/api/signup", signupRouter);
   app.use("/api/tenants", tenantsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/content", contentRouter);

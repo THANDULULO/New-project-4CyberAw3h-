@@ -174,6 +174,9 @@ export function PublicLanding({
           </nav>
 
           <div className="marketing-header-actions">
+            <button className="hero-secondary-button" type="button" onClick={() => onNavigate("/signup")}>
+              Start free trial
+            </button>
             <button className="marketing-cta" type="button" onClick={() => onNavigate("/login")}>
               Enter workspace <ArrowUpRight size={18} />
             </button>
@@ -251,6 +254,9 @@ export function PublicLanding({
           <div className="hero-actions-row">
             <button className="gradient-button" type="button" onClick={() => onNavigate("/login")}>
               Enter workspace <ArrowUpRight size={18} />
+            </button>
+            <button className="hero-secondary-button" type="button" onClick={() => onNavigate("/signup")}>
+              Start free trial
             </button>
             <button className="hero-secondary-button" type="button" onClick={() => jumpToSection("#modules")}>
               See how it works
