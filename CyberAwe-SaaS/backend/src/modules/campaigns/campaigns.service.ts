@@ -808,6 +808,27 @@ function buildBaitEmailBody(
   const link = (label: string) =>
     `<a href="${e(clickUrl)}" style="color:#1155cc;text-decoration:underline;">${e(label)}</a>`;
 
+  // NSFAS / bursary / funding scams. Checked first: these lures mention "banking details",
+  // which would otherwise match the invoice branch below.
+  if (text.includes("nsfas") || text.includes("bursary") || text.includes("funding") || text.includes("allowance")) {
+    const nextYear = new Date().getFullYear() + 1;
+    return `
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">Dear Student,</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Your ${nextYear} funding allocation has been approved. Before the next payment run we must re-verify your banking details. Accounts that are not verified within <strong>24 hours</strong> will have their allowance placed on hold.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 20px;">
+  ${link("Verify banking details")}
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:0 0 14px;">
+  Please have your ID number and bank account details ready.
+</p>
+<p style="color:#1f2937;font-size:14px;line-height:1.75;margin:28px 0 0;">
+  ${e(sender.name)}<br>
+  <span style="color:#6b7280;font-size:13px;">${e(sender.domain)}</span>
+</p>`;
+  }
+
   // Invoice / payment scenario
   if (text.includes("invoice") || text.includes("payment") || text.includes("bank") || text.includes("finance")) {
     const invoiceNum = `INV-${Math.floor(10000 + Math.random() * 90000)}`;

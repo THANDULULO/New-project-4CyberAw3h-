@@ -37,6 +37,13 @@ const prisma = new PrismaClient({
 });
 const includeLegacyDemoEvidence = process.env.SEED_LEGACY_DEMO_EVIDENCE === "true";
 
+// The scripted demo evidence was authored around late May 2026. Shift it so the newest event lands
+// yesterday, keeping dashboards looking current whenever the demo data is seeded.
+const legacyEvidenceAnchor = Date.parse("2026-05-25T16:00:00.000Z");
+function demoDate(iso: string) {
+  return new Date(Date.parse(iso) + (Date.now() - 24 * 60 * 60 * 1000 - legacyEvidenceAnchor));
+}
+
 async function main() {
   const platformTenant = await prisma.tenant.upsert({
     where: { slug: "cyberaw3h" },
@@ -2233,6 +2240,20 @@ async function main() {
       title: "Finance Payment Fraud Path",
       topic: "Finance Phishing",
       summary: "Finance-only path for invoice fraud, supplier banking changes, payroll lures, and payment approval pressure.",
+      body:
+        "Payment fraud rarely breaks into a system. It persuades a person to move the money. The message usually " +
+        "arrives just before a deadline, from someone who sounds like a supplier, a manager or the bank.\n\n" +
+        "Changed banking details are the classic case. A supplier emails to say their account has changed, often " +
+        "with a convincing invoice attached. Never act on the email alone: call the supplier on the number already " +
+        "on your records, not the number in the message, and have a second person approve any change to payee details.\n\n" +
+        "Fake proof of payment is common in South Africa. Someone sends a screenshot or PDF showing a transfer, then " +
+        "asks you to release goods or refund an overpayment. Proof of payment is not payment: only release goods " +
+        "after the money is cleared in your own account, and be suspicious of any request to refund a payment you " +
+        "cannot yet see.\n\n" +
+        "Executive urgency is the third pattern: a message that looks like it comes from a director asking for an " +
+        "urgent, confidential transfer. Real requests survive a callback. Fraudulent ones pressure you to skip it.\n\n" +
+        "Build the habit: verify through a second channel, never approve alone, and report anything that felt wrong " +
+        "even if you did nothing. A reported attempt protects the colleague who receives the same message next.",
       difficulty: "INTERMEDIATE",
       estimatedMinutes: 14,
       targetCategories: [InstitutionCategory.ADMIN_STAFF, InstitutionCategory.MANAGEMENT],
@@ -2296,6 +2317,24 @@ async function main() {
       title: "Student Portal Safety Path",
       topic: "Student Phishing",
       summary: "Student-only path for fake portals, bursary scams, QR phishing, classroom account safety, and account recovery.",
+      body:
+        "Scammers target students at the moments money and marks move: registration, results and funding allocations. " +
+        "Most campus scams copy one of those moments and add a deadline so you act before you think.\n\n" +
+        "Fake NSFAS and bursary messages are the most damaging. NSFAS does not charge students to apply, and it will " +
+        "not ask you for money, your PIN or a one-time PIN (OTP) by WhatsApp, SMS or a link in an email. If a message " +
+        "says your funding is on hold until you verify your banking details, or a bursary offer asks for an admin " +
+        "fee, treat it as fraud, however official the logo looks. Check your funding status only by typing the " +
+        "official NSFAS address yourself or using the official portal, never through a link you were sent.\n\n" +
+        "Fake results and fee notices work the same way: pay R99 to see your marks early, or your registration will " +
+        "be cancelled in 12 hours. Real messages come from your institution's own domain and can be checked on the " +
+        "official student portal, which you should open yourself.\n\n" +
+        "Job, learnership and accommodation offers that ask you to pay first are another common trap, as are " +
+        "messages from a friend's hacked account asking for airtime or a quick loan. And if your phone suddenly loses " +
+        "signal while you receive OTP messages you did not request, your SIM may have been swapped: call your network " +
+        "provider from another phone straight away.\n\n" +
+        "If you clicked or shared details: stop, change the password on any account involved, call your bank on the " +
+        "number printed on your card if banking details were shared, and report it through Help & Feedback so " +
+        "others can be warned. Reporting early is never the wrong call.",
       difficulty: "FOUNDATIONAL",
       estimatedMinutes: 11,
       targetCategories: [InstitutionCategory.STUDENT],
@@ -2349,6 +2388,7 @@ async function main() {
             title: path.title,
             topic: path.topic,
             summary: path.summary,
+            ...("body" in path && path.body ? { body: path.body } : {}),
             contentType: ContentType.MODULE,
             difficulty: path.difficulty,
             estimatedMinutes: path.estimatedMinutes,
@@ -2364,6 +2404,7 @@ async function main() {
             title: path.title,
             topic: path.topic,
             summary: path.summary,
+            body: "body" in path ? path.body : null,
             contentType: ContentType.MODULE,
             difficulty: path.difficulty,
             estimatedMinutes: path.estimatedMinutes,
@@ -4619,8 +4660,8 @@ async function main() {
           description:
             "Controlled validation campaign for adaptive-risk personas and enterprise readiness testing.",
           status: "ACTIVE",
-          startDate: new Date("2026-05-18T08:00:00.000Z"),
-          dueDate: new Date("2026-05-25T16:00:00.000Z")
+          startDate: demoDate("2026-05-18T08:00:00.000Z"),
+          dueDate: demoDate("2026-05-25T16:00:00.000Z")
         }
       })
     : await prisma.campaign.create({
@@ -4631,8 +4672,8 @@ async function main() {
           description:
             "Controlled validation campaign for adaptive-risk personas and enterprise readiness testing.",
           status: "ACTIVE",
-          startDate: new Date("2026-05-18T08:00:00.000Z"),
-          dueDate: new Date("2026-05-25T16:00:00.000Z")
+          startDate: demoDate("2026-05-18T08:00:00.000Z"),
+          dueDate: demoDate("2026-05-25T16:00:00.000Z")
         }
       });
 
@@ -4662,7 +4703,7 @@ async function main() {
         reason: "Adaptive persona: high phishing risk"
       },
       simulation: {
-        templateId: "fake-login",
+        templateId: "unexpected-password-reset",
         action: SimulationAction.SUBMITTED_CREDENTIALS,
         riskDelta: 24,
         riskScore: 84,
@@ -4704,14 +4745,14 @@ async function main() {
         reason: "Adaptive persona: credential reuse risk"
       },
       simulation: {
-        templateId: "fake-login",
+        templateId: "unexpected-password-reset",
         action: SimulationAction.CLICKED_LINK,
         riskDelta: 12,
         riskScore: 72,
         recommendation: "Review sender verification and link inspection before interacting with future messages."
       },
       game: {
-        stageId: "password-fortress-002",
+        stageId: "gp-password-spray-001",
         topic: "MFA",
         outcome: GameOutcome.ABANDONED,
         score: 620,
@@ -4847,14 +4888,14 @@ async function main() {
         }
       },
       update: {
-        completedAt: persona.quiz?.passed ? new Date("2026-05-18T13:00:00.000Z") : null
+        completedAt: persona.quiz?.passed ? demoDate("2026-05-18T13:00:00.000Z") : null
       },
       create: {
         tenantId: tenant.id,
         campaignId: adaptiveCampaign.id,
         userId: user.id,
-        assignedAt: new Date("2026-05-18T08:30:00.000Z"),
-        completedAt: persona.quiz?.passed ? new Date("2026-05-18T13:00:00.000Z") : null
+        assignedAt: demoDate("2026-05-18T08:30:00.000Z"),
+        completedAt: persona.quiz?.passed ? demoDate("2026-05-18T13:00:00.000Z") : null
       }
     });
 
@@ -4874,7 +4915,7 @@ async function main() {
         assessmentId: baselineAssessment.id,
         score: persona.assessment.score,
         topicBreakdown: persona.assessment.topicBreakdown,
-        createdAt: new Date("2026-05-18T09:00:00.000Z")
+        createdAt: demoDate("2026-05-18T09:00:00.000Z")
       }
     });
 
@@ -4901,7 +4942,7 @@ async function main() {
           answers: { seeded: true, persona: persona.key },
           topicBreakdown: persona.quiz.topicBreakdown,
           weakTopics: persona.quiz.weakTopics,
-          createdAt: new Date("2026-05-18T10:00:00.000Z")
+          createdAt: demoDate("2026-05-18T10:00:00.000Z")
         }
       });
     }
@@ -4934,8 +4975,8 @@ async function main() {
         userId: user.id,
         templateId: persona.simulation.templateId,
         status: SimulationAttemptStatus.COMPLETED,
-        startedAt: new Date("2026-05-18T11:00:00.000Z"),
-        completedAt: new Date("2026-05-18T11:04:00.000Z"),
+        startedAt: demoDate("2026-05-18T11:00:00.000Z"),
+        completedAt: demoDate("2026-05-18T11:04:00.000Z"),
         outcome: persona.simulation.action,
         riskDelta: persona.simulation.riskDelta,
         feedback: persona.simulation.recommendation
@@ -4946,9 +4987,9 @@ async function main() {
         userId: user.id,
         templateId: persona.simulation.templateId,
         status: SimulationAttemptStatus.COMPLETED,
-        assignedAt: new Date("2026-05-18T10:45:00.000Z"),
-        startedAt: new Date("2026-05-18T11:00:00.000Z"),
-        completedAt: new Date("2026-05-18T11:04:00.000Z"),
+        assignedAt: demoDate("2026-05-18T10:45:00.000Z"),
+        startedAt: demoDate("2026-05-18T11:00:00.000Z"),
+        completedAt: demoDate("2026-05-18T11:04:00.000Z"),
         outcome: persona.simulation.action,
         riskDelta: persona.simulation.riskDelta,
         feedback: persona.simulation.recommendation
@@ -4981,7 +5022,7 @@ async function main() {
         riskScore: persona.simulation.riskScore,
         recommendation: persona.simulation.recommendation,
         metadata: { seeded: true, persona: persona.key },
-        createdAt: new Date("2026-05-18T11:04:00.000Z")
+        createdAt: demoDate("2026-05-18T11:04:00.000Z")
       }
     });
 
@@ -5015,7 +5056,7 @@ async function main() {
           mistakes: persona.game.mistakes,
           telemetryEvents: learningSummary as unknown as Prisma.InputJsonValue,
           riskSignals: { items: learningSummary.riskSignals },
-          completedAt: new Date("2026-05-18T12:00:00.000Z")
+          completedAt: demoDate("2026-05-18T12:00:00.000Z")
         },
         create: {
           id: sessionId,
@@ -5031,9 +5072,9 @@ async function main() {
           mistakes: persona.game.mistakes,
           telemetryEvents: learningSummary as unknown as Prisma.InputJsonValue,
           riskSignals: { items: learningSummary.riskSignals },
-          startedAt: new Date("2026-05-18T11:45:00.000Z"),
-          completedAt: new Date("2026-05-18T12:00:00.000Z"),
-          createdAt: new Date("2026-05-18T11:45:00.000Z")
+          startedAt: demoDate("2026-05-18T11:45:00.000Z"),
+          completedAt: demoDate("2026-05-18T12:00:00.000Z"),
+          createdAt: demoDate("2026-05-18T11:45:00.000Z")
         }
       });
 
@@ -5056,7 +5097,7 @@ async function main() {
             riskDelta: impact.delta,
             reason: impact.reason,
             details: event.details as Prisma.InputJsonValue,
-            createdAt: new Date("2026-05-18T12:00:00.000Z")
+            createdAt: demoDate("2026-05-18T12:00:00.000Z")
           };
         })
       });
