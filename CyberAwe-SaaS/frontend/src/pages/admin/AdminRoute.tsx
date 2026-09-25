@@ -111,6 +111,7 @@ export function AdminRoute({
   risks,
   overallRisk,
   analyticsInsights,
+  analyticsUnavailable,
   token,
   refreshWorkspace,
   isLoadingWorkspace,
@@ -126,6 +127,7 @@ export function AdminRoute({
   risks: RiskScore[];
   overallRisk: number | null;
   analyticsInsights: AdminAnalyticsInsights;
+  analyticsUnavailable: boolean;
   token: string;
   refreshWorkspace: () => void;
   isLoadingWorkspace: boolean;
@@ -302,7 +304,9 @@ export function AdminRoute({
   return (
     <DashboardView
       analyticsInsights={analyticsInsights}
+      analyticsUnavailable={analyticsUnavailable}
       isLoading={isLoadingWorkspace}
+      onRetry={refreshWorkspace}
       metrics={metrics}
       risks={risks}
       users={users}
@@ -316,14 +320,18 @@ function DashboardView({
   risks,
   users,
   analyticsInsights,
+  analyticsUnavailable,
   isLoading,
+  onRetry,
   onNavigate
 }: {
   metrics: DashboardMetrics;
   risks: RiskScore[];
   users: TenantUser[];
   analyticsInsights: AdminAnalyticsInsights;
+  analyticsUnavailable: boolean;
   isLoading: boolean;
+  onRetry: () => void;
   onNavigate: (path: string) => void;
 }) {
   const topRisks = risks.slice(0, 4);
@@ -366,6 +374,25 @@ function DashboardView({
     );
   }
 
+  if (analyticsUnavailable) {
+    return (
+      <section className="content-grid">
+        <div className="glass-panel wide-panel" style={{ padding: "28px 24px" }}>
+          <span className="kicker">Analytics unavailable</span>
+          <h2>We could not load your analytics</h2>
+          <p className="panel-copy">
+            No figures are shown rather than showing numbers that might be wrong. Check your connection and try again.
+          </p>
+          <button className="gradient-button" type="button" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const readinessKnown = analyticsInsights.readinessScore !== null;
+  const riskKnown = (analyticsInsights.riskSignalCount ?? 1) > 0;
   const lastUpdated = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -378,7 +405,7 @@ function DashboardView({
       <section className="metric-grid">
         <MetricCard
           label="Readiness"
-          value={`${analyticsInsights.readinessScore}%`}
+          value={readinessKnown ? `${analyticsInsights.readinessScore}%` : "—"}
           icon={Brain}
           tone="cyan"
           onClick={() => onNavigate("/admin/reports")}
@@ -399,7 +426,7 @@ function DashboardView({
         />
         <MetricCard
           label="Org Risk"
-          value={`${metrics.averageRisk}/100`}
+          value={riskKnown ? `${metrics.averageRisk}/100` : "—"}
           icon={Gauge}
           tone="blue"
           onClick={() => onNavigate("/admin/reports")}
@@ -418,10 +445,12 @@ function DashboardView({
           <div className="executive-summary">
             <div
               className="readiness-ring"
-              style={{ "--score": analyticsInsights.readinessScore } as CSSProperties}
+              style={{ "--score": analyticsInsights.readinessScore ?? 0 } as CSSProperties}
             >
-              <strong><AnimatedNumber value={`${analyticsInsights.readinessScore}%`} /></strong>
-              <span>Ready</span>
+              <strong>
+                {readinessKnown ? <AnimatedNumber value={`${analyticsInsights.readinessScore}%`} /> : "—"}
+              </strong>
+              <span>{readinessKnown ? "Ready" : "No activity yet"}</span>
             </div>
             <div className="forecast-grid">
               <div>

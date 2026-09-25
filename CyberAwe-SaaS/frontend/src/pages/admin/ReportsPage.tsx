@@ -169,7 +169,7 @@ export function ReportsPage({
         />
         <MetricCard
           label="Readiness"
-          value={`${executiveSummary?.readinessScore ?? 0}%`}
+          value={executiveSummary?.readinessScore == null ? "—" : `${executiveSummary.readinessScore}%`}
           icon={Gauge}
           tone="green"
         />
@@ -192,7 +192,7 @@ export function ReportsPage({
               <div className="report-chart-card">
                 <span className="report-chart-kicker">Audit Readiness</span>
                 <p className="report-chart-title">Evidence quality</p>
-                <DonutChart value={executiveSummary?.readinessScore ?? 0} color="donut-cyan" label="Ready" />
+                <DonutChart value={executiveSummary?.readinessScore ?? 0} color="donut-cyan" label={executiveSummary?.readinessScore == null ? "No activity yet" : "Ready"} />
               </div>
             </div>
             <div className="report-chart-row">

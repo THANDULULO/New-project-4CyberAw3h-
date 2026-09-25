@@ -12,6 +12,12 @@ import {
 import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 import { getDepartmentScope, requirePermission } from "../security/authorization.js";
 import { getThreatFeed } from "../threats/threats.service.js";
+import {
+  calculateEngagementScore,
+  calculatePhishingClickRate,
+  calculateReadinessScore,
+  calculateReportResponseRate
+} from "./readiness.js";
 
 export const analyticsRouter = Router();
 
@@ -290,25 +296,21 @@ analyticsRouter.get(
       );
       const averageRisk = tenantRiskProfile.overallRisk ?? 0;
       const latestSimulationSignals = simulationEvents;
-      const reportedSignals = latestSimulationSignals.filter((risk) =>
-        risk.action === "REPORTED"
-      ).length;
-      const reportResponseRate =
-        latestSimulationSignals.length === 0
-          ? 0
-          : Math.round((reportedSignals / latestSimulationSignals.length) * 100);
-      const engagementScore = users.length
-        ? Math.min(
-            100,
-            Math.round(((quizAttempts.length + gameSessions.length + assessmentResults.length) / users.length) * 18)
-          )
-        : 0;
-      const readinessScore = Math.round(
-        completionRate * 0.35 +
-          (100 - averageRisk) * 0.35 +
-          reportResponseRate * 0.15 +
-          engagementScore * 0.15
-      );
+      const measuredReportRate = calculateReportResponseRate(latestSimulationSignals);
+      const reportResponseRate = measuredReportRate ?? 0;
+      const engagementScore = calculateEngagementScore({
+        people: users.length,
+        quizAttempts: quizAttempts.length,
+        gameSessions: gameSessions.length,
+        assessments: assessmentResults.length
+      }) ?? 0;
+      // Null (shown as "no activity yet") when nothing has been measured, instead of a made-up score.
+      const readinessScore = calculateReadinessScore({
+        completionRate: campaignAssignments.length === 0 ? null : completionRate,
+        averageRisk: tenantRiskProfile.signalCount === 0 ? null : tenantRiskProfile.overallRisk,
+        reportResponseRate: measuredReportRate,
+        engagementScore: users.length === 0 ? null : engagementScore
+      });
       const projectedRiskIn30Days =
         tenantRiskProfile.signalCount === 0
           ? null
@@ -335,8 +337,7 @@ analyticsRouter.get(
           completionRate,
           highRiskUsers: highRiskUsers.length,
           openComplianceItems: countOpenComplianceItems({ campaigns, highRiskUsers: highRiskUsers.length }),
-          phishingClickRate:
-            latestSimulationSignals.length === 0 ? 0 : Math.max(0, 100 - reportResponseRate),
+          phishingClickRate: calculatePhishingClickRate(latestSimulationSignals) ?? 0,
           averageRisk
         },
         insights: {

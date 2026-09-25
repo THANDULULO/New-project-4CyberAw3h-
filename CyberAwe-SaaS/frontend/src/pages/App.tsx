@@ -45,16 +45,16 @@ const UserRoute = lazy(() => import("./app/UserRoute").then((module) => ({ defau
 const fallbackMetrics: DashboardMetrics = {
   users: 0,
   departments: 0,
-  completionRate: 78,
+  completionRate: 0,
   highRiskUsers: 0,
-  openComplianceItems: 3,
-  phishingClickRate: 9,
-  averageRisk: 24
+  openComplianceItems: 0,
+  phishingClickRate: 0,
+  averageRisk: 0
 };
 
 const fallbackInsights: AdminAnalyticsInsights = {
   modelVersion: "human-risk-readiness-v1",
-  readinessScore: 0,
+  readinessScore: null,
   projectedRiskIn30Days: null,
   reportResponseRate: 0,
   engagementScore: 0,
@@ -180,6 +180,7 @@ export function App() {
   const [overallRisk, setOverallRisk] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
+  const [analyticsUnavailable, setAnalyticsUnavailable] = useState(false);
 
   const token = session?.accessToken;
 
@@ -217,6 +218,12 @@ export function App() {
     if (dashboardData.status === "fulfilled") {
       setMetrics(dashboardData.value.metrics);
       setAnalyticsInsights(dashboardData.value.insights);
+      setAnalyticsUnavailable(false);
+    } else {
+      // Never fall back to made-up numbers: say the analytics could not be loaded.
+      setAnalyticsUnavailable(
+        !(dashboardData.reason instanceof Error && dashboardData.reason.message.toLowerCase().includes("permission"))
+      );
     }
 
     if (peopleData.status === "fulfilled") {
@@ -565,6 +572,7 @@ export function App() {
             risks={risks}
             overallRisk={overallRisk}
             analyticsInsights={analyticsInsights}
+            analyticsUnavailable={analyticsUnavailable}
             token={session.accessToken}
             refreshWorkspace={() => refreshWorkspace(session.accessToken, session.user.roles)}
             isLoadingWorkspace={isLoadingWorkspace}

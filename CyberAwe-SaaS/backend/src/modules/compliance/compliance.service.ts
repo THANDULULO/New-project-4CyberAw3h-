@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma.js";
+import { calculateEngagementScore, calculateReadinessScore, calculateReportResponseRate } from "../analytics/readiness.js";
 import { buildAdaptiveRiskProfile } from "../risk/riskEngine.js";
 
 // Shared by the /reports dashboard view and the executive-summary export - both
@@ -131,12 +132,19 @@ export async function getComplianceOverview(tenantId: string) {
     firstTrendPoint?.riskScore !== null && lastTrendPoint?.riskScore !== null
       ? Math.max(0, Math.round((firstTrendPoint?.riskScore ?? 0) - (lastTrendPoint?.riskScore ?? 0)))
       : 0;
-  const readinessScore = Math.round(
-    completionRate * 0.35 +
-      Math.max(0, 100 - (riskProfile.overallRisk ?? 70)) * 0.35 +
-      Math.min(100, riskProfile.signalCount * 6) * 0.2 +
-      Math.min(100, departmentRecords.length * 20) * 0.1
-  );
+  // Same definition as the dashboard (see analytics/readiness.ts): only measured behaviour counts, and
+  // the number of departments configured is not evidence of readiness.
+  const readinessScore = calculateReadinessScore({
+    completionRate: assignmentCount === 0 ? null : completionRate,
+    averageRisk: riskProfile.signalCount === 0 ? null : riskProfile.overallRisk,
+    reportResponseRate: calculateReportResponseRate(simulationEvents),
+    engagementScore: calculateEngagementScore({
+      people: userCount,
+      quizAttempts: quizAttempts.length,
+      gameSessions: gameSessions.length,
+      assessments: assessmentResults.length
+    })
+  });
 
   return {
     userCount,

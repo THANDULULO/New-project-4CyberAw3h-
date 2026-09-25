@@ -34,6 +34,7 @@ const PLAN_PRICES: Record<string, number> = {
 export function PlatformBillingPage({ token }: { token: string }) {
   const [overview, setOverview] = useState<PlatformBillingOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -41,33 +42,8 @@ export function PlatformBillingPage({ token }: { token: string }) {
         const data = await apiFetch<PlatformBillingOverview>("/billing/platform/overview", token);
         setOverview(data);
       } catch {
-        // Fallback: build representative data from tenants endpoint
-        try {
-          const tenantsData = await apiFetch<{ tenants: Array<{ id: string; name: string; userCount?: number; createdAt: string }> }>("/api/platform/tenants", token);
-          const tenants = tenantsData.tenants ?? [];
-          const mapped: TenantBillingSummary[] = tenants.map((t, i) => ({
-            tenantId: t.id,
-            name: t.name,
-            plan: i === 0 ? "ENTERPRISE" : i === 1 ? "PROFESSIONAL" : "STARTER",
-            status: "ACTIVE" as const,
-            seatsUsed: t.userCount ?? 0,
-            seatsTotal: i === 0 ? 999 : i === 1 ? 250 : 50,
-            renewalDate: new Date(Date.now() + (30 - i * 5) * 24 * 60 * 60 * 1000).toISOString(),
-            mrr: i === 0 ? 12000 : i === 1 ? 4500 : 1200,
-            createdAt: t.createdAt
-          }));
-          const mrr = mapped.reduce((sum, t) => sum + t.mrr, 0);
-          setOverview({
-            totalTenants: mapped.length,
-            activeTenants: mapped.length,
-            trialTenants: 0,
-            expiredTenants: 0,
-            mrr,
-            tenants: mapped
-          });
-        } catch {
-          setOverview({ totalTenants: 0, activeTenants: 0, trialTenants: 0, expiredTenants: 0, mrr: 0, tenants: [] });
-        }
+        // Do not invent revenue figures: show that the data could not be loaded.
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
       }
@@ -80,6 +56,9 @@ export function PlatformBillingPage({ token }: { token: string }) {
 
   return (
     <>
+      {loadFailed ? (
+        <div className="notice error">Billing data could not be loaded, so no figures are shown. Nothing here is estimated.</div>
+      ) : null}
       <section className="metric-grid">
         <MetricCard
           label="MRR"

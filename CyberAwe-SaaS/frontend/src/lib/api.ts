@@ -68,7 +68,7 @@ export type AdminAnalyticsInsights = {
   riskEvidence?: RiskEvidenceCounts;
   riskSignalCount?: number;
   topRiskTopics?: RiskScore[];
-  readinessScore: number;
+  readinessScore: number | null;
   projectedRiskIn30Days: number | null;
   behavioralRiskForecast?: {
     trend: "INSUFFICIENT_DATA" | "RISING" | "IMPROVING" | "STABLE";
@@ -869,7 +869,7 @@ export type ComplianceReportsResponse = {
     behaviorEvents?: number;
   };
   executiveSummary?: {
-    readinessScore: number;
+    readinessScore: number | null;
     completionRate: number;
     averageRisk: number | null;
     riskReduction: number;
