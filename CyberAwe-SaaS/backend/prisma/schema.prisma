@@ -163,6 +163,8 @@ model Tenant {
   stripeSubscriptionId  String?
   trialEndsAt           DateTime?
   subscriptionRenewsAt  DateTime?
+  erasedAt              DateTime?
+  erasedReason          String?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -442,6 +444,41 @@ model RoleAssignment {
   @@index([userId])
 }
 
+enum LearnResourceKind {
+  PDF
+  SLIDES
+  LINK
+}
+
+model LearnResource {
+  id          String            @id @default(uuid())
+  folderId    String
+  kind        LearnResourceKind
+  title       String
+  description String?
+  url         String
+  fileName    String?
+  fileSize    Int?
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  folder LearnFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([folderId])
+}
+
+model LearnFolder {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  modules   ContentModule[]
+  resources LearnResource[]
+}
+
 model ContentModule {
   id               String                @id @default(uuid())
   tenantId         String?
@@ -451,6 +488,7 @@ model ContentModule {
   summary          String?
   body             String?
   videoUrl         String?
+  learnFolderId    String?
   contentType      ContentType           @default(MODULE)
   difficulty       String                @default("FOUNDATIONAL")
   estimatedMinutes Int?
@@ -463,6 +501,7 @@ model ContentModule {
   updatedAt        DateTime              @updatedAt
 
   tenant            Tenant?               @relation(fields: [tenantId], references: [id])
+  learnFolder       LearnFolder?          @relation(fields: [learnFolderId], references: [id], onDelete: SetNull)
   sourceModule      ContentModule?        @relation("ContentModuleSource", fields: [sourceModuleId], references: [id])
   extractedCopies   ContentModule[]       @relation("ContentModuleSource")
   createdBy         User?                 @relation("ContentCreatedBy", fields: [createdById], references: [id])
@@ -477,6 +516,7 @@ model ContentModule {
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
   @@index([sourceModuleId])
+  @@index([learnFolderId])
 }
 
 model ContentModuleRating {

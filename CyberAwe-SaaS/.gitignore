@@ -4,10 +4,13 @@ build/
 .env
 .env.local
 .env.example
+.codex-screenshots
 .DS_Store
 *.log
 coverage/
 .turbo/
 .vite/
+.cache/
+backend/uploads/
 
-
+backend/uploads/

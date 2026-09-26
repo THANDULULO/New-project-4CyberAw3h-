@@ -31,8 +31,17 @@ import {
   updateTenantModule,
   updateTenantModuleSchema
 } from "./content.service.js";
+import {
+  buildModuleVideoUrl,
+  deleteModuleVideoFile,
+  deleteUploadedTempFile,
+  moduleVideoUpload
+} from "./videoUpload.service.js";
+import { learnFoldersRouter } from "./learnFolders.routes.js";
 
 export const contentRouter = Router();
+
+contentRouter.use("/platform", learnFoldersRouter);
 
 contentRouter.get("/platform/modules", requireAuth, requirePermission("platform.content.read"), async (_request, response, next) => {
   try {
@@ -77,6 +86,116 @@ contentRouter.post("/platform/modules", requireAuth, requirePermission("platform
     next(error);
   }
 });
+
+// Attach an uploaded video to a platform module. Platform modules are visible
+// to every tenant, so the new URL is also propagated to tenant copies that were
+// already extracted (extraction copies videoUrl going forward, but copies made
+// before this upload would otherwise never show the video).
+contentRouter.post(
+  "/platform/modules/:moduleId/video",
+  requireAuth,
+  requirePermission("platform.content.write"),
+  moduleVideoUpload.single("video"),
+  async (request, response, next) => {
+    try {
+      const existing = await prisma.contentModule.findFirst({
+        where: { id: request.params.moduleId, isPlatform: true }
+      });
+
+      if (!existing) {
+        await deleteUploadedTempFile(request.file?.path);
+        response.status(404).json({ message: "Platform module not found." });
+        return;
+      }
+
+      if (!request.file) {
+        response.status(400).json({ message: "No video file provided." });
+        return;
+      }
+
+      const videoUrl = buildModuleVideoUrl(request.file.filename);
+      const previousUrl = existing.videoUrl;
+
+      const module = await prisma.$transaction(async (tx) => {
+        await tx.contentModule.updateMany({
+          where: {
+            sourceModuleId: existing.id,
+            OR: previousUrl ? [{ videoUrl: null }, { videoUrl: previousUrl }] : [{ videoUrl: null }]
+          },
+          data: { videoUrl }
+        });
+        return tx.contentModule.update({ where: { id: existing.id }, data: { videoUrl } });
+      });
+
+      await deleteModuleVideoFile(previousUrl);
+
+      await writeAuditLog({
+        request,
+        tenantId: request.auth?.tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "PLATFORM_CONTENT_VIDEO_UPLOADED",
+        targetType: "ContentModule",
+        targetId: module.id,
+        metadata: { title: module.title, fileSize: request.file.size, mimeType: request.file.mimetype }
+      });
+
+      response.status(201).json({ module });
+    } catch (error) {
+      await deleteUploadedTempFile(request.file?.path);
+      next(error);
+    }
+  }
+);
+
+contentRouter.delete(
+  "/platform/modules/:moduleId/video",
+  requireAuth,
+  requirePermission("platform.content.write"),
+  async (request, response, next) => {
+    try {
+      const existing = await prisma.contentModule.findFirst({
+        where: { id: request.params.moduleId, isPlatform: true }
+      });
+
+      if (!existing) {
+        response.status(404).json({ message: "Platform module not found." });
+        return;
+      }
+
+      const previousUrl = existing.videoUrl;
+
+      const module = await prisma.$transaction(async (tx) => {
+        if (previousUrl) {
+          await tx.contentModule.updateMany({
+            where: { sourceModuleId: existing.id, videoUrl: previousUrl },
+            data: { videoUrl: null }
+          });
+        }
+        return tx.contentModule.update({ where: { id: existing.id }, data: { videoUrl: null } });
+      });
+
+      await deleteModuleVideoFile(previousUrl);
+
+      await writeAuditLog({
+        request,
+        tenantId: request.auth?.tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "PLATFORM_CONTENT_VIDEO_REMOVED",
+        targetType: "ContentModule",
+        targetId: module.id,
+        metadata: { title: module.title }
+      });
+
+      response.json({ module });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 contentRouter.post(
   "/modules",

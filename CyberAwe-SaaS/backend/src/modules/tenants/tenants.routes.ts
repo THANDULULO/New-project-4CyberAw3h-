@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { InstitutionCategory, Role, UserStatus } from "@prisma/client";
 import { Router } from "express";
+import multer from "multer";
 import { z, ZodError } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
@@ -12,8 +13,15 @@ import {
 } from "../audit/audit.service.js";
 import { requirePermission } from "../security/authorization.js";
 import { resetUserPassword, resetUserPasswordSchema } from "../users/users.service.js";
+import { MAX_LOGO_BYTES, UnsupportedLogoTypeError, saveTenantLogo } from "./logoUpload.service.js";
+import { eraseTenant } from "./tenants.service.js";
 
 export const tenantsRouter = Router();
+
+const logoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_LOGO_BYTES, files: 1 }
+});
 
 const operationsWorkspaceSlug = "cyberaw3h";
 
@@ -71,6 +79,10 @@ const platformAdminPasswordResetSchema = resetUserPasswordSchema.extend({
   path: ["email"]
 });
 
+const eraseInstitutionSchema = z.object({
+  reason: z.string().min(3).max(500)
+});
+
 tenantsRouter.get("/resolve/:institutionId", async (request, response, next) => {
   try {
     const institutionId = request.params.institutionId.trim().toLowerCase();
@@ -79,7 +91,7 @@ tenantsRouter.get("/resolve/:institutionId", async (request, response, next) => 
       include: { branding: true }
     });
 
-    if (!tenant) {
+    if (!tenant || tenant.erasedAt) {
       response.status(404).json({ message: "Workspace ID not found." });
       return;
     }
@@ -133,6 +145,8 @@ tenantsRouter.get(
           maxCyberChips: tenant.maxCyberChips,
           cyberChipRegenMinutes: tenant.cyberChipRegenMinutes,
           branding: tenant.branding,
+          erasedAt: tenant.erasedAt,
+          erasedReason: tenant.erasedReason,
           counts: {
             ...tenant._count,
             auditLogs: auditCounts.get(tenant.id) ?? 0
@@ -204,6 +218,8 @@ tenantsRouter.post(
           maxCyberChips: institution.maxCyberChips,
           cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
           branding: institution.branding,
+          erasedAt: institution.erasedAt,
+          erasedReason: institution.erasedReason,
           counts: {
             ...institution._count,
             auditLogs: 1
@@ -234,6 +250,11 @@ tenantsRouter.patch(
 
       if (!tenant || tenant.slug === operationsWorkspaceSlug) {
         response.status(404).json({ message: "Organization not found." });
+        return;
+      }
+
+      if (tenant.erasedAt) {
+        response.status(409).json({ message: "This organization has been erased and can no longer be edited." });
         return;
       }
 
@@ -299,6 +320,8 @@ tenantsRouter.patch(
           maxCyberChips: institution.maxCyberChips,
           cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
           branding: institution.branding,
+          erasedAt: institution.erasedAt,
+          erasedReason: institution.erasedReason,
           counts: {
             ...institution._count,
             auditLogs: await countAuditEvents(institution.id)
@@ -308,6 +331,122 @@ tenantsRouter.patch(
     } catch (error) {
       if (error instanceof ZodError) {
         response.status(400).json({ message: "Invalid organization update payload.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+// GDPR/POPIA-style erasure request for an entire institution - see
+// eraseTenant() in tenants.service.ts for the full rationale (mirrors
+// eraseUser() one level up: anonymize, never hard-delete, so evidence tables
+// and the append-only audit chain keep resolving).
+tenantsRouter.post(
+  "/:tenantId/erase",
+  requireAuth,
+  requirePermission("platform.tenants.erase"),
+  async (request, response, next) => {
+    try {
+      const input = eraseInstitutionSchema.parse(request.body);
+      const tenant = await prisma.tenant.findUnique({ where: { id: request.params.tenantId } });
+
+      if (!tenant || tenant.slug === operationsWorkspaceSlug) {
+        response.status(404).json({ message: "Organization not found." });
+        return;
+      }
+
+      const result = await eraseTenant({ tenantId: tenant.id, reason: input.reason });
+
+      if (!result.ok) {
+        response.status(result.status).json({ message: result.reason });
+        return;
+      }
+
+      await writeAuditLog({
+        request,
+        tenantId: tenant.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_ERASED",
+        targetType: "Tenant",
+        targetId: tenant.id,
+        metadata: {
+          reason: input.reason,
+          institutionId: tenant.slug,
+          institutionName: tenant.name,
+          erasedUserCount: result.erasedUserCount
+        }
+      });
+
+      response.json({
+        institution: {
+          id: result.tenant.id,
+          erasedAt: result.tenant.erasedAt,
+          erasedReason: result.tenant.erasedReason,
+          erasedUserCount: result.erasedUserCount
+        }
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        response.status(400).json({ message: "A reason is required to erase an organization.", issues: error.issues });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.post(
+  "/:tenantId/logo",
+  requireAuth,
+  requirePermission("platform.tenants.create"),
+  logoUpload.single("logo"),
+  async (request, response, next) => {
+    try {
+      const tenant = await prisma.tenant.findUnique({ where: { id: request.params.tenantId } });
+
+      if (!tenant || tenant.slug === operationsWorkspaceSlug) {
+        response.status(404).json({ message: "Organization not found." });
+        return;
+      }
+
+      if (tenant.erasedAt) {
+        response.status(409).json({ message: "This organization has been erased and can no longer be edited." });
+        return;
+      }
+
+      if (!request.file) {
+        response.status(400).json({ message: "No logo file provided." });
+        return;
+      }
+
+      const { url } = await saveTenantLogo(request.file.buffer, request.file.mimetype, tenant.id);
+      const branding = await prisma.tenantBranding.upsert({
+        where: { tenantId: tenant.id },
+        create: { tenantId: tenant.id, logoUrl: url },
+        update: { logoUrl: url }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId: tenant.id,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_LOGO_UPLOADED",
+        targetType: "Tenant",
+        targetId: tenant.id,
+        metadata: { fileSize: request.file.size, mimeType: request.file.mimetype }
+      });
+
+      response.status(201).json({ branding });
+    } catch (error) {
+      if (error instanceof UnsupportedLogoTypeError) {
+        response.status(400).json({ message: error.message });
         return;
       }
 
@@ -329,6 +468,11 @@ tenantsRouter.post(
 
       if (!tenant) {
         response.status(404).json({ message: "Institution not found." });
+        return;
+      }
+
+      if (tenant.erasedAt) {
+        response.status(409).json({ message: "This organization has been erased and can no longer be administered." });
         return;
       }
 
@@ -625,6 +769,56 @@ tenantsRouter.patch(
   }
 );
 
+tenantsRouter.post(
+  "/current/logo",
+  requireAuth,
+  requirePermission("tenant.settings.update"),
+  logoUpload.single("logo"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      if (!request.file) {
+        response.status(400).json({ message: "No logo file provided." });
+        return;
+      }
+
+      const { url } = await saveTenantLogo(request.file.buffer, request.file.mimetype, tenantId);
+      const branding = await prisma.tenantBranding.upsert({
+        where: { tenantId },
+        create: { tenantId, logoUrl: url },
+        update: { logoUrl: url }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "INSTITUTION_LOGO_UPLOADED",
+        targetType: "Tenant",
+        targetId: tenantId,
+        metadata: { fileSize: request.file.size, mimeType: request.file.mimetype }
+      });
+
+      response.status(201).json({ branding });
+    } catch (error) {
+      if (error instanceof UnsupportedLogoTypeError) {
+        response.status(400).json({ message: error.message });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
 tenantsRouter.get("/:institutionId/branding", async (request, response, next) => {
   try {
     const tenant = await prisma.tenant.findUnique({
@@ -632,7 +826,7 @@ tenantsRouter.get("/:institutionId/branding", async (request, response, next) =>
       include: { branding: true }
     });
 
-    if (!tenant) {
+    if (!tenant || tenant.erasedAt) {
       response.status(404).json({ message: "Workspace ID not found." });
       return;
     }

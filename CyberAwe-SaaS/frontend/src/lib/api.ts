@@ -819,6 +819,8 @@ export type PlatformInstitution = {
   maxCyberChips: number;
   cyberChipRegenMinutes: number;
   branding: InstitutionSettings["branding"];
+  erasedAt: string | null;
+  erasedReason: string | null;
   counts: {
     users: number;
     departments: number;
@@ -1116,6 +1118,64 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   return response.json() as Promise<T>;
 }
 
+async function requestMultipart<T>(path: string, token: string, formData: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    credentials: "include",
+    // No Content-Type here - the browser sets multipart/form-data with the
+    // correct boundary itself; setting it manually breaks the upload.
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    notifyAuthExpired(response.status, token);
+    throw new Error(body.message ?? "CyberAw3h request failed.");
+  }
+
+  return response.json() as Promise<T>;
+}
+
+// fetch() can't report upload progress, and a 100MB+ video upload with a frozen
+// button looks broken - XHR gives real progress events.
+function uploadWithProgress<T>(
+  path: string,
+  token: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}${path}`);
+    xhr.withCredentials = true;
+    // No Content-Type: the browser sets multipart/form-data with the boundary.
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => {
+      let body: { message?: string } = {};
+      try {
+        body = JSON.parse(xhr.responseText) as { message?: string };
+      } catch {
+        // non-JSON error body (e.g. a proxy error page) - fall through to the generic message
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as T);
+        return;
+      }
+
+      notifyAuthExpired(xhr.status, token);
+      const tooLarge = xhr.status === 413 ? "That file is too large to upload." : undefined;
+      reject(new Error(body.message ?? tooLarge ?? "CyberAw3h request failed."));
+    };
+    xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
+    xhr.send(formData);
+  });
+}
+
 async function requestFile(path: string, token?: string, options: RequestInit = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -1285,6 +1345,35 @@ export function updatePlatformInstitution(
     method: "PATCH",
     body: JSON.stringify(payload)
   });
+}
+
+export function eraseInstitution(token: string, tenantId: string, reason: string) {
+  return request<{
+    institution: { id: string; erasedAt: string; erasedReason: string; erasedUserCount: number };
+  }>(`/tenants/${encodeURIComponent(tenantId)}/erase`, token, {
+    method: "POST",
+    body: JSON.stringify({ reason })
+  });
+}
+
+export function uploadPlatformInstitutionLogo(token: string, tenantId: string, file: File) {
+  const formData = new FormData();
+  formData.append("logo", file);
+  return requestMultipart<{ branding: NonNullable<PlatformInstitution["branding"]> }>(
+    `/tenants/${encodeURIComponent(tenantId)}/logo`,
+    token,
+    formData
+  );
+}
+
+export function uploadCurrentTenantLogo(token: string, file: File) {
+  const formData = new FormData();
+  formData.append("logo", file);
+  return requestMultipart<{ branding: NonNullable<InstitutionSettings["branding"]> }>(
+    "/tenants/current/logo",
+    token,
+    formData
+  );
 }
 
 export function createInstitutionAdmin(
@@ -1787,6 +1876,193 @@ export function createPlatformModule(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export type LearnVideo = {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string | null;
+  videoUrl: string;
+  difficulty: string;
+  estimatedMinutes: number | null;
+  learnFolderId: string | null;
+  recommended: boolean;
+  riskScore: number | null;
+};
+
+export type LearnResource = {
+  id: string;
+  kind: "PDF" | "SLIDES" | "LINK";
+  title: string;
+  description: string | null;
+  url: string;
+  fileName: string | null;
+  fileSize: number | null;
+};
+
+export type LearnFolderGroup = {
+  id: string;
+  name: string;
+  description: string | null;
+  recommended: boolean;
+  videos: LearnVideo[];
+  resources: LearnResource[];
+};
+
+export type LearnLibrary = { folders: LearnFolderGroup[]; ungrouped: LearnVideo[] };
+
+export function getLearnLibrary(token: string) {
+  return request<LearnLibrary>("/training/learn", token);
+}
+
+// ---- Platform owner: Learn library folders ----
+
+export type LearnFolderVideo = {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string | null;
+  videoUrl: string | null;
+  status: string;
+  learnFolderId: string | null;
+};
+
+export type LearnFolderAdmin = {
+  id: string;
+  name: string;
+  description: string | null;
+  modules: LearnFolderVideo[];
+  resources: LearnResource[];
+};
+
+export function getLearnFoldersAdmin(token: string) {
+  return request<{ folders: LearnFolderAdmin[]; unfiled: LearnFolderVideo[] }>(
+    "/content/platform/learn-folders",
+    token
+  );
+}
+
+export function createLearnFolder(token: string, payload: { name: string; description?: string }) {
+  return request<{ folder: LearnFolderAdmin }>("/content/platform/learn-folders", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateLearnFolder(
+  token: string,
+  folderId: string,
+  payload: { name?: string; description?: string }
+) {
+  return request<{ folder: Omit<LearnFolderAdmin, "modules"> }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(payload) }
+  );
+}
+
+export function deleteLearnFolder(token: string, folderId: string) {
+  return request<{ ok: true }>(`/content/platform/learn-folders/${encodeURIComponent(folderId)}`, token, {
+    method: "DELETE"
+  });
+}
+
+export function addVideoToLearnFolder(
+  token: string,
+  folderId: string,
+  fields: { title: string; topic?: string; summary?: string },
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("title", fields.title);
+  if (fields.topic?.trim()) formData.append("topic", fields.topic.trim());
+  if (fields.summary?.trim()) formData.append("summary", fields.summary.trim());
+  formData.append("video", file);
+  return uploadWithProgress<{ module: LearnFolderVideo }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/videos`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export const LEARN_RESOURCE_MAX_BYTES = 50 * 1024 * 1024;
+export const LEARN_RESOURCE_EXTENSIONS = [".pdf", ".ppt", ".pptx"];
+
+export function addLinkToLearnFolder(
+  token: string,
+  folderId: string,
+  payload: { title: string; url: string; description?: string }
+) {
+  return request<{ resource: LearnResource }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/link`,
+    token,
+    { method: "POST", body: JSON.stringify(payload) }
+  );
+}
+
+export function addFileToLearnFolder(
+  token: string,
+  folderId: string,
+  fields: { title: string; description?: string },
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("title", fields.title);
+  if (fields.description?.trim()) formData.append("description", fields.description.trim());
+  formData.append("file", file);
+  return uploadWithProgress<{ resource: LearnResource }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/file`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export function deleteLearnResource(token: string, folderId: string, resourceId: string) {
+  return request<{ ok: true }>(
+    `/content/platform/learn-folders/${encodeURIComponent(folderId)}/resources/${encodeURIComponent(resourceId)}`,
+    token,
+    { method: "DELETE" }
+  );
+}
+
+export function moveModuleToLearnFolder(token: string, moduleId: string, folderId: string | null) {
+  return request<{ module: LearnFolderVideo }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/folder`,
+    token,
+    { method: "PATCH", body: JSON.stringify({ folderId }) }
+  );
+}
+
+export const MODULE_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+export const MODULE_VIDEO_ACCEPTED_TYPES = ["video/mp4", "video/webm"];
+
+export function uploadPlatformModuleVideo(
+  token: string,
+  moduleId: string,
+  file: File,
+  onProgress?: (percent: number) => void
+) {
+  const formData = new FormData();
+  formData.append("video", file);
+  return uploadWithProgress<{ module: PlatformContentModule }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/video`,
+    token,
+    formData,
+    onProgress
+  );
+}
+
+export function removePlatformModuleVideo(token: string, moduleId: string) {
+  return request<{ module: PlatformContentModule }>(
+    `/content/platform/modules/${encodeURIComponent(moduleId)}/video`,
+    token,
+    { method: "DELETE" }
+  );
 }
 
 export function getCyberModStoreModules(token: string) {

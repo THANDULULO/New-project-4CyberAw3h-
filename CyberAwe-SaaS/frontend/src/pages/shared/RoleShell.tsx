@@ -23,6 +23,7 @@ import {
   Store,
   UserRound,
   UsersRound,
+  Video,
   X
 } from "lucide-react";
 import {
@@ -585,6 +586,7 @@ function getNavSections(area: ProtectedRouteArea, permissions: string[]): NavSec
       title: "Learning",
       items: [
         { path: "/app/training", label: "Training", icon: GraduationCap },
+        { path: "/app/learn", label: "Learn", icon: Video },
         { path: "/app/threat-pulse", label: "Threat Pulse", icon: Radar },
         { path: "/app/game", label: "Cyber Game", icon: Gamepad2 },
         { path: "/app/simulations", label: "Simulations", icon: Siren }

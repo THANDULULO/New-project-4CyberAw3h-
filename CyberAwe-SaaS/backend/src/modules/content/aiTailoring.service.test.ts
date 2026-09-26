@@ -12,6 +12,7 @@ const module = {
   summary: "Spot suspicious messages and report them through approved channels.",
   body: null,
   videoUrl: null,
+  learnFolderId: null,
   contentType: ContentType.MODULE,
   difficulty: "FOUNDATIONAL",
   estimatedMinutes: 10,

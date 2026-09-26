@@ -779,6 +779,41 @@ textarea {
   object-fit: contain;
 }
 
+/* Logo preview box in the platform owner's org-creation/edit forms
+   (PlatformInstitutionsPage) - had no rules at all, so a large logo rendered
+   at native pixel size and just overflowed/got cropped by the surrounding
+   layout instead of scaling to fit. Matches .access-institution-logo above
+   and .settings-logo-preview below so every logo preview in the app frames
+   the same way the sign-in page will actually render it. */
+.logo-preview-shell {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+}
+
+.logo-preview-img {
+  display: block;
+  max-height: 120px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.field-hint {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-top: 4px;
+}
+
+input[type="file"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .access-card h2 {
   color: #ffffff;
   font-size: 2rem;
@@ -6732,12 +6767,12 @@ body[data-theme="light"] .sim-action-label {
 }
 
 body[data-theme="light"] .sim-action-btn {
-  border-color: #e5e7eb;
   color: #111827;
 }
 
 body[data-theme="light"] .sim-action-btn small {
-  color: #6b7280;
+  color: #4b5563;
+  opacity: 1;
 }
 
 body[data-theme="light"] .sim-red-flags-hint {
@@ -13846,18 +13881,48 @@ select.is-valid {
 .sim-action-panel { padding: 20px 28px; }
 .sim-action-label { color: rgba(255,255,255,0.55); font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em; margin: 0 0 14px; text-transform: uppercase; }
 .sim-action-grid { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
-.sim-action-btn { align-items: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 16px 14px; text-align: center; transition: all 0.18s; }
+.sim-action-btn {
+  --accent: 99, 102, 241;
+  align-items: center;
+  background: rgba(var(--accent), 0.09);
+  border: 1px solid rgba(var(--accent), 0.3);
+  border-radius: 14px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 14px;
+  text-align: center;
+  transition: transform 0.16s, box-shadow 0.16s, background 0.16s, border-color 0.16s;
+}
+.sim-action-btn:hover:not(:disabled) {
+  background: rgba(var(--accent), 0.17);
+  border-color: rgba(var(--accent), 0.65);
+  box-shadow: 0 10px 24px -12px rgba(var(--accent), 0.7);
+  transform: translateY(-2px);
+}
+.sim-action-btn:focus-visible { outline: 3px solid rgba(var(--accent), 0.55); outline-offset: 2px; }
 .sim-action-btn:disabled { cursor: not-allowed; opacity: 0.45; }
-.sim-action-btn strong { font-size: 0.85rem; }
-.sim-action-btn small { color: rgba(255,255,255,0.45); font-size: 0.75rem; }
-.sim-action-btn.report { background: rgba(34,197,94,0.07); border-color: rgba(34,197,94,0.2); color: #4ade80; }
-.sim-action-btn.report:hover:not(:disabled) { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.4); }
-.sim-action-btn.click { background: rgba(239,68,68,0.07); border-color: rgba(239,68,68,0.2); color: #f87171; }
-.sim-action-btn.click:hover:not(:disabled) { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); }
-.sim-action-btn.ignore { background: rgba(245,158,11,0.07); border-color: rgba(245,158,11,0.2); color: #fbbf24; }
-.sim-action-btn.ignore:hover:not(:disabled) { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.4); }
-.sim-action-btn.submit { background: rgba(239,68,68,0.04); border-color: rgba(239,68,68,0.12); color: rgba(255,255,255,0.5); }
-.sim-action-btn.submit:hover:not(:disabled) { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #f87171; }
+.sim-action-btn strong { font-size: 0.9rem; }
+.sim-action-btn small { font-size: 0.76rem; opacity: 0.7; }
+.sim-action-icon {
+  align-items: center;
+  background: rgb(var(--accent));
+  border-radius: 50%;
+  box-shadow: 0 6px 14px -6px rgba(var(--accent), 0.85);
+  color: #ffffff;
+  display: flex;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+/* One distinct accent per action, deliberately none of them red/green-for-right:
+   the colours must not tell the learner which choice is correct. */
+.sim-action-btn.report { --accent: 16, 185, 129; }
+.sim-action-btn.click { --accent: 59, 130, 246; }
+.sim-action-btn.ignore { --accent: 245, 158, 11; }
+.sim-action-btn.submit { --accent: 168, 85, 247; }
 .sim-red-flags-hint { border-top: 1px solid rgba(255,255,255,0.06); padding: 14px 28px; }
 .sim-red-flags-hint summary { align-items: center; color: rgba(255,255,255,0.45); cursor: pointer; display: flex; font-size: 0.82rem; gap: 6px; list-style: none; user-select: none; }
 .sim-red-flags-reveal { padding: 0 28px 24px; }
@@ -14856,6 +14921,32 @@ textarea:focus-visible {
   border-color: rgba(248,113,113,0.4);
 }
 .danger-action:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* Erase-organization confirmation block on the platform Organizations page */
+.danger-zone {
+  background: rgba(248, 113, 113, 0.05);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  border-radius: 10px;
+  margin-top: 18px;
+  padding: 16px;
+}
+.danger-zone-heading {
+  align-items: center;
+  color: #f87171;
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.danger-zone textarea {
+  font: inherit;
+  resize: vertical;
+}
+
+.status-erased {
+  color: #f87171;
+}
 
 /* Typography: consistent notice styles */
 .notice.error {
@@ -16007,3 +16098,509 @@ body[data-theme="light"] .saved-filter-strip button.is-active {
 .signup-check { align-items: flex-start; display: flex; flex-direction: row; gap: 10px; font-size: 0.88rem; }
 .signup-check input { flex: none; height: 18px; margin-top: 2px; width: 18px; }
 .signup-check span { font-size: 0.9rem; font-weight: 500; letter-spacing: normal; line-height: 1.45; text-transform: none; }
+
+/* Platform content store: per-module educational video upload/preview */
+.module-video-panel {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.module-video-preview {
+  background: #000;
+  border-radius: 8px;
+  max-height: 220px;
+  max-width: 360px;
+  width: 100%;
+}
+
+.module-video-progress {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  height: 22px;
+  overflow: hidden;
+  position: relative;
+}
+
+.module-video-progress-fill {
+  background: linear-gradient(90deg, #5fd0c5, #3fa9ff);
+  height: 100%;
+  transition: width 0.2s ease-out;
+}
+
+.module-video-progress span {
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  left: 10px;
+  line-height: 22px;
+  position: absolute;
+  top: 0;
+}
+
+/* Learner "Learn" page: platform-owner educational videos */
+.learn-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.learn-section-heading {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.learn-section-heading h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.learn-video-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.learn-video-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.learn-video-card h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.learn-video-player {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 10px;
+  width: 100%;
+}
+
+.learn-video-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.learn-recommended-badge {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.35);
+  border-radius: 999px;
+  color: #f5d061;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.learn-video-duration {
+  align-items: center;
+  color: rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  font-size: 0.75rem;
+  gap: 4px;
+}
+
+/* Learner Learn page: folders of related videos */
+.learn-folder {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  margin-top: 16px;
+  padding: 4px 16px 16px;
+}
+
+.learn-folder-summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  padding: 12px 0;
+}
+
+.learn-folder-summary::-webkit-details-marker {
+  display: none;
+}
+
+.learn-folder-name {
+  font-family: Manrope, Inter, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.learn-folder-count {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.78rem;
+}
+
+.learn-folder-description {
+  margin: 0 0 12px;
+}
+
+/* Platform owner: folder manager */
+.learn-admin-newfolder {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin: 14px 0 6px;
+}
+
+.learn-admin-folders {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.learn-admin-folder {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.learn-admin-folder-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.learn-admin-folder-header p {
+  margin: 4px 0 0;
+}
+
+.learn-admin-count {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.78rem;
+  margin-left: 8px;
+}
+
+.learn-admin-folder-actions,
+.learn-admin-video-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.learn-admin-confirm {
+  align-items: center;
+  color: #fca5a5;
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  gap: 8px;
+}
+
+.learn-admin-edit {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.learn-admin-video {
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  padding-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .learn-admin-video {
+    grid-template-columns: 1fr;
+  }
+}
+
+.learn-admin-video-preview {
+  background: #000;
+  border-radius: 8px;
+  max-width: 100%;
+  width: 140px;
+}
+
+.learn-admin-video-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.learn-admin-video-info span {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.78rem;
+}
+
+.learn-admin-addvideo {
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.learn-admin-unfiled {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* Learner Learn page: PDFs, slides and links inside a folder */
+.learn-resource-section {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.learn-resource-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.learn-resource-item {
+  align-items: flex-start;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  color: inherit;
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.learn-resource-item:hover,
+.learn-resource-item:focus-visible {
+  background: rgba(95, 208, 197, 0.08);
+  border-color: rgba(95, 208, 197, 0.45);
+}
+
+.learn-resource-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.learn-resource-text span {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8rem;
+}
+
+.learn-resource-text .learn-resource-meta {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+/* Platform owner: materials in a folder */
+.learn-admin-materials {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.learn-admin-resource {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.learn-admin-resource .learn-admin-video-info span {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Simulation: realistic email client ---------------------------------- */
+.sim-sender-avatar.is-solid { color: #ffffff; }
+
+.sim-scenario-brief {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.82rem;
+  margin: 14px 20px 0;
+}
+.sim-scenario-brief summary {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+}
+.sim-scenario-brief p { line-height: 1.55; margin: 8px 0 0; }
+body[data-theme="light"] .sim-scenario-brief { color: #4b5563; }
+
+/* Fixed light "paper": a mail client looks the same whichever app theme is on. */
+.sim-mail-window {
+  background: #ffffff;
+  border: 1px solid #d5dbe5;
+  border-radius: 12px;
+  box-shadow: 0 14px 34px -20px rgba(15, 23, 42, 0.7);
+  color: #1f2937;
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  margin: 16px 20px;
+  overflow: hidden;
+  position: relative;
+}
+.sim-mail-actions {
+  align-items: center;
+  background: #f1f4f9;
+  border-bottom: 1px solid #e0e5ed;
+  color: #4b5563;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  gap: 16px;
+  padding: 9px 16px;
+}
+.sim-mail-actions span { align-items: center; display: inline-flex; gap: 6px; }
+.sim-mail-actions-spacer { flex: 1; }
+
+.sim-mail-head { align-items: center; display: flex; gap: 14px; padding: 18px 22px 6px; }
+.sim-mail-avatar {
+  align-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+}
+.sim-mail-from { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sim-mail-from strong { color: #111827; font-family: inherit; font-size: 0.98rem; }
+.sim-mail-address { color: #6b7280; font-size: 0.84rem; }
+.sim-mail-to { color: #6b7280; font-size: 0.8rem; margin-top: 2px; }
+.sim-mail-when { align-items: center; color: #6b7280; display: flex; font-size: 0.78rem; gap: 10px; white-space: nowrap; }
+
+.sim-mail-subject-row { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 22px 2px; }
+.sim-mail-subject { color: #111827; font-family: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: 0; }
+.sim-mail-importance {
+  align-items: center;
+  background: #fee2e2;
+  border-radius: 999px;
+  color: #b91c1c;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 600;
+  gap: 4px;
+  padding: 3px 9px;
+}
+
+.sim-mail-body { color: #1f2937; font-size: 0.95rem; line-height: 1.65; padding: 14px 22px 40px; }
+.sim-mail-body p { color: #1f2937; font-size: inherit; margin: 0 0 14px; }
+.sim-mail-body strong { color: #111827; font-family: inherit; }
+
+.sim-mail-facts {
+  background: #f8fafc;
+  border: 1px solid #e3e8f0;
+  border-radius: 8px;
+  margin: 0 0 16px;
+  padding: 4px 14px;
+}
+.sim-mail-facts div { border-bottom: 1px solid #edf0f5; display: flex; gap: 12px; padding: 7px 0; }
+.sim-mail-facts div:last-child { border-bottom: none; }
+.sim-mail-facts dt { color: #6b7280; flex: 0 0 96px; font-size: 0.82rem; }
+.sim-mail-facts dd { color: #111827; font-size: 0.88rem; font-weight: 600; margin: 0; }
+
+.sim-mail-attachment {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 12px;
+  margin: 0 0 16px;
+  max-width: 100%;
+  padding: 10px 16px 10px 10px;
+}
+.sim-mail-attachment-icon {
+  align-items: center;
+  border-radius: 8px;
+  color: #ffffff;
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+.sim-mail-attachment.is-pdf .sim-mail-attachment-icon { background: #dc2626; }
+.sim-mail-attachment.is-xls .sim-mail-attachment-icon { background: #16a34a; }
+.sim-mail-attachment.is-zip .sim-mail-attachment-icon { background: #d97706; }
+.sim-mail-attachment.is-doc .sim-mail-attachment-icon { background: #2563eb; }
+.sim-mail-attachment-text { display: grid; gap: 1px; min-width: 0; }
+.sim-mail-attachment-text strong { font-size: 0.88rem; overflow-wrap: anywhere; }
+.sim-mail-attachment-text small { color: #6b7280; font-size: 0.76rem; }
+
+.sim-mail-cta {
+  border-radius: 6px;
+  color: #ffffff !important;
+  display: inline-block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 2px 0 18px;
+  padding: 11px 28px;
+  text-decoration: none;
+  transition: filter 0.15s, box-shadow 0.15s;
+}
+.sim-mail-cta:hover { box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.7); filter: brightness(0.93); }
+.sim-mail-cta:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.55); outline-offset: 2px; }
+
+.sim-mail-signature { color: #374151; margin-top: 8px; }
+.sim-mail-signature span { color: #6b7280; display: block; font-size: 0.86rem; }
+.sim-mail-body .sim-mail-trailing { color: #6b7280; font-size: 0.85rem; }
+.sim-mail-body .sim-mail-footer {
+  border-top: 1px solid #eceff4;
+  color: #9ca3af;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  margin: 22px 0 0;
+  padding-top: 12px;
+}
+.sim-mail-footer-links { color: #6b7280; text-decoration: underline; }
+
+/* Browser-style status bar: shows where the link really goes on hover/focus. */
+.sim-mail-status {
+  background: #f1f3f4;
+  border: 1px solid #d0d4da;
+  border-bottom: none;
+  border-left: none;
+  border-radius: 0 6px 0 0;
+  bottom: 0;
+  color: #374151;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.75rem;
+  left: 0;
+  max-width: 92%;
+  opacity: 0;
+  overflow-wrap: anywhere;
+  padding: 4px 12px;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 0.12s;
+}
+.sim-mail-status.is-visible { opacity: 1; }
+
+@media (max-width: 640px) {
+  .sim-mail-window { margin: 12px 12px; }
+  .sim-mail-head, .sim-mail-subject-row, .sim-mail-body { padding-left: 16px; padding-right: 16px; }
+  .sim-mail-head { align-items: flex-start; flex-wrap: wrap; }
+  .sim-mail-when { width: 100%; }
+  .sim-mail-actions { gap: 12px; }
+}

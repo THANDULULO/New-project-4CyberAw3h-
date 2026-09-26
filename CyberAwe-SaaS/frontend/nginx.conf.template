@@ -15,7 +15,12 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_ssl_server_name on;
     proxy_ssl_verify off;
-    proxy_read_timeout 60s;
+    # Module video uploads go through here (backend caps them at 200MB).
+    # nginx's default body limit is 1MB, which would reject any video (and
+    # tenant logo uploads over 1MB) before it ever reached the API.
+    client_max_body_size 220m;
+    proxy_send_timeout 300s;
+    proxy_read_timeout 300s;
   }
 
   location / {

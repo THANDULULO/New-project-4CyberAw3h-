@@ -12,6 +12,7 @@ const BaselineAssessmentPage = lazy(() =>
 );
 const FaqFeedbackPage = lazy(() => import("./FaqFeedbackPage").then((module) => ({ default: module.FaqFeedbackPage })));
 const GameLandingPage = lazy(() => import("./GameLandingPage").then((module) => ({ default: module.GameLandingPage })));
+const LearnPage = lazy(() => import("./LearnPage").then((module) => ({ default: module.LearnPage })));
 const ProfilePage = lazy(() => import("./ProfilePage").then((module) => ({ default: module.ProfilePage })));
 const QuizPage = lazy(() => import("./QuizPage").then((module) => ({ default: module.QuizPage })));
 const SimulationsPage = lazy(() => import("./SimulationsPage").then((module) => ({ default: module.SimulationsPage })));
@@ -88,6 +89,13 @@ export function UserRoute({
       </Suspense>
     );
   }
+  if (path === "/app/learn") {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading videos..." />}>
+        <LearnPage token={session.accessToken} />
+      </Suspense>
+    );
+  }
   if (path === "/app/game") {
     return (
       <Suspense fallback={<RouteFallback label="Loading mission..." />}>
@@ -98,7 +106,11 @@ export function UserRoute({
   if (path === "/app/simulations") {
     return (
       <Suspense fallback={<RouteFallback label="Loading simulations..." />}>
-        <SimulationsPage token={session.accessToken} />
+        <SimulationsPage
+          token={session.accessToken}
+          learnerName={session.user.displayName}
+          learnerEmail={session.user.email}
+        />
       </Suspense>
     );
   }
