@@ -1,10 +1,24 @@
-node_modules
-frontend/dist
-backend/dist
+# Keep the build context small and, more importantly, keep secrets and host
+# artifacts out of the image layers.
+
+# Dependencies and build output are (re)created inside the image. The ** prefix
+# matters: a bare "node_modules" only matches the repo root, so a host-built
+# backend/node_modules or frontend/node_modules (Windows binaries) would
+# otherwise be copied into a Linux image.
+**/node_modules
+**/dist
+
+# Secrets: real API keys live in these. They must never be baked into an image.
+**/.env
+**/.env.local
+
+# Uploaded videos, logos and documents live in a volume, not in the image.
+backend/uploads
+
 .git
 .github
 .vscode
-*.log
-.env
-backend/.env
- 
+**/*.log
+.codex-screenshots
+outputs
+docs
