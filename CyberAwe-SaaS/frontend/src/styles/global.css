@@ -1605,6 +1605,12 @@ input[type="file"]:disabled {
   z-index: 6;
 }
 
+.squash-tutorial-banner.is-feature {
+  background: rgba(95, 208, 197, 0.14);
+  border-color: rgba(95, 208, 197, 0.4);
+  color: #c7f7f1;
+}
+
 .squash-tap-feedback {
   background: rgba(4, 10, 20, 0.92);
   border-radius: 999px;

@@ -12,6 +12,14 @@ import {
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
+// Levels here play as Sequence mode regardless of what the stage's own seeded
+// MISSION_CONFIG says, so the first ten levels aren't all the same minigame
+// back to back. Frontend-only on purpose: getSequenceSteps() already falls
+// back to a sensible generic step list when a stage has no seeded
+// SEQUENCE_STEP data, so this needs no database change and is safe to adjust
+// by just editing this list.
+const FORCED_SEQUENCE_LEVELS = new Set([3, 7]);
+
 export function CyberGameEngine({
   stage,
   onComplete,
@@ -23,8 +31,9 @@ export function CyberGameEngine({
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
+  const effectiveMode = FORCED_SEQUENCE_LEVELS.has(stage.levelNumber) ? "SEQUENCE" : config.mode;
 
-  if (config.mode === "TRIAGE") {
+  if (effectiveMode === "TRIAGE") {
     return (
       <TriageMission
         assistActive={assistActive}
@@ -35,7 +44,7 @@ export function CyberGameEngine({
     );
   }
 
-  if (config.mode === "SEQUENCE") {
+  if (effectiveMode === "SEQUENCE") {
     return (
       <SequenceMission
         assistActive={assistActive}
@@ -135,6 +144,39 @@ function pickRandom<T>(items: T[]) {
 
 const BOMB_SEEN_KEY = "cyberaw3h-game-bomb-seen";
 
+// One-time "here's something new" callouts — same idea as a match-3 game
+// announcing a new obstacle type the first time it appears, so the ramp in
+// difficulty reads as new content being introduced rather than the same
+// level getting silently harder. Each shows once ever, checked in order from
+// most to least specific so only one fires per level.
+const NEW_FEATURE_BANNERS: Array<{ key: string; text: string; appliesTo: (pace: ReturnType<typeof getSquashPace>, isTutorialLevel: boolean) => boolean }> = [
+  {
+    key: "cyberaw3h-game-seen-triple",
+    text: "New: three threats can be on screen at once",
+    appliesTo: (pace) => pace.maxConcurrent >= 3
+  },
+  {
+    key: "cyberaw3h-game-seen-multi",
+    text: "New: more than one threat on screen now",
+    appliesTo: (pace) => pace.maxConcurrent >= 2
+  },
+  {
+    key: "cyberaw3h-game-seen-disguise",
+    text: "New: some threats disguise as safe-looking words — read carefully",
+    appliesTo: (_pace, isTutorialLevel) => !isTutorialLevel
+  }
+];
+
+function pickNewFeatureBanner(pace: ReturnType<typeof getSquashPace>, isTutorialLevel: boolean) {
+  if (typeof window === "undefined") return null;
+  for (const entry of NEW_FEATURE_BANNERS) {
+    if (!entry.appliesTo(pace, isTutorialLevel)) continue;
+    if (window.localStorage.getItem(entry.key)) continue;
+    return entry;
+  }
+  return null;
+}
+
 function getSquashPace(difficulty: string) {
   const d = difficulty.toUpperCase();
   if (d === "HARD" || d === "ADVANCED" || d === "CRITICAL" || d === "EXPERT") {
@@ -184,7 +226,21 @@ function TriageMission({
   const [paused, setPaused] = useState(false);
   const [bombWarning, setBombWarning] = useState(false);
   const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; text: string } | null>(null);
+  const [newFeatureBanner, setNewFeatureBanner] = useState<string | null>(null);
   const [, forceTick] = useState(0);
+
+  // Show a "new this level" callout at most once ever per feature, the first
+  // time a level actually uses it — independent of the tutorial banner and
+  // of the game timer, so it never blocks or pauses play.
+  useEffect(() => {
+    const banner = pickNewFeatureBanner(pace, isTutorialLevel);
+    if (!banner) return;
+    window.localStorage.setItem(banner.key, "true");
+    setNewFeatureBanner(banner.text);
+    const timeout = window.setTimeout(() => setNewFeatureBanner(null), 3500);
+    return () => window.clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const startedAt = useRef(Date.now());
   const nextUidRef = useRef(0);
@@ -577,6 +633,12 @@ function TriageMission({
         {showTutorialBanner ? (
           <div className="squash-tutorial-banner" aria-live="polite">
             {resolvedCount === 0 ? "Slash the dangerous ones" : "Genuine one — just let it fall"}
+          </div>
+        ) : null}
+
+        {!showTutorialBanner && newFeatureBanner ? (
+          <div className="squash-tutorial-banner is-feature" aria-live="polite">
+            {newFeatureBanner}
           </div>
         ) : null}
 
