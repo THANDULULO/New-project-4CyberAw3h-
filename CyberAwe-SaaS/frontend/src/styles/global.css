@@ -1533,6 +1533,7 @@ input[type="file"]:disabled {
   gap: clamp(8px, 2vw, 18px);
   left: 0;
   padding: 8px 14px;
+  pointer-events: none;
   position: absolute;
   right: 0;
   top: 0;
@@ -1592,6 +1593,7 @@ input[type="file"]:disabled {
   max-width: 92%;
   overflow: hidden;
   padding: 6px 16px;
+  pointer-events: none;
   position: absolute;
   text-align: center;
   text-overflow: ellipsis;
@@ -1603,39 +1605,29 @@ input[type="file"]:disabled {
 
 .squash-tap-feedback {
   background: rgba(4, 10, 20, 0.92);
-  border-radius: 10px;
+  border-radius: 999px;
   border: 1px solid rgba(95, 208, 197, 0.3);
   bottom: 14px;
   color: #d8e6e8;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
+  font-weight: 700;
   left: 50%;
   max-width: min(90%, 420px);
-  padding: 8px 14px;
+  padding: 8px 16px;
+  pointer-events: none;
   position: absolute;
   text-align: center;
   transform: translateX(-50%);
   z-index: 6;
 }
 
-.squash-tap-feedback strong {
-  display: block;
-  font-size: 0.86rem;
-  margin-bottom: 2px;
-}
-
 .squash-tap-feedback.is-correct {
   border-color: rgba(115, 226, 167, 0.5);
-}
-
-.squash-tap-feedback.is-correct strong {
   color: #73e2a7;
 }
 
 .squash-tap-feedback.is-wrong {
   border-color: rgba(255, 107, 107, 0.5);
-}
-
-.squash-tap-feedback.is-wrong strong {
   color: #ff6b6b;
 }
 
@@ -1648,6 +1640,7 @@ input[type="file"]:disabled {
   height: 100%;
   justify-content: center;
   letter-spacing: 0.03em;
+  pointer-events: none;
 }
 
 .squash-hint-fab {
@@ -1672,110 +1665,61 @@ input[type="file"]:disabled {
   opacity: 0.4;
 }
 
-.squash-bubble {
-  align-items: center;
-  animation-name: squashRise;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-  background: rgba(10, 20, 36, 0.94);
-  border: 1px solid rgba(95, 208, 197, 0.3);
+.squash-object {
+  background: linear-gradient(160deg, rgba(20, 30, 48, 0.96) 0%, rgba(10, 18, 32, 0.96) 100%);
+  border: 2px solid rgba(95, 208, 197, 0.4);
   border-radius: 999px;
-  bottom: -70px;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  color: #ffffff;
   cursor: pointer;
-  display: flex;
-  gap: 8px;
-  max-width: min(240px, 62vw);
-  padding: 10px 16px;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  max-width: min(260px, 66vw);
+  overflow: hidden;
+  padding: 12px 20px;
   position: absolute;
-  text-align: left;
-  transform: translateY(0);
-  width: max-content;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  white-space: nowrap;
   z-index: 2;
 }
 
-@keyframes squashRise {
-  0% { transform: translateY(0); opacity: 1; }
-  88% { opacity: 1; }
-  100% { transform: translateY(-620px); opacity: 0; }
-}
-
-.squash-bubble-icon {
-  flex-shrink: 0;
-  font-size: 1.1rem;
-}
-
-.squash-bubble-subject {
-  color: #ffffff;
-  font-size: 0.86rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.squash-bubble.is-hit-correct {
-  animation-name: squashPop;
-  animation-duration: 0.36s !important;
+.squash-object.is-hit-correct {
+  animation: squashTearOut 0.32s ease-out forwards;
   border-color: #73e2a7;
-  box-shadow: 0 0 24px rgba(115, 226, 167, 0.5);
 }
 
-@keyframes squashPop {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.18); opacity: 1; }
-  100% { transform: scale(0.4); opacity: 0; }
+@keyframes squashTearOut {
+  0% { transform: translateX(-50%) scale(1); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1.15); opacity: 0; }
 }
 
-.squash-bubble.is-hit-wrong {
-  animation-name: squashShatter;
-  animation-duration: 0.38s !important;
+.squash-object.is-hit-wrong {
+  animation: squashCrumple 0.36s ease-out forwards;
   border-color: #ff6b6b;
-  box-shadow: 0 0 24px rgba(255, 107, 107, 0.5);
 }
 
-@keyframes squashShatter {
-  0% { transform: translateX(0) scale(1); opacity: 1; }
-  25% { transform: translateX(-6px) scale(1.03); }
-  50% { transform: translateX(6px) scale(1.03); }
-  100% { transform: translateX(0) scale(0.85); opacity: 0; }
+@keyframes squashCrumple {
+  0% { transform: translateX(-50%) scale(1) rotate(0deg); opacity: 1; }
+  30% { transform: translateX(-50%) scale(0.92) rotate(-4deg); }
+  60% { transform: translateX(-50%) scale(0.85) rotate(5deg); }
+  100% { transform: translateX(-50%) scale(0.6) rotate(0deg); opacity: 0; }
 }
 
-.squash-bubble.is-missed-threat {
-  animation-duration: 0.3s !important;
-  border-color: rgba(255, 107, 107, 0.6);
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.squash-bubble.is-passed-safe {
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.squash-bubble.is-bomb-hit {
-  animation-name: bombDetonate;
-  animation-duration: 0.42s !important;
-  border-color: #ff6b6b;
-  box-shadow: 0 0 40px rgba(255, 107, 107, 0.8);
-}
-
-@keyframes bombDetonate {
-  0% { transform: scale(1); opacity: 1; }
-  40% { transform: scale(1.4); opacity: 1; }
-  100% { transform: scale(0.2); opacity: 0; }
-}
-
-.squash-bubble.is-hint-threat {
+.squash-object.is-hint-threat {
   border-color: #ff6b6b;
   box-shadow: 0 0 16px rgba(255, 107, 107, 0.35);
 }
 
-.squash-bubble.is-hint-safe {
+.squash-object.is-hint-safe {
   border-color: #73e2a7;
   box-shadow: 0 0 16px rgba(115, 226, 167, 0.35);
 }
 
-.squash-bubble.is-guided {
+.squash-object.is-guided {
   border-color: #f5d061;
   box-shadow: 0 0 22px rgba(245, 208, 97, 0.5);
 }
@@ -1799,6 +1743,83 @@ input[type="file"]:disabled {
 @keyframes guideTagPulse {
   0%, 100% { transform: translateX(-50%) scale(1); }
   50% { transform: translateX(-50%) scale(1.08); }
+}
+
+/* The tear pieces spawned on a successful slash — two halves flung apart */
+.squash-tear-effect {
+  height: 0;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 0;
+  z-index: 3;
+}
+
+.squash-tear-effect i {
+  background: #73e2a7;
+  border-radius: 3px;
+  display: block;
+  height: 26px;
+  position: absolute;
+  top: -13px;
+  width: 34px;
+}
+
+.squash-tear-effect .tear-left {
+  animation: tearFlingLeft 0.38s ease-out forwards;
+  left: -34px;
+}
+
+.squash-tear-effect .tear-right {
+  animation: tearFlingRight 0.38s ease-out forwards;
+  right: -34px;
+}
+
+@keyframes tearFlingLeft {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-38px, 30px) rotate(-70deg); opacity: 0; }
+}
+
+@keyframes tearFlingRight {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(38px, 30px) rotate(70deg); opacity: 0; }
+}
+
+/* The bomb — a distinct silhouette, never text, so it's recognized by shape
+   and glow alone, the same way a Fruit Ninja bomb never looks like a fruit. */
+.squash-bomb-object {
+  align-items: center;
+  animation: bombPulse 0.9s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 30%, rgba(60, 10, 10, 0.98), rgba(15, 4, 4, 0.98));
+  border: 2px solid rgba(255, 107, 107, 0.7);
+  border-radius: 999px;
+  box-shadow: 0 0 26px rgba(255, 107, 107, 0.55);
+  color: #ff6b6b;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.4rem;
+  font-weight: 900;
+  height: 56px;
+  justify-content: center;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 56px;
+  z-index: 2;
+}
+
+@keyframes bombPulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(255, 107, 107, 0.45); }
+  50% { box-shadow: 0 0 34px rgba(255, 107, 107, 0.8); }
+}
+
+.squash-bomb-object.is-bomb-hit {
+  animation: bombDetonate 0.44s ease-out forwards;
+}
+
+@keyframes bombDetonate {
+  0% { transform: translateX(-50%) scale(1); opacity: 1; }
+  40% { transform: translateX(-50%) scale(1.6); opacity: 1; box-shadow: 0 0 60px rgba(255, 107, 107, 0.9); }
+  100% { transform: translateX(-50%) scale(0.3); opacity: 0; }
 }
 
 .squash-bomb-warning {
@@ -1868,13 +1889,15 @@ input[type="file"]:disabled {
     top: 44px;
   }
 
-  .squash-bubble {
-    max-width: 72vw;
-    padding: 8px 12px;
+  .squash-object {
+    font-size: 0.82rem;
+    max-width: 70vw;
+    padding: 10px 16px;
   }
 
-  .squash-bubble-subject {
-    font-size: 0.78rem;
+  .squash-bomb-object {
+    height: 48px;
+    width: 48px;
   }
 }
 

@@ -5,11 +5,9 @@ import {
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
-  type TriageScenario,
   getCyberWordPuzzles,
   getMissionConfig,
   getSequenceSteps,
-  getTriageScenarios,
   inferGameBehaviorArea
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
@@ -72,52 +70,70 @@ function UnavailableMission({ stage }: { stage: GameStage }) {
 
 /* ─── TRIAGE MISSION (Squash the Threat) ────────────────────── */
 
-type SquashState = "alive" | "hit-correct" | "hit-wrong" | "missed-threat" | "passed-safe" | "bomb-hit";
+type SquashState = "alive" | "hit-correct" | "hit-wrong" | "bomb-hit";
 
-type SquashBubble = {
+type SquashObject = {
   uid: number;
-  scenario: TriageScenario;
-  left: number;
-  travelMs: number;
+  label: string;
+  isThreat: boolean;
+  isBomb: boolean;
   state: SquashState;
-  isBomb?: boolean;
+  x0: number;
+  driftPct: number;
+  peakPx: number;
+  durationMs: number;
+  startedAt: number;
+  frozenAt: number | null;
 };
 
-const BOMB_VARIANTS: TriageScenario[] = [
-  {
-    id: "bomb-account-suspend",
-    subject: "URGENT: Your account will be suspended in 5 minutes",
-    sender: "security-alert@institution-verify.support",
-    clue: "Built to make you act before you think — never engage with a message like this at all.",
-    isThreat: true
-  },
-  {
-    id: "bomb-nsfas-hold",
-    subject: "Your NSFAS funding is on hold — act now",
-    sender: "funding-alerts@nsfas-support.help",
-    clue: "Panic plus a deadline is the exact combination that shuts off careful thinking.",
-    isThreat: true
-  },
-  {
-    id: "bomb-signin-alert",
-    subject: "Final warning: unusual sign-in detected",
-    sender: "account-protect@institution-secure.help",
-    clue: "The more urgent a message feels, the more it deserves a pause, not a click.",
-    isThreat: true
-  }
+type TearPiece = { uid: number; x: number; y: number };
+
+const DANGER_LABELS_BY_KEYWORD: Array<{ match: string; labels: string[] }> = [
+  { match: "phish", labels: ["PHISHING", "FAKE LINK", "SPOOFED SENDER"] },
+  { match: "social", labels: ["SCAM CALL", "IMPOSTER", "PRETEXTING"] },
+  { match: "malware", labels: ["MALWARE", "VIRUS", "INFECTED FILE"] },
+  { match: "password", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"] },
+  { match: "mfa", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"] },
+  { match: "data", labels: ["DATA LEAK", "EXPOSED FILE"] },
+  { match: "device", labels: ["UNLOCKED DEVICE"] },
+  { match: "physical", labels: ["TAILGATING"] },
+  { match: "access", labels: ["UNAUTHORIZED ACCESS"] },
+  { match: "incident", labels: ["BREACH ALERT"] },
+  { match: "third-party", labels: ["VENDOR SCAM"] },
+  { match: "vendor", labels: ["VENDOR SCAM"] },
+  { match: "insider", labels: ["POLICY BREACH"] },
+  { match: "emerging", labels: ["ZERO-DAY THREAT"] },
+  { match: "advanced", labels: ["ZERO-DAY THREAT"] },
+  { match: "fraud", labels: ["FRAUD", "FAKE INVOICE"] },
+  { match: "financial", labels: ["FRAUD", "FAKE INVOICE"] }
 ];
+const DEFAULT_DANGER_LABELS = ["THREAT", "PHISHING", "SCAM"];
+const SAFE_LABELS = ["TEAM MEETING", "PAYSLIP", "NEWSLETTER", "IT NOTICE", "CALENDAR INVITE", "STAFF MEMO", "TIMETABLE UPDATE"];
+// Near-miss spellings of the safe pool — a threat wearing a disguise, catching
+// players who pattern-match the word shape instead of actually reading it.
+const DISGUISED_DANGER_LABELS = ["TEAM MEETNIG", "PAYSLIIP", "NEWSLETER", "CALENDAR INVITEE", "STAFF MEMOO"];
+
+function dangerLabelsForTopic(topic: string) {
+  const normalized = topic.toLowerCase();
+  const found = DANGER_LABELS_BY_KEYWORD.find((entry) => normalized.includes(entry.match));
+  return found ? found.labels : DEFAULT_DANGER_LABELS;
+}
+
+function pickRandom<T>(items: T[]) {
+  return items[Math.floor(Math.random() * items.length)];
+}
 
 const BOMB_SEEN_KEY = "cyberaw3h-game-bomb-seen";
 
 function getSquashPace(difficulty: string) {
   const d = difficulty.toUpperCase();
   if (d === "HARD" || d === "ADVANCED" || d === "CRITICAL" || d === "EXPERT") {
-    return { maxConcurrent: 3, spawnMs: 950, travelMs: 4200, bombChance: 0.28 };
+    return { maxConcurrent: 3, spawnMs: 850, durationMs: 1500, peakPx: 380, bombChance: 0.28 };
   }
   if (d === "MEDIUM" || d === "INTERMEDIATE") {
-    return { maxConcurrent: 2, spawnMs: 1300, travelMs: 5200, bombChance: 0.22 };
+    return { maxConcurrent: 2, spawnMs: 1150, durationMs: 2000, peakPx: 340, bombChance: 0.22 };
   }
-  return { maxConcurrent: 1, spawnMs: 1800, travelMs: 7200, bombChance: 0.15 };
+  return { maxConcurrent: 1, spawnMs: 1500, durationMs: 2700, peakPx: 300, bombChance: 0.15 };
 }
 
 function TriageMission({
@@ -133,8 +149,7 @@ function TriageMission({
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
-  const scenarios = useMemo(() => shuffle(getTriageScenarios(stage)), [stage]);
-  const targetCorrect = Math.min(config.targetCorrect || 6, scenarios.length);
+  const targetCorrect = config.targetCorrect || 6;
   const totalTime = useRef(config.timeLimitSec);
   const pace = useMemo(() => getSquashPace(stage.difficulty), [stage.difficulty]);
   const isTutorialLevel = stage.levelNumber === 1;
@@ -145,9 +160,9 @@ function TriageMission({
   const [streak, setStreak] = useState(0);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
-  const [bubbles, setBubbles] = useState<SquashBubble[]>([]);
+  const [objects, setObjects] = useState<SquashObject[]>([]);
+  const [tearPieces, setTearPieces] = useState<TearPiece[]>([]);
   const [usedHint, setUsedHint] = useState(false);
-  const [hintActive, setHintActive] = useState(false);
   const [streakBonus, setStreakBonus] = useState(false);
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
@@ -156,10 +171,10 @@ function TriageMission({
   const [compromised, setCompromised] = useState(false);
   const [paused, setPaused] = useState(false);
   const [bombWarning, setBombWarning] = useState(false);
-  const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; sender: string; clue: string } | null>(null);
+  const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; text: string } | null>(null);
+  const [, forceTick] = useState(0);
 
   const startedAt = useRef(Date.now());
-  const queueRef = useRef<TriageScenario[]>([...scenarios]);
   const nextUidRef = useRef(0);
   const finishedRef = useRef(false);
   const pausedRef = useRef(false);
@@ -170,9 +185,9 @@ function TriageMission({
   const streakRef = useRef(0);
   const timeLeftRef = useRef(config.timeLimitSec);
   const usedHintRef = useRef(false);
-  const bubblesRef = useRef<SquashBubble[]>([]);
+  const objectsRef = useRef<SquashObject[]>([]);
 
-  useEffect(() => { bubblesRef.current = bubbles; }, [bubbles]);
+  useEffect(() => { objectsRef.current = objects; }, [objects]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
 
   // Countdown timer — pauses whenever a bomb-warning beat is on screen.
@@ -186,18 +201,49 @@ function TriageMission({
     return () => window.clearInterval(timer);
   }, []);
 
-  // Spawner — draws the next real scenario, or occasionally a bomb once the
-  // stage allows them. The very first bomb a player ever sees pauses the game
-  // for a one-time explanation (remembered in localStorage); every bomb after
-  // that just appears silently in the stream.
+  // Flight loop — every object follows a launch-arc-fall path (a simple
+  // parabola), driven by one shared frame loop instead of a fixed CSS
+  // animation, so it reads as real arcade motion rather than a straight float.
+  useEffect(() => {
+    let raf: number;
+    function loop() {
+      if (!finishedRef.current && !pausedRef.current) {
+        const now = performance.now();
+        for (const obj of objectsRef.current) {
+          if (obj.state !== "alive") continue;
+          if ((now - obj.startedAt) / obj.durationMs >= 1) resolveObject(obj.uid, "miss");
+        }
+        forceTick((n) => n + 1);
+      }
+      raf = requestAnimationFrame(loop);
+    }
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Spawner — mostly dangerous objects (slash for points), a rare genuine one
+  // slips in while your hand is already moving (slash it by mistake and it
+  // costs you), and past the tutorial level an occasional disguised threat
+  // and an occasional bomb.
   useEffect(() => {
     const spawner = window.setInterval(() => {
       if (finishedRef.current || pausedRef.current) return;
-      const alive = bubblesRef.current.filter((b) => b.state === "alive");
+      const alive = objectsRef.current.filter((o) => o.state === "alive");
       if (alive.length >= pace.maxConcurrent) return;
 
-      const rollBomb = bombChance > 0 && Math.random() < bombChance;
-      if (rollBomb) {
+      if (isTutorialLevel && resolvedCountRef.current < 2) {
+        if (alive.length > 0) return;
+        const forceThreat = resolvedCountRef.current === 0;
+        spawnObject({
+          isThreat: forceThreat,
+          isBomb: false,
+          label: forceThreat ? pickRandom(dangerLabelsForTopic(stage.topic)) : pickRandom(SAFE_LABELS)
+        });
+        return;
+      }
+
+      if (bombChance > 0 && Math.random() < bombChance) {
         const seen = typeof window !== "undefined" && window.localStorage.getItem(BOMB_SEEN_KEY);
         if (!seen) {
           pausedRef.current = true;
@@ -205,28 +251,39 @@ function TriageMission({
           setBombWarning(true);
           return;
         }
-        spawnBomb();
+        spawnObject({ isThreat: true, isBomb: true, label: "" });
         return;
       }
 
-      const next = queueRef.current.shift();
-      if (!next) return;
-      spawnBubble(next, false);
+      const isThreat = Math.random() < 0.78;
+      if (!isThreat) {
+        spawnObject({ isThreat: false, isBomb: false, label: pickRandom(SAFE_LABELS) });
+        return;
+      }
+
+      const disguised = Math.random() < 0.22;
+      const label = disguised ? pickRandom(DISGUISED_DANGER_LABELS) : pickRandom(dangerLabelsForTopic(stage.topic));
+      spawnObject({ isThreat: true, isBomb: false, label });
     }, pace.spawnMs);
     return () => window.clearInterval(spawner);
-  }, [pace, bombChance]);
+  }, [pace, bombChance, isTutorialLevel, stage.topic]);
 
-  function spawnBubble(scenario: TriageScenario, isBomb: boolean) {
+  function spawnObject(opts: { isThreat: boolean; isBomb: boolean; label: string }) {
     const uid = nextUidRef.current++;
-    const left = 8 + Math.random() * 74;
-    const bubble: SquashBubble = { uid, scenario, left, travelMs: pace.travelMs, state: "alive", isBomb };
-    window.setTimeout(() => resolveBubble(uid, "expire"), pace.travelMs);
-    setBubbles((current) => [...current, bubble]);
-  }
-
-  function spawnBomb() {
-    const scenario = BOMB_VARIANTS[Math.floor(Math.random() * BOMB_VARIANTS.length)];
-    spawnBubble(scenario, true);
+    const obj: SquashObject = {
+      uid,
+      label: opts.label,
+      isThreat: opts.isThreat,
+      isBomb: opts.isBomb,
+      state: "alive",
+      x0: 22 + Math.random() * 56,
+      driftPct: (Math.random() - 0.5) * 18,
+      peakPx: pace.peakPx * (0.85 + Math.random() * 0.3),
+      durationMs: pace.durationMs * (0.9 + Math.random() * 0.2),
+      startedAt: performance.now(),
+      frozenAt: null
+    };
+    setObjects((current) => [...current, obj]);
   }
 
   function dismissBombWarning() {
@@ -234,7 +291,7 @@ function TriageMission({
     setBombWarning(false);
     pausedRef.current = false;
     setPaused(false);
-    spawnBomb();
+    spawnObject({ isThreat: true, isBomb: true, label: "" });
   }
 
   // Streak reward: auto-reveal the analyst hint at streak 3
@@ -263,11 +320,17 @@ function TriageMission({
     if (usedHintRef.current) return;
     usedHintRef.current = true;
     setUsedHint(true);
-    setHintActive(true);
     const event = telemetryEvent("HINT_USED", stage.topic, "LOW", startedAt.current, {});
     telemetryRef.current = [...telemetryRef.current, event];
     setTelemetryEvents(telemetryRef.current);
-    window.setTimeout(() => setHintActive(false), 1800);
+  }
+
+  function objectPosition(obj: SquashObject) {
+    const anchor = obj.frozenAt ?? performance.now();
+    const t = Math.min(1, Math.max(0, (anchor - obj.startedAt) / obj.durationMs));
+    const y = 4 * obj.peakPx * t * (1 - t);
+    const x = obj.x0 + obj.driftPct * t;
+    return { x, y };
   }
 
   function finish(outcome: "PASSED" | "FAILED", opts: { compromised?: boolean } = {}) {
@@ -306,52 +369,56 @@ function TriageMission({
         mistakes: finalMistakes,
         telemetryEvents: [...finalTelemetry, completionEvent]
       });
-    }, opts.compromised ? 2000 : 1600);
+    }, opts.compromised ? 2200 : 1600);
   }
 
-  function resolveBubble(uid: number, cause: "tap" | "expire") {
+  function resolveObject(uid: number, cause: "slash" | "miss") {
     if (finishedRef.current) return;
-    const target = bubblesRef.current.find((b) => b.uid === uid);
+    const target = objectsRef.current.find((o) => o.uid === uid);
     if (!target || target.state !== "alive") return;
+    const frozenAt = performance.now();
 
     if (target.isBomb) {
-      if (cause === "tap") {
-        setBubbles((current) => current.map((b) => (b.uid === uid ? { ...b, state: "bomb-hit" } : b)));
-        window.setTimeout(() => setBubbles((c) => c.filter((b) => b.uid !== uid)), 420);
+      if (cause === "slash") {
+        setObjects((current) => current.map((o) => (o.uid === uid ? { ...o, state: "bomb-hit", frozenAt } : o)));
+        window.setTimeout(() => setObjects((c) => c.filter((o) => o.uid !== uid)), 480);
         finish("FAILED", { compromised: true });
       } else {
-        setBubbles((current) => current.filter((b) => b.uid !== uid));
+        setObjects((current) => current.filter((o) => o.uid !== uid));
       }
       return;
     }
 
-    const scenario = target.scenario;
-    const wasCorrect = cause === "tap" ? scenario.isThreat : !scenario.isThreat;
-    const visualState: SquashState = wasCorrect
-      ? cause === "tap" ? "hit-correct" : "passed-safe"
-      : cause === "tap" ? "hit-wrong" : "missed-threat";
+    // A dangerous object is correctly handled by slashing it; a genuine one is
+    // correctly handled by leaving it alone and letting it fall.
+    const wasCorrect = cause === "slash" ? target.isThreat : !target.isThreat;
 
-    if (cause === "tap") {
-      setTapFeedback({ correct: wasCorrect, sender: scenario.sender, clue: scenario.clue });
-      window.setTimeout(() => setTapFeedback(null), 1700);
+    if (cause === "slash") {
+      if (wasCorrect) {
+        const pos = objectPosition(target);
+        setTearPieces((current) => [...current, { uid, x: pos.x, y: pos.y }]);
+        window.setTimeout(() => setTearPieces((c) => c.filter((p) => p.uid !== uid)), 380);
+      }
+      setTapFeedback({
+        correct: wasCorrect,
+        text: wasCorrect ? "Correctly flagged as a threat" : "That one was genuine — no action needed"
+      });
+      window.setTimeout(() => setTapFeedback(null), 1400);
+      setObjects((current) => current.map((o) => (o.uid === uid ? { ...o, state: wasCorrect ? "hit-correct" : "hit-wrong", frozenAt } : o)));
+      window.setTimeout(() => setObjects((c) => c.filter((o) => o.uid !== uid)), 340);
+    } else {
+      setObjects((current) => current.filter((o) => o.uid !== uid));
     }
-
-    setBubbles((current) => current.map((b) => (b.uid === uid ? { ...b, state: visualState } : b)));
-    window.setTimeout(() => setBubbles((c) => c.filter((b) => b.uid !== uid)), 380);
 
     resolvedCountRef.current += 1;
     setResolvedCount(resolvedCountRef.current);
 
     const decisionEvent = telemetryEvent(
-      wasCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
+      wasCorrect ? "SECURE_CHOICE_SELECTED" : target.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
       stage.topic,
-      wasCorrect ? "LOW" : scenario.isThreat ? "HIGH" : "MEDIUM",
+      wasCorrect ? "LOW" : target.isThreat ? "HIGH" : "MEDIUM",
       startedAt.current,
-      {
-        scenarioId: scenario.id,
-        expected: scenario.isThreat ? "REPORT" : "ALLOW",
-        selected: cause === "tap" ? "REPORT" : "ALLOW"
-      }
+      { label: target.label, expected: target.isThreat ? "SLASH" : "LEAVE", selected: cause === "slash" ? "SLASH" : "LEAVE" }
     );
     telemetryRef.current = [...telemetryRef.current, decisionEvent];
     setTelemetryEvents(telemetryRef.current);
@@ -361,44 +428,28 @@ function TriageMission({
       setCorrect(correctRef.current);
       streakRef.current += 1;
       setStreak(streakRef.current);
-      if (cause === "tap") {
-        triggerFlash("hit");
+      if (cause === "slash") {
         playSquash();
+        triggerFlash("hit");
       }
     } else {
       streakRef.current = 0;
       setStreak(0);
       mistakesRef.current = [
         ...mistakesRef.current,
-        {
-          type: "TRIAGE_MISS",
-          scenarioId: scenario.id,
-          expected: scenario.isThreat ? "REPORT" : "ALLOW",
-          selected: cause === "tap" ? "REPORT" : "ALLOW"
-        }
+        { type: "TRIAGE_MISS", label: target.label, expected: target.isThreat ? "SLASH" : "LEAVE", selected: cause === "slash" ? "SLASH" : "LEAVE" }
       ];
       setMistakes(mistakesRef.current);
-      triggerFlash("miss");
+      if (cause === "slash") triggerFlash("miss");
     }
 
-    if (correctRef.current >= targetCorrect) {
-      finish("PASSED");
-      return;
-    }
-
-    window.setTimeout(() => {
-      if (finishedRef.current || pausedRef.current) return;
-      const stillAlive = bubblesRef.current.some((b) => b.state === "alive");
-      if (!stillAlive && queueRef.current.length === 0 && correctRef.current < targetCorrect) {
-        finish("FAILED");
-      }
-    }, 460);
+    if (correctRef.current >= targetCorrect) finish("PASSED");
   }
 
   return (
     <div className="cyber-ops-surface squash-mode">
       {/* ── Arena — the whole screen is the game ── */}
-      <div className="squash-arena" aria-label="Tap the threats, leave the safe ones alone">
+      <div className="squash-arena" aria-label="Slash the dangerous ones, leave the genuine ones to fall">
         {screenFlash ? (
           <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" />
         ) : null}
@@ -423,48 +474,67 @@ function TriageMission({
           </div>
           <span className="squash-hud-stat">🎯 {correct}/{targetCorrect}</span>
           {streak >= 2 ? <span className="squash-hud-stat is-streak">🔥×{streak}</span> : null}
-          <span className="squash-hud-stat">⚠ {mistakes.length}</span>
-          <span className="squash-hud-stat squash-hud-stat-end">📥 {resolvedCount}/{scenarios.length}</span>
+          <span className="squash-hud-stat squash-hud-stat-end">⚠ {mistakes.length}</span>
         </div>
 
         {showTutorialBanner ? (
           <div className="squash-tutorial-banner" aria-live="polite">
-            {resolvedCount === 0
-              ? "Tap the ones that look fake — watch for the label"
-              : "Safe one — just let it float by"}
+            {resolvedCount === 0 ? "Slash the dangerous ones" : "Genuine one — just let it fall"}
           </div>
         ) : null}
 
         {tapFeedback ? (
           <div className={`squash-tap-feedback ${tapFeedback.correct ? "is-correct" : "is-wrong"}`} aria-live="polite">
-            <strong>{tapFeedback.correct ? "✓ Good catch" : "✗ That one was safe"}</strong>
-            <span>{tapFeedback.sender} — {tapFeedback.clue}</span>
+            {tapFeedback.correct ? "✓ " : "✗ "}{tapFeedback.text}
           </div>
         ) : null}
 
-        {bubbles.map((bubble) => {
-          const isGuided = showTutorialBanner && bubble.state === "alive";
+        {objects.map((obj) => {
+          const pos = objectPosition(obj);
+          const isGuided = showTutorialBanner && obj.state === "alive";
+          if (obj.isBomb) {
+            return (
+              <button
+                key={obj.uid}
+                aria-label="Unknown object"
+                className={`squash-bomb-object is-${obj.state}`}
+                disabled={obj.state !== "alive"}
+                onClick={() => resolveObject(obj.uid, "slash")}
+                style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
+                type="button"
+              >
+                <span aria-hidden="true">!</span>
+              </button>
+            );
+          }
           return (
             <button
-              key={bubble.uid}
-              className={`squash-bubble is-${bubble.state} ${hintActive ? (bubble.scenario.isThreat ? "is-hint-threat" : "is-hint-safe") : ""} ${isGuided ? "is-guided" : ""}`}
-              disabled={bubble.state !== "alive"}
-              onClick={() => resolveBubble(bubble.uid, "tap")}
-              style={{ left: `${bubble.left}%`, animationDuration: `${bubble.travelMs}ms` }}
+              key={obj.uid}
+              className={`squash-object is-${obj.state} ${isGuided ? "is-guided" : ""}`}
+              disabled={obj.state !== "alive"}
+              onClick={() => resolveObject(obj.uid, "slash")}
+              style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
               type="button"
             >
               {isGuided ? (
                 <span className="squash-guide-tag" aria-hidden="true">
-                  {bubble.scenario.isThreat ? "👉 TAP THIS" : "✋ LEAVE THIS"}
+                  {obj.isThreat ? "👉 SLASH THIS" : "✋ LEAVE THIS"}
                 </span>
               ) : null}
-              <span className="squash-bubble-icon" aria-hidden="true">✉️</span>
-              <strong className="squash-bubble-subject">{bubble.scenario.subject}</strong>
+              {obj.label}
             </button>
           );
         })}
-        {bubbles.length === 0 && !finished && !bombWarning ? (
-          <div className="squash-arena-empty">Watching for new mail…</div>
+
+        {tearPieces.map((piece) => (
+          <span key={piece.uid} className="squash-tear-effect" style={{ left: `${piece.x}%`, bottom: `${piece.y - 20}px` }} aria-hidden="true">
+            <i className="tear-left" />
+            <i className="tear-right" />
+          </span>
+        ))}
+
+        {objects.length === 0 && !finished && !bombWarning ? (
+          <div className="squash-arena-empty">Get ready…</div>
         ) : null}
 
         {effectivePowerMovesUnlocked ? (
@@ -480,8 +550,8 @@ function TriageMission({
         {bombWarning ? (
           <div className="squash-bomb-warning" role="alertdialog" aria-live="assertive">
             <span className="squash-bomb-icon" aria-hidden="true">⚠️</span>
-            <strong>Some emails want you to react before you think.</strong>
-            <p>If you tap the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it pass.</p>
+            <strong>Something's about to feel very urgent.</strong>
+            <p>If you slash the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it fall.</p>
             <button onClick={dismissBombWarning} type="button">Got it</button>
           </div>
         ) : null}
@@ -746,7 +816,7 @@ function MissionFinale({
       <div className="finale-burst" aria-hidden="true" />
       <div className="finale-burst-2" aria-hidden="true" />
       <strong className="finale-outcome-label">
-        {compromised ? "YOU'VE BEEN COMPROMISED" : outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
+        {compromised ? "😅 You've Been Compromised!" : outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
       </strong>
       {outcome === "PASSED" && stars !== undefined && (
         <div className="finale-stars" aria-label={`${stars} out of 3 stars`}>
@@ -769,7 +839,7 @@ function MissionFinale({
         {outcome === "PASSED"
           ? "Progress saved — returning to map"
           : compromised
-            ? "That one email would have cost real damage — retry when ready"
+            ? "That one got you — happens to the best of us. Try again?"
             : "Cyber Chip consumed — retry when ready"}
       </span>
     </div>
