@@ -165,7 +165,7 @@ export function ContentStorePage({ token }: { token: string }) {
       <section className="content-grid">
         <LearnFoldersPanel token={token} />
 
-        <article className="glass-panel centered-panel">
+        <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Add Content</span>
