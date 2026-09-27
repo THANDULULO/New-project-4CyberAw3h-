@@ -1516,10 +1516,12 @@ input[type="file"]:disabled {
   border: 1px solid rgba(95, 208, 197, 0.18);
   border-radius: 14px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  cursor: crosshair;
   height: min(78vh, 760px);
   min-height: 420px;
   overflow: hidden;
   position: relative;
+  touch-action: none;
   width: 100%;
 }
 
@@ -1671,13 +1673,13 @@ input[type="file"]:disabled {
   border-radius: 999px;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
   color: #ffffff;
-  cursor: pointer;
   font-size: 0.98rem;
   font-weight: 900;
   letter-spacing: 0.01em;
   max-width: min(260px, 66vw);
   overflow: hidden;
   padding: 12px 20px;
+  pointer-events: none;
   position: absolute;
   text-align: center;
   text-overflow: ellipsis;
@@ -1785,6 +1787,55 @@ input[type="file"]:disabled {
   100% { transform: translate(38px, 30px) rotate(70deg); opacity: 0; }
 }
 
+/* A high-value slash gets bigger pieces and a brighter flash — the "smash" */
+.squash-tear-effect.is-big i {
+  background: #f5d061;
+  height: 34px;
+  width: 44px;
+}
+
+.squash-tear-effect.is-big .tear-left {
+  animation-name: tearFlingLeftBig;
+  left: -44px;
+}
+
+.squash-tear-effect.is-big .tear-right {
+  animation-name: tearFlingRightBig;
+  right: -44px;
+}
+
+@keyframes tearFlingLeftBig {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(-60px, 48px) rotate(-100deg) scale(0.8); opacity: 0; }
+}
+
+@keyframes tearFlingRightBig {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(60px, 48px) rotate(100deg) scale(0.8); opacity: 0; }
+}
+
+/* Floating point value shown for a split second on every slash */
+.squash-score-popup {
+  animation: scorePopupRise 0.65s ease-out forwards;
+  color: #73e2a7;
+  font-size: 1.15rem;
+  font-weight: 900;
+  pointer-events: none;
+  position: absolute;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%);
+  z-index: 4;
+}
+
+.squash-score-popup.is-negative {
+  color: #ff6b6b;
+}
+
+@keyframes scorePopupRise {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -40px); opacity: 0; }
+}
+
 /* The bomb — a distinct silhouette, never text, so it's recognized by shape
    and glow alone, the same way a Fruit Ninja bomb never looks like a fruit. */
 .squash-bomb-object {
@@ -1795,12 +1846,12 @@ input[type="file"]:disabled {
   border-radius: 999px;
   box-shadow: 0 0 26px rgba(255, 107, 107, 0.55);
   color: #ff6b6b;
-  cursor: pointer;
   display: flex;
   font-size: 1.4rem;
   font-weight: 900;
   height: 56px;
   justify-content: center;
+  pointer-events: none;
   position: absolute;
   transform: translateX(-50%);
   width: 56px;

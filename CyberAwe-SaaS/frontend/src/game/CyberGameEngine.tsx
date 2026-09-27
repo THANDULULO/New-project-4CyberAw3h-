@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type GameStage } from "../lib/api";
 import {
   type CyberWordPuzzle,
@@ -77,6 +77,7 @@ type SquashObject = {
   label: string;
   isThreat: boolean;
   isBomb: boolean;
+  points: number;
   state: SquashState;
   x0: number;
   driftPct: number;
@@ -86,37 +87,46 @@ type SquashObject = {
   frozenAt: number | null;
 };
 
-type TearPiece = { uid: number; x: number; y: number };
+type TearPiece = { uid: number; x: number; y: number; big: boolean };
+type ScorePopup = { uid: number; x: number; y: number; points: number; positive: boolean };
 
-const DANGER_LABELS_BY_KEYWORD: Array<{ match: string; labels: string[] }> = [
-  { match: "phish", labels: ["PHISHING", "FAKE LINK", "SPOOFED SENDER"] },
-  { match: "social", labels: ["SCAM CALL", "IMPOSTER", "PRETEXTING"] },
-  { match: "malware", labels: ["MALWARE", "VIRUS", "INFECTED FILE"] },
-  { match: "password", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"] },
-  { match: "mfa", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"] },
-  { match: "data", labels: ["DATA LEAK", "EXPOSED FILE"] },
-  { match: "device", labels: ["UNLOCKED DEVICE"] },
-  { match: "physical", labels: ["TAILGATING"] },
-  { match: "access", labels: ["UNAUTHORIZED ACCESS"] },
-  { match: "incident", labels: ["BREACH ALERT"] },
-  { match: "third-party", labels: ["VENDOR SCAM"] },
-  { match: "vendor", labels: ["VENDOR SCAM"] },
-  { match: "insider", labels: ["POLICY BREACH"] },
-  { match: "emerging", labels: ["ZERO-DAY THREAT"] },
-  { match: "advanced", labels: ["ZERO-DAY THREAT"] },
-  { match: "fraud", labels: ["FRAUD", "FAKE INVOICE"] },
-  { match: "financial", labels: ["FRAUD", "FAKE INVOICE"] }
+// Not every threat carries the same weight — a low-effort spam-style lure is
+// worth less than a credential-theft or zero-day attempt, so the label a
+// player sees also decides how much a correct slash is worth.
+const DANGER_LABELS_BY_KEYWORD: Array<{ match: string; labels: string[]; points: number }> = [
+  { match: "phish", labels: ["PHISHING", "FAKE LINK", "SPOOFED SENDER"], points: 90 },
+  { match: "social", labels: ["SCAM CALL", "IMPOSTER", "PRETEXTING"], points: 110 },
+  { match: "malware", labels: ["MALWARE", "VIRUS", "INFECTED FILE"], points: 170 },
+  { match: "password", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"], points: 200 },
+  { match: "mfa", labels: ["CREDENTIAL THEFT", "PASSWORD LEAK"], points: 200 },
+  { match: "data", labels: ["DATA LEAK", "EXPOSED FILE"], points: 220 },
+  { match: "device", labels: ["UNLOCKED DEVICE"], points: 90 },
+  { match: "physical", labels: ["TAILGATING"], points: 90 },
+  { match: "access", labels: ["UNAUTHORIZED ACCESS"], points: 180 },
+  { match: "incident", labels: ["BREACH ALERT"], points: 240 },
+  { match: "third-party", labels: ["VENDOR SCAM"], points: 130 },
+  { match: "vendor", labels: ["VENDOR SCAM"], points: 130 },
+  { match: "insider", labels: ["POLICY BREACH"], points: 150 },
+  { match: "emerging", labels: ["ZERO-DAY THREAT"], points: 280 },
+  { match: "advanced", labels: ["ZERO-DAY THREAT"], points: 280 },
+  { match: "fraud", labels: ["FRAUD", "FAKE INVOICE"], points: 190 },
+  { match: "financial", labels: ["FRAUD", "FAKE INVOICE"], points: 190 }
 ];
-const DEFAULT_DANGER_LABELS = ["THREAT", "PHISHING", "SCAM"];
+const DEFAULT_DANGER_LABEL = { labels: ["THREAT", "PHISHING", "SCAM"], points: 90 };
 const SAFE_LABELS = ["TEAM MEETING", "PAYSLIP", "NEWSLETTER", "IT NOTICE", "CALENDAR INVITE", "STAFF MEMO", "TIMETABLE UPDATE"];
 // Near-miss spellings of the safe pool — a threat wearing a disguise, catching
 // players who pattern-match the word shape instead of actually reading it.
+// Worth more, since it takes real attention to catch.
 const DISGUISED_DANGER_LABELS = ["TEAM MEETNIG", "PAYSLIIP", "NEWSLETER", "CALENDAR INVITEE", "STAFF MEMOO"];
+const DISGUISED_POINTS = 230;
+const WRONG_SLASH_PENALTY = -70;
+const BIG_HIT_THRESHOLD = 200;
+const SLASH_HIT_RADIUS = 46;
 
-function dangerLabelsForTopic(topic: string) {
+function dangerGroupForTopic(topic: string) {
   const normalized = topic.toLowerCase();
   const found = DANGER_LABELS_BY_KEYWORD.find((entry) => normalized.includes(entry.match));
-  return found ? found.labels : DEFAULT_DANGER_LABELS;
+  return found ?? DEFAULT_DANGER_LABEL;
 }
 
 function pickRandom<T>(items: T[]) {
@@ -156,12 +166,14 @@ function TriageMission({
   const bombChance = isTutorialLevel ? 0 : pace.bombChance;
 
   const [correct, setCorrect] = useState(0);
+  const [score, setScore] = useState(0);
   const [resolvedCount, setResolvedCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
   const [objects, setObjects] = useState<SquashObject[]>([]);
   const [tearPieces, setTearPieces] = useState<TearPiece[]>([]);
+  const [scorePopups, setScorePopups] = useState<ScorePopup[]>([]);
   const [usedHint, setUsedHint] = useState(false);
   const [streakBonus, setStreakBonus] = useState(false);
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
@@ -176,9 +188,11 @@ function TriageMission({
 
   const startedAt = useRef(Date.now());
   const nextUidRef = useRef(0);
+  const nextPopupUidRef = useRef(0);
   const finishedRef = useRef(false);
   const pausedRef = useRef(false);
   const correctRef = useRef(0);
+  const scoreRef = useRef(0);
   const resolvedCountRef = useRef(0);
   const mistakesRef = useRef<Array<Record<string, unknown>>>([]);
   const telemetryRef = useRef<GameTelemetryEvent[]>([]);
@@ -186,6 +200,10 @@ function TriageMission({
   const timeLeftRef = useRef(config.timeLimitSec);
   const usedHintRef = useRef(false);
   const objectsRef = useRef<SquashObject[]>([]);
+  const arenaRef = useRef<HTMLDivElement | null>(null);
+  const isSlashingRef = useRef(false);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const hitInStrokeRef = useRef<Set<number>>(new Set());
 
   useEffect(() => { objectsRef.current = objects; }, [objects]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -235,10 +253,12 @@ function TriageMission({
       if (isTutorialLevel && resolvedCountRef.current < 2) {
         if (alive.length > 0) return;
         const forceThreat = resolvedCountRef.current === 0;
+        const group = dangerGroupForTopic(stage.topic);
         spawnObject({
           isThreat: forceThreat,
           isBomb: false,
-          label: forceThreat ? pickRandom(dangerLabelsForTopic(stage.topic)) : pickRandom(SAFE_LABELS)
+          label: forceThreat ? pickRandom(group.labels) : pickRandom(SAFE_LABELS),
+          points: forceThreat ? group.points : 0
         });
         return;
       }
@@ -251,30 +271,32 @@ function TriageMission({
           setBombWarning(true);
           return;
         }
-        spawnObject({ isThreat: true, isBomb: true, label: "" });
+        spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
         return;
       }
 
       const isThreat = Math.random() < 0.78;
       if (!isThreat) {
-        spawnObject({ isThreat: false, isBomb: false, label: pickRandom(SAFE_LABELS) });
+        spawnObject({ isThreat: false, isBomb: false, label: pickRandom(SAFE_LABELS), points: 0 });
         return;
       }
 
       const disguised = Math.random() < 0.22;
-      const label = disguised ? pickRandom(DISGUISED_DANGER_LABELS) : pickRandom(dangerLabelsForTopic(stage.topic));
-      spawnObject({ isThreat: true, isBomb: false, label });
+      const group = dangerGroupForTopic(stage.topic);
+      const label = disguised ? pickRandom(DISGUISED_DANGER_LABELS) : pickRandom(group.labels);
+      spawnObject({ isThreat: true, isBomb: false, label, points: disguised ? DISGUISED_POINTS : group.points });
     }, pace.spawnMs);
     return () => window.clearInterval(spawner);
   }, [pace, bombChance, isTutorialLevel, stage.topic]);
 
-  function spawnObject(opts: { isThreat: boolean; isBomb: boolean; label: string }) {
+  function spawnObject(opts: { isThreat: boolean; isBomb: boolean; label: string; points: number }) {
     const uid = nextUidRef.current++;
     const obj: SquashObject = {
       uid,
       label: opts.label,
       isThreat: opts.isThreat,
       isBomb: opts.isBomb,
+      points: opts.points,
       state: "alive",
       x0: 22 + Math.random() * 56,
       driftPct: (Math.random() - 0.5) * 18,
@@ -291,7 +313,7 @@ function TriageMission({
     setBombWarning(false);
     pausedRef.current = false;
     setPaused(false);
-    spawnObject({ isThreat: true, isBomb: true, label: "" });
+    spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
   }
 
   // Streak reward: auto-reveal the analyst hint at streak 3
@@ -359,10 +381,7 @@ function TriageMission({
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
       onComplete({
         outcome,
-        clientScore: Math.max(
-          0,
-          finalCorrect * 180 + timeLeftRef.current * 4 - finalMistakes.length * 90 - (opts.compromised ? 300 : 0)
-        ),
+        clientScore: Math.max(0, scoreRef.current + timeLeftRef.current * 4 - (opts.compromised ? 300 : 0)),
         movesUsed: resolvedCountRef.current,
         timeTaken,
         boostersUsed: usedHintRef.current ? ["ANALYST_HINT"] : [],
@@ -372,11 +391,18 @@ function TriageMission({
     }, opts.compromised ? 2200 : 1600);
   }
 
+  function spawnScorePopup(x: number, y: number, points: number, positive: boolean) {
+    const uid = nextPopupUidRef.current++;
+    setScorePopups((current) => [...current, { uid, x, y, points, positive }]);
+    window.setTimeout(() => setScorePopups((c) => c.filter((p) => p.uid !== uid)), 650);
+  }
+
   function resolveObject(uid: number, cause: "slash" | "miss") {
     if (finishedRef.current) return;
     const target = objectsRef.current.find((o) => o.uid === uid);
     if (!target || target.state !== "alive") return;
     const frozenAt = performance.now();
+    const pos = objectPosition(target);
 
     if (target.isBomb) {
       if (cause === "slash") {
@@ -392,12 +418,15 @@ function TriageMission({
     // A dangerous object is correctly handled by slashing it; a genuine one is
     // correctly handled by leaving it alone and letting it fall.
     const wasCorrect = cause === "slash" ? target.isThreat : !target.isThreat;
+    const bigHit = wasCorrect && target.points >= BIG_HIT_THRESHOLD;
 
     if (cause === "slash") {
       if (wasCorrect) {
-        const pos = objectPosition(target);
-        setTearPieces((current) => [...current, { uid, x: pos.x, y: pos.y }]);
-        window.setTimeout(() => setTearPieces((c) => c.filter((p) => p.uid !== uid)), 380);
+        setTearPieces((current) => [...current, { uid, x: pos.x, y: pos.y, big: bigHit }]);
+        window.setTimeout(() => setTearPieces((c) => c.filter((p) => p.uid !== uid)), bigHit ? 520 : 380);
+        spawnScorePopup(pos.x, pos.y, target.points, true);
+      } else {
+        spawnScorePopup(pos.x, pos.y, WRONG_SLASH_PENALTY, false);
       }
       setTapFeedback({
         correct: wasCorrect,
@@ -418,7 +447,7 @@ function TriageMission({
       stage.topic,
       wasCorrect ? "LOW" : target.isThreat ? "HIGH" : "MEDIUM",
       startedAt.current,
-      { label: target.label, expected: target.isThreat ? "SLASH" : "LEAVE", selected: cause === "slash" ? "SLASH" : "LEAVE" }
+      { label: target.label, points: target.points, expected: target.isThreat ? "SLASH" : "LEAVE", selected: cause === "slash" ? "SLASH" : "LEAVE" }
     );
     telemetryRef.current = [...telemetryRef.current, decisionEvent];
     setTelemetryEvents(telemetryRef.current);
@@ -429,8 +458,10 @@ function TriageMission({
       streakRef.current += 1;
       setStreak(streakRef.current);
       if (cause === "slash") {
+        scoreRef.current = Math.max(0, scoreRef.current + target.points);
+        setScore(scoreRef.current);
         playSquash();
-        triggerFlash("hit");
+        triggerFlash(bigHit ? "hit" : "hit");
       }
     } else {
       streakRef.current = 0;
@@ -440,16 +471,81 @@ function TriageMission({
         { type: "TRIAGE_MISS", label: target.label, expected: target.isThreat ? "SLASH" : "LEAVE", selected: cause === "slash" ? "SLASH" : "LEAVE" }
       ];
       setMistakes(mistakesRef.current);
-      if (cause === "slash") triggerFlash("miss");
+      if (cause === "slash") {
+        scoreRef.current = Math.max(0, scoreRef.current + WRONG_SLASH_PENALTY);
+        setScore(scoreRef.current);
+        triggerFlash("miss");
+      }
     }
 
     if (correctRef.current >= targetCorrect) finish("PASSED");
   }
 
+  // Swipe/slash tracking — one continuous stroke across the arena can hit
+  // several objects in a row, the same way one Fruit Ninja swipe chains fruit.
+  // A stroke with almost no movement still resolves as a plain tap on
+  // whatever it landed on, so a simple click/tap keeps working too.
+  function distanceToSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq));
+    const projX = a.x + t * dx;
+    const projY = a.y + t * dy;
+    return Math.hypot(p.x - projX, p.y - projY);
+  }
+
+  function checkSlashSegment(from: { x: number; y: number }, to: { x: number; y: number }) {
+    const rect = arenaRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    for (const obj of objectsRef.current) {
+      if (obj.state !== "alive" || hitInStrokeRef.current.has(obj.uid)) continue;
+      const pos = objectPosition(obj);
+      const center = {
+        x: rect.left + (pos.x / 100) * rect.width,
+        y: rect.top + rect.height - (pos.y - 20)
+      };
+      if (distanceToSegment(center, from, to) <= SLASH_HIT_RADIUS) {
+        hitInStrokeRef.current.add(obj.uid);
+        resolveObject(obj.uid, "slash");
+      }
+    }
+  }
+
+  function handleArenaPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (finishedRef.current || pausedRef.current) return;
+    isSlashingRef.current = true;
+    hitInStrokeRef.current = new Set();
+    const point = { x: e.clientX, y: e.clientY };
+    lastPointRef.current = point;
+    checkSlashSegment(point, point);
+  }
+
+  function handleArenaPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!isSlashingRef.current || !lastPointRef.current) return;
+    const point = { x: e.clientX, y: e.clientY };
+    checkSlashSegment(lastPointRef.current, point);
+    lastPointRef.current = point;
+  }
+
+  function endSlash() {
+    isSlashingRef.current = false;
+    lastPointRef.current = null;
+  }
+
   return (
     <div className="cyber-ops-surface squash-mode">
       {/* ── Arena — the whole screen is the game ── */}
-      <div className="squash-arena" aria-label="Slash the dangerous ones, leave the genuine ones to fall">
+      <div
+        aria-label="Slash the dangerous ones, leave the genuine ones to fall"
+        className="squash-arena"
+        onPointerCancel={endSlash}
+        onPointerDown={handleArenaPointerDown}
+        onPointerLeave={endSlash}
+        onPointerMove={handleArenaPointerMove}
+        onPointerUp={endSlash}
+        ref={arenaRef}
+      >
         {screenFlash ? (
           <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" />
         ) : null}
@@ -472,6 +568,7 @@ function TriageMission({
             </svg>
             <span className={timerDanger ? "is-danger" : ""}>{timeLeft}s</span>
           </div>
+          <span className="squash-hud-stat">⭐ {score}</span>
           <span className="squash-hud-stat">🎯 {correct}/{targetCorrect}</span>
           {streak >= 2 ? <span className="squash-hud-stat is-streak">🔥×{streak}</span> : null}
           <span className="squash-hud-stat squash-hud-stat-end">⚠ {mistakes.length}</span>
@@ -494,27 +591,22 @@ function TriageMission({
           const isGuided = showTutorialBanner && obj.state === "alive";
           if (obj.isBomb) {
             return (
-              <button
+              <div
                 key={obj.uid}
-                aria-label="Unknown object"
+                aria-hidden="true"
                 className={`squash-bomb-object is-${obj.state}`}
-                disabled={obj.state !== "alive"}
-                onClick={() => resolveObject(obj.uid, "slash")}
                 style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
-                type="button"
               >
                 <span aria-hidden="true">!</span>
-              </button>
+              </div>
             );
           }
           return (
-            <button
+            <div
               key={obj.uid}
+              aria-hidden="true"
               className={`squash-object is-${obj.state} ${isGuided ? "is-guided" : ""}`}
-              disabled={obj.state !== "alive"}
-              onClick={() => resolveObject(obj.uid, "slash")}
               style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
-              type="button"
             >
               {isGuided ? (
                 <span className="squash-guide-tag" aria-hidden="true">
@@ -522,14 +614,30 @@ function TriageMission({
                 </span>
               ) : null}
               {obj.label}
-            </button>
+            </div>
           );
         })}
 
         {tearPieces.map((piece) => (
-          <span key={piece.uid} className="squash-tear-effect" style={{ left: `${piece.x}%`, bottom: `${piece.y - 20}px` }} aria-hidden="true">
+          <span
+            key={piece.uid}
+            aria-hidden="true"
+            className={`squash-tear-effect ${piece.big ? "is-big" : ""}`}
+            style={{ left: `${piece.x}%`, bottom: `${piece.y - 20}px` }}
+          >
             <i className="tear-left" />
             <i className="tear-right" />
+          </span>
+        ))}
+
+        {scorePopups.map((popup) => (
+          <span
+            key={popup.uid}
+            aria-hidden="true"
+            className={`squash-score-popup ${popup.positive ? "is-positive" : "is-negative"}`}
+            style={{ left: `${popup.x}%`, bottom: `${popup.y - 20}px` }}
+          >
+            {popup.positive ? "+" : ""}{popup.points}
           </span>
         ))}
 
@@ -538,7 +646,13 @@ function TriageMission({
         ) : null}
 
         {effectivePowerMovesUnlocked ? (
-          <button className="squash-hint-fab" disabled={usedHint} onClick={activateHint} type="button">
+          <button
+            className="squash-hint-fab"
+            disabled={usedHint}
+            onClick={activateHint}
+            onPointerDown={(e) => e.stopPropagation()}
+            type="button"
+          >
             🔍
           </button>
         ) : null}
@@ -552,7 +666,7 @@ function TriageMission({
             <span className="squash-bomb-icon" aria-hidden="true">⚠️</span>
             <strong>Something's about to feel very urgent.</strong>
             <p>If you slash the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it fall.</p>
-            <button onClick={dismissBombWarning} type="button">Got it</button>
+            <button onClick={dismissBombWarning} onPointerDown={(e) => e.stopPropagation()} type="button">Got it</button>
           </div>
         ) : null}
 
