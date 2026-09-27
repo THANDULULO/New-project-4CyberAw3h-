@@ -231,6 +231,28 @@ export function CampaignDetailPage({
           </div>
         </article>
 
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Weak Topics</span>
+              <h2>Remediation signals</h2>
+            </div>
+            <Target size={22} />
+          </div>
+          <div className="risk-list">
+            {data.weakTopics.length === 0 ? (
+              <p className="panel-copy">Weak topics appear after learners submit quizzes.</p>
+            ) : (
+              data.weakTopics.map((topic) => (
+                <div className="risk-item" key={topic.topic}>
+                  <span>{topic.topic}</span>
+                  <strong>{topic.count}</strong>
+                </div>
+              ))
+            )}
+          </div>
+        </article>
+
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -296,27 +318,7 @@ export function CampaignDetailPage({
           </div>
         </article>
 
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Weak Topics</span>
-              <h2>Remediation signals</h2>
-            </div>
-            <Target size={22} />
-          </div>
-          <div className="risk-list">
-            {data.weakTopics.length === 0 ? (
-              <p className="panel-copy">Weak topics appear after learners submit quizzes.</p>
-            ) : (
-              data.weakTopics.map((topic) => (
-                <div className="risk-item" key={topic.topic}>
-                  <span>{topic.topic}</span>
-                  <strong>{topic.count}</strong>
-                </div>
-              ))
-            )}
-          </div>
-        </article>
+        
       </section>
 
       <section className="stack-section">

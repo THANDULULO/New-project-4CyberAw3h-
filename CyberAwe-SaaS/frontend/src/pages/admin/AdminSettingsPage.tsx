@@ -360,6 +360,53 @@ export function AdminSettingsPage({ token }: { token: string }) {
           </form>
         </article>
 
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Threat Intelligence Feed</span>
+              <h2>Workspace threat focus</h2>
+            </div>
+            <Shield size={22} />
+          </div>
+          <p className="panel-copy">
+            Choose which threat topics appear first in the threat feed for your workspace users. All topics remain
+            visible — preferred topics float to the top.
+          </p>
+          {threatNotice ? <div className="notice">{threatNotice}</div> : null}
+          <form className="form-stack" onSubmit={saveThreatControls}>
+            <article className="setting-item">
+              <Shield size={22} />
+              <div>
+                <strong>Enable threat feed</strong>
+                <span>Show the threat intelligence feed to users in this workspace.</span>
+              </div>
+              <input
+                checked={threatControls.enabled}
+                type="checkbox"
+                onChange={(e) => setThreatControls({ ...threatControls, enabled: e.target.checked })}
+              />
+            </article>
+            <div>
+              <strong style={{ display: "block", marginBottom: "0.5rem" }}>Preferred topics</strong>
+              <div className="tag-grid">
+                {THREAT_TOPICS.map((topic) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    className={`tag-button ${threatControls.preferredTopics.includes(topic) ? "active" : ""}`}
+                    onClick={() => togglePreferredTopic(topic)}
+                  >
+                    {topic}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button className="gradient-button" disabled={isSavingThreat} type="submit">
+              <Save size={16} /> {isSavingThreat ? "Saving..." : "Save Threat Controls"}
+            </button>
+          </form>
+        </article>
+
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -501,52 +548,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
           </div>
         </article>
 
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Threat Intelligence Feed</span>
-              <h2>Workspace threat focus</h2>
-            </div>
-            <Shield size={22} />
-          </div>
-          <p className="panel-copy">
-            Choose which threat topics appear first in the threat feed for your workspace users. All topics remain
-            visible — preferred topics float to the top.
-          </p>
-          {threatNotice ? <div className="notice">{threatNotice}</div> : null}
-          <form className="form-stack" onSubmit={saveThreatControls}>
-            <article className="setting-item">
-              <Shield size={22} />
-              <div>
-                <strong>Enable threat feed</strong>
-                <span>Show the threat intelligence feed to users in this workspace.</span>
-              </div>
-              <input
-                checked={threatControls.enabled}
-                type="checkbox"
-                onChange={(e) => setThreatControls({ ...threatControls, enabled: e.target.checked })}
-              />
-            </article>
-            <div>
-              <strong style={{ display: "block", marginBottom: "0.5rem" }}>Preferred topics</strong>
-              <div className="tag-grid">
-                {THREAT_TOPICS.map((topic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    className={`tag-button ${threatControls.preferredTopics.includes(topic) ? "active" : ""}`}
-                    onClick={() => togglePreferredTopic(topic)}
-                  >
-                    {topic}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button className="gradient-button" disabled={isSavingThreat} type="submit">
-              <Save size={16} /> {isSavingThreat ? "Saving..." : "Save Threat Controls"}
-            </button>
-          </form>
-        </article>
+        
       </section>
 
       <section className="content-grid">

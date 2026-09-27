@@ -360,44 +360,6 @@ export function CampaignsPage({
           )}
         </article>
 
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Campaigns</span>
-              <h2>Assignment history</h2>
-            </div>
-            <GraduationCap size={22} />
-          </div>
-
-          <div className="module-list">
-            {isLoading ? (
-              <div aria-label="Loading campaigns" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <span className="skeleton skeleton-line full" />
-                <span className="skeleton skeleton-line medium" />
-                <span className="skeleton skeleton-line full" />
-              </div>
-            ) : campaigns.length === 0 ? (
-              <div className="empty-state compact">
-                <GraduationCap size={24} />
-                <strong>No campaigns yet</strong>
-                <span>Create your first campaign above to start assigning training to your team.</span>
-              </div>
-            ) : (
-              campaigns.map((campaign) => (
-                <CampaignRow
-                  campaign={campaign}
-                  departments={departments}
-                  key={campaign.id}
-                  token={token}
-                  onNavigate={onNavigate}
-                />
-              ))
-            )}
-          </div>
-        </article>
-      </section>
-
-      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -569,6 +531,44 @@ export function CampaignsPage({
           )}
         </article>
 
+        <article className="glass-panel wide-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Campaigns</span>
+              <h2>Assignment history</h2>
+            </div>
+            <GraduationCap size={22} />
+          </div>
+
+          <div className="module-list">
+            {isLoading ? (
+              <div aria-label="Loading campaigns" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span className="skeleton skeleton-line full" />
+                <span className="skeleton skeleton-line medium" />
+                <span className="skeleton skeleton-line full" />
+              </div>
+            ) : campaigns.length === 0 ? (
+              <div className="empty-state compact">
+                <GraduationCap size={24} />
+                <strong>No campaigns yet</strong>
+                <span>Create your first campaign above to start assigning training to your team.</span>
+              </div>
+            ) : (
+              campaigns.map((campaign) => (
+                <CampaignRow
+                  campaign={campaign}
+                  departments={departments}
+                  key={campaign.id}
+                  token={token}
+                  onNavigate={onNavigate}
+                />
+              ))
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>

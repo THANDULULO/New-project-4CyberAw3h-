@@ -465,8 +465,10 @@ export function ReportsPage({
         </div>
       </section>
 
-      {(reportView === "executive" || reportView === "risk") ? (
+      {(reportView === "executive" || reportView === "risk" || reportView === "training") ? (
         <section className="content-grid">
+          {(reportView === "executive" || reportView === "risk") ? (
+            <>
           <article className="glass-panel wide-panel">
             <div className="panel-heading">
               <div>
@@ -510,11 +512,10 @@ export function ReportsPage({
               )}
             </div>
           </article>
-        </section>
-      ) : null}
+            </>
+          ) : null}
 
-      {(reportView === "training" || reportView === "executive") ? (
-        <section className="content-grid stack-section">
+          {(reportView === "training" || reportView === "executive") ? (
           <article className="glass-panel">
             <div className="panel-heading">
               <div>
@@ -542,7 +543,12 @@ export function ReportsPage({
               </div>
             </div>
           </article>
+          ) : null}
+        </section>
+      ) : null}
 
+      {(reportView === "training" || reportView === "executive") ? (
+        <section className="content-grid stack-section">
           <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -720,11 +726,8 @@ export function ReportsPage({
             ) : null}
           </div>
           </article>
-        </section>
-      ) : null}
 
-      {(reportView === "executive" || reportView === "risk") ? (
-        <section className="content-grid stack-section">
+        {(reportView === "executive" || reportView === "risk") ? (
           <article className="glass-panel">
             <div className="panel-heading">
               <div>
@@ -754,7 +757,12 @@ export function ReportsPage({
             </div>
           </div>
         </article>
+        ) : null}
+        </section>
+      ) : null}
 
+      {(reportView === "executive" || reportView === "risk") ? (
+        <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>

@@ -478,6 +478,30 @@ function DashboardView({
         </article>
 
         <AdaptiveEnginePanel analyticsInsights={analyticsInsights} />
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Adaptive Signals</span>
+              <h2>{strongestDepartmentSignal?.department ?? "Training priorities"}</h2>
+            </div>
+            <Siren size={22} />
+          </div>
+          <div className="risk-list">
+            {(topInstitutionRisks.length ? topInstitutionRisks : seedRiskList()).map((risk) => (
+              <div className="risk-item" key={risk.topic}>
+                <span>
+                  {risk.topic}
+                  {risk.sources?.length ? <small>{risk.sources.join(" / ")}</small> : null}
+                </span>
+                <strong>{risk.score}</strong>
+              </div>
+            ))}
+          </div>
+          <p className="panel-copy">
+            {users.length} active user(s) are currently contributing data to this institution view.
+          </p>
+        </article>
       </section>
 
       <section className="stack-section">
@@ -612,9 +636,7 @@ function DashboardView({
             ))}
           </div>
         </article>
-      </section>
 
-      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -635,7 +657,9 @@ function DashboardView({
             ) : null}
           </div>
         </article>
+      </section>
 
+      <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
@@ -693,29 +717,6 @@ function DashboardView({
           </div>
         </article>
 
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Signals</span>
-              <h2>{strongestDepartmentSignal?.department ?? "Training priorities"}</h2>
-            </div>
-            <Siren size={22} />
-          </div>
-          <div className="risk-list">
-            {(topInstitutionRisks.length ? topInstitutionRisks : seedRiskList()).map((risk) => (
-              <div className="risk-item" key={risk.topic}>
-                <span>
-                  {risk.topic}
-                  {risk.sources?.length ? <small>{risk.sources.join(" / ")}</small> : null}
-                </span>
-                <strong>{risk.score}</strong>
-              </div>
-            ))}
-          </div>
-          <p className="panel-copy">
-            {users.length} active user(s) are currently contributing data to this institution view.
-          </p>
-        </article>
       </section>
     </>
   );
