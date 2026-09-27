@@ -71,3 +71,40 @@ export function playMissionFail() {
   const now = c.currentTime;
   [392, 330, 262].forEach((freq, i) => tone(freq, now + i * 0.14, 0.22, 0.14));
 }
+
+// A satisfying "pop" for tapping/squashing a threat bubble — distinct from the
+// generic correct-answer chime so the tap itself feels physical.
+export function playSquash() {
+  const c = ctx();
+  if (!c) return;
+  const now = c.currentTime;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.connect(gain);
+  gain.connect(c.destination);
+  osc.type = "square";
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.exponentialRampToValueAtTime(40, now + 0.09);
+  gain.gain.setValueAtTime(0.16, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  osc.start(now);
+  osc.stop(now + 0.1);
+  tone(880, now + 0.06, 0.09, 0.1);
+}
+
+export function playCompromised() {
+  const c = ctx();
+  if (!c) return;
+  const now = c.currentTime;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.connect(gain);
+  gain.connect(c.destination);
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.exponentialRampToValueAtTime(45, now + 0.9);
+  gain.gain.setValueAtTime(0.12, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+  osc.start(now);
+  osc.stop(now + 0.95);
+}

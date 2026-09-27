@@ -630,6 +630,22 @@ export type GameStage = {
   };
   unlocked: boolean;
   relatedQuizPassed: boolean;
+  worldProgress?: {
+    world: string;
+    earnedStars: number;
+    totalPossibleStars: number;
+    minStarsToAdvance: number;
+    goldThreshold: number;
+    isGold: boolean;
+  };
+  worldGatePending?: {
+    world: string;
+    earnedStars: number;
+    totalPossibleStars: number;
+    minStarsToAdvance: number;
+    goldThreshold: number;
+    isGold: boolean;
+  } | null;
 };
 
 export type GameProfile = {

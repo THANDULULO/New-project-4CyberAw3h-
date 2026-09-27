@@ -5,13 +5,14 @@ import {
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
+  type TriageScenario,
   getCyberWordPuzzles,
   getMissionConfig,
   getSequenceSteps,
   getTriageScenarios,
   inferGameBehaviorArea
 } from "./gameTypes";
-import { playCorrect, playMissionClear, playMissionFail, playStreakHit, playWrong } from "./gameAudio.js";
+import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
 export function CyberGameEngine({
   stage,
@@ -69,7 +70,55 @@ function UnavailableMission({ stage }: { stage: GameStage }) {
   );
 }
 
-/* ─── TRIAGE MISSION ─────────────────────────────────────────── */
+/* ─── TRIAGE MISSION (Squash the Threat) ────────────────────── */
+
+type SquashState = "alive" | "hit-correct" | "hit-wrong" | "missed-threat" | "passed-safe" | "bomb-hit";
+
+type SquashBubble = {
+  uid: number;
+  scenario: TriageScenario;
+  left: number;
+  travelMs: number;
+  state: SquashState;
+  isBomb?: boolean;
+};
+
+const BOMB_VARIANTS: TriageScenario[] = [
+  {
+    id: "bomb-account-suspend",
+    subject: "URGENT: Your account will be suspended in 5 minutes",
+    sender: "security-alert@institution-verify.support",
+    clue: "Built to make you act before you think — never engage with a message like this at all.",
+    isThreat: true
+  },
+  {
+    id: "bomb-nsfas-hold",
+    subject: "Your NSFAS funding is on hold — act now",
+    sender: "funding-alerts@nsfas-support.help",
+    clue: "Panic plus a deadline is the exact combination that shuts off careful thinking.",
+    isThreat: true
+  },
+  {
+    id: "bomb-signin-alert",
+    subject: "Final warning: unusual sign-in detected",
+    sender: "account-protect@institution-secure.help",
+    clue: "The more urgent a message feels, the more it deserves a pause, not a click.",
+    isThreat: true
+  }
+];
+
+const BOMB_SEEN_KEY = "cyberaw3h-game-bomb-seen";
+
+function getSquashPace(difficulty: string) {
+  const d = difficulty.toUpperCase();
+  if (d === "HARD" || d === "ADVANCED" || d === "CRITICAL" || d === "EXPERT") {
+    return { maxConcurrent: 3, spawnMs: 950, travelMs: 4200, bombChance: 0.28 };
+  }
+  if (d === "MEDIUM" || d === "INTERMEDIATE") {
+    return { maxConcurrent: 2, spawnMs: 1300, travelMs: 5200, bombChance: 0.22 };
+  }
+  return { maxConcurrent: 1, spawnMs: 1800, travelMs: 7200, bombChance: 0.15 };
+}
 
 function TriageMission({
   stage,
@@ -87,161 +136,261 @@ function TriageMission({
   const scenarios = useMemo(() => shuffle(getTriageScenarios(stage)), [stage]);
   const targetCorrect = Math.min(config.targetCorrect || 6, scenarios.length);
   const totalTime = useRef(config.timeLimitSec);
+  const pace = useMemo(() => getSquashPace(stage.difficulty), [stage.difficulty]);
+  const isTutorialLevel = stage.levelNumber === 1;
+  const bombChance = isTutorialLevel ? 0 : pace.bombChance;
 
-  const [index, setIndex] = useState(0);
   const [correct, setCorrect] = useState(0);
+  const [resolvedCount, setResolvedCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
+  const [bubbles, setBubbles] = useState<SquashBubble[]>([]);
   const [usedHint, setUsedHint] = useState(false);
+  const [hintActive, setHintActive] = useState(false);
   const [streakBonus, setStreakBonus] = useState(false);
-  const [decisionFeedback, setDecisionFeedback] = useState<{
-    correct: boolean;
-    expected: "Report" | "Allow";
-    clue: string;
-  } | null>(null);
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
   const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
   const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
-  const startedAt = useRef(Date.now());
+  const [compromised, setCompromised] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [bombWarning, setBombWarning] = useState(false);
 
+  const startedAt = useRef(Date.now());
+  const queueRef = useRef<TriageScenario[]>([...scenarios]);
+  const nextUidRef = useRef(0);
+  const finishedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const correctRef = useRef(0);
+  const resolvedCountRef = useRef(0);
+  const mistakesRef = useRef<Array<Record<string, unknown>>>([]);
+  const telemetryRef = useRef<GameTelemetryEvent[]>([]);
+  const streakRef = useRef(0);
+  const timeLeftRef = useRef(config.timeLimitSec);
+  const usedHintRef = useRef(false);
+  const bubblesRef = useRef<SquashBubble[]>([]);
+
+  useEffect(() => { bubblesRef.current = bubbles; }, [bubbles]);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+  // Countdown timer — pauses whenever a bomb-warning beat is on screen.
   useEffect(() => {
-    if (finished) return;
     const timer = window.setInterval(() => {
-      setTimeLeft((current) => {
-        if (current <= 1) {
-          window.clearInterval(timer);
-          finish("FAILED", correct, mistakes);
-          return 0;
-        }
-        return current - 1;
-      });
+      if (finishedRef.current || pausedRef.current) return;
+      timeLeftRef.current = Math.max(0, timeLeftRef.current - 1);
+      setTimeLeft(timeLeftRef.current);
+      if (timeLeftRef.current <= 0) finish("FAILED");
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [correct, finished, mistakes]);
+  }, []);
 
-  // Streak reward: auto-reveal analyst hint at streak 3
+  // Spawner — draws the next real scenario, or occasionally a bomb once the
+  // stage allows them. The very first bomb a player ever sees pauses the game
+  // for a one-time explanation (remembered in localStorage); every bomb after
+  // that just appears silently in the stream.
   useEffect(() => {
-    if (streak === 3 && !usedHint && !finished) {
-      setUsedHint(true);
+    const spawner = window.setInterval(() => {
+      if (finishedRef.current || pausedRef.current) return;
+      const alive = bubblesRef.current.filter((b) => b.state === "alive");
+      if (alive.length >= pace.maxConcurrent) return;
+
+      const rollBomb = bombChance > 0 && Math.random() < bombChance;
+      if (rollBomb) {
+        const seen = typeof window !== "undefined" && window.localStorage.getItem(BOMB_SEEN_KEY);
+        if (!seen) {
+          pausedRef.current = true;
+          setPaused(true);
+          setBombWarning(true);
+          return;
+        }
+        spawnBomb();
+        return;
+      }
+
+      const next = queueRef.current.shift();
+      if (!next) return;
+      spawnBubble(next, false);
+    }, pace.spawnMs);
+    return () => window.clearInterval(spawner);
+  }, [pace, bombChance]);
+
+  function spawnBubble(scenario: TriageScenario, isBomb: boolean) {
+    const uid = nextUidRef.current++;
+    const left = 8 + Math.random() * 74;
+    const bubble: SquashBubble = { uid, scenario, left, travelMs: pace.travelMs, state: "alive", isBomb };
+    window.setTimeout(() => resolveBubble(uid, "expire"), pace.travelMs);
+    setBubbles((current) => [...current, bubble]);
+  }
+
+  function spawnBomb() {
+    const scenario = BOMB_VARIANTS[Math.floor(Math.random() * BOMB_VARIANTS.length)];
+    spawnBubble(scenario, true);
+  }
+
+  function dismissBombWarning() {
+    if (typeof window !== "undefined") window.localStorage.setItem(BOMB_SEEN_KEY, "true");
+    setBombWarning(false);
+    pausedRef.current = false;
+    setPaused(false);
+    spawnBomb();
+  }
+
+  // Streak reward: auto-reveal the analyst hint at streak 3
+  useEffect(() => {
+    if (streak === 3 && !usedHintRef.current && !finishedRef.current) {
+      activateHint();
       setStreakBonus(true);
       playStreakHit();
       window.setTimeout(() => setStreakBonus(false), 1800);
     }
   }, [streak]);
 
-  const scenario = scenarios[index] ?? scenarios[scenarios.length - 1];
-  const recipient = filledEmailField(scenario.recipient, "you@institution.edu");
-  const replyTo = filledEmailField(scenario.replyTo, scenario.sender);
-  const sentAt = filledEmailField(scenario.sentAt, "Today, 09:18");
-  const actionLabel = filledEmailField(scenario.actionLabel, "");
-  const actionUrl = filledEmailField(scenario.actionUrl, "");
-
   const timerPct = totalTime.current > 0 ? (timeLeft / totalTime.current) * 100 : 0;
   const timerCircumference = 2 * Math.PI * 40;
   const timerDanger = timeLeft <= 10;
   const timerColor = timerDanger ? "#ff6b6b" : timeLeft <= 20 ? "#f5d061" : "#5fd0c5";
+  const showTutorialBanner = isTutorialLevel && resolvedCount < 2 && !finished;
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
-    if (type === "hit") playCorrect(); else playWrong();
+    if (type === "miss") playWrong();
     window.setTimeout(() => setScreenFlash(null), 480);
   }
 
-  function finish(
-    outcome: "PASSED" | "FAILED",
-    finalCorrect = correct,
-    finalMistakes = mistakes,
-    finalTelemetry = telemetryEvents
-  ) {
-    if (finished) return;
+  function activateHint() {
+    if (usedHintRef.current) return;
+    usedHintRef.current = true;
+    setUsedHint(true);
+    setHintActive(true);
+    const event = telemetryEvent("HINT_USED", stage.topic, "LOW", startedAt.current, {});
+    telemetryRef.current = [...telemetryRef.current, event];
+    setTelemetryEvents(telemetryRef.current);
+    window.setTimeout(() => setHintActive(false), 1800);
+  }
+
+  function finish(outcome: "PASSED" | "FAILED", opts: { compromised?: boolean } = {}) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    pausedRef.current = true;
+    setPaused(true);
+    const finalCorrect = correctRef.current;
+    const finalMistakes = mistakesRef.current;
+    const finalTelemetry = telemetryRef.current;
     const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
     setFinished(outcome);
     setFinaleStars(stars);
-    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    setCompromised(Boolean(opts.compromised));
+    if (outcome === "PASSED") playMissionClear();
+    else if (opts.compromised) playCompromised();
+    else playMissionFail();
     const completionEvent = telemetryEvent(
       outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
       stage.topic,
-      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      outcome === "PASSED" ? "LOW" : "HIGH",
       startedAt.current,
-      { correct: finalCorrect, mistakes: finalMistakes.length }
+      { correct: finalCorrect, mistakes: finalMistakes.length, compromised: Boolean(opts.compromised) }
     );
     window.setTimeout(() => {
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
       onComplete({
         outcome,
-        clientScore: Math.max(0, finalCorrect * 180 + timeLeft * 4 - finalMistakes.length * 90),
-        movesUsed: index + 1,
+        clientScore: Math.max(
+          0,
+          finalCorrect * 180 + timeLeftRef.current * 4 - finalMistakes.length * 90 - (opts.compromised ? 300 : 0)
+        ),
+        movesUsed: resolvedCountRef.current,
         timeTaken,
-        boostersUsed: usedHint ? ["ANALYST_HINT"] : [],
+        boostersUsed: usedHintRef.current ? ["ANALYST_HINT"] : [],
         mistakes: finalMistakes,
         telemetryEvents: [...finalTelemetry, completionEvent]
       });
-    }, 1600);
+    }, opts.compromised ? 2000 : 1600);
   }
 
-  function decide(reportAsThreat: boolean) {
-    if (finished || !scenario || decisionFeedback) return;
+  function resolveBubble(uid: number, cause: "tap" | "expire") {
+    if (finishedRef.current) return;
+    const target = bubblesRef.current.find((b) => b.uid === uid);
+    if (!target || target.state !== "alive") return;
 
-    const isCorrect = reportAsThreat === scenario.isThreat;
-    triggerFlash(isCorrect ? "hit" : "miss");
+    if (target.isBomb) {
+      if (cause === "tap") {
+        setBubbles((current) => current.map((b) => (b.uid === uid ? { ...b, state: "bomb-hit" } : b)));
+        window.setTimeout(() => setBubbles((c) => c.filter((b) => b.uid !== uid)), 420);
+        finish("FAILED", { compromised: true });
+      } else {
+        setBubbles((current) => current.filter((b) => b.uid !== uid));
+      }
+      return;
+    }
+
+    const scenario = target.scenario;
+    const wasCorrect = cause === "tap" ? scenario.isThreat : !scenario.isThreat;
+    const visualState: SquashState = wasCorrect
+      ? cause === "tap" ? "hit-correct" : "passed-safe"
+      : cause === "tap" ? "hit-wrong" : "missed-threat";
+
+    setBubbles((current) => current.map((b) => (b.uid === uid ? { ...b, state: visualState } : b)));
+    window.setTimeout(() => setBubbles((c) => c.filter((b) => b.uid !== uid)), 380);
+
+    resolvedCountRef.current += 1;
+    setResolvedCount(resolvedCountRef.current);
 
     const decisionEvent = telemetryEvent(
-      isCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
+      wasCorrect ? "SECURE_CHOICE_SELECTED" : scenario.isThreat ? "WARNING_IGNORED" : "RISKY_CHOICE_SELECTED",
       stage.topic,
-      isCorrect ? "LOW" : scenario.isThreat ? "HIGH" : "MEDIUM",
+      wasCorrect ? "LOW" : scenario.isThreat ? "HIGH" : "MEDIUM",
       startedAt.current,
       {
         scenarioId: scenario.id,
         expected: scenario.isThreat ? "REPORT" : "ALLOW",
-        selected: reportAsThreat ? "REPORT" : "ALLOW"
+        selected: cause === "tap" ? "REPORT" : "ALLOW"
       }
     );
+    telemetryRef.current = [...telemetryRef.current, decisionEvent];
+    setTelemetryEvents(telemetryRef.current);
 
-    const nextCorrect = correct + (isCorrect ? 1 : 0);
-    const nextStreak = isCorrect ? streak + 1 : 0;
-    const nextMistakes = isCorrect
-      ? mistakes
-      : [
-          ...mistakes,
-          {
-            type: "TRIAGE_MISS",
-            scenarioId: scenario.id,
-            expected: scenario.isThreat ? "REPORT" : "ALLOW",
-            selected: reportAsThreat ? "REPORT" : "ALLOW"
-          }
-        ];
-    const nextIndex = index + 1;
-    const nextTelemetry = [...telemetryEvents, decisionEvent];
-
-    setTelemetryEvents(nextTelemetry);
-    setCorrect(nextCorrect);
-    setStreak(nextStreak);
-    setMistakes(nextMistakes);
-    setDecisionFeedback({
-      correct: isCorrect,
-      expected: scenario.isThreat ? "Report" : "Allow",
-      clue: scenario.clue
-    });
-
-    if (nextCorrect >= targetCorrect) {
-      finish("PASSED", nextCorrect, nextMistakes, nextTelemetry);
-      return;
+    if (wasCorrect) {
+      correctRef.current += 1;
+      setCorrect(correctRef.current);
+      streakRef.current += 1;
+      setStreak(streakRef.current);
+      if (cause === "tap") {
+        triggerFlash("hit");
+        playSquash();
+      }
+    } else {
+      streakRef.current = 0;
+      setStreak(0);
+      mistakesRef.current = [
+        ...mistakesRef.current,
+        {
+          type: "TRIAGE_MISS",
+          scenarioId: scenario.id,
+          expected: scenario.isThreat ? "REPORT" : "ALLOW",
+          selected: cause === "tap" ? "REPORT" : "ALLOW"
+        }
+      ];
+      setMistakes(mistakesRef.current);
+      triggerFlash("miss");
     }
-    if (nextIndex >= scenarios.length) {
-      finish("FAILED", nextCorrect, nextMistakes, nextTelemetry);
+
+    if (correctRef.current >= targetCorrect) {
+      finish("PASSED");
       return;
     }
 
     window.setTimeout(() => {
-      setDecisionFeedback(null);
-      setIndex(nextIndex);
-    }, 1100);
+      if (finishedRef.current || pausedRef.current) return;
+      const stillAlive = bubblesRef.current.some((b) => b.state === "alive");
+      if (!stillAlive && queueRef.current.length === 0 && correctRef.current < targetCorrect) {
+        finish("FAILED");
+      }
+    }, 460);
   }
 
   return (
-    <div className="cyber-ops-surface triage-mode">
+    <div className="cyber-ops-surface squash-mode">
       {screenFlash ? (
         <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" />
       ) : null}
@@ -266,7 +415,7 @@ function TriageMission({
         </div>
 
         <div className="hud-objective-track">
-          <span className="kicker">Intercept Target</span>
+          <span className="kicker">Squash Target</span>
           <div className="hud-pips">
             {Array.from({ length: targetCorrect }, (_, i) => (
               <span
@@ -309,149 +458,68 @@ function TriageMission({
         </div>
 
         <div className="hud-stage-label">
-          <span className="kicker">Mission</span>
-          <strong>{Math.min(index + 1, scenarios.length)} / {scenarios.length}</strong>
+          <span className="kicker">Handled</span>
+          <strong>{resolvedCount} / {scenarios.length}</strong>
         </div>
       </div>
 
-      {/* ── Email card ── */}
-      <div className="inbox-threat-card">
-        <div className="inbox-client-chrome">
-          <div className="chrome-dots" aria-hidden="true">
-            <span /><span /><span />
-          </div>
-          <span className="chrome-label">Inbox — Threat Analysis Mode</span>
-          <span className="inbox-topic-pill">{stage.topic}</span>
+      {showTutorialBanner ? (
+        <div className="squash-tutorial-banner" aria-live="polite">
+          {resolvedCount === 0
+            ? "Tap the ones that look fake. Watch for the label on this one."
+            : "Safe one — just let it float by. Do nothing."}
         </div>
+      ) : null}
 
-        <div className="inbox-email-header">
-          <div className="inbox-sender-avatar" aria-hidden="true">
-            {getSenderInitial(scenario.sender)}
-          </div>
-          <div className="inbox-email-meta">
-            <h3 className="inbox-subject">{scenario.subject}</h3>
-            <div className="inbox-field-row">
-              <span className="inbox-field-label">From</span>
-              <span className="inbox-field-value">{scenario.sender}</span>
-            </div>
-            {replyTo !== scenario.sender ? (
-              <div className="inbox-field-row is-suspect">
-                <span className="inbox-field-label">Reply-To</span>
-                <span className="inbox-field-value suspect-value">⚑ {replyTo}</span>
-              </div>
-            ) : null}
-            <div className="inbox-field-row">
-              <span className="inbox-field-label">To</span>
-              <span className="inbox-field-value">{recipient}</span>
-            </div>
-            <div className="inbox-field-row">
-              <span className="inbox-field-label">Received</span>
-              <span className="inbox-field-value">{sentAt}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="inbox-divider" />
-
-        <div className="inbox-body-zone">
-          {scenario.body?.map((line) => <p key={line}>{line}</p>)}
-          {actionLabel && actionUrl ? (
-            <div className="inbox-cta-block">
-              <span className="cta-label">{actionLabel}</span>
-              <span className="cta-url">{actionUrl}</span>
-              <span className="cta-domain">⟶ {formatLinkPreview(actionUrl)}</span>
-            </div>
-          ) : null}
-          {scenario.attachment ? (
-            <div className="inbox-attachment-block">
-              <span className="attachment-icon">📎</span>
-              <strong>{scenario.attachment}</strong>
-            </div>
-          ) : null}
-          {scenario.signature ? (
-            <p className="inbox-signature">{scenario.signature}</p>
-          ) : null}
-        </div>
-
-        {scenario.footer ? (
-          <div className="inbox-footer-strip">{scenario.footer}</div>
-        ) : null}
-
-        <div className={`inbox-analyst-strip ${usedHint ? "is-active" : ""}`}>
-          <span className="kicker">Analyst Intel</span>
-          <strong>
-            {usedHint
-              ? scenario.clue
-              : "Make your decision first — use Analyst Hint if you're stuck"}
-          </strong>
-        </div>
-
-        {decisionFeedback ? (
-          <div className={`decision-verdict ${decisionFeedback.correct ? "is-correct" : "is-wrong"}`}>
-            <strong className="verdict-label">
-              {decisionFeedback.correct ? "✓ CORRECT CALL" : "✗ WRONG CALL"}
-            </strong>
-            <span>Expected: {decisionFeedback.expected}</span>
-            <p>{decisionFeedback.clue}</p>
-          </div>
-        ) : null}
-      </div>
-
-      {/* ── Decision bar ── */}
-      {!finished ? (
-        <div className="triage-decision-bar">
-          <button
-            className="triage-action-btn is-report"
-            disabled={Boolean(decisionFeedback)}
-            onClick={() => decide(true)}
-            type="button"
-          >
-            <span className="action-icon" aria-hidden="true">🚨</span>
-            <strong>REPORT</strong>
-            <span className="action-sub">Suspicious / Threat</span>
-          </button>
-
-          <div className="triage-vs-divider" aria-hidden="true">
-            <span>JUDGE</span>
-          </div>
-
-          <button
-            className="triage-action-btn is-allow"
-            disabled={Boolean(decisionFeedback)}
-            onClick={() => decide(false)}
-            type="button"
-          >
-            <span className="action-icon" aria-hidden="true">✅</span>
-            <strong>ALLOW</strong>
-            <span className="action-sub">Legitimate / Safe</span>
-          </button>
-
-          {effectivePowerMovesUnlocked ? (
+      {/* ── Arena ── */}
+      <div className="squash-arena" aria-label="Inbox — tap the threats, leave the safe ones">
+        {bubbles.map((bubble) => {
+          const isGuided = showTutorialBanner && bubble.state === "alive";
+          return (
             <button
-              className="triage-hint-btn"
-              disabled={usedHint || Boolean(decisionFeedback)}
-              onClick={() => {
-                setUsedHint(true);
-                setTelemetryEvents((current) => [
-                  ...current,
-                  telemetryEvent("HINT_USED", stage.topic, "LOW", startedAt.current, {
-                    scenarioId: scenario.id
-                  })
-                ]);
-              }}
+              key={bubble.uid}
+              className={`squash-bubble is-${bubble.state} ${hintActive ? (bubble.scenario.isThreat ? "is-hint-threat" : "is-hint-safe") : ""} ${isGuided ? "is-guided" : ""}`}
+              disabled={bubble.state !== "alive"}
+              onClick={() => resolveBubble(bubble.uid, "tap")}
+              style={{ left: `${bubble.left}%`, animationDuration: `${bubble.travelMs}ms` }}
               type="button"
             >
-              🔍 Analyst Hint
+              {isGuided ? (
+                <span className="squash-guide-tag" aria-hidden="true">
+                  {bubble.scenario.isThreat ? "👉 TAP THIS" : "✋ LEAVE THIS"}
+                </span>
+              ) : null}
+              <span className="squash-bubble-icon" aria-hidden="true">✉️</span>
+              <strong className="squash-bubble-subject">{bubble.scenario.subject}</strong>
+              <span className="squash-bubble-sender">{bubble.scenario.sender}</span>
             </button>
-          ) : null}
-        </div>
+          );
+        })}
+        {bubbles.length === 0 && !finished && !bombWarning ? (
+          <div className="squash-arena-empty">Watching for new mail…</div>
+        ) : null}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <button className="triage-hint-btn" disabled={usedHint} onClick={activateHint} type="button">
+          🔍 Analyst Hint
+        </button>
       ) : null}
 
       {streakBonus ? (
         <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Analyst Hint revealed!</div>
       ) : null}
 
-      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
+      {bombWarning ? (
+        <div className="squash-bomb-warning" role="alertdialog" aria-live="assertive">
+          <span className="squash-bomb-icon" aria-hidden="true">⚠️</span>
+          <strong>Some emails want you to react before you think.</strong>
+          <p>If you tap the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it pass.</p>
+          <button onClick={dismissBombWarning} type="button">Got it</button>
+        </div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} compromised={compromised} /> : null}
     </div>
   );
 }
@@ -696,13 +764,21 @@ function SequenceMission({
 
 /* ─── MISSION FINALE ─────────────────────────────────────────── */
 
-function MissionFinale({ outcome, stars }: { outcome: "PASSED" | "FAILED"; stars?: number }) {
+function MissionFinale({
+  outcome,
+  stars,
+  compromised
+}: {
+  outcome: "PASSED" | "FAILED";
+  stars?: number;
+  compromised?: boolean;
+}) {
   return (
-    <div className={`mission-finale ${outcome === "PASSED" ? "is-win" : "is-loss"}`}>
+    <div className={`mission-finale ${outcome === "PASSED" ? "is-win" : "is-loss"} ${compromised ? "is-compromised" : ""}`}>
       <div className="finale-burst" aria-hidden="true" />
       <div className="finale-burst-2" aria-hidden="true" />
       <strong className="finale-outcome-label">
-        {outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
+        {compromised ? "YOU'VE BEEN COMPROMISED" : outcome === "PASSED" ? "MISSION CLEARED" : "MISSION FAILED"}
       </strong>
       {outcome === "PASSED" && stars !== undefined && (
         <div className="finale-stars" aria-label={`${stars} out of 3 stars`}>
@@ -722,7 +798,11 @@ function MissionFinale({ outcome, stars }: { outcome: "PASSED" | "FAILED"; stars
         </div>
       )}
       <span className="finale-sub">
-        {outcome === "PASSED" ? "Progress saved — returning to map" : "Cyber Chip consumed — retry when ready"}
+        {outcome === "PASSED"
+          ? "Progress saved — returning to map"
+          : compromised
+            ? "That one email would have cost real damage — retry when ready"
+            : "Cyber Chip consumed — retry when ready"}
       </span>
     </div>
   );

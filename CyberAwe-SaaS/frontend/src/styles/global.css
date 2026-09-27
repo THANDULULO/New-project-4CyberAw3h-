@@ -1502,6 +1502,220 @@ input[type="file"]:disabled {
   grid-template-rows: auto auto 1fr auto;
 }
 
+.cyber-ops-surface.squash-mode {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+/* ──────── SQUASH THE THREAT ──────── */
+
+.squash-tutorial-banner {
+  background: rgba(95, 208, 197, 0.12);
+  border: 1px solid rgba(95, 208, 197, 0.35);
+  border-radius: 10px;
+  color: #c7f7f1;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  text-align: center;
+}
+
+.squash-arena {
+  background: linear-gradient(160deg, rgba(8, 16, 30, 0.96) 0%, rgba(5, 12, 22, 0.94) 100%);
+  border: 1px solid rgba(95, 208, 197, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  min-height: 420px;
+  overflow: hidden;
+  position: relative;
+}
+
+.squash-arena-empty {
+  align-items: center;
+  color: #5e7a82;
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 700;
+  height: 100%;
+  justify-content: center;
+  letter-spacing: 0.03em;
+}
+
+.squash-bubble {
+  animation-name: squashRise;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  background: rgba(10, 20, 36, 0.94);
+  border: 1px solid rgba(95, 208, 197, 0.3);
+  border-radius: 12px;
+  bottom: -90px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  max-width: 240px;
+  padding: 10px 14px;
+  position: absolute;
+  text-align: left;
+  transform: translateY(0);
+  width: 68%;
+}
+
+@keyframes squashRise {
+  0% { transform: translateY(0); opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(-540px); opacity: 0; }
+}
+
+.squash-bubble-icon {
+  font-size: 1.1rem;
+}
+
+.squash-bubble-subject {
+  color: #ffffff;
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.squash-bubble-sender {
+  color: #7a99a1;
+  font-size: 0.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.squash-bubble.is-hit-correct {
+  animation-name: squashPop;
+  animation-duration: 0.36s !important;
+  border-color: #73e2a7;
+  box-shadow: 0 0 24px rgba(115, 226, 167, 0.5);
+}
+
+@keyframes squashPop {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(0.4); opacity: 0; }
+}
+
+.squash-bubble.is-hit-wrong {
+  animation-name: squashShatter;
+  animation-duration: 0.38s !important;
+  border-color: #ff6b6b;
+  box-shadow: 0 0 24px rgba(255, 107, 107, 0.5);
+}
+
+@keyframes squashShatter {
+  0% { transform: translateX(0) scale(1); opacity: 1; }
+  25% { transform: translateX(-6px) scale(1.03); }
+  50% { transform: translateX(6px) scale(1.03); }
+  100% { transform: translateX(0) scale(0.85); opacity: 0; }
+}
+
+.squash-bubble.is-missed-threat {
+  animation-duration: 0.3s !important;
+  border-color: rgba(255, 107, 107, 0.6);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.squash-bubble.is-passed-safe {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.squash-bubble.is-bomb-hit {
+  animation-name: bombDetonate;
+  animation-duration: 0.42s !important;
+  border-color: #ff6b6b;
+  box-shadow: 0 0 40px rgba(255, 107, 107, 0.8);
+}
+
+@keyframes bombDetonate {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.4); opacity: 1; }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+
+.squash-bubble.is-hint-threat {
+  border-color: #ff6b6b;
+  box-shadow: 0 0 16px rgba(255, 107, 107, 0.35);
+}
+
+.squash-bubble.is-hint-safe {
+  border-color: #73e2a7;
+  box-shadow: 0 0 16px rgba(115, 226, 167, 0.35);
+}
+
+.squash-bubble.is-guided {
+  border-color: #f5d061;
+  box-shadow: 0 0 22px rgba(245, 208, 97, 0.5);
+}
+
+.squash-guide-tag {
+  animation: guideTagPulse 1s ease-in-out infinite;
+  background: #f5d061;
+  border-radius: 999px;
+  color: #1a1404;
+  font-size: 0.68rem;
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  position: absolute;
+  top: -30px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@keyframes guideTagPulse {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.08); }
+}
+
+.squash-bomb-warning {
+  background: linear-gradient(160deg, rgba(40, 10, 10, 0.97) 0%, rgba(20, 6, 8, 0.97) 100%);
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 0 60px rgba(255, 107, 107, 0.3);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.squash-bomb-icon {
+  font-size: 2rem;
+}
+
+.squash-bomb-warning strong {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.squash-bomb-warning p {
+  color: #d8b3b3;
+  font-size: 0.88rem;
+  margin: 0;
+  max-width: 44ch;
+}
+
+.squash-bomb-warning button {
+  background: #ff6b6b;
+  border: none;
+  border-radius: 999px;
+  color: #1a0606;
+  cursor: pointer;
+  font-weight: 900;
+  padding: 10px 24px;
+}
+
+.mission-finale.is-compromised .finale-outcome-label {
+  color: #ff6b6b;
+}
+
 /* Screen flash overlay */
 .cyber-screen-flash {
   animation: cyberFlash 0.48s ease-out forwards;
@@ -3287,6 +3501,15 @@ input[type="file"]:disabled {
   letter-spacing: 0.08em;
   padding: 10px clamp(18px, 2vw, 26px);
   text-transform: uppercase;
+}
+
+.hero-world-progress {
+  color: #5fd0c5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 0 clamp(18px, 2vw, 26px) 14px;
+  text-align: right;
 }
 
 /* ============================================================

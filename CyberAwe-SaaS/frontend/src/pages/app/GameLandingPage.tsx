@@ -255,13 +255,13 @@ export function GameLandingPage({
         </button>
 
         <div className="game-world-title">
-          <span className="kicker">CyberAw3h Game Mode</span>
-          <h1>Nexus Defense Map</h1>
+          <span className="kicker">CyberAw3h Game</span>
+          <h1>Cyber Training Game</h1>
         </div>
 
         <div className="game-world-status" aria-label="Game profile status">
-          <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
-          <StatusPill icon={<Sparkles size={17} />} label="XP (Points)" value={(profile?.xp ?? 0).toString()} />
+          <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+          <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
         </div>
       </header>
@@ -276,7 +276,7 @@ export function GameLandingPage({
       ) : null}
       {!stages.length && !activeSession ? (
         <div className="game-world-notice">
-          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
+          Loading your levels — matched to your role and department.
         </div>
       ) : null}
 
@@ -468,9 +468,12 @@ function GameHeroHub({
   const canPlay = selectedStage ? canPlayStage(selectedStage, profile) : false;
   const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
   const audienceRole = selectedStage ? getStageAudienceRole(selectedStage) : null;
-  const missionStory = selectedStage
-    ? getRoleMissionStory(audienceRole, selectedStage)
-    : "CyberAw3h is preparing your campaign map from your role, department, and current risk profile.";
+  const gate = selectedStage?.worldGatePending;
+  const missionStory = gate
+    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) in ${gate.world} to unlock this world — replay earlier levels for a better score.`
+    : selectedStage
+      ? getRoleMissionStory(audienceRole, selectedStage)
+      : "CyberAw3h is preparing your levels from your role, department, and current progress.";
   const selectedLevel = selectedStage ? `Level ${selectedStage.levelNumber}` : "Syncing";
   const totalStages = stages.length || 0;
   const nextChip = formatNextRegen(profile?.nextRegenerationAt);
@@ -480,18 +483,18 @@ function GameHeroHub({
     <section className="game-hero-hub" aria-label="Game launch overview">
       <div className="game-hero-primary">
         <div className="game-hero-copy">
-          <span className="kicker">Mission Control</span>
-          <h2>{complete ? "Campaign complete" : selectedStage?.title ?? "Loading your next mission"}</h2>
-          <p>{complete ? "Replay missions to improve your score or try harder simulations." : missionStory}</p>
+          <span className="kicker">Your Next Level</span>
+          <h2>{complete ? "You've cleared every level" : selectedStage?.title ?? "Loading your next level"}</h2>
+          <p>{complete ? "Replay levels to improve your score or try harder ones." : missionStory}</p>
 
           <div className="game-hero-actions">
             <button className="game-primary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onStart} type="button">
               <Play size={18} />
-              {selectedStage ? `Play Level ${selectedStage.levelNumber}` : "Play Mission"}
+              {selectedStage ? `Play Level ${selectedStage.levelNumber}` : "Play"}
             </button>
             <button className="game-secondary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onBriefing} type="button">
               <Target size={18} />
-              Briefing
+              How to play
             </button>
           </div>
         </div>
@@ -502,18 +505,18 @@ function GameHeroHub({
             <strong>{formatStageStatus(status)}</strong>
           </div>
           <div className="hero-readout-grid">
-            <HeroReadout icon={<Crosshair size={18} />} label="Mode" value={modeCopy.label} />
+            <HeroReadout icon={<Crosshair size={18} />} label="Game" value={modeCopy.label} />
             <HeroReadout icon={<ShieldCheck size={18} />} label="Progress" value={`${progressPercent}%`} />
-            <HeroReadout icon={<BatteryCharging size={18} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+            <HeroReadout icon={<BatteryCharging size={18} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
             <HeroReadout icon={<Star size={18} />} label="Stars" value={totalStars.toString()} />
           </div>
         </div>
       </div>
 
       <div className="hero-campaign-track">
-        <span>Campaign clearance</span>
+        <span>Levels cleared</span>
         <strong>
-          <AnimatedNumber value={clearedStageCount} />/{totalStages || "--"} stages
+          <AnimatedNumber value={clearedStageCount} />/{totalStages || "--"} levels
         </strong>
         <i style={{ "--progress": progressPercent } as CSSProperties} />
       </div>
@@ -527,9 +530,19 @@ function GameHeroHub({
       />
 
       <div className="hero-perk-strip">
-        <span>{powerMovesUnlocked ? "Power moves online" : "Power moves unlock at 10 cleared stages"}</span>
-        <span>{nextChip === "Full" ? "Cyber Chips full" : `Next chip ${nextChip}`}</span>
+        <span>{powerMovesUnlocked ? "Bonus moves unlocked" : "Bonus moves unlock at 10 cleared levels"}</span>
+        <span>{nextChip === "Full" ? "Lives full" : `Next life ${nextChip}`}</span>
       </div>
+
+      {selectedStage?.worldProgress ? (
+        <div className="hero-world-progress">
+          <span>
+            {selectedStage.worldProgress.world}: <AnimatedNumber value={selectedStage.worldProgress.earnedStars} />/
+            {selectedStage.worldProgress.totalPossibleStars} stars
+            {selectedStage.worldProgress.isGold ? " — Gold ★" : ` (need ${selectedStage.worldProgress.minStarsToAdvance} to advance)`}
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1095,11 +1108,11 @@ function MissionBriefing({
 function getModeCopy(mode: GameMode) {
   if (mode === "TRIAGE") {
     return {
-      label: "Inbox Triage",
-      mapLabel: "Report or allow",
-      title: "Decide what to report and what to allow",
+      label: "Squash the Threat",
+      mapLabel: "Tap the fakes",
+      title: "Tap the threats before they slip through",
       description:
-        "Analyze senders, subjects, and clues under pressure. Report the threats and allow safe messages before the inbox floods."
+        "Emails float up your inbox. Tap the dangerous ones fast — leave the safe ones alone and let them pass."
     };
   }
 
@@ -1122,7 +1135,23 @@ function getModeCopy(mode: GameMode) {
   };
 }
 
-function getModeInstructions(_mode: GameMode, powerMovesUnlocked: boolean) {
+function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
+  if (mode === "TRIAGE") {
+    return [
+      "Emails float up the screen — tap the ones that look fake to squash them.",
+      "Leave real, safe emails alone. Doing nothing is the right move for those.",
+      powerMovesUnlocked ? "💡 Analyst Hint briefly highlights every email on screen." : "Analyst Hint unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Drag the response steps into the correct order.",
+      "One wrong order can let a breach spread — take your time.",
+      powerMovesUnlocked ? "💡 Reveal Next Step is available once per mission." : "Reveal Next Step unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap letter tiles to fill the blanks left to right. 3 wrong taps = word failed.",
@@ -1130,7 +1159,23 @@ function getModeInstructions(_mode: GameMode, powerMovesUnlocked: boolean) {
   ];
 }
 
-function getPracticeGoals(_mode: GameMode) {
+function getPracticeGoals(mode: GameMode) {
+  if (mode === "TRIAGE") {
+    return [
+      "Tap the fake ones fast to squash them",
+      "Let safe ones float by — no tap needed",
+      "Hit the squash target before the timer runs out"
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Drag each step into the right order",
+      "Getting the order right matters more than speed",
+      "One clean chain stops the breach from spreading"
+    ];
+  }
+
   return [
     "Read the 4 icon clues to identify the cyber term",
     "Tap tiles fast — streak bonus for consecutive correct words",

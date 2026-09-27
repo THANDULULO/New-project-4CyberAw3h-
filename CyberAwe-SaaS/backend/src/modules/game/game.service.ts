@@ -164,19 +164,93 @@ export async function getGameStages(tenantId: string, userId: string) {
     return acc;
   }, {});
 
+  const gates = computeWorldGatedUnlocks(
+    playableStages.map((stage) => ({
+      id: stage.id,
+      world: stage.world,
+      stars: bestByStage[stage.id]?.stars ?? 0,
+      isRoleDrill: Boolean(getStageAudienceRole(stage.objectives))
+    }))
+  );
+
   return playableStages.map((stage, index) => {
-    const previousStage = playableStages[index - 1];
-    const isFirstStage = index === 0;
-    const previousCleared = previousStage ? (bestByStage[previousStage.id]?.stars ?? 0) >= 1 : true;
     const audienceRole = getStageAudienceRole(stage.objectives);
-    const isRoleDrill = Boolean(audienceRole);
+    const gate = gates[index];
 
     return {
       ...stage,
       audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
-      unlocked: isRoleDrill || isFirstStage || previousCleared,
+      unlocked: gate.unlocked,
+      worldGatePending: gate.worldGatePending,
+      worldProgress: gate.worldProgress,
       relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds)
+    };
+  });
+}
+
+export type WorldProgress = {
+  world: string;
+  earnedStars: number;
+  totalPossibleStars: number;
+  minStarsToAdvance: number;
+  goldThreshold: number;
+  isGold: boolean;
+};
+
+export type WorldGateStageInput = {
+  id: string;
+  world: string;
+  stars: number;
+  isRoleDrill: boolean;
+};
+
+export type WorldGateResult = {
+  unlocked: boolean;
+  worldGatePending: WorldProgress | null;
+  worldProgress: WorldProgress;
+};
+
+// Star-gate between worlds: a world's levels must earn at least half its possible
+// stars (3 per level) before the next world opens. Reaching 80% marks it "gold".
+// Computed live from existing star data rather than stored, so it needs no new
+// schema and always reflects current standing. Stages must already be in their
+// intended play order (world, then levelNumber).
+export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGateResult[] {
+  const worldStats = new Map<string, { totalPossible: number; earned: number }>();
+  for (const stage of stages) {
+    const entry = worldStats.get(stage.world) ?? { totalPossible: 0, earned: 0 };
+    entry.totalPossible += 3;
+    entry.earned += stage.stars;
+    worldStats.set(stage.world, entry);
+  }
+
+  function worldStatsFor(world: string): WorldProgress {
+    const stats = worldStats.get(world) ?? { totalPossible: 0, earned: 0 };
+    const minStarsToAdvance = Math.ceil(stats.totalPossible * 0.5);
+    const goldThreshold = Math.ceil(stats.totalPossible * 0.8);
+    return {
+      world,
+      earnedStars: stats.earned,
+      totalPossibleStars: stats.totalPossible,
+      minStarsToAdvance,
+      goldThreshold,
+      isGold: stats.earned >= goldThreshold
+    };
+  }
+
+  return stages.map((stage, index) => {
+    const previousStage = stages[index - 1];
+    const isFirstStage = index === 0;
+    const previousCleared = previousStage ? previousStage.stars >= 1 : true;
+    const enteringNewWorld = Boolean(previousStage) && previousStage.world !== stage.world;
+    const previousWorldGate = enteringNewWorld && previousStage ? worldStatsFor(previousStage.world) : null;
+    const worldGateMet = !previousWorldGate || previousWorldGate.earnedStars >= previousWorldGate.minStarsToAdvance;
+
+    return {
+      unlocked: stage.isRoleDrill || isFirstStage || (previousCleared && worldGateMet),
+      worldGatePending: enteringNewWorld && !worldGateMet ? previousWorldGate : null,
+      worldProgress: worldStatsFor(stage.world)
     };
   });
 }

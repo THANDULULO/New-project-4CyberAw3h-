@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { completeGameSessionSchema, validateGameCompletionIntegrity } from "./game.service.js";
+import { completeGameSessionSchema, computeWorldGatedUnlocks, validateGameCompletionIntegrity } from "./game.service.js";
 
 describe("game service validation", () => {
   it("rejects impossible passed sessions", () => {
@@ -50,5 +50,76 @@ describe("game service validation", () => {
     );
 
     assert.ok(issues.some((issue) => issue.field === "telemetryEvents"));
+  });
+});
+
+describe("computeWorldGatedUnlocks", () => {
+  it("always unlocks the very first stage regardless of stars", () => {
+    const [first] = computeWorldGatedUnlocks([
+      { id: "s1", world: "World A", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(first.unlocked, true);
+  });
+
+  it("unlocks the next stage in the same world once the previous one is cleared", () => {
+    const [, second] = computeWorldGatedUnlocks([
+      { id: "s1", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "s2", world: "World A", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(second.unlocked, true);
+    assert.equal(second.worldGatePending, null);
+  });
+
+  it("keeps the next stage locked in the same world if the previous one was never cleared", () => {
+    const [, second] = computeWorldGatedUnlocks([
+      { id: "s1", world: "World A", stars: 0, isRoleDrill: false },
+      { id: "s2", world: "World A", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(second.unlocked, false);
+  });
+
+  it("blocks entry into the next world until half that world's stars are earned", () => {
+    // World A: 3 stages x 3 stars = 9 possible, needs ceil(9*0.5) = 5 to advance.
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "a2", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "a3", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: false }
+    ]);
+    const worldBEntry = stages[3];
+    assert.equal(worldBEntry.unlocked, false);
+    assert.ok(worldBEntry.worldGatePending);
+    assert.equal(worldBEntry.worldGatePending?.earnedStars, 3);
+    assert.equal(worldBEntry.worldGatePending?.minStarsToAdvance, 5);
+  });
+
+  it("opens the next world once the star threshold is met, even without 3 stars on every stage", () => {
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "a2", world: "World A", stars: 2, isRoleDrill: false },
+      { id: "a3", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: false }
+    ]);
+    const worldBEntry = stages[3];
+    assert.equal(worldBEntry.unlocked, true);
+    assert.equal(worldBEntry.worldGatePending, null);
+  });
+
+  it("marks a world gold once 80% of its stars are earned", () => {
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "a2", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "a3", world: "World A", stars: 3, isRoleDrill: false }
+    ]);
+    assert.equal(stages[0].worldProgress.isGold, true);
+    assert.equal(stages[0].worldProgress.goldThreshold, Math.ceil(9 * 0.8));
+  });
+
+  it("lets role-specific drills stay unlocked regardless of world gating", () => {
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 0, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: true }
+    ]);
+    assert.equal(stages[1].unlocked, true);
   });
 });
