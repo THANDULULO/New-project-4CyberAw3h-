@@ -14,8 +14,7 @@ import {
   ShieldAlert,
   Sparkles,
   Target,
-  Trophy,
-  Volume2
+  Trophy
 } from "lucide-react";
 import {
   type AdaptiveFeed,
@@ -26,8 +25,7 @@ import {
   getAdaptiveFeed,
   getGameProfile,
   getMyTrainingAssignments,
-  getRemediationStatus,
-  recordLearnerEvent
+  getRemediationStatus
 } from "../../lib/api";
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
@@ -88,30 +86,10 @@ export function UserDashboard({
   );
   const topRiskTopics = feed?.profile.riskTopics?.slice(0, 4) ?? [];
   const firstName = getPersonalGreetingName(session.user.displayName);
-  const audioBriefingReady = Boolean(feed?.audioBriefing);
   const streakDays = getStreakDays(gameProfile);
   const riskLevel = feed?.profile.overallRisk ?? null;
   const riskLabel = riskLevel === null ? "Baseline" : riskLevel < 30 ? "Low" : riskLevel < 60 ? "Medium" : "High";
   const riskTone = riskLevel === null ? "cyan" : riskLevel < 30 ? "green" : riskLevel < 60 ? "blue" : "red";
-
-  function playAudioBriefing() {
-    if (!feed?.audioBriefing || !("speechSynthesis" in window)) {
-      setNotice("Audio briefing is not available in this browser.");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(feed.audioBriefing.transcript);
-    utterance.rate = 0.95;
-    window.speechSynthesis.speak(utterance);
-    void recordLearnerEvent(token, {
-      eventType: "AUDIO_BRIEFING_PLAYED",
-      targetType: "AudioBriefing",
-      targetId: feed.audioBriefing.title,
-      topic: feed.learningPlan?.focusTopic ?? feed.profile.highestRisk?.topic ?? "Adaptive Briefing",
-      durationSeconds: feed.audioBriefing.durationSeconds,
-      metadata: { surface: "learner_dashboard" }
-    }).catch(() => undefined);
-  }
 
   return (
     <>
@@ -273,30 +251,6 @@ export function UserDashboard({
           </div>
         </article>
 
-        {/* Audio briefing */}
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Audio Briefing</span>
-              <h2>{feed?.audioBriefing?.title ?? "Today's briefing"}</h2>
-            </div>
-            <Volume2 size={22} />
-          </div>
-          <p className="panel-copy">
-            {feed?.audioBriefing?.transcript
-              ? feed.audioBriefing.transcript.slice(0, 160) + (feed.audioBriefing.transcript.length > 160 ? "…" : "")
-              : "Your adaptive briefing loads once your risk feed is active."}
-          </p>
-          <button
-            className="gradient-button"
-            disabled={!audioBriefingReady || isLoading}
-            onClick={playAudioBriefing}
-            type="button"
-          >
-            <Volume2 size={16} />
-            {audioBriefingReady ? "Play Audio Briefing" : isLoading ? "Loading…" : "Briefing not ready"}
-          </button>
-        </article>
       </section>
 
       {/* Personalized insights */}
@@ -325,7 +279,7 @@ export function UserDashboard({
                   : [{
                       id: "evidence-baseline",
                       title: "Start building your evidence trail",
-                      detail: "Complete a quiz, simulation, audio briefing, or game mission so CyberAw3h can personalize your path.",
+                      detail: "Complete a quiz, simulation, or game mission so CyberAw3h can personalize your path.",
                       signal: "no_learning_events_yet",
                       priority: "high" as const,
                       topic: "Baseline Awareness",
@@ -405,7 +359,7 @@ export function UserDashboard({
             <Brain size={22} />
           </div>
           <div className="timeline-list">
-            {(learningPlan?.steps ?? []).slice(0, 4).map((step) => (
+            {(learningPlan?.steps ?? []).filter((step) => step.mode !== "audio").slice(0, 4).map((step) => (
               <div className="timeline-item" key={step.id}>
                 <strong>{step.title}</strong>
                 <span>{step.mode} · {step.estimatedMinutes} min · {step.priority}</span>
@@ -419,10 +373,7 @@ export function UserDashboard({
             ) : null}
           </div>
         </article>
-      </section>
 
-      {/* Risk topics + threat feed */}
-      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -449,7 +400,10 @@ export function UserDashboard({
               </div>
             : <p className="panel-copy">Risk topics appear after an assessment, quiz, game, or simulation event.</p>}
         </article>
+      </section>
 
+      {/* Risk topics + threat feed */}
+      <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
