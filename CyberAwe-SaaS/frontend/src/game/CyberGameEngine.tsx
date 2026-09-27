@@ -156,6 +156,7 @@ function TriageMission({
   const [compromised, setCompromised] = useState(false);
   const [paused, setPaused] = useState(false);
   const [bombWarning, setBombWarning] = useState(false);
+  const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; sender: string; clue: string } | null>(null);
 
   const startedAt = useRef(Date.now());
   const queueRef = useRef<TriageScenario[]>([...scenarios]);
@@ -330,6 +331,11 @@ function TriageMission({
       ? cause === "tap" ? "hit-correct" : "passed-safe"
       : cause === "tap" ? "hit-wrong" : "missed-threat";
 
+    if (cause === "tap") {
+      setTapFeedback({ correct: wasCorrect, sender: scenario.sender, clue: scenario.clue });
+      window.setTimeout(() => setTapFeedback(null), 1700);
+    }
+
     setBubbles((current) => current.map((b) => (b.uid === uid ? { ...b, state: visualState } : b)));
     window.setTimeout(() => setBubbles((c) => c.filter((b) => b.uid !== uid)), 380);
 
@@ -391,88 +397,51 @@ function TriageMission({
 
   return (
     <div className="cyber-ops-surface squash-mode">
-      {screenFlash ? (
-        <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" />
-      ) : null}
+      {/* ── Arena — the whole screen is the game ── */}
+      <div className="squash-arena" aria-label="Tap the threats, leave the safe ones alone">
+        {screenFlash ? (
+          <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" />
+        ) : null}
 
-      {/* ── HUD ── */}
-      <div className={`cyber-ops-hud ${timerDanger ? "is-danger" : ""}`}>
-        <div className="hud-timer-ring">
-          <svg viewBox="0 0 90 90" width="72" height="72" aria-label={`${timeLeft} seconds remaining`}>
-            <circle cx="45" cy="45" r="40" className="timer-track-circle" />
-            <circle
-              cx="45" cy="45" r="40"
-              className="timer-fill-circle"
-              style={{
-                strokeDasharray: timerCircumference,
-                strokeDashoffset: timerCircumference * (1 - timerPct / 100),
-                stroke: timerColor,
-                transition: "stroke-dashoffset 0.9s linear, stroke 0.5s"
-              }}
-            />
-          </svg>
-          <span className={timerDanger ? "timer-text is-danger" : "timer-text"}>{timeLeft}</span>
-        </div>
-
-        <div className="hud-objective-track">
-          <span className="kicker">Squash Target</span>
-          <div className="hud-pips">
-            {Array.from({ length: targetCorrect }, (_, i) => (
-              <span
-                key={i}
-                className={i < correct ? "hud-pip is-cleared" : "hud-pip"}
-                aria-hidden="true"
+        {/* Compact stat overlay, not a separate section */}
+        <div className={`squash-hud-bar ${timerDanger ? "is-danger" : ""}`}>
+          <div className="squash-hud-timer">
+            <svg viewBox="0 0 90 90" width="30" height="30" aria-label={`${timeLeft} seconds remaining`}>
+              <circle cx="45" cy="45" r="40" className="timer-track-circle" />
+              <circle
+                cx="45" cy="45" r="40"
+                className="timer-fill-circle"
+                style={{
+                  strokeDasharray: timerCircumference,
+                  strokeDashoffset: timerCircumference * (1 - timerPct / 100),
+                  stroke: timerColor,
+                  transition: "stroke-dashoffset 0.9s linear, stroke 0.5s"
+                }}
               />
-            ))}
+            </svg>
+            <span className={timerDanger ? "is-danger" : ""}>{timeLeft}s</span>
           </div>
-          <strong>{correct} / {targetCorrect}</strong>
+          <span className="squash-hud-stat">🎯 {correct}/{targetCorrect}</span>
+          {streak >= 2 ? <span className="squash-hud-stat is-streak">🔥×{streak}</span> : null}
+          <span className="squash-hud-stat">⚠ {mistakes.length}</span>
+          <span className="squash-hud-stat squash-hud-stat-end">📥 {resolvedCount}/{scenarios.length}</span>
         </div>
 
-        <div className="hud-streak-zone">
-          {streak >= 2 ? (
-            <div className="streak-badge" key={streak}>
-              <span className="streak-flame">🔥</span>
-              <strong>×{streak}</strong>
-              <span className="kicker">streak</span>
-            </div>
-          ) : (
-            <div className="streak-idle">
-              <span className="kicker">Streak</span>
-              <span>—</span>
-            </div>
-          )}
-        </div>
-
-        <div className="hud-mistake-track">
-          <span className="kicker">Errors</span>
-          <div className="hud-mistake-dots">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span
-                key={i}
-                className={i < mistakes.length ? "mistake-dot is-hit" : "mistake-dot"}
-                aria-hidden="true"
-              />
-            ))}
+        {showTutorialBanner ? (
+          <div className="squash-tutorial-banner" aria-live="polite">
+            {resolvedCount === 0
+              ? "Tap the ones that look fake — watch for the label"
+              : "Safe one — just let it float by"}
           </div>
-          <span className="hud-mistake-count">{mistakes.length} error{mistakes.length !== 1 ? "s" : ""}</span>
-        </div>
+        ) : null}
 
-        <div className="hud-stage-label">
-          <span className="kicker">Handled</span>
-          <strong>{resolvedCount} / {scenarios.length}</strong>
-        </div>
-      </div>
+        {tapFeedback ? (
+          <div className={`squash-tap-feedback ${tapFeedback.correct ? "is-correct" : "is-wrong"}`} aria-live="polite">
+            <strong>{tapFeedback.correct ? "✓ Good catch" : "✗ That one was safe"}</strong>
+            <span>{tapFeedback.sender} — {tapFeedback.clue}</span>
+          </div>
+        ) : null}
 
-      {showTutorialBanner ? (
-        <div className="squash-tutorial-banner" aria-live="polite">
-          {resolvedCount === 0
-            ? "Tap the ones that look fake. Watch for the label on this one."
-            : "Safe one — just let it float by. Do nothing."}
-        </div>
-      ) : null}
-
-      {/* ── Arena ── */}
-      <div className="squash-arena" aria-label="Inbox — tap the threats, leave the safe ones">
         {bubbles.map((bubble) => {
           const isGuided = showTutorialBanner && bubble.state === "alive";
           return (
@@ -491,35 +460,34 @@ function TriageMission({
               ) : null}
               <span className="squash-bubble-icon" aria-hidden="true">✉️</span>
               <strong className="squash-bubble-subject">{bubble.scenario.subject}</strong>
-              <span className="squash-bubble-sender">{bubble.scenario.sender}</span>
             </button>
           );
         })}
         {bubbles.length === 0 && !finished && !bombWarning ? (
           <div className="squash-arena-empty">Watching for new mail…</div>
         ) : null}
+
+        {effectivePowerMovesUnlocked ? (
+          <button className="squash-hint-fab" disabled={usedHint} onClick={activateHint} type="button">
+            🔍
+          </button>
+        ) : null}
+
+        {streakBonus ? (
+          <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Analyst Hint revealed!</div>
+        ) : null}
+
+        {bombWarning ? (
+          <div className="squash-bomb-warning" role="alertdialog" aria-live="assertive">
+            <span className="squash-bomb-icon" aria-hidden="true">⚠️</span>
+            <strong>Some emails want you to react before you think.</strong>
+            <p>If you tap the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it pass.</p>
+            <button onClick={dismissBombWarning} type="button">Got it</button>
+          </div>
+        ) : null}
+
+        {finished ? <MissionFinale outcome={finished} stars={finaleStars} compromised={compromised} /> : null}
       </div>
-
-      {effectivePowerMovesUnlocked ? (
-        <button className="triage-hint-btn" disabled={usedHint} onClick={activateHint} type="button">
-          🔍 Analyst Hint
-        </button>
-      ) : null}
-
-      {streakBonus ? (
-        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Analyst Hint revealed!</div>
-      ) : null}
-
-      {bombWarning ? (
-        <div className="squash-bomb-warning" role="alertdialog" aria-live="assertive">
-          <span className="squash-bomb-icon" aria-hidden="true">⚠️</span>
-          <strong>Some emails want you to react before you think.</strong>
-          <p>If you tap the next one, it's an instant compromise. When something feels that urgent — don't touch it. Just let it pass.</p>
-          <button onClick={dismissBombWarning} type="button">Got it</button>
-        </div>
-      ) : null}
-
-      {finished ? <MissionFinale outcome={finished} stars={finaleStars} compromised={compromised} /> : null}
     </div>
   );
 }
