@@ -16604,3 +16604,181 @@ body[data-theme="light"] .sim-scenario-brief { color: #4b5563; }
   .sim-mail-when { width: 100%; }
   .sim-mail-actions { gap: 12px; }
 }
+
+/* ─── Centered card rows ──────────────────────────────────────────────
+   A grid whose last row is only partly filled (2 cards in a 4-up row, a lone
+   card under a pair) used to leave the cards hugging the left edge. Each grid
+   below is doubled in column count so every card spans two tracks; the cards
+   in an incomplete last row are then given start columns that put them in
+   the middle. Only applied at widths where the original column count is in
+   effect, so the existing responsive collapses are untouched. Children keep
+   priority for their own grid-column (wide-panel, centered-panel), because
+   the base span is set through :where() with no specificity. */
+
+/* 4-up stat cards */
+@media (min-width: 1181px) {
+  .metric-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  :where(.metric-grid) > :where(*) { grid-column: span 2; }
+  .metric-grid > :nth-child(4n+1):last-child { grid-column: 4 / span 2; }
+  .metric-grid > :nth-child(4n+2):last-child { grid-column: 5 / span 2; }
+  .metric-grid > :nth-child(4n+1):nth-last-child(2) { grid-column: 3 / span 2; }
+  .metric-grid > :nth-child(4n+3):last-child { grid-column: 6 / span 2; }
+  .metric-grid > :nth-child(4n+2):nth-last-child(2) { grid-column: 4 / span 2; }
+  .metric-grid > :nth-child(4n+1):nth-last-child(3) { grid-column: 2 / span 2; }
+}
+
+/* 4-up game summary strip and 3-up about cards */
+@media (min-width: 901px) {
+  .game-summary-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  :where(.game-summary-strip) > :where(*) { grid-column: span 2; }
+  .game-summary-strip > :nth-child(4n+1):last-child { grid-column: 4 / span 2; }
+  .game-summary-strip > :nth-child(4n+2):last-child { grid-column: 5 / span 2; }
+  .game-summary-strip > :nth-child(4n+1):nth-last-child(2) { grid-column: 3 / span 2; }
+  .game-summary-strip > :nth-child(4n+3):last-child { grid-column: 6 / span 2; }
+  .game-summary-strip > :nth-child(4n+2):nth-last-child(2) { grid-column: 4 / span 2; }
+  .game-summary-strip > :nth-child(4n+1):nth-last-child(3) { grid-column: 2 / span 2; }
+
+  .about-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  :where(.about-grid) > :where(*) { grid-column: span 2; }
+  .about-grid > :nth-child(3n+1):last-child { grid-column: 3 / span 2; }
+  .about-grid > :nth-child(3n+2):last-child { grid-column: 4 / span 2; }
+  .about-grid > :nth-child(3n+1):nth-last-child(2) { grid-column: 2 / span 2; }
+}
+
+/* 2-up panels: a wrapping flex row, so a lone card in a row is centered
+   wherever it falls (after a full-width panel, or as the odd one out). */
+@media (min-width: 1001px) {
+  .content-grid {
+    --content-gap: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--content-gap);
+    justify-content: center;
+  }
+  :where(.content-grid) > :where(*) {
+    flex: 0 0 calc((100% - var(--content-gap)) / 2);
+    min-width: 0;
+  }
+  .content-grid > :only-child,
+  .content-grid > .wide-panel,
+  .content-grid > .centered-panel { flex: 0 0 100%; }
+}
+
+@media (min-width: 1600px) {
+  .enterprise-shell .content-grid { --content-gap: 22px; }
+}
+
+/* 3-up setting/module cards */
+@media (min-width: 1001px) {
+  .settings-grid,
+  .module-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  :where(.settings-grid, .module-grid) > :where(*) { grid-column: span 2; }
+  :where(.settings-grid, .module-grid) > :nth-child(3n+1):last-child { grid-column: 3 / span 2; }
+  :where(.settings-grid, .module-grid) > :nth-child(3n+2):last-child { grid-column: 4 / span 2; }
+  :where(.settings-grid, .module-grid) > :nth-child(3n+1):nth-last-child(2) { grid-column: 2 / span 2; }
+}
+
+/* Risk scores such as "86" must stay on one line beside the bar. */
+.risk-item-right strong { flex: 0 0 auto; white-space: nowrap; }
+.risk-item-right .risk-bar { flex: 0 1 auto; max-width: 100%; }
+
+/* Light mode: the reports analytics board used the dark palette (dark board,
+   dark cards, headings in #f8fbff/#0f172a on top), so headings vanished. Use
+   the same white panel surface as the rest of the app. */
+body[data-theme="light"] .executive-analytics-board {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 22px 52px rgba(15, 23, 42, 0.1), 0 1px 0 rgba(255, 255, 255, 0.86) inset;
+}
+
+body[data-theme="light"] .executive-chart-card {
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+body[data-theme="light"] .executive-chart-card h2,
+body[data-theme="light"] .benchmark-bars strong,
+body[data-theme="light"] .clicked-template-table strong,
+body[data-theme="light"] .failure-radar strong {
+  color: #0f172a;
+}
+
+body[data-theme="light"] .trend-axis span,
+body[data-theme="light"] .clicked-template-table span,
+body[data-theme="light"] .benchmark-bars span,
+body[data-theme="light"] .failure-radar span,
+body[data-theme="light"] .executive-chart-card .panel-copy {
+  color: #64748b;
+}
+
+body[data-theme="light"] .failure-radar div,
+body[data-theme="light"] .clicked-template-table div {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+body[data-theme="light"] .risk-trend-line {
+  background:
+    linear-gradient(rgba(15, 23, 42, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.07) 1px, transparent 1px);
+  background-size: 100% 33%, 20% 100%;
+  border-bottom-color: #94a3b8;
+  border-left-color: #94a3b8;
+}
+
+body[data-theme="light"] .risk-trend-line span { color: #ffffff; background: #2563eb; }
+
+/* Campaign drilldown cards: centered rows, so a short last row sits in the
+   middle instead of hugging the left. Column count follows the grid's own
+   width (container query), not the window, because the sidebar takes space. */
+.report-drilldown-grid {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.report-drilldown-grid > button { flex: 0 0 100%; min-width: 0; }
+.report-drilldown-grid > .panel-copy { flex: 0 0 100%; }
+@container (min-width: 520px) { .report-drilldown-grid > button { flex-basis: calc((100% - 12px) / 2); } }
+@container (min-width: 800px) { .report-drilldown-grid > button { flex-basis: calc((100% - 24px) / 3); } }
+@container (min-width: 1080px) { .report-drilldown-grid > button { flex-basis: calc((100% - 36px) / 4); } }
+
+/* Light mode: same white-card treatment as the rest of the app. */
+body[data-theme="light"] .report-drilldown-grid button,
+body[data-theme="light"] .campaign-action-list div,
+body[data-theme="light"] .campaign-evidence-timeline div,
+body[data-theme="light"] .campaign-department-grid div {
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+body[data-theme="light"] .campaign-evidence-timeline div { border-left-color: #2563eb; }
+body[data-theme="light"] .report-drilldown-grid button:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+body[data-theme="light"] .campaign-evidence-command h2,
+body[data-theme="light"] .campaign-action-list strong,
+body[data-theme="light"] .campaign-department-grid strong,
+body[data-theme="light"] .campaign-evidence-timeline strong,
+body[data-theme="light"] .report-drilldown-grid strong {
+  color: #0f172a;
+}
+body[data-theme="light"] .campaign-evidence-command p,
+body[data-theme="light"] .campaign-action-list p,
+body[data-theme="light"] .campaign-evidence-timeline p,
+body[data-theme="light"] .campaign-department-grid span,
+body[data-theme="light"] .campaign-department-grid small,
+body[data-theme="light"] .report-drilldown-grid p {
+  color: #64748b;
+}
+body[data-theme="light"] .campaign-evidence-timeline span,
+body[data-theme="light"] .report-drilldown-grid span { color: #2563eb; }
+body[data-theme="light"] .campaign-evidence-timeline small,
+body[data-theme="light"] .report-drilldown-grid em { color: #334155; }
+body[data-theme="light"] .report-drilldown-grid small {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
