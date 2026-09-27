@@ -120,9 +120,7 @@ export function ThreatPulsePage({ session }: { session: LoginResponse }) {
             ))}
           </div>
         </article>
-      </section>
 
-      <section className="content-grid stack-section">
         <article className="glass-panel">
           <div className="panel-heading">
             <div>
@@ -146,7 +144,9 @@ export function ThreatPulsePage({ session }: { session: LoginResponse }) {
             </div>
           </div>
         </article>
+      </section>
 
+      <section className="content-grid stack-section">
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>

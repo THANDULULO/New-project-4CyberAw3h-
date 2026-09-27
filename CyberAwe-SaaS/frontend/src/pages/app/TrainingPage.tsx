@@ -284,6 +284,30 @@ export function TrainingPage({
             </div>
           )}
         </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Evidence</span>
+              <h2>Completion snapshot</h2>
+            </div>
+            <CheckCircle2 size={22} />
+          </div>
+          <div className="risk-list">
+            <div className="risk-item">
+              <span>Completed</span>
+              <strong>{completedCount}</strong>
+            </div>
+            <div className="risk-item">
+              <span>Pending</span>
+              <strong>{pendingAssignments.length}</strong>
+            </div>
+            <div className="risk-item">
+              <span>Due soon</span>
+              <strong>{dueSoonAssignments.length}</strong>
+            </div>
+          </div>
+        </article>
       </section>
 
       <section className="content-grid stack-section">
@@ -355,30 +379,6 @@ export function TrainingPage({
       </section>
 
       <section className="content-grid stack-section">
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Evidence</span>
-              <h2>Completion snapshot</h2>
-            </div>
-            <CheckCircle2 size={22} />
-          </div>
-          <div className="risk-list">
-            <div className="risk-item">
-              <span>Completed</span>
-              <strong>{completedCount}</strong>
-            </div>
-            <div className="risk-item">
-              <span>Pending</span>
-              <strong>{pendingAssignments.length}</strong>
-            </div>
-            <div className="risk-item">
-              <span>Due soon</span>
-              <strong>{dueSoonAssignments.length}</strong>
-            </div>
-          </div>
-        </article>
-
         <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>

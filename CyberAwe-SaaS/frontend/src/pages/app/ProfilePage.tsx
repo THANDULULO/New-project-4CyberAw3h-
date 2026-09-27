@@ -235,6 +235,30 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
             </div>
           </div>
         </article>
+
+        <article className="glass-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Activity Trail</span>
+              <h2>Learning movement</h2>
+            </div>
+            <Sparkles size={22} />
+          </div>
+          <div className="timeline-list">
+            <div className="timeline-item">
+              <strong>{completedAssignments} training item{completedAssignments !== 1 ? "s" : ""} completed</strong>
+              <span>{assignments.length - completedAssignments} still open</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{gameProfile?.completedSessions ?? 0} game session{gameProfile?.completedSessions !== 1 ? "s" : ""} completed</strong>
+              <span>{gameProfile?.nextRegenerationAt ? "Chip regeneration scheduled" : "Game energy available"}</span>
+            </div>
+            <div className="timeline-item">
+              <strong>{feed?.profile.highestRisk?.topic ?? "No dominant risk yet"}</strong>
+              <span>{feed?.profile.highestRisk ? "Top remediation topic" : "Complete a signal event to personalize"}</span>
+            </div>
+          </div>
+        </article>
       </section>
 
       {/* Badges */}
@@ -260,29 +284,6 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
         </article>
 
         {/* Activity trail */}
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Activity Trail</span>
-              <h2>Learning movement</h2>
-            </div>
-            <Sparkles size={22} />
-          </div>
-          <div className="timeline-list">
-            <div className="timeline-item">
-              <strong>{completedAssignments} training item{completedAssignments !== 1 ? "s" : ""} completed</strong>
-              <span>{assignments.length - completedAssignments} still open</span>
-            </div>
-            <div className="timeline-item">
-              <strong>{gameProfile?.completedSessions ?? 0} game session{gameProfile?.completedSessions !== 1 ? "s" : ""} completed</strong>
-              <span>{gameProfile?.nextRegenerationAt ? "Chip regeneration scheduled" : "Game energy available"}</span>
-            </div>
-            <div className="timeline-item">
-              <strong>{feed?.profile.highestRisk?.topic ?? "No dominant risk yet"}</strong>
-              <span>{feed?.profile.highestRisk ? "Top remediation topic" : "Complete a signal event to personalize"}</span>
-            </div>
-          </div>
-        </article>
       </section>
 
       {/* Change password */}

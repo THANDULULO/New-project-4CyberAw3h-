@@ -116,6 +116,13 @@ export function UserSettingsPage({
             Switch to {theme === "light" ? "dark" : "light"}
           </button>
         </article>
+        <article className="setting-item">
+          <ShieldCheck size={22} />
+          <div>
+            <strong>Privacy</strong>
+            <span>Risk and progress signals stay scoped to your institution and authorized reporting roles.</span>
+          </div>
+        </article>
       </section>
       {notice ? <div className="notice">{notice}</div> : null}
       <section className="settings-grid">
@@ -138,13 +145,6 @@ export function UserSettingsPage({
           <div>
             <strong>Account security</strong>
             <span>Signed in as {session.user.email}.</span>
-          </div>
-        </article>
-        <article className="setting-item">
-          <ShieldCheck size={22} />
-          <div>
-            <strong>Privacy</strong>
-            <span>Risk and progress signals stay scoped to your institution and authorized reporting roles.</span>
           </div>
         </article>
       </section>

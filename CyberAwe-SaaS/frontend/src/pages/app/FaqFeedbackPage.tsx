@@ -131,7 +131,7 @@ export function FaqFeedbackPage({ token }: { token: string }) {
           </div>
         </article>
 
-        <article className="glass-panel">
+        <article className="glass-panel wide-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Feedback</span>
