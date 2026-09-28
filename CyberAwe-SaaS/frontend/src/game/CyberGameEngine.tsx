@@ -143,6 +143,28 @@ function pickRandom<T>(items: T[]) {
 }
 
 const BOMB_SEEN_KEY = "cyberaw3h-game-bomb-seen";
+const VOICE_MUTED_KEY = "cyberaw3h-game-voice-muted";
+
+// Spoken tutorial briefing — same idea as a mobile sports game's voiced
+// coach tips: the on-screen banner text is also read aloud automatically,
+// with a mute control that works as the "skip" control (once muted, no
+// line speaks again until it's turned back on). Uses the browser's built-in
+// speech synthesis, so it needs no audio files and no backend.
+function isVoiceMuted() {
+  if (typeof window === "undefined") return true;
+  return window.localStorage.getItem(VOICE_MUTED_KEY) === "true";
+}
+
+function speakLine(text: string, opts: { interrupt?: boolean } = {}) {
+  if (typeof window === "undefined" || isVoiceMuted()) return;
+  const synth = window.speechSynthesis;
+  if (!synth) return;
+  if (opts.interrupt) synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.03;
+  utterance.pitch = 1;
+  synth.speak(utterance);
+}
 
 // One-time "here's something new" callouts — same idea as a match-3 game
 // announcing a new obstacle type the first time it appears, so the ramp in
@@ -205,6 +227,7 @@ function TriageMission({
   const totalTime = useRef(config.timeLimitSec);
   const pace = useMemo(() => getSquashPace(stage.difficulty), [stage.difficulty]);
   const isTutorialLevel = stage.levelNumber === 1;
+  const isBombIntroLevel = stage.levelNumber === 2;
   const bombChance = isTutorialLevel ? 0 : pace.bombChance;
 
   const [correct, setCorrect] = useState(0);
@@ -227,6 +250,8 @@ function TriageMission({
   const [bombWarning, setBombWarning] = useState(false);
   const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; text: string } | null>(null);
   const [newFeatureBanner, setNewFeatureBanner] = useState<string | null>(null);
+  const [manualHelp, setManualHelp] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(() => isVoiceMuted());
   const [, forceTick] = useState(0);
 
   // Show a "new this level" callout at most once ever per feature, the first
@@ -237,10 +262,38 @@ function TriageMission({
     if (!banner) return;
     window.localStorage.setItem(banner.key, "true");
     setNewFeatureBanner(banner.text);
+    speakLine(banner.text);
     const timeout = window.setTimeout(() => setNewFeatureBanner(null), 3500);
     return () => window.clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Spoken tutorial briefing, step by step — mirrors the on-screen banner.
+  useEffect(() => {
+    if (!isTutorialLevel || finishedRef.current) return;
+    if (resolvedCount === 0) {
+      speakLine("Slash the dangerous ones. Swipe across anything that looks risky.");
+    } else if (resolvedCount === 1) {
+      speakLine("Good. Now leave a genuine one alone — just let it fall.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTutorialLevel, resolvedCount]);
+
+  function toggleVoice() {
+    const next = !voiceMuted;
+    setVoiceMuted(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(VOICE_MUTED_KEY, String(next));
+      if (next) window.speechSynthesis?.cancel();
+      else speakLine("Voice briefing on.", { interrupt: true });
+    }
+  }
+
+  function triggerManualHelp() {
+    setManualHelp(true);
+    speakLine("Slash the dangerous ones. Let the genuine ones fall.", { interrupt: true });
+    window.setTimeout(() => setManualHelp(false), 4000);
+  }
 
   const startedAt = useRef(Date.now());
   const nextUidRef = useRef(0);
@@ -260,9 +313,19 @@ function TriageMission({
   const isSlashingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const hitInStrokeRef = useRef<Set<number>>(new Set());
+  const forcedBombDoneRef = useRef(false);
 
   useEffect(() => { objectsRef.current = objects; }, [objects]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+  // Stop any spoken line mid-sentence when this level unmounts (level
+  // change, retry, or leaving the game) so voice never bleeds into
+  // whatever loads next.
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   // Countdown timer — pauses whenever a bomb-warning beat is on screen.
   useEffect(() => {
@@ -319,6 +382,22 @@ function TriageMission({
         return;
       }
 
+      // Level 2 always introduces the bomb — left to a raw probability roll,
+      // a short playthrough can easily never see it at all, which is exactly
+      // what happened in testing. Guaranteed here instead of chance-based.
+      if (isBombIntroLevel && !forcedBombDoneRef.current && resolvedCountRef.current >= 2) {
+        forcedBombDoneRef.current = true;
+        const seen = typeof window !== "undefined" && window.localStorage.getItem(BOMB_SEEN_KEY);
+        if (!seen) {
+          pausedRef.current = true;
+          setPaused(true);
+          setBombWarning(true);
+        } else {
+          spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
+        }
+        return;
+      }
+
       if (bombChance > 0 && Math.random() < bombChance) {
         const seen = typeof window !== "undefined" && window.localStorage.getItem(BOMB_SEEN_KEY);
         if (!seen) {
@@ -343,7 +422,7 @@ function TriageMission({
       spawnObject({ isThreat: true, isBomb: false, label, points: disguised ? DISGUISED_POINTS : group.points });
     }, pace.spawnMs);
     return () => window.clearInterval(spawner);
-  }, [pace, bombChance, isTutorialLevel, stage.topic]);
+  }, [pace, bombChance, isTutorialLevel, isBombIntroLevel, stage.topic]);
 
   function spawnObject(opts: { isThreat: boolean; isBomb: boolean; label: string; points: number }) {
     const uid = nextUidRef.current++;
@@ -371,6 +450,15 @@ function TriageMission({
     setPaused(false);
     spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
   }
+
+  // Spoken bomb-intro warning — read the same line shown on screen.
+  useEffect(() => {
+    if (!bombWarning) return;
+    speakLine(
+      "Something's about to feel very urgent. If you slash the next one, it's an instant compromise. When something feels that urgent, don't touch it — just let it fall.",
+      { interrupt: true }
+    );
+  }, [bombWarning]);
 
   // Streak reward: auto-reveal the analyst hint at streak 3
   useEffect(() => {
@@ -634,13 +722,19 @@ function TriageMission({
           <div className="squash-tutorial-banner" aria-live="polite">
             {resolvedCount === 0 ? "Slash the dangerous ones" : "Genuine one — just let it fall"}
           </div>
-        ) : null}
-
-        {!showTutorialBanner && newFeatureBanner ? (
+        ) : manualHelp ? (
+          <div className="squash-tutorial-banner" aria-live="polite">
+            Slash the dangerous ones · Let genuine ones fall
+          </div>
+        ) : newFeatureBanner ? (
           <div className="squash-tutorial-banner is-feature" aria-live="polite">
             {newFeatureBanner}
           </div>
-        ) : null}
+        ) : (
+          <div className="squash-tutorial-banner is-baseline" aria-live="polite">
+            Slash the dangerous ones · let genuine ones fall
+          </div>
+        )}
 
         {tapFeedback ? (
           <div className={`squash-tap-feedback ${tapFeedback.correct ? "is-correct" : "is-wrong"}`} aria-live="polite">
@@ -718,6 +812,26 @@ function TriageMission({
             🔍
           </button>
         ) : null}
+
+        <button
+          className="squash-help-fab"
+          onClick={triggerManualHelp}
+          onPointerDown={(e) => e.stopPropagation()}
+          type="button"
+          aria-label="How to play"
+        >
+          ❓
+        </button>
+
+        <button
+          className="squash-voice-fab"
+          onClick={toggleVoice}
+          onPointerDown={(e) => e.stopPropagation()}
+          type="button"
+          aria-label={voiceMuted ? "Turn voice briefing on" : "Turn voice briefing off — skips spoken tips"}
+        >
+          {voiceMuted ? "🔇" : "🔊"}
+        </button>
 
         {streakBonus ? (
           <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Analyst Hint revealed!</div>
