@@ -3023,6 +3023,118 @@ input[type="file"]:disabled {
 }
 
 /* ============================================================
+   COMPARE MISSION — Which One's Real?
+   ============================================================ */
+
+.cyber-ops-surface.compare-mode {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.compare-hud {
+  align-items: center;
+  background: rgba(5, 12, 24, 0.88);
+  border: 1px solid rgba(95, 208, 197, 0.22);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2vw, 20px);
+  padding: 12px 18px;
+}
+
+.compare-hud > div {
+  display: grid;
+  gap: 4px;
+}
+
+.compare-hud-timer strong {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-hud-timer strong.is-danger {
+  color: #ff6b6b;
+}
+
+.compare-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.compare-card {
+  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
+  border: 2px solid rgba(95, 208, 197, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s;
+}
+
+.compare-card.is-idle:hover {
+  border-color: rgba(95, 208, 197, 0.65);
+  transform: translateY(-3px);
+}
+
+.compare-card.is-locked {
+  cursor: default;
+}
+
+.compare-card-sender {
+  color: #8891a3;
+  font-size: 0.76rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-card-subject {
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.compare-card-clue {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #c7d3e6;
+  font-size: 0.82rem;
+  padding-top: 10px;
+}
+
+.compare-card.is-real {
+  background: rgba(115, 226, 167, 0.1);
+  border-color: rgba(115, 226, 167, 0.55);
+  box-shadow: 0 0 16px rgba(115, 226, 167, 0.24);
+}
+
+.compare-card.is-real .compare-card-clue {
+  color: #73e2a7;
+}
+
+.compare-card.is-fake {
+  background: rgba(255, 107, 107, 0.1);
+  border-color: rgba(255, 107, 107, 0.5);
+  box-shadow: 0 0 16px rgba(255, 107, 107, 0.22);
+}
+
+.compare-card.is-fake .compare-card-clue {
+  color: #ff9a9a;
+}
+
+@media (max-width: 760px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
    CYBER WORD GAME (MATCH3 mode)
    ============================================================ */
 

@@ -5,27 +5,15 @@ import {
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
+  type TriageScenario,
   getCyberWordPuzzles,
+  getEffectiveGameMode,
   getMissionConfig,
   getSequenceStepPool,
   getTriageScenarioPool,
   inferGameBehaviorArea
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
-
-// Three arcade minigames now rotate by level instead of following each
-// stage's own seeded MISSION_CONFIG: even levels (2, 4, 6…) always play
-// Squash the Threat. Odd levels alternate between the two "calmer" modes —
-// the Sequence protocol chain and the word-tile puzzle — so two odd levels
-// in a row (like 7 and 9) don't end up looking like the exact same minigame.
-// Frontend-only on purpose: getSequenceSteps()/getCyberWordPuzzles() already
-// fall back to sensible generic content when a stage has no seeded data, so
-// this needs no database change.
-function effectiveModeForLevel(levelNumber: number): "SEQUENCE" | "TRIAGE" | "WORD" {
-  if (levelNumber % 2 === 0) return "TRIAGE";
-  const oddOrder = Math.floor((levelNumber - 1) / 2); // levels 1,3,5,7,9 -> 0,1,2,3,4
-  return oddOrder % 2 === 0 ? "SEQUENCE" : "WORD";
-}
 
 export function CyberGameEngine({
   stage,
@@ -38,12 +26,19 @@ export function CyberGameEngine({
   powerMovesUnlocked: boolean;
   // The full level list, when the caller has it — lets Sequence mode draw
   // its step-chain from every stage sharing this one's topic instead of
-  // only ever using this exact stage's own fixed seeded content.
+  // only ever using this exact stage's own fixed seeded content, and lets
+  // getEffectiveGameMode decide whether a phishing-topic level qualifies
+  // for Compare mode.
   allStages?: GameStage[];
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
-  const effectiveMode = effectiveModeForLevel(stage.levelNumber);
+  // Three-plus arcade minigames now rotate by level instead of following
+  // each stage's own seeded MISSION_CONFIG — see getEffectiveGameMode in
+  // gameTypes.ts, which is also what every pre-level briefing screen in
+  // GameLandingPage.tsx calls, so what's described before a level always
+  // matches what actually loads.
+  const effectiveMode = useMemo(() => getEffectiveGameMode(stage, allStages), [stage, allStages]);
 
   if (effectiveMode === "TRIAGE") {
     return (
@@ -60,6 +55,18 @@ export function CyberGameEngine({
   if (effectiveMode === "SEQUENCE") {
     return (
       <SequenceMission
+        allStages={allStages}
+        assistActive={assistActive}
+        onComplete={onComplete}
+        powerMovesUnlocked={powerMovesUnlocked}
+        stage={stage}
+      />
+    );
+  }
+
+  if (effectiveMode === "COMPARE") {
+    return (
+      <CompareMission
         allStages={allStages}
         assistActive={assistActive}
         onComplete={onComplete}
@@ -1293,6 +1300,324 @@ function MissionFinale({
             ? "That one got you — happens to the best of us. Try again?"
             : "Cyber Chip consumed — retry when ready"}
       </span>
+    </div>
+  );
+}
+
+/* ─── COMPARE MISSION (Which one's real?) ───────────────────── */
+
+type CompareRound = {
+  key: string;
+  left: TriageScenario;
+  right: TriageScenario;
+  realSide: "left" | "right";
+};
+
+// Two real scenarios per round — one genuine, one a lookalike — drawn from
+// the same pooled scenario content Squash mode uses. Pairing an unused real
+// one with an unused fake one each round (falling back to reuse once a side
+// runs out) keeps rounds from repeating the exact same pair within a level.
+function buildCompareRounds(realPool: TriageScenario[], fakePool: TriageScenario[], count: number): CompareRound[] {
+  const reals = shuffle(realPool);
+  const fakes = shuffle(fakePool);
+  const rounds: CompareRound[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const real = reals[i % reals.length];
+    const fake = fakes[i % fakes.length];
+    if (!real || !fake) break;
+    const realSide: "left" | "right" = Math.random() < 0.5 ? "left" : "right";
+    rounds.push({
+      key: `${real.id}-${fake.id}-${i}`,
+      left: realSide === "left" ? real : fake,
+      right: realSide === "left" ? fake : real,
+      realSide
+    });
+  }
+
+  return rounds;
+}
+
+function CompareMission({
+  stage,
+  onComplete,
+  powerMovesUnlocked,
+  assistActive,
+  allStages
+}: {
+  stage: GameStage;
+  onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked: boolean;
+  assistActive: boolean;
+  allStages?: GameStage[];
+}) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const pool = useMemo(() => getTriageScenarioPool(stage, allStages), [stage, allStages]);
+  const realPool = useMemo(() => pool.filter((scenario) => !scenario.isThreat), [pool]);
+  const fakePool = useMemo(() => pool.filter((scenario) => scenario.isThreat), [pool]);
+  const roundCount = Math.max(3, Math.min(6, Math.min(realPool.length, fakePool.length)));
+  const rounds = useMemo(
+    () => buildCompareRounds(realPool, fakePool, roundCount),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage]
+  );
+
+  const maxMistakes = assistActive ? 4 : 3;
+  const totalTime = Math.max(30, 60 - Math.max(0, stage.levelNumber - 1) * 2);
+
+  const [roundIndex, setRoundIndex] = useState(0);
+  const [correct, setCorrect] = useState(0);
+  const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
+  const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const [pickedSide, setPickedSide] = useState<"left" | "right" | null>(null);
+  const [revealClue, setRevealClue] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(totalTime);
+  const [usedHint, setUsedHint] = useState(false);
+  const startedAt = useRef(Date.now());
+  const finishedRef = useRef(false);
+  const livesLeft = Math.max(0, maxMistakes - mistakes.length);
+  const round = rounds[roundIndex];
+
+  // This is this mode's first scheduled appearance for a phishing-topic
+  // level, so it carries its own written-and-spoken walkthrough.
+  const isTutorialLevel = roundIndex === 0 && !pickedSide;
+
+  useEffect(() => {
+    speakLine(
+      "Two messages, only one is genuine. Read both, then tap the real one. The fake one usually has a tell — a lookalike sender, a rushed request, an odd link."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (finishedRef.current) return;
+      setTimeLeft((t) => {
+        if (t <= 1) {
+          window.clearInterval(timer);
+          finishRef.current("FAILED");
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      grantTimeBonus();
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
+
+  // A power move that names which side is fake would just be handing over
+  // the answer outright — with only two options, "narrowing it down" isn't
+  // a real thing the way it is elsewhere with 3+ choices. Extra reading
+  // time is a genuine assist that can't be exploited into an auto-win.
+  function grantTimeBonus() {
+    if (usedHint || pickedSide) return;
+    setUsedHint(true);
+    setTimeLeft((t) => t + 8);
+  }
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalCorrect = correct,
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents
+  ) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { correct: finalCorrect, mistakes: finalMistakes.length }
+    );
+    window.setTimeout(() => {
+      const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
+      onComplete({
+        outcome,
+        clientScore: Math.max(0, finalCorrect * 220 + timeLeft * 4 - finalMistakes.length * 90),
+        movesUsed: roundIndex + 1,
+        timeTaken,
+        boostersUsed: usedHint ? ["READ_TIME_BONUS"] : [],
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
+      });
+    }, 1600);
+  }
+
+  // The countdown timer's effect was set up once on mount, so its callback
+  // would otherwise keep calling that mount-time `finish` closure — one
+  // that only ever sees round 0's empty starting stats. Routing through a
+  // ref that's kept pointed at the latest `finish` keeps a time-out failure
+  // reporting real progress instead of zeroes (same pattern as Sequence
+  // mode's finishRef).
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  function choose(side: "left" | "right") {
+    if (finished || pickedSide || !round) return;
+    const chosen = side === "left" ? round.left : round.right;
+    const wasCorrect = !chosen.isThreat;
+
+    // Computed once, up front, so both the state updates below and the
+    // possible finish() call in the timeout use the exact same fresh
+    // values — reading the mistakes/correct/telemetry *state* instead
+    // inside that timeout would still show last round's numbers, since
+    // this closure captures this render's values, not next render's.
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent(
+        wasCorrect ? "SECURE_CHOICE_SELECTED" : "RISKY_CHOICE_SELECTED",
+        stage.topic,
+        wasCorrect ? "LOW" : "MEDIUM",
+        startedAt.current,
+        { picked: chosen.subject, realSide: round.realSide }
+      )
+    ];
+    const nextCorrect = wasCorrect ? correct + 1 : correct;
+    const nextMistakes = wasCorrect
+      ? mistakes
+      : [...mistakes, { type: "PICKED_FAKE_EMAIL", subject: chosen.subject, clue: chosen.clue }];
+    const nextLives = wasCorrect ? livesLeft : livesLeft - 1;
+
+    setPickedSide(side);
+    setTelemetryEvents(nextTelemetry);
+    if (wasCorrect) {
+      triggerFlash("hit");
+      setCorrect(nextCorrect);
+      setStreak((s) => s + 1);
+    } else {
+      triggerFlash("miss");
+      setStreak(0);
+      setMistakes(nextMistakes);
+    }
+
+    setRevealClue(true);
+    window.setTimeout(() => {
+      const nextIndex = roundIndex + 1;
+      setPickedSide(null);
+      setRevealClue(false);
+      if (nextLives <= 0 || nextIndex >= rounds.length) {
+        finish(
+          nextCorrect >= Math.ceil(rounds.length * 0.6) ? "PASSED" : "FAILED",
+          nextCorrect,
+          nextMistakes,
+          nextTelemetry
+        );
+      } else {
+        setRoundIndex(nextIndex);
+      }
+    }, 2000);
+  }
+
+  if (!round) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No comparison pairs available</h2>
+          <p>Not enough seeded scenarios were found for this topic yet.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cyber-ops-surface compare-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="compare-hud">
+        <div className="compare-hud-timer">
+          <span className="kicker">Time</span>
+          <strong className={timeLeft <= 10 ? "is-danger" : ""}>{timeLeft}s</strong>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">Round</span>
+          <strong>{roundIndex + 1} / {rounds.length}</strong>
+        </div>
+        <div className="compare-hud-lives">
+          <span className="kicker">Lives</span>
+          <div className="seq-hearts">
+            {Array.from({ length: maxMistakes }, (_, i) => (
+              <span key={i} className={i < livesLeft ? "heart is-alive" : "heart is-lost"}>
+                {i < livesLeft ? "♥" : "♡"}
+              </span>
+            ))}
+          </div>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      {isTutorialLevel ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Read both messages · tap the genuine one · the fake one has a tell
+        </div>
+      ) : null}
+
+      <div className="compare-grid">
+        {(["left", "right"] as const).map((side) => {
+          const scenario = side === "left" ? round.left : round.right;
+          const isPicked = pickedSide === side;
+          const showAsReal = revealClue && !scenario.isThreat;
+          const showAsFake = revealClue && scenario.isThreat;
+          return (
+            <button
+              key={side}
+              className={[
+                "compare-card",
+                pickedSide ? "is-locked" : "is-idle",
+                isPicked ? "is-picked" : "",
+                showAsReal ? "is-real" : "",
+                showAsFake ? "is-fake" : ""
+              ].filter(Boolean).join(" ")}
+              disabled={Boolean(pickedSide)}
+              onClick={() => choose(side)}
+              type="button"
+            >
+              <span className="compare-card-sender">{scenario.sender}</span>
+              <strong className="compare-card-subject">{scenario.subject}</strong>
+              {revealClue ? <span className="compare-card-clue">{scenario.clue}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <div className="word-power-bar">
+          <button className="reveal-step-btn" disabled={usedHint || Boolean(pickedSide)} onClick={grantTimeBonus} type="button">
+            ⏱️ +8s Reading Time
+          </button>
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +8 seconds to read!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
   );
 }

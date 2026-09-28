@@ -216,6 +216,36 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   };
 }
 
+export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE";
+
+// The single source of truth for which minigame a level actually renders —
+// CyberGameEngine's dispatcher and every pre-level briefing screen must call
+// THIS, not getMissionConfig(stage).mode directly, or the briefing can end
+// up describing a different game than the one that actually loads (this
+// already happened once: level-parity mode rotation overrode
+// getMissionConfig's mode without the briefing screens knowing).
+export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]): EffectiveGameMode {
+  const levelNumber = stage.levelNumber;
+  const baseMode: "SEQUENCE" | "TRIAGE" | "WORD" =
+    levelNumber % 2 === 0 ? "TRIAGE" : Math.floor((levelNumber - 1) / 2) % 2 === 0 ? "SEQUENCE" : "WORD";
+
+  if (baseMode !== "WORD" || !isPhishingTopic(stage.topic)) return baseMode;
+
+  const pool = getTriageScenarioPool(stage, allStages);
+  const canCompare = pool.some((scenario) => !scenario.isThreat) && pool.some((scenario) => scenario.isThreat);
+  return canCompare ? "COMPARE" : baseMode;
+}
+
+function isPhishingTopic(topic: string) {
+  const normalized = topic.toLowerCase();
+  return (
+    normalized.includes("phish") ||
+    normalized.includes("inbox") ||
+    normalized.includes("email") ||
+    normalized.includes("social")
+  );
+}
+
 export function getStageObjectives(stage: GameStage): StageObjective[] {
   const parsed = getObjectiveRecords(stage)
     .map((objective) => {

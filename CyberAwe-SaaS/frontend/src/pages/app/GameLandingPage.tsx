@@ -21,7 +21,13 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { type GameMode, type Match3Result, getMissionConfig, getStageConcept } from "../../game/gameTypes";
+import {
+  type EffectiveGameMode,
+  type Match3Result,
+  getEffectiveGameMode,
+  getMissionConfig,
+  getStageConcept
+} from "../../game/gameTypes";
 import {
   type GameLeaderboard,
   type GameLeaderboardEntry,
@@ -191,7 +197,7 @@ export function GameLandingPage({
         stage: completedStage,
         outcome: result.outcome,
         mistakes: result.mistakes.length,
-        behavior: getBehaviorTested(completedStage),
+        behavior: getBehaviorTested(completedStage, nextState.stages),
         recommendation:
           response.coachingFeedback?.summary ??
           getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
@@ -313,12 +319,14 @@ export function GameLandingPage({
 
       {briefingStage ? (
         <GameFullscreenShell
+          allStages={stages}
           isBusy={isBusy}
           onExit={() => setBriefingStage(null)}
           stage={briefingStage}
           title="Mission Briefing"
         >
           <MissionBriefing
+            allStages={stages}
             onExit={() => setBriefingStage(null)}
             onNavigate={onNavigate}
             onSkip={() => void launch(briefingStage)}
@@ -331,6 +339,7 @@ export function GameLandingPage({
 
       {activeSession && activeStage ? (
         <GameFullscreenShell
+          allStages={stages}
           isBusy={isBusy}
           onExit={abandonSession}
           stage={activeStage}
@@ -464,7 +473,7 @@ function GameHeroHub({
   onStart: () => void;
   onSelectStage: (stageId: string) => void;
 }) {
-  const mode = selectedStage ? getMissionConfig(selectedStage).mode : "MATCH3";
+  const mode = selectedStage ? getEffectiveGameMode(selectedStage, stages) : "WORD";
   const modeCopy = getModeCopy(mode);
   const canPlay = selectedStage ? canPlayStage(selectedStage, profile) : false;
   const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
@@ -596,7 +605,7 @@ function LinearStagePath({
     <div className="linear-stage-path" aria-label="Linear campaign route">
       {stages.map((stage, index) => {
         const status = getStageStatus(stage, continueStage);
-        const mode = getMissionConfig(stage).mode;
+        const mode = getEffectiveGameMode(stage, stages);
         const Icon = getModeIcon(mode);
         const isSelected = selectedStage?.id === stage.id;
         const canPlay = canPlayStage(stage, profile);
@@ -645,8 +654,8 @@ function CompactMissionInfo({
   powerMovesUnlocked: boolean;
   nextChip: string;
 }) {
-  const mode = getMissionConfig(selectedStage).mode;
-  const objectives = formatObjectives(selectedStage).slice(0, 3);
+  const mode = getEffectiveGameMode(selectedStage, stages);
+  const objectives = formatObjectives(selectedStage, stages).slice(0, 3);
   const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
 
   return (
@@ -984,15 +993,17 @@ function GameFullscreenShell({
   isBusy,
   onExit,
   stage,
-  title
+  title,
+  allStages
 }: {
   children: ReactNode;
   isBusy: boolean;
   onExit: () => void;
   stage: GameStage;
   title: string;
+  allStages?: GameStage[];
 }) {
-  const mode = getMissionConfig(stage).mode;
+  const mode = getEffectiveGameMode(stage, allStages);
   const modeCopy = getModeCopy(mode);
 
   return (
@@ -1021,7 +1032,8 @@ function MissionBriefing({
   onStart,
   onSkip,
   onExit,
-  onNavigate
+  onNavigate,
+  allStages
 }: {
   stage: GameStage;
   powerMovesUnlocked: boolean;
@@ -1029,10 +1041,12 @@ function MissionBriefing({
   onSkip: () => void;
   onExit: () => void;
   onNavigate: (path: string) => void;
+  allStages?: GameStage[];
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = getMissionConfig(stage, { assistActive });
-  const modeCopy = getModeCopy(config.mode);
+  const mode = getEffectiveGameMode(stage, allStages);
+  const modeCopy = getModeCopy(mode);
   const audienceRole = getStageAudienceRole(stage);
   const concept = getStageConcept(stage);
 
@@ -1103,7 +1117,7 @@ function MissionBriefing({
           </div>
         </div>
         <div className="briefing-instructions">
-          {getModeInstructions(config.mode, powerMovesUnlocked || assistActive).map((instruction) => (
+          {getModeInstructions(mode, powerMovesUnlocked || assistActive).map((instruction) => (
             <span key={instruction}>{instruction}</span>
           ))}
         </div>
@@ -1125,7 +1139,7 @@ function MissionBriefing({
   );
 }
 
-function getModeCopy(mode: GameMode) {
+function getModeCopy(mode: EffectiveGameMode) {
   if (mode === "TRIAGE") {
     return {
       label: "Squash the Threat",
@@ -1146,6 +1160,16 @@ function getModeCopy(mode: GameMode) {
     };
   }
 
+  if (mode === "COMPARE") {
+    return {
+      label: "Which One's Real",
+      mapLabel: "Spot the fake",
+      title: "Compare two messages — tap the genuine one",
+      description:
+        "Two messages, only one is real. Read both — sender, subject, tone — then tap the genuine one before time runs out."
+    };
+  }
+
   return {
     label: "Cyber Word",
     mapLabel: "Decode the term",
@@ -1155,7 +1179,7 @@ function getModeCopy(mode: GameMode) {
   };
 }
 
-function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
+function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolean) {
   if (mode === "TRIAGE") {
     return [
       "Threats launch up the screen — swipe across the dangerous ones to slash them, chaining several in one stroke.",
@@ -1172,6 +1196,14 @@ function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
     ];
   }
 
+  if (mode === "COMPARE") {
+    return [
+      "Read both messages — the sender address, the subject, the tone.",
+      "Tap the genuine one. The fake one usually has a tell: a lookalike domain, a rushed request, an odd link.",
+      powerMovesUnlocked ? "⏱️ +8s Reading Time is available once per mission." : "+8s Reading Time unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap the word the clues describe from three options. One wrong tap fails it.",
@@ -1179,7 +1211,7 @@ function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
   ];
 }
 
-function getPracticeGoals(mode: GameMode) {
+function getPracticeGoals(mode: EffectiveGameMode) {
   if (mode === "TRIAGE") {
     return [
       "Swipe across the fake ones fast to slash them",
@@ -1196,6 +1228,14 @@ function getPracticeGoals(mode: GameMode) {
     ];
   }
 
+  if (mode === "COMPARE") {
+    return [
+      "Read both messages before tapping either one",
+      "Look for the lookalike sender or the rushed ask",
+      "Tap the genuine message — one wrong tap costs a life"
+    ];
+  }
+
   return [
     "Read the 4 icon clues to identify the cyber term",
     "Tap the matching word fast — streak bonus for 3 in a row",
@@ -1203,7 +1243,7 @@ function getPracticeGoals(mode: GameMode) {
   ];
 }
 
-function getModeIcon(_mode: GameMode) {
+function getModeIcon(_mode: EffectiveGameMode) {
   return Gamepad2;
 }
 
@@ -1290,11 +1330,12 @@ function canPlayStage(stage: GameStage, profile: GameProfile | null) {
   return stage.unlocked && (profile?.chips ?? 0) >= stage.chipCostOnFail;
 }
 
-function formatObjectives(stage: GameStage) {
-  const mode = getMissionConfig(stage).mode;
+function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
+  const mode = getEffectiveGameMode(stage, allStages);
 
   if (mode === "TRIAGE") return getPracticeGoals(mode);
   if (mode === "SEQUENCE") return getPracticeGoals(mode);
+  if (mode === "COMPARE") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1330,12 +1371,13 @@ function formatObjectiveTile(value: string | undefined) {
     .toLowerCase();
 }
 
-function getBehaviorTested(stage: GameStage) {
-  const mode = getMissionConfig(stage).mode;
+function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
+  const mode = getEffectiveGameMode(stage, allStages);
   const topic = stage.topic || "Cybersecurity Awareness";
 
   if (mode === "TRIAGE") return `${topic} recognition and reporting judgment`;
   if (mode === "SEQUENCE") return `${topic} response sequencing`;
+  if (mode === "COMPARE") return `${topic} authenticity judgment — spotting the lookalike`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 
