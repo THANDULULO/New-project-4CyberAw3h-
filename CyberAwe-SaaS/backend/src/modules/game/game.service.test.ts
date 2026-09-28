@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { completeGameSessionSchema, computeWorldGatedUnlocks, validateGameCompletionIntegrity } from "./game.service.js";
+import {
+  completeGameSessionSchema,
+  computeWorldGatedUnlocks,
+  orderStagesByWorldRank,
+  rankWorldsByRisk,
+  validateGameCompletionIntegrity
+} from "./game.service.js";
 
 describe("game service validation", () => {
   it("rejects impossible passed sessions", () => {
@@ -121,5 +127,65 @@ describe("computeWorldGatedUnlocks", () => {
       { id: "b1", world: "World B", stars: 0, isRoleDrill: true }
     ]);
     assert.equal(stages[1].unlocked, true);
+  });
+});
+
+describe("rankWorldsByRisk", () => {
+  const stages = [
+    { world: "Signal Basics", topic: "Phishing Awareness" },
+    { world: "Threat Vectors", topic: "Phishing Awareness" },
+    { world: "Threat Vectors", topic: "Data Protection" },
+    { world: "Department Elite", topic: "Finance Fraud Detection" }
+  ];
+
+  it("puts the user's highest-risk world first", () => {
+    const { worldRank, recommendedWorld } = rankWorldsByRisk(stages, [
+      { topic: "Data Protection", score: 82 },
+      { topic: "Phishing Awareness", score: 40 }
+    ]);
+    assert.equal(worldRank.get("Threat Vectors"), 0);
+    assert.equal(recommendedWorld, "Threat Vectors");
+  });
+
+  it("matches a world by any of its topics, not just one", () => {
+    // "Threat Vectors" only clears the recommended threshold via its
+    // Data Protection stages, not its Phishing Awareness ones.
+    const { recommendedWorld } = rankWorldsByRisk(stages, [{ topic: "Data Protection", score: 90 }]);
+    assert.equal(recommendedWorld, "Threat Vectors");
+  });
+
+  it("falls back to the default (seed) order when there's no risk evidence yet", () => {
+    const { worldRank, recommendedWorld } = rankWorldsByRisk(stages, []);
+    assert.equal(worldRank.get("Signal Basics"), 0);
+    assert.equal(worldRank.get("Threat Vectors"), 1);
+    assert.equal(worldRank.get("Department Elite"), 2);
+    assert.equal(recommendedWorld, null, "no risk evidence means nothing crosses the recommended threshold");
+  });
+
+  it("never recommends a world below the shared recommended-risk threshold", () => {
+    const { recommendedWorld } = rankWorldsByRisk(stages, [{ topic: "Phishing Awareness", score: 10 }]);
+    assert.equal(recommendedWorld, null);
+  });
+});
+
+describe("orderStagesByWorldRank", () => {
+  it("groups stages by world rank first, then by level number inside each world", () => {
+    const stages = [
+      { world: "World A", levelNumber: 2 },
+      { world: "World B", levelNumber: 1 },
+      { world: "World A", levelNumber: 1 },
+      { world: "World B", levelNumber: 2 }
+    ];
+    const ordered = orderStagesByWorldRank(
+      stages,
+      new Map([
+        ["World B", 0],
+        ["World A", 1]
+      ])
+    );
+    assert.deepEqual(
+      ordered.map((stage) => `${stage.world}-${stage.levelNumber}`),
+      ["World B-1", "World B-2", "World A-1", "World A-2"]
+    );
   });
 });

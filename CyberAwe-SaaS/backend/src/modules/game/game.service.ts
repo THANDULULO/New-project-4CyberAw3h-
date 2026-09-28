@@ -2,6 +2,7 @@ import { GameOutcome, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { RECOMMENDED_RISK_THRESHOLD } from "../training/learnVideoRanking.js";
 import {
   buildGameLearningSummary,
   gameTelemetryEventsSchema,
@@ -116,7 +117,7 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [rawStages, sessions, user, passedQuizEvidence] = await Promise.all([
+  const [rawStages, sessions, user, passedQuizEvidence, riskScores, assignedCampaignTopics] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
@@ -143,17 +144,27 @@ export async function getGameStages(tenantId: string, userId: string) {
         }
       }
     }),
-    getPassedQuizEvidence(tenantId, userId)
+    getPassedQuizEvidence(tenantId, userId),
+    prisma.riskScore.findMany({ where: { tenantId, userId }, select: { topic: true, score: true } }),
+    getAssignedCampaignTopics(tenantId, userId)
   ]);
   const { passedQuizTopics, passedContentModuleIds } = passedQuizEvidence;
   const stages = dedupeGameStages(rawStages, tenantId);
   const audienceSegments = getGameAudienceSegmentsForUser(user);
-  const playableStages = stages.filter(
+  const playableStagesDefaultOrder = stages.filter(
     (stage) =>
       !isLegacyAdaptiveStage(stage) &&
       !isMatchSecuritySymbolsStage(stage.objectives) &&
       isStageVisibleForAudience(stage.objectives, audienceSegments)
   );
+
+  // Worlds are reordered per user, highest personal risk first, instead of
+  // everyone playing the same fixed (accidentally alphabetical) world
+  // sequence. A brand-new user with no risk evidence yet just keeps the
+  // original order as a stable fallback.
+  const worldRisk = rankWorldsByRisk(playableStagesDefaultOrder, riskScores);
+  const playableStages = orderStagesByWorldRank(playableStagesDefaultOrder, worldRisk.worldRank);
+  const recommendedWorld = worldRisk.recommendedWorld;
 
   const bestByStage = sessions.reduce<Record<string, { stars: number; score: number }>>((acc, session) => {
     if (!session.stageId) return acc;
@@ -176,17 +187,114 @@ export async function getGameStages(tenantId: string, userId: string) {
   return playableStages.map((stage, index) => {
     const audienceRole = getStageAudienceRole(stage.objectives);
     const gate = gates[index];
+    // A world can also open early when an admin has assigned the user an
+    // active campaign covering one of that world's topics — practising the
+    // thing you're currently being trained on shouldn't wait on star-gate
+    // order.
+    const unlockedByCampaign = !gate.unlocked && assignedCampaignTopics.has(normalizeTopic(stage.topic));
 
     return {
       ...stage,
       audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
-      unlocked: gate.unlocked,
+      unlocked: gate.unlocked || unlockedByCampaign,
+      unlockedByCampaign,
       worldGatePending: gate.worldGatePending,
       worldProgress: gate.worldProgress,
-      relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds)
+      relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds),
+      isRecommendedZone: recommendedWorld !== null && stage.world === recommendedWorld
     };
   });
+}
+
+// Same threshold learnVideoRanking.ts uses for its "recommended" badge, kept
+// equal on purpose so the game's recommended zone never disagrees with what
+// the Learn library or the baseline result screen already told the learner.
+const RECOMMENDED_ZONE_RISK_THRESHOLD = RECOMMENDED_RISK_THRESHOLD;
+
+// Ranks each world by the learner's own risk evidence: the highest risk
+// score among any topic that world actually teaches. Worlds mix topics
+// today (e.g. "Department Elite" covers finance fraud, HR data breaches and
+// privilege management), so this matches on any of a world's topics rather
+// than assuming one topic per world.
+export function rankWorldsByRisk<T extends { world: string; topic: string }>(
+  stagesInDefaultOrder: T[],
+  riskScores: Array<{ topic: string; score: number }>
+): { worldRank: Map<string, number>; recommendedWorld: string | null } {
+  const riskByTopic = new Map<string, number>();
+  for (const risk of riskScores) {
+    const key = normalizeTopic(risk.topic);
+    const existing = riskByTopic.get(key);
+    if (existing === undefined || risk.score > existing) riskByTopic.set(key, risk.score);
+  }
+
+  const defaultWorldOrder: string[] = [];
+  const worldTopics = new Map<string, Set<string>>();
+  for (const stage of stagesInDefaultOrder) {
+    if (!worldTopics.has(stage.world)) {
+      defaultWorldOrder.push(stage.world);
+      worldTopics.set(stage.world, new Set());
+    }
+    worldTopics.get(stage.world)!.add(normalizeTopic(stage.topic));
+  }
+
+  const worldScore = new Map<string, number>();
+  for (const [world, topics] of worldTopics) {
+    let best = -1;
+    for (const topic of topics) {
+      const score = riskByTopic.get(topic);
+      if (score !== undefined && score > best) best = score;
+    }
+    worldScore.set(world, best);
+  }
+
+  const personalizedOrder = [...defaultWorldOrder].sort((a, b) => {
+    const scoreDiff = (worldScore.get(b) ?? -1) - (worldScore.get(a) ?? -1);
+    if (scoreDiff !== 0) return scoreDiff;
+    return defaultWorldOrder.indexOf(a) - defaultWorldOrder.indexOf(b);
+  });
+
+  const topWorld = personalizedOrder[0] ?? null;
+  const topScore = topWorld ? worldScore.get(topWorld) ?? -1 : -1;
+
+  return {
+    worldRank: new Map(personalizedOrder.map((world, index) => [world, index])),
+    recommendedWorld: topWorld && topScore >= RECOMMENDED_ZONE_RISK_THRESHOLD ? topWorld : null
+  };
+}
+
+export function orderStagesByWorldRank<T extends { world: string; levelNumber: number }>(
+  stages: T[],
+  worldRank: Map<string, number>
+): T[] {
+  return [...stages].sort((a, b) => {
+    const rankDiff = (worldRank.get(a.world) ?? 0) - (worldRank.get(b.world) ?? 0);
+    if (rankDiff !== 0) return rankDiff;
+    return a.levelNumber - b.levelNumber;
+  });
+}
+
+// Topics the user currently has an active (assigned, not necessarily
+// completed) campaign for — used to let a zone open early regardless of
+// where it falls in the personalized star-gate order.
+async function getAssignedCampaignTopics(tenantId: string, userId: string): Promise<Set<string>> {
+  const assignments = await prisma.campaignAssignment.findMany({
+    where: { tenantId, userId, campaign: { status: "ACTIVE" } },
+    select: {
+      campaign: {
+        select: {
+          contentModule: { select: { topic: true } }
+        }
+      }
+    }
+  });
+
+  const topics = new Set<string>();
+  for (const assignment of assignments) {
+    const topic = assignment.campaign?.contentModule?.topic;
+    if (topic) topics.add(normalizeTopic(topic));
+  }
+  return topics;
 }
 
 export type WorldProgress = {

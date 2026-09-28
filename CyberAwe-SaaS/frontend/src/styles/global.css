@@ -3800,6 +3800,30 @@ input[type="file"]:disabled {
   text-align: right;
 }
 
+.hero-zone-badge {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.74rem;
+  font-weight: 800;
+  gap: 6px;
+  margin: 0 clamp(18px, 2vw, 26px) 10px;
+  padding: 6px 14px;
+  width: fit-content;
+}
+
+.hero-zone-badge.is-recommended {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  color: #f5d061;
+}
+
+.hero-zone-badge.is-campaign {
+  background: rgba(95, 208, 197, 0.12);
+  border: 1px solid rgba(95, 208, 197, 0.35);
+  color: #5fd0c5;
+}
+
 /* ============================================================
    LINEAR STAGE PATH — The mission map
    ============================================================ */
@@ -11704,6 +11728,41 @@ body[data-theme="light"] .enterprise-shell textarea {
 
 .mission-verdict-strip {
   border-color: rgba(255, 208, 97, 0.28);
+}
+
+.mission-recommendation-top {
+  align-items: flex-start;
+  background: rgba(245, 208, 97, 0.1);
+  border: 1px solid rgba(245, 208, 97, 0.35);
+  border-radius: 10px;
+  color: #f5d061;
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.mission-recommendation-top > div {
+  display: grid;
+  gap: 4px;
+}
+
+.mission-recommendation-top span {
+  color: #ffe8a3;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mission-recommendation-top strong {
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.mission-recommendation-top p {
+  color: #f0dba8;
+  font-size: 0.84rem;
+  margin: 0;
 }
 
 .mission-quiz-nudge {

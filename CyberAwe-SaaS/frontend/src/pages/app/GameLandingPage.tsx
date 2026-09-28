@@ -534,6 +534,18 @@ function GameHeroHub({
         <span>{nextChip === "Full" ? "Lives full" : `Next life ${nextChip}`}</span>
       </div>
 
+      {selectedStage?.isRecommendedZone ? (
+        <div className="hero-zone-badge is-recommended">
+          <Target size={14} />
+          Recommended for you — your baseline flagged this as your biggest gap
+        </div>
+      ) : selectedStage?.unlockedByCampaign ? (
+        <div className="hero-zone-badge is-campaign">
+          <ShieldCheck size={14} />
+          Unlocked by an active campaign assigned to you
+        </div>
+      ) : null}
+
       {selectedStage?.worldProgress ? (
         <div className="hero-world-progress">
           <span>
@@ -724,6 +736,17 @@ function MissionResultPanel({
         </div>
       </div>
 
+      {!passed && result.coachingFeedback ? (
+        <div className="mission-recommendation-top">
+          <Target size={18} />
+          <div>
+            <span>Recommended next</span>
+            <strong>{result.coachingFeedback.adaptiveNextStep.label}</strong>
+            <p>{result.coachingFeedback.adaptiveNextStep.reason}</p>
+          </div>
+        </div>
+      ) : null}
+
       <div className={passed ? "mission-verdict-strip is-passed" : "mission-verdict-strip"}>
         <strong>{passed ? "Behavior evidence improved" : "Behavior gap found"}</strong>
         <span>
@@ -792,25 +815,21 @@ function MissionResultPanel({
           <span>Evidence captured</span>
           <strong>Score, mistakes, telemetry</strong>
         </div>
-        <div>
-          <span>Recommended module</span>
-          <strong>{result.coachingFeedback?.adaptiveNextStep.label ?? result.stage.topic}</strong>
-        </div>
+        {passed ? (
+          <div>
+            <span>Recommended module</span>
+            <strong>{result.coachingFeedback?.adaptiveNextStep.label ?? result.stage.topic}</strong>
+          </div>
+        ) : null}
         <div>
           <span>Next unlock</span>
           <strong>{result.nextStageTitle ?? "Replay for more stars"}</strong>
         </div>
         {result.coachingFeedback ? (
-          <>
-            <div>
-              <span>Adaptive reason</span>
-              <strong>{result.coachingFeedback.adaptiveNextStep.reason}</strong>
-            </div>
-            <div>
-              <span>Team signal</span>
-              <strong>{result.coachingFeedback.teamSignal.label}</strong>
-            </div>
-          </>
+          <div>
+            <span>Team signal</span>
+            <strong>{result.coachingFeedback.teamSignal.label}</strong>
+          </div>
         ) : null}
       </div>
 
@@ -1109,10 +1128,10 @@ function getModeCopy(mode: GameMode) {
   if (mode === "TRIAGE") {
     return {
       label: "Squash the Threat",
-      mapLabel: "Tap the fakes",
-      title: "Tap the threats before they slip through",
+      mapLabel: "Slash the fakes",
+      title: "Slash the threats before they slip through",
       description:
-        "Emails float up your inbox. Tap the dangerous ones fast — leave the safe ones alone and let them pass."
+        "Threats launch up the screen. Swipe across the dangerous ones — one continuous slash can chain several at once — and leave the safe ones alone to fall."
     };
   }
 
@@ -1122,7 +1141,7 @@ function getModeCopy(mode: GameMode) {
       mapLabel: "Order the response",
       title: "Build the secure response sequence",
       description:
-        "Assemble the right security actions in the right order. One strong chain can stop a breach from spreading."
+        "Tap the right security actions in the right order. One strong chain can stop a breach from spreading."
     };
   }
 
@@ -1131,22 +1150,22 @@ function getModeCopy(mode: GameMode) {
     mapLabel: "Decode the term",
     title: "Crack the cyber security term",
     description:
-      "Four clue icons reveal a hidden cyber term. Tap the letter tiles to spell it before time runs out. Harder stages drop the hint."
+      "Four clue icons reveal a hidden cyber term. Tap the word they describe from three options before time runs out."
   };
 }
 
 function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
   if (mode === "TRIAGE") {
     return [
-      "Emails float up the screen — tap the ones that look fake to squash them.",
-      "Leave real, safe emails alone. Doing nothing is the right move for those.",
-      powerMovesUnlocked ? "💡 Analyst Hint briefly highlights every email on screen." : "Analyst Hint unlocks after 10 cleared stages."
+      "Threats launch up the screen — swipe across the dangerous ones to slash them, chaining several in one stroke.",
+      "Leave real, safe ones alone. Doing nothing is the right move for those — a disguised threat has a small red wire tell.",
+      powerMovesUnlocked ? "💡 Analyst Hint briefly highlights every threat on screen." : "Analyst Hint unlocks after 10 cleared stages."
     ];
   }
 
   if (mode === "SEQUENCE") {
     return [
-      "Drag the response steps into the correct order.",
+      "Tap the response steps in the order they belong.",
       "One wrong order can let a breach spread — take your time.",
       powerMovesUnlocked ? "💡 Reveal Next Step is available once per mission." : "Reveal Next Step unlocks after 10 cleared stages."
     ];
@@ -1154,23 +1173,23 @@ function getModeInstructions(mode: GameMode, powerMovesUnlocked: boolean) {
 
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
-    "Tap letter tiles to fill the blanks left to right. 3 wrong taps = word failed.",
-    powerMovesUnlocked ? "💡 Reveal Next Letter is available once per word." : "Reveal Next Letter unlocks after 10 cleared stages."
+    "Tap the word the clues describe from three options. One wrong tap fails it.",
+    powerMovesUnlocked ? "💡 Eliminate One removes a wrong option, once per word." : "Eliminate One unlocks after 10 cleared stages."
   ];
 }
 
 function getPracticeGoals(mode: GameMode) {
   if (mode === "TRIAGE") {
     return [
-      "Tap the fake ones fast to squash them",
-      "Let safe ones float by — no tap needed",
+      "Swipe across the fake ones fast to slash them",
+      "Let safe ones fall — no slash needed",
       "Hit the squash target before the timer runs out"
     ];
   }
 
   if (mode === "SEQUENCE") {
     return [
-      "Drag each step into the right order",
+      "Tap each step in the right order",
       "Getting the order right matters more than speed",
       "One clean chain stops the breach from spreading"
     ];
@@ -1178,8 +1197,8 @@ function getPracticeGoals(mode: GameMode) {
 
   return [
     "Read the 4 icon clues to identify the cyber term",
-    "Tap tiles fast — streak bonus for consecutive correct words",
-    "3 wrong letters per word costs a life"
+    "Tap the matching word fast — streak bonus for 3 in a row",
+    "One wrong tap costs a life"
   ];
 }
 
