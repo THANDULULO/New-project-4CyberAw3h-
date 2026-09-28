@@ -33,11 +33,10 @@ export function CyberGameEngine({
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
-  // Three-plus arcade minigames now rotate by level instead of following
-  // each stage's own seeded MISSION_CONFIG — see getEffectiveGameMode in
-  // gameTypes.ts, which is also what every pre-level briefing screen in
-  // GameLandingPage.tsx calls, so what's described before a level always
-  // matches what actually loads.
+  // One arcade minigame per zone, derived from that zone's own seeded
+  // content — see getEffectiveGameMode in gameTypes.ts, which is also what
+  // every pre-level briefing screen in GameLandingPage.tsx calls, so what's
+  // described before a level always matches what actually loads.
   const effectiveMode = useMemo(() => getEffectiveGameMode(stage, allStages), [stage, allStages]);
 
   if (effectiveMode === "TRIAGE") {
@@ -227,10 +226,11 @@ function pickNewFeatureBanner(pace: ReturnType<typeof getSquashPace>, isTutorial
 
 // Difficulty now ramps off the level number itself, not the stage's seeded
 // difficulty string — that string doesn't reliably climb level to level, so
-// tying pace to it could make level 6 easier than level 4. Keyed to squash
-// levels only (2, 4, 6, 8, 10…), since odd levels are the Sequence mission.
+// tying pace to it could make level 6 easier than level 4. Levels are
+// zone-local (a Squash zone's own level 1, 2, 3…), so this ramps from the
+// zone's first level.
 function getSquashPace(levelNumber: number) {
-  const order = Math.max(0, Math.floor((levelNumber - 2) / 2));
+  const order = Math.max(0, Math.floor((levelNumber - 1) / 2));
   return {
     maxConcurrent: Math.min(3, 1 + Math.floor(order / 2)),
     spawnMs: Math.max(750, 1500 - order * 130),
@@ -265,11 +265,10 @@ function TriageMission({
   // below when a topic has too little seeded content (hasRichPool false).
   const scenarioPool = useMemo(() => getTriageScenarioPool(stage, allStages), [stage, allStages]);
   const hasRichPool = scenarioPool.length >= 6;
-  // Level 2 is the first Squash level (odd levels are the Sequence
-  // mission), so it's this mode's tutorial; level 4 is the next Squash
-  // level, so that's where the bomb hazard is guaranteed introduced.
-  const isTutorialLevel = stage.levelNumber === 2;
-  const isBombIntroLevel = stage.levelNumber === 4;
+  // Level numbers are zone-local — a Squash zone's own level 1 is its
+  // tutorial, level 2 is where the bomb hazard is guaranteed introduced.
+  const isTutorialLevel = stage.levelNumber === 1;
+  const isBombIntroLevel = stage.levelNumber === 2;
   const bombChance = isTutorialLevel ? 0 : pace.bombChance;
 
   const [correct, setCorrect] = useState(0);
@@ -941,8 +940,8 @@ function SequenceMission({
   allStages?: GameStage[];
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
-  // Odd levels are the Sequence mission (1, 3, 5, 7…) — lives tighten as
-  // that track progresses, same gradual-ramp idea as the Squash pace.
+  // Levels are zone-local — lives tighten as a Sequence zone progresses,
+  // same gradual-ramp idea as the Squash pace.
   const seqOrder = Math.max(0, Math.floor((stage.levelNumber - 1) / 2));
   const maxMistakes = Math.max(2, (assistActive ? 4 : 3) - Math.floor(seqOrder / 2));
   // Drawn from every stage sharing this topic, not just this exact stage —
@@ -962,10 +961,10 @@ function SequenceMission({
   const livesLeft = Math.max(0, maxMistakes - mistakes.length);
   const finishedRef = useRef(false);
 
-  // What makes the odd levels tense: the chain is on a clock, not just on
-  // lives — same pressure the even (Squash) levels get from falling
-  // objects, so both tracks feel like they're racing something, not just
-  // untimed quiz cards. Tightens as the Sequence track progresses.
+  // What makes a Sequence zone tense: the chain is on a clock, not just on
+  // lives — same pressure Squash zones get from falling objects, so it
+  // feels like it's racing something, not just untimed quiz cards. Tightens
+  // as the zone progresses.
   const seqTotalTime = Math.max(24, 50 - seqOrder * 5);
   const [timeLeft, setTimeLeft] = useState(seqTotalTime);
   const timeLeftRef = useRef(seqTotalTime);
@@ -979,9 +978,8 @@ function SequenceMission({
   const [streakBonus, setStreakBonus] = useState(false);
   const maxStreakRef = useRef(0);
 
-  // Level 1 is the first Sequence level (even levels are Squash), so it
-  // carries this mode's own spoken-and-written tutorial, same idea as
-  // Squash's level-2 walkthrough.
+  // Level numbers are zone-local — a Sequence zone's own level 1 carries
+  // this mode's own spoken-and-written tutorial, same idea as Squash's.
   const isTutorialLevel = stage.levelNumber === 1;
   const showSeqTutorial = isTutorialLevel && selected.length === 0 && mistakes.length === 0;
 
@@ -1677,10 +1675,9 @@ function CyberWordGame({
   const startedAt = useRef(Date.now());
   const totalMistakes = useRef(0);
 
-  // Level 3 is this mode's first scheduled appearance in the odd-level
-  // rotation (1 = Sequence, 3 = word puzzle, 5 = Sequence…), so it carries
-  // the word-puzzle walkthrough, same pattern as the other two modes.
-  const isTutorialLevel = stage.levelNumber === 3;
+  // Level numbers are zone-local — a Word-puzzle zone's own level 1 carries
+  // this mode's walkthrough, same pattern as the other modes.
+  const isTutorialLevel = stage.levelNumber === 1;
   const showWordTutorial = isTutorialLevel && wordIndex === 0 && phase === "playing" && !selectedWrong;
 
   useEffect(() => {

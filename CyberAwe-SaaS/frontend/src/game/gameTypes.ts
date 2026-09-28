@@ -221,35 +221,67 @@ export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE";
 // The single source of truth for which minigame a level actually renders —
 // CyberGameEngine's dispatcher and every pre-level briefing screen must call
 // THIS, not getMissionConfig(stage).mode directly, or the briefing can end
-// up describing a different game than the one that actually loads (this
-// already happened once: level-parity mode rotation overrode
-// getMissionConfig's mode without the briefing screens knowing).
+// up describing a different game than the one that actually loads.
+//
+// One mechanic per ZONE, not per level: every level inside a zone plays the
+// same minigame, ramping in difficulty as you go deeper into that zone.
+// Variety comes from zone to zone instead — the earlier level-parity
+// rotation (odd/even levels alternating mechanics within one zone) read as
+// disorganized ("level 1 is something else, level 3 is something else")
+// rather than a real curriculum, which is exactly what it was.
 export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]): EffectiveGameMode {
-  const levelNumber = stage.levelNumber;
-  const baseMode: "SEQUENCE" | "TRIAGE" | "WORD" =
-    levelNumber % 2 === 0 ? "TRIAGE" : Math.floor((levelNumber - 1) / 2) % 2 === 0 ? "SEQUENCE" : "WORD";
-
-  if (baseMode !== "WORD" || !isPhishingTopic(stage.topic)) return baseMode;
-
-  // Require at least 2 of each side, not just 1 — buildCompareRounds()
-  // reuses whatever it's given, so a pool with only one real and one fake
-  // scenario would show the exact same pair every round. With too little
-  // content to make that worthwhile, the word puzzle stays as the fallback.
-  const pool = getTriageScenarioPool(stage, allStages);
-  const realCount = pool.filter((scenario) => !scenario.isThreat).length;
-  const fakeCount = pool.filter((scenario) => scenario.isThreat).length;
-  const canCompare = realCount >= 2 && fakeCount >= 2;
-  return canCompare ? "COMPARE" : baseMode;
+  return getZoneMechanic(stage.world, allStages && allStages.length ? allStages : [stage]);
 }
 
-function isPhishingTopic(topic: string) {
-  const normalized = topic.toLowerCase();
-  return (
-    normalized.includes("phish") ||
-    normalized.includes("inbox") ||
-    normalized.includes("email") ||
-    normalized.includes("social")
-  );
+// Deliberate, not auto-voted: the seeded backend content only ever declares
+// TRIAGE or SEQUENCE (it predates the Word-puzzle and Compare frontend
+// overrides entirely), so a pure majority-vote of seeded MISSION_CONFIG
+// modes can never produce WORD and only produces COMPARE as a side effect —
+// checked against the real seed data before shipping this, and it actually
+// gave the word puzzle zero zones (permanently unreachable) while pushing
+// Squash the Threat, the most-polished mechanic, out of the very first zone
+// a new user sees. This table is chosen deliberately instead, still
+// grounded in what each zone's real content leans toward:
+//  - Signal Basics: all-phishing red-flag content and the very first zone —
+//    keeps the flagship, most-polished Squash mechanic as the opener.
+//  - Threat Vectors: mixed phishing/social-engineering, evenly split
+//    TRIAGE/SEQUENCE in the seed data — no strong pull either way, and rich
+//    enough in real/fake scenario content to be the first Compare zone.
+//  - Social Pressure: social-engineering and credential-phishing tactics —
+//    well-known named terms fit the "guess the term from clues" format.
+//  - Identity Wars / Nexus Command: incident-response and compliance
+//    process content, majority-SEQUENCE in the seed data.
+//  - Department Elite / Ghost Protocol: majority-TRIAGE in the seed data.
+//  - Omega Sentinel: the final zone — "assemble the correct response"
+//    fits a climactic zone better than more slashing.
+const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
+  "Signal Basics": "TRIAGE",
+  "Threat Vectors": "COMPARE",
+  "Social Pressure": "WORD",
+  "Identity Wars": "SEQUENCE",
+  "Nexus Command": "SEQUENCE",
+  "Department Elite": "TRIAGE",
+  "Ghost Protocol": "TRIAGE",
+  "Omega Sentinel": "SEQUENCE"
+};
+
+function getZoneMechanic(world: string, allStages: GameStage[]): EffectiveGameMode {
+  const assigned = ZONE_MECHANIC[world];
+  if (assigned) return assigned;
+
+  // A zone not in the table (added after this list was written) falls back
+  // to deriving something reasonable from its own seeded content, so it's
+  // never broken — just not curated yet.
+  const zoneStages = allStages.filter((candidate) => candidate.world === world);
+  if (zoneStages.length === 0) return "TRIAGE";
+
+  const votes = { TRIAGE: 0, SEQUENCE: 0 };
+  for (const candidate of zoneStages) {
+    const mode = getMissionConfig(candidate).mode;
+    if (mode === "SEQUENCE") votes.SEQUENCE += 1;
+    else votes.TRIAGE += 1;
+  }
+  return votes.SEQUENCE > votes.TRIAGE ? "SEQUENCE" : "TRIAGE";
 }
 
 export function getStageObjectives(stage: GameStage): StageObjective[] {
