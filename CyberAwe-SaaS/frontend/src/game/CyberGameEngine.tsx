@@ -12,14 +12,18 @@ import {
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
-// The two arcade minigames now strictly alternate by level parity instead of
-// following each stage's own seeded MISSION_CONFIG: odd levels (1, 3, 5, 7…)
-// play the Sequence "protocol chain" mission, even levels (2, 4, 6…) play
-// Squash the Threat. Frontend-only on purpose: getSequenceSteps() already
-// falls back to a sensible generic step list when a stage has no seeded
-// SEQUENCE_STEP data, so this needs no database change.
-function effectiveModeForLevel(levelNumber: number): "SEQUENCE" | "TRIAGE" {
-  return levelNumber % 2 === 1 ? "SEQUENCE" : "TRIAGE";
+// Three arcade minigames now rotate by level instead of following each
+// stage's own seeded MISSION_CONFIG: even levels (2, 4, 6…) always play
+// Squash the Threat. Odd levels alternate between the two "calmer" modes —
+// the Sequence protocol chain and the word-tile puzzle — so two odd levels
+// in a row (like 7 and 9) don't end up looking like the exact same minigame.
+// Frontend-only on purpose: getSequenceSteps()/getCyberWordPuzzles() already
+// fall back to sensible generic content when a stage has no seeded data, so
+// this needs no database change.
+function effectiveModeForLevel(levelNumber: number): "SEQUENCE" | "TRIAGE" | "WORD" {
+  if (levelNumber % 2 === 0) return "TRIAGE";
+  const oddOrder = Math.floor((levelNumber - 1) / 2); // levels 1,3,5,7,9 -> 0,1,2,3,4
+  return oddOrder % 2 === 0 ? "SEQUENCE" : "WORD";
 }
 
 export function CyberGameEngine({
@@ -1317,6 +1321,20 @@ function CyberWordGame({
   const startedAt = useRef(Date.now());
   const totalMistakes = useRef(0);
 
+  // Level 3 is this mode's first scheduled appearance in the odd-level
+  // rotation (1 = Sequence, 3 = word puzzle, 5 = Sequence…), so it carries
+  // the word-puzzle walkthrough, same pattern as the other two modes.
+  const isTutorialLevel = stage.levelNumber === 3;
+  const showWordTutorial = isTutorialLevel && wordIndex === 0 && filled.length === 0 && wordMistakes === 0;
+
+  useEffect(() => {
+    if (!isTutorialLevel) return;
+    speakLine(
+      "Read the clues, then tap the letters in order to spell out the answer. A wrong letter costs a life."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const puzzle = puzzles[wordIndex] as CyberWordPuzzle | undefined;
   const targetWord = puzzle?.word ?? "";
   const timerPct = totalTime.current > 0 ? (timeLeft / totalTime.current) * 100 : 0;
@@ -1555,6 +1573,12 @@ function CyberWordGame({
           <strong>{wordIndex + 1} / {puzzles.length}</strong>
         </div>
       </div>
+
+      {showWordTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Read the clues · tap letters in order to spell the answer · a wrong letter costs a life
+        </div>
+      ) : null}
 
       {/* Clue panel — 4 icons */}
       <div className="word-clue-panel">
