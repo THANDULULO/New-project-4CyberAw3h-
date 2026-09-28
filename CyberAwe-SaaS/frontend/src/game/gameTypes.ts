@@ -231,8 +231,14 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 
   if (baseMode !== "WORD" || !isPhishingTopic(stage.topic)) return baseMode;
 
+  // Require at least 2 of each side, not just 1 — buildCompareRounds()
+  // reuses whatever it's given, so a pool with only one real and one fake
+  // scenario would show the exact same pair every round. With too little
+  // content to make that worthwhile, the word puzzle stays as the fallback.
   const pool = getTriageScenarioPool(stage, allStages);
-  const canCompare = pool.some((scenario) => !scenario.isThreat) && pool.some((scenario) => scenario.isThreat);
+  const realCount = pool.filter((scenario) => !scenario.isThreat).length;
+  const fakeCount = pool.filter((scenario) => scenario.isThreat).length;
+  const canCompare = realCount >= 2 && fakeCount >= 2;
   return canCompare ? "COMPARE" : baseMode;
 }
 
