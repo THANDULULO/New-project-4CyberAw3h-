@@ -1522,7 +1522,22 @@ input[type="file"]:disabled {
   overflow: hidden;
   position: relative;
   touch-action: none;
+  /* On desktop, a mouse click-drag across the object labels is otherwise
+     read by the browser as "select this text" / "drag this out of the
+     page" — that native gesture eats the drag before our pointer-move
+     handler ever sees it, which is why this played fine on a phone (no
+     text-selection gesture there) but did nothing on a PC. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
   width: 100%;
+}
+
+.squash-arena * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
 .squash-hud-bar {
@@ -1874,32 +1889,49 @@ input[type="file"]:disabled {
 
 /* The bomb — a distinct silhouette, never text, so it's recognized by shape
    and glow alone, the same way a Fruit Ninja bomb never looks like a fruit. */
-.squash-bomb-object {
-  align-items: center;
-  animation: bombPulse 0.9s ease-in-out infinite;
-  background: radial-gradient(circle at 35% 30%, rgba(60, 10, 10, 0.98), rgba(15, 4, 4, 0.98));
-  border: 2px solid rgba(255, 107, 107, 0.7);
-  border-radius: 999px;
-  box-shadow: 0 0 26px rgba(255, 107, 107, 0.55);
-  color: #ff6b6b;
-  display: flex;
-  font-size: 1.4rem;
-  font-weight: 900;
-  height: 56px;
-  justify-content: center;
+/* The bomb renders as a normal .squash-object card (same pill, same
+   label styling) — it's meant to blend in, not announce itself. The only
+   tell is this small red wire pinned to its top corner. */
+.squash-object.is-bomb {
+  border-color: rgba(255, 107, 107, 0.5);
+}
+
+.bomb-wire {
+  height: 16px;
   pointer-events: none;
   position: absolute;
-  transform: translateX(-50%);
-  width: 56px;
-  z-index: 2;
+  right: 8px;
+  top: -7px;
+  width: 12px;
+  z-index: 3;
 }
 
-@keyframes bombPulse {
-  0%, 100% { box-shadow: 0 0 20px rgba(255, 107, 107, 0.45); }
-  50% { box-shadow: 0 0 34px rgba(255, 107, 107, 0.8); }
+.bomb-wire::before {
+  background: #ff3b3b;
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 59, 59, 0.85);
+  content: "";
+  height: 13px;
+  position: absolute;
+  right: 3px;
+  top: 0;
+  transform: rotate(20deg);
+  width: 3px;
 }
 
-.squash-bomb-object.is-bomb-hit {
+.bomb-wire::after {
+  background: #ff3b3b;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(255, 59, 59, 0.9);
+  content: "";
+  height: 6px;
+  position: absolute;
+  right: 1px;
+  top: -2px;
+  width: 6px;
+}
+
+.squash-object.is-bomb.is-bomb-hit {
   animation: bombDetonate 0.44s ease-out forwards;
 }
 
@@ -1982,10 +2014,6 @@ input[type="file"]:disabled {
     padding: 10px 16px;
   }
 
-  .squash-bomb-object {
-    height: 48px;
-    width: 48px;
-  }
 }
 
 /* Screen flash overlay */
@@ -2640,6 +2668,18 @@ input[type="file"]:disabled {
 
 /* ──────── SEQUENCE HUD ──────── */
 
+.seq-tutorial-banner {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  border-radius: 999px;
+  color: #ffe8a3;
+  font-size: 0.8rem;
+  font-weight: 800;
+  justify-self: center;
+  padding: 8px 18px;
+  text-align: center;
+}
+
 .sequence-ops-hud {
   align-items: center;
   background: rgba(5, 12, 24, 0.88);
@@ -2647,8 +2687,30 @@ input[type="file"]:disabled {
   border-radius: 12px;
   display: grid;
   gap: 12px;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr auto auto auto auto;
   padding: 12px 18px;
+}
+
+.seq-hud-timer {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+}
+
+.seq-hud-timer strong {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.seq-hud-timer.is-danger strong {
+  color: #ff6b6b;
+}
+
+.seq-streak-pip {
+  color: #f5d061;
+  font-size: 0.76rem;
+  font-weight: 800;
 }
 
 .seq-hud-progress {

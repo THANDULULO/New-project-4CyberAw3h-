@@ -12,13 +12,15 @@ import {
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
-// Levels here play as Sequence mode regardless of what the stage's own seeded
-// MISSION_CONFIG says, so the first ten levels aren't all the same minigame
-// back to back. Frontend-only on purpose: getSequenceSteps() already falls
-// back to a sensible generic step list when a stage has no seeded
-// SEQUENCE_STEP data, so this needs no database change and is safe to adjust
-// by just editing this list.
-const FORCED_SEQUENCE_LEVELS = new Set([3, 7]);
+// The two arcade minigames now strictly alternate by level parity instead of
+// following each stage's own seeded MISSION_CONFIG: odd levels (1, 3, 5, 7…)
+// play the Sequence "protocol chain" mission, even levels (2, 4, 6…) play
+// Squash the Threat. Frontend-only on purpose: getSequenceSteps() already
+// falls back to a sensible generic step list when a stage has no seeded
+// SEQUENCE_STEP data, so this needs no database change.
+function effectiveModeForLevel(levelNumber: number): "SEQUENCE" | "TRIAGE" {
+  return levelNumber % 2 === 1 ? "SEQUENCE" : "TRIAGE";
+}
 
 export function CyberGameEngine({
   stage,
@@ -31,7 +33,7 @@ export function CyberGameEngine({
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
-  const effectiveMode = FORCED_SEQUENCE_LEVELS.has(stage.levelNumber) ? "SEQUENCE" : config.mode;
+  const effectiveMode = effectiveModeForLevel(stage.levelNumber);
 
   if (effectiveMode === "TRIAGE") {
     return (
@@ -130,7 +132,12 @@ const DISGUISED_DANGER_LABELS = ["TEAM MEETNIG", "PAYSLIIP", "NEWSLETER", "CALEN
 const DISGUISED_POINTS = 230;
 const WRONG_SLASH_PENALTY = -70;
 const BIG_HIT_THRESHOLD = 200;
+// A finger is a blunter instrument than a mouse cursor — a touch swipe gets
+// a bigger forgiveness radius so a real slash-through on a phone reliably
+// registers instead of "just missing" objects the way a precise cursor
+// wouldn't.
 const SLASH_HIT_RADIUS = 46;
+const TOUCH_SLASH_HIT_RADIUS = 68;
 
 function dangerGroupForTopic(topic: string) {
   const normalized = topic.toLowerCase();
@@ -199,15 +206,19 @@ function pickNewFeatureBanner(pace: ReturnType<typeof getSquashPace>, isTutorial
   return null;
 }
 
-function getSquashPace(difficulty: string) {
-  const d = difficulty.toUpperCase();
-  if (d === "HARD" || d === "ADVANCED" || d === "CRITICAL" || d === "EXPERT") {
-    return { maxConcurrent: 3, spawnMs: 850, durationMs: 1500, peakPx: 380, bombChance: 0.28 };
-  }
-  if (d === "MEDIUM" || d === "INTERMEDIATE") {
-    return { maxConcurrent: 2, spawnMs: 1150, durationMs: 2000, peakPx: 340, bombChance: 0.22 };
-  }
-  return { maxConcurrent: 1, spawnMs: 1500, durationMs: 2700, peakPx: 300, bombChance: 0.15 };
+// Difficulty now ramps off the level number itself, not the stage's seeded
+// difficulty string — that string doesn't reliably climb level to level, so
+// tying pace to it could make level 6 easier than level 4. Keyed to squash
+// levels only (2, 4, 6, 8, 10…), since odd levels are the Sequence mission.
+function getSquashPace(levelNumber: number) {
+  const order = Math.max(0, Math.floor((levelNumber - 2) / 2));
+  return {
+    maxConcurrent: Math.min(3, 1 + Math.floor(order / 2)),
+    spawnMs: Math.max(750, 1500 - order * 130),
+    durationMs: Math.max(1350, 2700 - order * 220),
+    peakPx: Math.min(400, 300 + order * 18),
+    bombChance: Math.min(0.32, 0.12 + order * 0.035)
+  };
 }
 
 function TriageMission({
@@ -225,9 +236,12 @@ function TriageMission({
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
   const targetCorrect = config.targetCorrect || 6;
   const totalTime = useRef(config.timeLimitSec);
-  const pace = useMemo(() => getSquashPace(stage.difficulty), [stage.difficulty]);
-  const isTutorialLevel = stage.levelNumber === 1;
-  const isBombIntroLevel = stage.levelNumber === 2;
+  const pace = useMemo(() => getSquashPace(stage.levelNumber), [stage.levelNumber]);
+  // Level 2 is the first Squash level (odd levels are the Sequence
+  // mission), so it's this mode's tutorial; level 4 is the next Squash
+  // level, so that's where the bomb hazard is guaranteed introduced.
+  const isTutorialLevel = stage.levelNumber === 2;
+  const isBombIntroLevel = stage.levelNumber === 4;
   const bombChance = isTutorialLevel ? 0 : pace.bombChance;
 
   const [correct, setCorrect] = useState(0);
@@ -313,6 +327,7 @@ function TriageMission({
   const isSlashingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const hitInStrokeRef = useRef<Set<number>>(new Set());
+  const lastPointerTypeRef = useRef<string>("mouse");
   const forcedBombDoneRef = useRef(false);
 
   useEffect(() => { objectsRef.current = objects; }, [objects]);
@@ -393,7 +408,7 @@ function TriageMission({
           setPaused(true);
           setBombWarning(true);
         } else {
-          spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
+          spawnObject({ isThreat: true, isBomb: true, label: pickRandom(dangerGroupForTopic(stage.topic).labels), points: 0 });
         }
         return;
       }
@@ -406,7 +421,7 @@ function TriageMission({
           setBombWarning(true);
           return;
         }
-        spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
+        spawnObject({ isThreat: true, isBomb: true, label: pickRandom(dangerGroupForTopic(stage.topic).labels), points: 0 });
         return;
       }
 
@@ -448,7 +463,7 @@ function TriageMission({
     setBombWarning(false);
     pausedRef.current = false;
     setPaused(false);
-    spawnObject({ isThreat: true, isBomb: true, label: "", points: 0 });
+    spawnObject({ isThreat: true, isBomb: true, label: pickRandom(dangerGroupForTopic(stage.topic).labels), points: 0 });
   }
 
   // Spoken bomb-intro warning — read the same line shown on screen.
@@ -649,7 +664,8 @@ function TriageMission({
         x: rect.left + (pos.x / 100) * rect.width,
         y: rect.top + rect.height - (pos.y - 20)
       };
-      if (distanceToSegment(center, from, to) <= SLASH_HIT_RADIUS) {
+      const radius = lastPointerTypeRef.current === "touch" ? TOUCH_SLASH_HIT_RADIUS : SLASH_HIT_RADIUS;
+      if (distanceToSegment(center, from, to) <= radius) {
         hitInStrokeRef.current.add(obj.uid);
         resolveObject(obj.uid, "slash");
       }
@@ -657,7 +673,9 @@ function TriageMission({
   }
 
   function handleArenaPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault();
     if (finishedRef.current || pausedRef.current) return;
+    lastPointerTypeRef.current = e.pointerType;
     isSlashingRef.current = true;
     hitInStrokeRef.current = new Set();
     const point = { x: e.clientX, y: e.clientY };
@@ -665,14 +683,36 @@ function TriageMission({
     checkSlashSegment(point, point);
   }
 
+  // A finger touching a phone screen IS the "blade is active" signal, so
+  // touch only slashes while actually down. A mouse/trackpad has no such
+  // contact signal — requiring a held button there makes it feel like
+  // click-and-drag-to-select rather than a swipe, which is why this read as
+  // "not playable" on a PC. So for mouse/pen, just gliding the cursor (or a
+  // finger across a trackpad, which reports as a mouse pointer) slashes on
+  // its own, no button needed — same as Fruit Ninja on desktop.
   function handleArenaPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
-    if (!isSlashingRef.current || !lastPointRef.current) return;
+    if (finishedRef.current || pausedRef.current) return;
+    const isHoverCapable = e.pointerType === "mouse" || e.pointerType === "pen";
+    if (!isSlashingRef.current && !isHoverCapable) return;
+    lastPointerTypeRef.current = e.pointerType;
     const point = { x: e.clientX, y: e.clientY };
+    if (!lastPointRef.current) {
+      lastPointRef.current = point;
+      return;
+    }
+    e.preventDefault();
     checkSlashSegment(lastPointRef.current, point);
     lastPointRef.current = point;
   }
 
-  function endSlash() {
+  function endStroke(e: ReactPointerEvent<HTMLDivElement>) {
+    isSlashingRef.current = false;
+    // Lifting a touch ends the trail; releasing a mouse button doesn't —
+    // the hover-blade keeps following the cursor.
+    if (e.pointerType === "touch") lastPointRef.current = null;
+  }
+
+  function handleArenaPointerLeave() {
     isSlashingRef.current = false;
     lastPointRef.current = null;
   }
@@ -683,11 +723,11 @@ function TriageMission({
       <div
         aria-label="Slash the dangerous ones, leave the genuine ones to fall"
         className="squash-arena"
-        onPointerCancel={endSlash}
+        onPointerCancel={endStroke}
         onPointerDown={handleArenaPointerDown}
-        onPointerLeave={endSlash}
+        onPointerLeave={handleArenaPointerLeave}
         onPointerMove={handleArenaPointerMove}
-        onPointerUp={endSlash}
+        onPointerUp={endStroke}
         ref={arenaRef}
       >
         {screenFlash ? (
@@ -745,25 +785,18 @@ function TriageMission({
         {objects.map((obj) => {
           const pos = objectPosition(obj);
           const isGuided = showTutorialBanner && obj.state === "alive";
-          if (obj.isBomb) {
-            return (
-              <div
-                key={obj.uid}
-                aria-hidden="true"
-                className={`squash-bomb-object is-${obj.state}`}
-                style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
-              >
-                <span aria-hidden="true">!</span>
-              </div>
-            );
-          }
           return (
             <div
               key={obj.uid}
               aria-hidden="true"
-              className={`squash-object is-${obj.state} ${isGuided ? "is-guided" : ""}`}
+              className={`squash-object ${obj.isBomb ? "is-bomb" : ""} is-${obj.state} ${isGuided ? "is-guided" : ""}`}
               style={{ left: `${pos.x}%`, bottom: `${pos.y - 20}px` }}
             >
+              {/* The bomb is deliberately made to look like every other
+                  threat card — the only tell is this small red wire in the
+                  corner, so spotting it takes the same "read before you
+                  slash" habit as catching a disguised threat. */}
+              {obj.isBomb ? <span className="bomb-wire" aria-hidden="true" /> : null}
               {isGuided ? (
                 <span className="squash-guide-tag" aria-hidden="true">
                   {obj.isThreat ? "👉 SLASH THIS" : "✋ LEAVE THIS"}
@@ -866,7 +899,10 @@ function SequenceMission({
   assistActive: boolean;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
-  const maxMistakes = assistActive ? 4 : 3;
+  // Odd levels are the Sequence mission (1, 3, 5, 7…) — lives tighten as
+  // that track progresses, same gradual-ramp idea as the Squash pace.
+  const seqOrder = Math.max(0, Math.floor((stage.levelNumber - 1) / 2));
+  const maxMistakes = Math.max(2, (assistActive ? 4 : 3) - Math.floor(seqOrder / 2));
   const steps = useMemo(() => getSequenceSteps(stage), [stage]);
   const shuffledSteps = useMemo(() => shuffle(steps), [steps]);
   const [selected, setSelected] = useState<SequenceStep[]>([]);
@@ -879,6 +915,59 @@ function SequenceMission({
   const startedAt = useRef(Date.now());
   const expected = steps[selected.length];
   const livesLeft = Math.max(0, maxMistakes - mistakes.length);
+  const finishedRef = useRef(false);
+
+  // What makes the odd levels tense: the chain is on a clock, not just on
+  // lives — same pressure the even (Squash) levels get from falling
+  // objects, so both tracks feel like they're racing something, not just
+  // untimed quiz cards. Tightens as the Sequence track progresses.
+  const seqTotalTime = Math.max(24, 50 - seqOrder * 5);
+  const [timeLeft, setTimeLeft] = useState(seqTotalTime);
+  const timeLeftRef = useRef(seqTotalTime);
+
+  // A clean run of correct picks builds a streak, same reward loop as
+  // Squash's streak bonus — reach 3 in a row and the next step reveals
+  // itself for free, so playing well earns the assist rather than it being
+  // handed out for free from the start.
+  const [streak, setStreak] = useState(0);
+  const streakRef = useRef(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const maxStreakRef = useRef(0);
+
+  // Level 1 is the first Sequence level (even levels are Squash), so it
+  // carries this mode's own spoken-and-written tutorial, same idea as
+  // Squash's level-2 walkthrough.
+  const isTutorialLevel = stage.levelNumber === 1;
+  const showSeqTutorial = isTutorialLevel && selected.length === 0 && mistakes.length === 0;
+
+  useEffect(() => {
+    if (!isTutorialLevel) return;
+    speakLine(
+      "Tap the response steps in the order they belong. A wrong tap costs a life — get the order right to clear the chain."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (finishedRef.current) return;
+      timeLeftRef.current = Math.max(0, timeLeftRef.current - 1);
+      setTimeLeft(timeLeftRef.current);
+      if (timeLeftRef.current <= 0) finishRef.current("FAILED");
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      setUsedHint(true);
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
@@ -894,7 +983,8 @@ function SequenceMission({
     selectedCount = selected.length,
     finalTelemetry = telemetryEvents
   ) {
-    if (finished) return;
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
     setFinished(outcome);
     setFinaleStars(stars);
@@ -910,7 +1000,10 @@ function SequenceMission({
       const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
       onComplete({
         outcome,
-        clientScore: Math.max(0, selectedCount * 240 + 420 - timeTaken * 4 - finalMistakes.length * 120),
+        clientScore: Math.max(
+          0,
+          selectedCount * 240 + 420 - timeTaken * 4 - finalMistakes.length * 120 + maxStreakRef.current * 25
+        ),
         movesUsed: selectedCount + finalMistakes.length,
         timeTaken,
         boostersUsed: usedHint ? ["SEQUENCE_HINT"] : [],
@@ -920,6 +1013,15 @@ function SequenceMission({
     }, 1600);
   }
 
+  // The countdown timer's interval was set up once on mount, so its
+  // callback would otherwise keep calling that mount-time `finish` closure
+  // forever — one that only ever sees the empty starting mistakes/selected
+  // state. Routing the call through a ref that's kept pointed at the
+  // latest `finish` (recreated every render with fresh state) keeps a
+  // time-out failure reporting the real progress made, not zeroes.
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
   function choose(step: SequenceStep) {
     if (finished || selected.some((item) => item.id === step.id)) return;
 
@@ -927,6 +1029,8 @@ function SequenceMission({
       setShakingId(step.id);
       window.setTimeout(() => setShakingId(null), 520);
       triggerFlash("miss");
+      streakRef.current = 0;
+      setStreak(0);
 
       const mistakeEvent = telemetryEvent(
         "RISKY_CHOICE_SELECTED",
@@ -948,6 +1052,9 @@ function SequenceMission({
     }
 
     triggerFlash("hit");
+    streakRef.current += 1;
+    maxStreakRef.current = Math.max(maxStreakRef.current, streakRef.current);
+    setStreak(streakRef.current);
     const nextSelected = [...selected, step];
     const nextTelemetry = [
       ...telemetryEvents,
@@ -983,6 +1090,11 @@ function SequenceMission({
           <strong>{selected.length} / {steps.length} steps</strong>
         </div>
 
+        <div className={`seq-hud-timer ${timeLeft <= 10 ? "is-danger" : ""}`}>
+          <span className="kicker">Time</span>
+          <strong>{timeLeft}s</strong>
+        </div>
+
         <div className="seq-hud-lives">
           <span className="kicker">Lives</span>
           <div className="seq-hearts">
@@ -992,9 +1104,10 @@ function SequenceMission({
               </span>
             ))}
           </div>
+          {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
         </div>
 
-        {usedHint || !effectivePowerMovesUnlocked ? (
+        {usedHint || (!effectivePowerMovesUnlocked && mistakes.length > 0) ? (
           <div className="seq-hud-next">
             <span className="kicker">Next Step</span>
             <strong>{expected?.label ?? "Chain complete"}</strong>
@@ -1011,6 +1124,16 @@ function SequenceMission({
           <strong>{stage.topic}</strong>
         </div>
       </div>
+
+      {showSeqTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Tap the response steps in the correct order · a wrong tap costs a life
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Next Step revealed!</div>
+      ) : null}
 
       {/* ── Protocol chain ── */}
       <div className="protocol-chain-track">
