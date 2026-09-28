@@ -7,7 +7,8 @@ import {
   type SequenceStep,
   getCyberWordPuzzles,
   getMissionConfig,
-  getSequenceSteps,
+  getSequenceStepPool,
+  getTriageScenarioPool,
   inferGameBehaviorArea
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
@@ -29,11 +30,16 @@ function effectiveModeForLevel(levelNumber: number): "SEQUENCE" | "TRIAGE" | "WO
 export function CyberGameEngine({
   stage,
   onComplete,
-  powerMovesUnlocked
+  powerMovesUnlocked,
+  allStages
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
+  // The full level list, when the caller has it — lets Sequence mode draw
+  // its step-chain from every stage sharing this one's topic instead of
+  // only ever using this exact stage's own fixed seeded content.
+  allStages?: GameStage[];
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
@@ -42,6 +48,7 @@ export function CyberGameEngine({
   if (effectiveMode === "TRIAGE") {
     return (
       <TriageMission
+        allStages={allStages}
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
@@ -53,6 +60,7 @@ export function CyberGameEngine({
   if (effectiveMode === "SEQUENCE") {
     return (
       <SequenceMission
+        allStages={allStages}
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
@@ -229,18 +237,27 @@ function TriageMission({
   stage,
   onComplete,
   powerMovesUnlocked,
-  assistActive
+  assistActive,
+  allStages
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
+  allStages?: GameStage[];
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
   const targetCorrect = config.targetCorrect || 6;
   const totalTime = useRef(config.timeLimitSec);
   const pace = useMemo(() => getSquashPace(stage.levelNumber), [stage.levelNumber]);
+  // Real, hand-written scenario subject lines (with genuine lookalike-domain
+  // tricks baked into the clue) instead of a handful of generic keywords —
+  // when there's enough seeded content for this topic to draw from without
+  // repeating constantly. Falls back to the original synthetic word pools
+  // below when a topic has too little seeded content (hasRichPool false).
+  const scenarioPool = useMemo(() => getTriageScenarioPool(stage, allStages), [stage, allStages]);
+  const hasRichPool = scenarioPool.length >= 6;
   // Level 2 is the first Squash level (odd levels are the Sequence
   // mission), so it's this mode's tutorial; level 4 is the next Squash
   // level, so that's where the bomb hazard is guaranteed introduced.
@@ -429,6 +446,18 @@ function TriageMission({
         return;
       }
 
+      if (hasRichPool) {
+        const scenario = pickRandom(scenarioPool);
+        const group = dangerGroupForTopic(stage.topic);
+        spawnObject({
+          isThreat: scenario.isThreat,
+          isBomb: false,
+          label: scenario.subject,
+          points: scenario.isThreat ? group.points : 0
+        });
+        return;
+      }
+
       const isThreat = Math.random() < 0.78;
       if (!isThreat) {
         spawnObject({ isThreat: false, isBomb: false, label: pickRandom(SAFE_LABELS), points: 0 });
@@ -441,7 +470,7 @@ function TriageMission({
       spawnObject({ isThreat: true, isBomb: false, label, points: disguised ? DISGUISED_POINTS : group.points });
     }, pace.spawnMs);
     return () => window.clearInterval(spawner);
-  }, [pace, bombChance, isTutorialLevel, isBombIntroLevel, stage.topic]);
+  }, [pace, bombChance, isTutorialLevel, isBombIntroLevel, stage.topic, hasRichPool, scenarioPool]);
 
   function spawnObject(opts: { isThreat: boolean; isBomb: boolean; label: string; points: number }) {
     const uid = nextUidRef.current++;
@@ -895,19 +924,24 @@ function SequenceMission({
   stage,
   onComplete,
   powerMovesUnlocked,
-  assistActive
+  assistActive,
+  allStages
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
+  allStages?: GameStage[];
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   // Odd levels are the Sequence mission (1, 3, 5, 7…) — lives tighten as
   // that track progresses, same gradual-ramp idea as the Squash pace.
   const seqOrder = Math.max(0, Math.floor((stage.levelNumber - 1) / 2));
   const maxMistakes = Math.max(2, (assistActive ? 4 : 3) - Math.floor(seqOrder / 2));
-  const steps = useMemo(() => getSequenceSteps(stage), [stage]);
+  // Drawn from every stage sharing this topic, not just this exact stage —
+  // otherwise two users on "the same level" would always see the identical
+  // fixed chain and could just copy each other's answers.
+  const steps = useMemo(() => getSequenceStepPool(stage, allStages), [stage, allStages]);
   const shuffledSteps = useMemo(() => shuffle(steps), [steps]);
   const [selected, setSelected] = useState<SequenceStep[]>([]);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);

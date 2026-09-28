@@ -495,6 +495,63 @@ export function getSequenceSteps(stage: GameStage): SequenceStep[] {
   ];
 }
 
+// Every stage with seeded SEQUENCE_STEP content has one fixed chain — the
+// same for every user who reaches it, which is exactly what let people just
+// copy each other's answers. This pools the seeded step-chains from every
+// OTHER stage that shares this stage's topic (there are usually several,
+// scattered across different worlds/levels) and draws one at random each
+// time the level loads, so two users on "the same level" get a different
+// specific chain to solve. Falls back to this stage's own steps (today's
+// behavior) when there's no sibling content to draw from yet.
+// Squash the Threat generates its threats from tiny synthetic keyword pools
+// (a handful of short words), while real, hand-written, realistic scenario
+// content — subject lines, sender domains with genuine lookalike tricks —
+// already exists and is unused because the arcade rebuild never called this.
+// This pools that real content across every stage sharing the topic, same
+// idea as getSequenceStepPool.
+export function getTriageScenarioPool(stage: GameStage, allStages?: GameStage[]): TriageScenario[] {
+  const own = getTriageScenarios(stage);
+  if (!allStages || allStages.length === 0) return own;
+
+  const topic = normalizeGameTopic(stage.topic);
+  const seenIds = new Set(own.map((scenario) => scenario.id));
+  const pool = [...own];
+
+  for (const candidate of allStages) {
+    if (candidate.id === stage.id) continue;
+    if (normalizeGameTopic(candidate.topic) !== topic) continue;
+
+    for (const scenario of getTriageScenarios(candidate)) {
+      if (seenIds.has(scenario.id)) continue;
+      seenIds.add(scenario.id);
+      pool.push(scenario);
+    }
+  }
+
+  return pool;
+}
+
+export function getSequenceStepPool(stage: GameStage, allStages?: GameStage[]): SequenceStep[] {
+  if (!allStages || allStages.length === 0) return getSequenceSteps(stage);
+
+  const topic = normalizeGameTopic(stage.topic);
+  const variants: SequenceStep[][] = [];
+
+  for (const candidate of allStages) {
+    if (normalizeGameTopic(candidate.topic) !== topic) continue;
+    const configured = getConfiguredSequenceSteps(candidate);
+    if (configured.length >= 3) variants.push(configured);
+  }
+
+  if (variants.length === 0) return getSequenceSteps(stage);
+
+  return variants[Math.floor(Math.random() * variants.length)];
+}
+
+function normalizeGameTopic(topic: string) {
+  return topic.trim().toLowerCase();
+}
+
 function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {
   return getObjectiveRecords(stage)
     .map((objective) => {

@@ -338,6 +338,7 @@ export function GameLandingPage({
         >
           <Suspense fallback={<div className="playable-loading">Loading game engine...</div>}>
             <CyberGameEngine
+              allStages={stages}
               onComplete={completeFromGame}
               powerMovesUnlocked={powerMovesUnlocked}
               stage={activeStage}
