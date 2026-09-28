@@ -3081,53 +3081,63 @@ input[type="file"]:disabled {
 }
 
 /* Word blank slots */
-.word-blanks-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
+/* Word options — pick the whole word, not letter-by-letter */
+.word-options-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 auto;
+  max-width: 1100px;
   padding: 4px 0;
+  width: 100%;
 }
 
-.letter-blank {
+.word-option-btn {
   align-items: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  display: flex;
-  font-size: 1.6rem;
-  font-weight: 900;
-  height: 58px;
-  justify-content: center;
-  min-width: 50px;
-  padding: 0 6px;
-  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-}
-
-.letter-blank span {
+  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
+  border: 2px solid rgba(95, 208, 197, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
   color: #ffffff;
-  font-size: 1.4rem;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.3rem;
   font-weight: 900;
-  letter-spacing: 0.05em;
-  line-height: 1;
+  justify-content: center;
+  letter-spacing: 0.04em;
+  min-height: 68px;
+  padding: 16px 20px;
+  text-align: center;
   text-transform: uppercase;
+  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s, opacity 0.2s;
 }
 
-.letter-blank.is-active {
-  border-color: rgba(95, 208, 197, 0.7);
-  box-shadow: 0 0 14px rgba(95, 208, 197, 0.28);
+.word-option-btn.is-idle:hover {
+  background: linear-gradient(145deg, rgba(95, 208, 197, 0.18), rgba(60, 160, 155, 0.12));
+  border-color: rgba(95, 208, 197, 0.65);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(95, 208, 197, 0.22);
+  transform: translateY(-4px) scale(1.02);
 }
 
-.letter-blank.is-filled {
-  background: rgba(95, 208, 197, 0.08);
-  border-color: rgba(95, 208, 197, 0.4);
+.word-option-btn.is-idle:active {
+  transform: translateY(-1px) scale(0.98);
 }
 
-.letter-blank.is-win {
+.word-option-btn.is-eliminated {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.2);
+  cursor: default;
+  text-decoration: line-through;
+}
+
+.word-option-btn.is-correct {
   animation: blankWin 0.4s ease-out;
   background: rgba(115, 226, 167, 0.14);
   border-color: rgba(115, 226, 167, 0.55);
   box-shadow: 0 0 16px rgba(115, 226, 167, 0.28);
+  color: #73e2a7;
 }
 
 @keyframes blankWin {
@@ -3136,15 +3146,17 @@ input[type="file"]:disabled {
   100% { transform: scale(1); }
 }
 
-.letter-blank.is-reveal {
-  animation: blankReveal 0.3s ease-out;
-  background: rgba(255, 107, 107, 0.1);
-  border-color: rgba(255, 107, 107, 0.4);
+.word-option-btn.is-wrong {
+  animation: letterWrongShake 0.52s ease-out;
+  background: rgba(255, 107, 107, 0.14);
+  border-color: rgba(255, 107, 107, 0.55);
+  box-shadow: 0 0 14px rgba(255, 107, 107, 0.3);
+  color: #ff9a9a;
 }
 
-@keyframes blankReveal {
-  0% { transform: scale(1.1); opacity: 0.5; }
-  100% { transform: scale(1); opacity: 1; }
+.word-option-btn.is-dimmed {
+  cursor: default;
+  opacity: 0.45;
 }
 
 /* Word phase banners */
@@ -3193,62 +3205,6 @@ input[type="file"]:disabled {
   letter-spacing: 0.1em;
   opacity: 0.7;
   text-transform: uppercase;
-}
-
-/* Letter bank */
-.letter-bank-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  padding: 4px 0;
-}
-
-.letter-tile {
-  align-items: center;
-  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
-  border: 2px solid rgba(95, 208, 197, 0.28);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  font-size: 1.35rem;
-  font-weight: 900;
-  height: 58px;
-  justify-content: center;
-  letter-spacing: 0.06em;
-  position: relative;
-  text-transform: uppercase;
-  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s;
-  width: 54px;
-}
-
-.letter-tile.is-ready:hover {
-  background: linear-gradient(145deg, rgba(95, 208, 197, 0.18), rgba(60, 160, 155, 0.12));
-  border-color: rgba(95, 208, 197, 0.65);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(95, 208, 197, 0.22);
-  transform: translateY(-4px) scale(1.04);
-}
-
-.letter-tile.is-ready:active {
-  transform: translateY(-1px) scale(0.97);
-}
-
-.letter-tile.is-used {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.2);
-  cursor: default;
-}
-
-.letter-tile.is-wrong {
-  animation: letterWrongShake 0.52s ease-out;
-  background: rgba(255, 107, 107, 0.14);
-  border-color: rgba(255, 107, 107, 0.55);
-  box-shadow: 0 0 14px rgba(255, 107, 107, 0.3);
-  color: #ff9a9a;
 }
 
 @keyframes letterWrongShake {
@@ -3301,16 +3257,14 @@ input[type="file"]:disabled {
     font-size: 2.2rem;
   }
 
-  .letter-blank {
-    font-size: 1.2rem;
-    height: 48px;
-    min-width: 40px;
+  .word-options-grid {
+    grid-template-columns: 1fr;
   }
 
-  .letter-tile {
-    font-size: 1.1rem;
-    height: 50px;
-    width: 46px;
+  .word-option-btn {
+    font-size: 1.05rem;
+    min-height: 56px;
+    padding: 12px 16px;
   }
 
   .word-game-hud {

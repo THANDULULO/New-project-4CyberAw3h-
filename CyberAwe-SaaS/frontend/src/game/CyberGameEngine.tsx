@@ -1265,23 +1265,21 @@ function MissionFinale({
 
 /* ─── CYBER WORD GAME (MATCH3 mode) ─────────────────────────── */
 
-type LetterTile = { id: string; letter: string; used: boolean };
-
-function makeTileBank(word: string): LetterTile[] {
-  const wordTiles: LetterTile[] = word.split("").map((letter, i) => ({
-    id: `w${i}`,
-    letter,
-    used: false
-  }));
-  const pool = "ETAOINSRHLDCUMFPGWYBVKXJQZ".split("");
-  const used = new Set(word.split(""));
-  const fillers = pool.filter((l) => !used.has(l)).slice(0, 5);
-  const fillerTiles: LetterTile[] = fillers.map((letter, i) => ({
-    id: `f${i}`,
-    letter,
-    used: false
-  }));
-  return [...wordTiles, ...fillerTiles].sort(() => Math.random() - 0.5);
+// Multiple-choice, not letter-by-letter: spelling a word blind from a bank
+// of loose letters barely uses the clues at all. Presenting whole-word
+// options (the answer plus two same-topic decoys) makes the clue icons and
+// hint actually do their job — you're matching a clue to a word, not
+// guessing letters. Decoys are picked closest in length to the answer
+// first, so word length alone never gives it away.
+function buildWordOptions(puzzles: CyberWordPuzzle[], index: number): string[] {
+  const target = puzzles[index];
+  if (!target) return [];
+  const candidates = shuffle(puzzles.filter((_, i) => i !== index).map((p) => p.word));
+  const byCloseness = [...candidates].sort(
+    (a, b) => Math.abs(a.length - target.word.length) - Math.abs(b.length - target.word.length)
+  );
+  const decoys = byCloseness.slice(0, 2);
+  return shuffle([target.word, ...decoys]);
 }
 
 function CyberWordGame({
@@ -1303,14 +1301,13 @@ function CyberWordGame({
   const showHint = assistActive || config.timeLimitSec >= 85; // easy levels (or assist mode) get hints
 
   const [wordIndex, setWordIndex] = useState(0);
-  const [bank, setBank] = useState<LetterTile[]>(() => makeTileBank(puzzles[0]?.word ?? ""));
-  const [filled, setFilled] = useState<string[]>([]);
-  const [wordMistakes, setWordMistakes] = useState(0);
+  const [options, setOptions] = useState<string[]>(() => buildWordOptions(puzzles, 0));
+  const [eliminated, setEliminated] = useState<string[]>([]);
+  const [selectedWrong, setSelectedWrong] = useState<string | null>(null);
   const [lives, setLives] = useState(startingLives);
   const [wordsCorrect, setWordsCorrect] = useState(0);
   const [streak, setStreak] = useState(0);
   const [streakBonus, setStreakBonus] = useState(false);
-  const [shakingId, setShakingId] = useState<string | null>(null);
   const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
   const [phase, setPhase] = useState<"playing" | "word-win" | "word-fail" | "done">("playing");
   const [timeLeft, setTimeLeft] = useState(config.timeLimitSec);
@@ -1325,12 +1322,12 @@ function CyberWordGame({
   // rotation (1 = Sequence, 3 = word puzzle, 5 = Sequence…), so it carries
   // the word-puzzle walkthrough, same pattern as the other two modes.
   const isTutorialLevel = stage.levelNumber === 3;
-  const showWordTutorial = isTutorialLevel && wordIndex === 0 && filled.length === 0 && wordMistakes === 0;
+  const showWordTutorial = isTutorialLevel && wordIndex === 0 && phase === "playing" && !selectedWrong;
 
   useEffect(() => {
     if (!isTutorialLevel) return;
     speakLine(
-      "Read the clues, then tap the letters in order to spell out the answer. A wrong letter costs a life."
+      "Read the clues, then tap the word they describe. A wrong guess costs a life."
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1359,24 +1356,26 @@ function CyberWordGame({
     return () => window.clearInterval(id);
   }, [finished, phase]);
 
-  // Reset bank when word changes
+  // New set of word options each time the target word changes
   useEffect(() => {
     if (!puzzle) return;
-    setBank(makeTileBank(puzzle.word));
-    setFilled([]);
-    setWordMistakes(0);
-    setShakingId(null);
+    setOptions(buildWordOptions(puzzles, wordIndex));
+    setEliminated([]);
+    setSelectedWrong(null);
     setRevealUsed(false);
     setPhase("playing");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wordIndex]);
 
-  // Streak reward: auto-reveal next letter at streak 3
+  // Streak reward: a 3-in-a-row streak eliminates a wrong option for free
   useEffect(() => {
     if (streak === 3 && !revealUsed && !finished && phase === "playing") {
+      eliminateOne();
       setStreakBonus(true);
       playStreakHit();
       window.setTimeout(() => setStreakBonus(false), 1800);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streak]);
 
   function triggerFlash(type: "hit" | "miss") {
@@ -1405,87 +1404,72 @@ function CyberWordGame({
         clientScore: Math.max(0, wordsCorrect * 300 + timeLeft * 5 - totalMistakes.current * 60 + streak * 50),
         movesUsed: wordIndex + 1,
         timeTaken,
-        boostersUsed: revealUsed ? ["REVEAL_LETTER"] : [],
-        mistakes: Array.from({ length: totalMistakes.current }, (_, i) => ({ type: "WRONG_LETTER", index: i })),
+        boostersUsed: revealUsed ? ["ELIMINATE_OPTION"] : [],
+        mistakes: Array.from({ length: totalMistakes.current }, (_, i) => ({ type: "WRONG_WORD", index: i })),
         telemetryEvents: [...telemetryEvents, ev]
       });
     }, 1600);
   }
 
-  function tapLetter(tile: LetterTile) {
-    if (tile.used || phase !== "playing" || !puzzle) return;
-    const nextPos = filled.length;
-    const correct = targetWord[nextPos];
+  // One tap decides the word — right or wrong, no partial credit, so the
+  // clue icons and hint are what actually carry the round.
+  function chooseWord(word: string) {
+    if (phase !== "playing" || !puzzle || eliminated.includes(word)) return;
 
-    if (tile.letter === correct) {
+    if (word === targetWord) {
       triggerFlash("hit");
-      const nextFilled = [...filled, tile.letter];
-      setBank((prev) => prev.map((t) => t.id === tile.id ? { ...t, used: true } : t));
-      setFilled(nextFilled);
+      setPhase("word-win");
+      const nextCorrect = wordsCorrect + 1;
+      const nextStreak = streak + 1;
+      setWordsCorrect(nextCorrect);
+      setStreak(nextStreak);
 
       setTelemetryEvents((prev) => [...prev, telemetryEvent(
         "SECURE_CHOICE_SELECTED", stage.topic, "LOW", startedAt.current,
-        { word: targetWord, position: nextPos, letter: tile.letter }
+        { word: targetWord }
       )]);
 
-      if (nextFilled.length === targetWord.length) {
-        // Word complete!
-        setPhase("word-win");
-        const nextCorrect = wordsCorrect + 1;
-        const nextStreak = streak + 1;
-        setWordsCorrect(nextCorrect);
-        setStreak(nextStreak);
-
-        window.setTimeout(() => {
-          const nextIdx = wordIndex + 1;
-          if (nextIdx >= puzzles.length) {
-            endGame(nextCorrect >= passThreshold ? "PASSED" : "FAILED");
-          } else {
-            setWordIndex(nextIdx);
-          }
-        }, 1200);
-      }
+      window.setTimeout(() => {
+        const nextIdx = wordIndex + 1;
+        if (nextIdx >= puzzles.length) {
+          endGame(nextCorrect >= passThreshold ? "PASSED" : "FAILED");
+        } else {
+          setWordIndex(nextIdx);
+        }
+      }, 1200);
     } else {
-      // Wrong letter
       triggerFlash("miss");
       totalMistakes.current += 1;
-      const nextWordMistakes = wordMistakes + 1;
-      setWordMistakes(nextWordMistakes);
-      setShakingId(tile.id);
-      window.setTimeout(() => setShakingId(null), 520);
+      setSelectedWrong(word);
+      setPhase("word-fail");
+      const nextLives = lives - 1;
+      setLives(nextLives);
+      setStreak(0);
 
       setTelemetryEvents((prev) => [...prev, telemetryEvent(
         "RISKY_CHOICE_SELECTED", stage.topic, "MEDIUM", startedAt.current,
-        { word: targetWord, position: nextPos, letter: tile.letter, expected: correct }
+        { word: word, expected: targetWord }
       )]);
 
-      if (nextWordMistakes >= 3) {
-        // Word failed
-        setPhase("word-fail");
-        const nextLives = lives - 1;
-        setLives(nextLives);
-        setStreak(0);
-        window.setTimeout(() => {
-          const nextIdx = wordIndex + 1;
-          if (nextLives <= 0 || nextIdx >= puzzles.length) {
-            endGame(wordsCorrect >= passThreshold ? "PASSED" : "FAILED");
-          } else {
-            setWordIndex(nextIdx);
-          }
-        }, 1500);
-      }
+      window.setTimeout(() => {
+        const nextIdx = wordIndex + 1;
+        if (nextLives <= 0 || nextIdx >= puzzles.length) {
+          endGame(wordsCorrect >= passThreshold ? "PASSED" : "FAILED");
+        } else {
+          setWordIndex(nextIdx);
+        }
+      }, 1500);
     }
   }
 
-  function revealNext() {
+  // Fifty-fifty style hint: takes one wrong option off the board, never the
+  // answer itself. One use per word.
+  function eliminateOne() {
     if (!puzzle || revealUsed || phase !== "playing") return;
+    const wrongOptions = options.filter((word) => word !== targetWord && !eliminated.includes(word));
+    if (wrongOptions.length === 0) return;
     setRevealUsed(true);
-    const nextPos = filled.length;
-    const correct = targetWord[nextPos];
-    // Find the correct tile in the bank
-    const tile = bank.find((t) => !t.used && t.letter === correct);
-    if (!tile) return;
-    tapLetter(tile);
+    setEliminated((prev) => [...prev, pickRandom(wrongOptions)]);
   }
 
   if (!puzzle) {
@@ -1576,7 +1560,7 @@ function CyberWordGame({
 
       {showWordTutorial ? (
         <div className="seq-tutorial-banner" aria-live="polite">
-          Read the clues · tap letters in order to spell the answer · a wrong letter costs a life
+          Read the clues · tap the word they describe · a wrong guess costs a life
         </div>
       ) : null}
 
@@ -1592,28 +1576,6 @@ function CyberWordGame({
             <span>{puzzle.hint}</span>
           </div>
         ) : null}
-      </div>
-
-      {/* Word blanks */}
-      <div className="word-blanks-row">
-        {targetWord.split("").map((letter, i) => {
-          const isFilled = i < filled.length;
-          const isNext = i === filled.length && phase === "playing";
-          return (
-            <div
-              key={i}
-              className={[
-                "letter-blank",
-                isFilled ? "is-filled" : "",
-                isNext ? "is-active" : "",
-                phase === "word-win" && isFilled ? "is-win" : "",
-                phase === "word-fail" ? "is-reveal" : ""
-              ].filter(Boolean).join(" ")}
-            >
-              <span>{phase === "word-fail" ? letter : (filled[i] ?? "")}</span>
-            </div>
-          );
-        })}
       </div>
 
       {/* Phase banners */}
@@ -1632,27 +1594,33 @@ function CyberWordGame({
         </div>
       ) : null}
 
-      {/* Letter bank */}
-      {phase === "playing" ? (
-        <div className="letter-bank-grid">
-          {bank.map((tile) => (
+      {/* Word options — one clue, three same-length words, one right answer */}
+      <div className="word-options-grid">
+        {options.map((word) => {
+          const isTarget = word === targetWord;
+          const isEliminated = eliminated.includes(word);
+          const revealAnswer = phase !== "playing" && isTarget;
+          const showWrong = phase === "word-fail" && selectedWrong === word;
+          return (
             <button
-              key={tile.id}
+              key={word}
               className={[
-                "letter-tile",
-                tile.used ? "is-used" : "is-ready",
-                shakingId === tile.id ? "is-wrong" : ""
+                "word-option-btn",
+                phase === "playing" && !isEliminated ? "is-idle" : "",
+                isEliminated ? "is-eliminated" : "",
+                revealAnswer ? "is-correct" : "",
+                showWrong ? "is-wrong" : "",
+                phase !== "playing" && !revealAnswer && !showWrong ? "is-dimmed" : ""
               ].filter(Boolean).join(" ")}
-              disabled={tile.used}
-              onClick={() => tapLetter(tile)}
+              disabled={phase !== "playing" || isEliminated}
+              onClick={() => chooseWord(word)}
               type="button"
-              aria-label={`Letter ${tile.letter}`}
             >
-              {tile.letter}
+              {word}
             </button>
-          ))}
-        </div>
-      ) : null}
+          );
+        })}
+      </div>
 
       {/* Power move */}
       {phase === "playing" && effectivePowerMovesUnlocked ? (
@@ -1660,16 +1628,16 @@ function CyberWordGame({
           <button
             className="reveal-step-btn"
             disabled={revealUsed}
-            onClick={revealNext}
+            onClick={eliminateOne}
             type="button"
           >
-            💡 Reveal Next Letter
+            💡 Eliminate One
           </button>
         </div>
       ) : null}
 
       {streakBonus ? (
-        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — Next letter revealed!</div>
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — a wrong option eliminated!</div>
       ) : null}
 
       {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
