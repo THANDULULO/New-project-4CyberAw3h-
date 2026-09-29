@@ -1200,6 +1200,16 @@ function getModeCopy(mode: EffectiveGameMode) {
     };
   }
 
+  if (mode === "SORT") {
+    return {
+      label: "Sort & Escalate",
+      mapLabel: "Triage the queue",
+      title: "Approve, deny, or escalate each request",
+      description:
+        "Requests are queued up. Decide if each one is fine as-is, needs to be blocked outright, or isn't a simple yes-or-no and needs specialist review — each request has its own clock."
+    };
+  }
+
   return {
     label: "Cyber Word",
     mapLabel: "Decode the term",
@@ -1258,6 +1268,14 @@ function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolea
     ];
   }
 
+  if (mode === "SORT") {
+    return [
+      "Read each request, then tap Approve, Deny, or Escalate before its own clock runs out.",
+      "Not every request is a clean yes or no — some need specialist review, not a snap decision.",
+      powerMovesUnlocked ? "⏱️ +5s on This Request is available once per mission." : "+5s on This Request unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap the word the clues describe from three options. One wrong tap fails it.",
@@ -1311,6 +1329,14 @@ function getPracticeGoals(mode: EffectiveGameMode) {
       "Match each incoming threat to the resource that actually stops it",
       "Charges are limited — don't burn one on the wrong threat",
       "Neutralize enough waves before the clock runs out"
+    ];
+  }
+
+  if (mode === "SORT") {
+    return [
+      "Approve, deny, or escalate each request before its own timer runs out",
+      "Escalate anything that isn't a clean yes-or-no call",
+      "Get through enough of the queue correctly to clear the mission"
     ];
   }
 
@@ -1417,6 +1443,7 @@ function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "MAZE") return getPracticeGoals(mode);
   if (mode === "CALL") return getPracticeGoals(mode);
   if (mode === "COMMAND") return getPracticeGoals(mode);
+  if (mode === "SORT") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1462,6 +1489,7 @@ function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "MAZE") return `${topic} incident response under time pressure`;
   if (mode === "CALL") return `${topic} resistance to social pressure`;
   if (mode === "COMMAND") return `${topic} resource triage under pressure`;
+  if (mode === "SORT") return `${topic} judgment — approve, deny, or escalate`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 

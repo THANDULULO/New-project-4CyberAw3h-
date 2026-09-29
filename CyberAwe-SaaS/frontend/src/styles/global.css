@@ -3089,6 +3089,53 @@ input[type="file"]:disabled {
 }
 
 /* ============================================================
+   SORT & ESCALATE — Department Elite
+   ============================================================ */
+
+.cyber-ops-surface.sort-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.sort-hud-timer {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.sort-hud-timer span {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sort-hud-timer span.is-danger {
+  color: #ff6b6b;
+}
+
+.sort-actions-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 auto;
+  max-width: 700px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.sort-action-btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 84px;
+  text-transform: none;
+}
+
+@media (max-width: 760px) {
+  .sort-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
    COMMAND CENTER — Nexus Command
    ============================================================ */
 

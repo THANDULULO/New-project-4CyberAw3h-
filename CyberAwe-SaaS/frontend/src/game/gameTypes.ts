@@ -216,7 +216,7 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   };
 }
 
-export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE" | "CALL" | "COMMAND";
+export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE" | "CALL" | "COMMAND" | "SORT";
 
 // The single source of truth for which minigame a level actually renders —
 // CyberGameEngine's dispatcher and every pre-level briefing screen must call
@@ -251,7 +251,11 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 //    branching phone/chat conversation (The Call) is the natural shape of
 //    social-engineering content, not a card or a word puzzle.
 //  - Identity Wars: incident-response and compliance process content.
-//  - Department Elite: role-specific, majority-TRIAGE in the seed data.
+//  - Department Elite: finance fraud, HR data breach, privilege
+//    management — telling apart "fine as-is," "block outright," and
+//    "needs specialist review" is a genuinely different judgment call
+//    (Sort & Escalate) from anything else, and fits role-based, elite
+//    decision-making content better than another slash-or-let-fall game.
 //  - Ghost Protocol: network lateral movement, incident-response
 //    prioritisation, backup/recovery — literally "navigate a compromised
 //    network to a safe exit before it's too late," which a timed maze is
@@ -263,13 +267,16 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 //  - Omega Sentinel: the final, "Cyber Mastery Certification" zone — a
 //    vocabulary/term-mastery closer fits a capstone better than more
 //    slashing or ordering.
+// Every one of the 8 zones now has its own distinct mechanic — none
+// share, which was the whole point: a zone repeating another zone's
+// mechanic reads as the same game with different wording on the cards.
 const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
   "Signal Basics": "TRIAGE",
   "Threat Vectors": "COMPARE",
   "Social Pressure": "CALL",
   "Identity Wars": "SEQUENCE",
   "Nexus Command": "COMMAND",
-  "Department Elite": "TRIAGE",
+  "Department Elite": "SORT",
   "Ghost Protocol": "MAZE",
   "Omega Sentinel": "WORD"
 };
@@ -827,6 +834,42 @@ const DEFENSE_THREATS: DefenseThreat[] = [
 
 export function getDefenseThreats(): DefenseThreat[] {
   return DEFENSE_THREATS;
+}
+
+/* ── Sort & Escalate — role-based request triage ─────────────────── */
+
+export type SortAction = "APPROVE" | "DENY" | "ESCALATE";
+
+export type SortRequest = {
+  id: string;
+  headline: string;
+  correctAction: SortAction;
+  rationale: string;
+};
+
+// Three fixed actions, not a variable option set — the point is telling
+// apart "fine as-is," "block outright," and "needs a specialist, not a
+// snap yes/no," which is a genuinely different judgment call from every
+// other mode. Hand-authored, matching Department Elite's real content
+// (finance fraud, HR data handling, privilege management, executive and
+// student-facing requests).
+const SORT_REQUESTS: SortRequest[] = [
+  { id: "vendor-new-account", headline: "New vendor payment request arrives by email only — banking details changed from last invoice", correctAction: "ESCALATE", rationale: "A banking-detail change needs fraud-team verification before any action — not a simple approve or deny." },
+  { id: "routine-expense", headline: "Routine expense report, receipts attached, matches the employee's usual travel pattern", correctAction: "APPROVE", rationale: "Nothing unusual here — standard, verifiable, low-risk." },
+  { id: "ex-employee-badge", headline: "A former employee's badge is used to enter the building three days after their last day", correctAction: "DENY", rationale: "Access must be revoked on termination — this is a clear policy violation to block immediately." },
+  { id: "salary-no-approver", headline: "A salary change request shows in the system with no approving manager listed", correctAction: "ESCALATE", rationale: "Missing authorization on a sensitive HR change needs a specialist to trace who actually approved it." },
+  { id: "stolen-laptop", headline: "Employee requests a standard laptop replacement — the old one was stolen, police case number attached", correctAction: "APPROVE", rationale: "Documented, verifiable loss with a police report — a normal, low-risk replacement." },
+  { id: "exec-home-address", headline: "An executive's assistant asks for the CEO's home address to be emailed over, citing a delivery", correctAction: "DENY", rationale: "Sending executive personal data over email for an unverified reason is a data-protection risk — decline and redirect to the approved channel." },
+  { id: "student-friend-reset", headline: "A student requests a password reset for a friend's account, saying they're 'helping them out'", correctAction: "DENY", rationale: "Account access is never transferable through a third party, however well-intentioned." },
+  { id: "junior-prod-access", headline: "A junior developer requests production database access for one specific task", correctAction: "ESCALATE", rationale: "Elevated access should go through a specialist review to scope exactly what's needed and for how long, not a blanket yes." },
+  { id: "budgeted-renewal", headline: "Two departments both request the same software renewal — the budget was already approved last quarter", correctAction: "APPROVE", rationale: "Already budgeted and routine — no red flags." },
+  { id: "bypass-approval", headline: "A manager asks to bypass the normal approval chain 'just this once' for an urgent vendor payment", correctAction: "DENY", rationale: "Bypassing approval controls is exactly the pattern fraud relies on — urgency is never a valid reason to skip them." },
+  { id: "auditor-access", headline: "An external auditor requests read access to last year's financial records for the annual review", correctAction: "ESCALATE", rationale: "Even a legitimate-sounding external request needs identity and scope verification through the audit engagement lead first." },
+  { id: "normal-license", headline: "Employee's device shows normal login patterns and requests a routine software license renewal", correctAction: "APPROVE", rationale: "Consistent behavior, routine request, no anomalies." }
+];
+
+export function getSortRequests(): SortRequest[] {
+  return SORT_REQUESTS;
 }
 
 function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {

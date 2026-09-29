@@ -8,6 +8,7 @@ import {
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
+  type SortAction,
   type TriageScenario,
   DEFENSE_RESOURCES,
   getCallScripts,
@@ -17,6 +18,7 @@ import {
   getEffectiveGameMode,
   getMissionConfig,
   getSequenceStepPool,
+  getSortRequests,
   getTriageScenarioPool,
   inferGameBehaviorArea
 } from "./gameTypes";
@@ -108,6 +110,17 @@ export function CyberGameEngine({
   if (effectiveMode === "COMMAND") {
     return (
       <CommandCenterMission
+        assistActive={assistActive}
+        onComplete={onComplete}
+        powerMovesUnlocked={powerMovesUnlocked}
+        stage={stage}
+      />
+    );
+  }
+
+  if (effectiveMode === "SORT") {
+    return (
+      <SortMission
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
@@ -1627,6 +1640,304 @@ function MazeMission({
 
       {streakBonus ? (
         <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +8 seconds!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
+    </div>
+  );
+}
+
+/* ─── SORT & ESCALATE (Department Elite) ─────────────────────── */
+
+const SORT_ACTIONS: Array<{ action: SortAction; label: string; icon: string }> = [
+  { action: "APPROVE", label: "Approve", icon: "✅" },
+  { action: "DENY", label: "Deny", icon: "🚫" },
+  { action: "ESCALATE", label: "Escalate", icon: "⤴️" }
+];
+
+function SortMission({
+  stage,
+  onComplete,
+  powerMovesUnlocked,
+  assistActive
+}: {
+  stage: GameStage;
+  onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked: boolean;
+  assistActive: boolean;
+}) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const zoneOrder = Math.max(0, stage.levelNumber - 1);
+  const requestCount = Math.min(10, 6 + Math.floor(zoneOrder / 2));
+  const perItemSeconds = Math.max(6, 14 - zoneOrder);
+  const maxMistakes = assistActive ? 4 : 3;
+
+  const requests = useMemo(
+    () => shuffle(getSortRequests()).slice(0, requestCount),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage]
+  );
+
+  const [requestIndex, setRequestIndex] = useState(0);
+  const [correct, setCorrect] = useState(0);
+  const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
+  const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const [pickedAction, setPickedAction] = useState<SortAction | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(perItemSeconds);
+  const [usedHint, setUsedHint] = useState(false);
+  const startedAt = useRef(Date.now());
+  const finishedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const timeLeftRef = useRef(perItemSeconds);
+  const request = requests[requestIndex];
+
+  const isTutorialLevel = stage.levelNumber === 1;
+  const showTutorial = isTutorialLevel && requestIndex === 0 && !pickedAction && correct === 0 && mistakes.length === 0;
+
+  useEffect(() => {
+    speakLine(
+      "Requests are queued up. Read each one, then decide: approve it, deny it outright, or escalate it for specialist review if it's not a simple yes or no. Each request has its own clock — don't let it run out."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalCorrect = correct,
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents
+  ) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length <= 2 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { requestsHandled: finalCorrect, mistakes: finalMistakes.length }
+    );
+    window.setTimeout(() => {
+      const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
+      onComplete({
+        outcome,
+        clientScore: Math.max(0, finalCorrect * 200 + finalCorrect * 20 - finalMistakes.length * 70),
+        movesUsed: requestIndex + 1,
+        timeTaken,
+        boostersUsed: usedHint ? ["READ_TIME_BONUS"] : [],
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
+      });
+    }, 1600);
+  }
+
+  // Resets fresh every request, unlike the other modes' single whole-mission
+  // clock — each request gets its own short window, which is what makes
+  // this feel like a queue to triage rather than one long countdown.
+  useEffect(() => {
+    timeLeftRef.current = perItemSeconds;
+    setTimeLeft(perItemSeconds);
+    pausedRef.current = false;
+    const timer = window.setInterval(() => {
+      if (finishedRef.current || pausedRef.current) return;
+      timeLeftRef.current = Math.max(0, timeLeftRef.current - 1);
+      setTimeLeft(timeLeftRef.current);
+      if (timeLeftRef.current <= 0) {
+        pausedRef.current = true;
+        handleTimeout();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestIndex]);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      grantTimeBonus();
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
+
+  function grantTimeBonus() {
+    if (usedHint || pickedAction || pausedRef.current) return;
+    setUsedHint(true);
+    timeLeftRef.current += 5;
+    setTimeLeft(timeLeftRef.current);
+  }
+
+  function advance(nextCorrect: number, nextMistakes: Array<Record<string, unknown>>, nextTelemetry: GameTelemetryEvent[]) {
+    window.setTimeout(() => {
+      setPickedAction(null);
+      setTimedOut(false);
+      const nextIndex = requestIndex + 1;
+      if (nextMistakes.length >= maxMistakes) {
+        finish("FAILED", nextCorrect, nextMistakes, nextTelemetry);
+      } else if (nextIndex >= requests.length) {
+        finish(nextCorrect >= Math.ceil(requests.length * 0.6) ? "PASSED" : "FAILED", nextCorrect, nextMistakes, nextTelemetry);
+      } else {
+        setRequestIndex(nextIndex);
+      }
+    }, 1600);
+  }
+
+  function handleTimeout() {
+    if (finished || !request) return;
+    setTimedOut(true);
+    triggerFlash("miss");
+    setStreak(0);
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent("MISTAKE_MADE", stage.topic, "MEDIUM", startedAt.current, { request: request.id, reason: "timed_out" })
+    ];
+    setTelemetryEvents(nextTelemetry);
+    const nextMistakes = [...mistakes, { type: "TIMED_OUT", request: request.headline, expected: request.correctAction }];
+    setMistakes(nextMistakes);
+    advance(correct, nextMistakes, nextTelemetry);
+  }
+
+  function choose(action: SortAction) {
+    if (finished || pickedAction || pausedRef.current || !request) return;
+    pausedRef.current = true;
+    setPickedAction(action);
+    const wasCorrect = action === request.correctAction;
+
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent(
+        wasCorrect ? "SECURE_CHOICE_SELECTED" : "RISKY_CHOICE_SELECTED",
+        stage.topic,
+        wasCorrect ? "LOW" : "MEDIUM",
+        startedAt.current,
+        { picked: action, expected: request.correctAction, request: request.id }
+      )
+    ];
+    setTelemetryEvents(nextTelemetry);
+
+    if (wasCorrect) {
+      triggerFlash("hit");
+      const nextCorrect = correct + 1;
+      setCorrect(nextCorrect);
+      setStreak((s) => s + 1);
+      advance(nextCorrect, mistakes, nextTelemetry);
+    } else {
+      triggerFlash("miss");
+      setStreak(0);
+      const nextMistakes = [...mistakes, { type: "WRONG_ACTION", request: request.headline, picked: action, expected: request.correctAction }];
+      setMistakes(nextMistakes);
+      advance(correct, nextMistakes, nextTelemetry);
+    }
+  }
+
+  if (!request) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No requests available</h2>
+          <p>Something went wrong loading this mission's content.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const timerPct = perItemSeconds > 0 ? (timeLeft / perItemSeconds) * 100 : 0;
+  const timerCircumference = 2 * Math.PI * 40;
+  const timerDanger = timeLeft <= Math.max(3, Math.floor(perItemSeconds * 0.3));
+  const revealNow = Boolean(pickedAction) || timedOut;
+
+  return (
+    <div className="cyber-ops-surface sort-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="compare-hud">
+        <div className="sort-hud-timer">
+          <svg viewBox="0 0 90 90" width="46" height="46" aria-label={`${timeLeft} seconds remaining on this request`}>
+            <circle cx="45" cy="45" r="40" className="timer-track-circle" />
+            <circle
+              cx="45" cy="45" r="40"
+              className="timer-fill-circle"
+              style={{
+                strokeDasharray: timerCircumference,
+                strokeDashoffset: timerCircumference * (1 - timerPct / 100),
+                stroke: timerDanger ? "#ff6b6b" : "#5fd0c5",
+                transition: "stroke-dashoffset 0.9s linear, stroke 0.5s"
+              }}
+            />
+          </svg>
+          <span className={timerDanger ? "is-danger" : ""}>{timeLeft}s</span>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">Request</span>
+          <strong>{requestIndex + 1} / {requests.length}</strong>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      {showTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Approve, deny, or escalate each request · each one has its own clock
+        </div>
+      ) : null}
+
+      <div className="call-transcript">
+        <span className="call-role">Incoming request</span>
+        <p className="call-line">{request.headline}</p>
+        {revealNow ? <span className="maze-door-detail">{request.rationale}</span> : null}
+      </div>
+
+      <div className="sort-actions-grid">
+        {SORT_ACTIONS.map((option) => {
+          const isPicked = pickedAction === option.action;
+          const showAsCorrect = revealNow && option.action === request.correctAction;
+          const showAsWrong = revealNow && isPicked && option.action !== request.correctAction;
+          return (
+            <button
+              key={option.action}
+              className={[
+                "word-option-btn",
+                "sort-action-btn",
+                pickedAction || timedOut ? "" : "is-idle",
+                showAsCorrect ? "is-correct" : "",
+                showAsWrong ? "is-wrong" : ""
+              ].filter(Boolean).join(" ")}
+              disabled={Boolean(pickedAction) || timedOut}
+              onClick={() => choose(option.action)}
+              type="button"
+            >
+              <span className="command-resource-icon" aria-hidden="true">{option.icon}</span>
+              <strong>{option.label}</strong>
+            </button>
+          );
+        })}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <div className="word-power-bar">
+          <button className="reveal-step-btn" disabled={usedHint || Boolean(pickedAction)} onClick={grantTimeBonus} type="button">
+            ⏱️ +5s on This Request
+          </button>
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +5 seconds!</div>
       ) : null}
 
       {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
