@@ -216,7 +216,7 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   };
 }
 
-export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE";
+export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE" | "CALL";
 
 // The single source of truth for which minigame a level actually renders —
 // CyberGameEngine's dispatcher and every pre-level briefing screen must call
@@ -247,8 +247,9 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 //  - Threat Vectors: mixed phishing/social-engineering, evenly split
 //    TRIAGE/SEQUENCE in the seed data — no strong pull either way, and rich
 //    enough in real/fake scenario content to be the first Compare zone.
-//  - Social Pressure: social-engineering and credential-phishing tactics —
-//    well-known named terms fit the "guess the term from clues" format.
+//  - Social Pressure: voice phishing, pretexting, authority pressure — a
+//    branching phone/chat conversation (The Call) is the natural shape of
+//    social-engineering content, not a card or a word puzzle.
 //  - Identity Wars: incident-response and compliance process content.
 //  - Department Elite: role-specific, majority-TRIAGE in the seed data.
 //  - Ghost Protocol: network lateral movement, incident-response
@@ -264,7 +265,7 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
   "Signal Basics": "TRIAGE",
   "Threat Vectors": "COMPARE",
-  "Social Pressure": "WORD",
+  "Social Pressure": "CALL",
   "Identity Wars": "SEQUENCE",
   "Nexus Command": "SEQUENCE",
   "Department Elite": "TRIAGE",
@@ -647,6 +648,135 @@ export function getCrossTopicStepPool(stage: GameStage, allStages?: GameStage[])
 
 function normalizeGameTopic(topic: string) {
   return topic.trim().toLowerCase();
+}
+
+/* ── The Call — branching phone/chat social-engineering scripts ─────── */
+
+export type CallResponseOption = {
+  id: string;
+  label: string;
+  risky: boolean;
+  explain: string;
+};
+
+export type CallTurn = {
+  callerLine: string;
+  options: CallResponseOption[];
+};
+
+export type CallScript = {
+  id: string;
+  callerRole: string;
+  opening: CallTurn;
+  escalation: CallTurn;
+};
+
+// Each script is a two-turn exchange: the opening pretext, and — only if
+// you handle the opening safely — an escalation where the caller pushes
+// harder. Picking a risky option at either turn ends that call as a
+// compromise; getting through both turns safely clears it. Hand-authored
+// rather than derived from seeded content, since no existing seed data is
+// shaped as a conversation.
+const CALL_SCRIPTS: CallScript[] = [
+  {
+    id: "helpdesk-reset",
+    callerRole: "\"IT Helpdesk\"",
+    opening: {
+      callerLine: "Hi, this is IT — we're seeing failed logins on your account. I need your current password to verify it's really you before we lock it down.",
+      options: [
+        { id: "hd-verify", label: "Ask for a ticket number and call the official helpdesk line back", risky: false, explain: "Real IT never needs your password — and a callback through a number you looked up yourself defeats a spoofed caller ID." },
+        { id: "hd-give", label: "Read out your password so they can check it", risky: true, explain: "No legitimate helpdesk ever needs your actual password to 'verify' you — this is the entire attack." },
+        { id: "hd-partial", label: "Give just the first few characters as a compromise", risky: true, explain: "Partial credentials are still credentials — a real verifier never asks for any part of your password." }
+      ]
+    },
+    escalation: {
+      callerLine: "I don't have time for a callback, your account gets locked in two minutes if we don't fix this now.",
+      options: [
+        { id: "hd-hold", label: "Hold firm — hang up and report the call to security", risky: false, explain: "Manufactured urgency is the tell, not the emergency it claims to be — a real lockout can always be resolved after you verify independently." },
+        { id: "hd-cave", label: "Give in and read the password to avoid the lockout", risky: true, explain: "The countdown is a pressure tactic, not a real deadline — caving here hands over the account." }
+      ]
+    }
+  },
+  {
+    id: "exec-giftcards",
+    callerRole: "\"The CFO\" (text message)",
+    opening: {
+      callerLine: "I'm in back-to-back meetings — I need you to buy 5 gift cards for a client thing and send me the codes. Keep this between us for now.",
+      options: [
+        { id: "gc-verify", label: "Call the CFO directly on a known number before doing anything", risky: false, explain: "Secrecy plus urgency plus an unusual payment method is the classic executive-impersonation combination — verify out of band, always." },
+        { id: "gc-buy", label: "Buy the cards and send the codes to keep things moving", risky: true, explain: "Gift card codes are untraceable cash — no real executive pays vendors this way." },
+        { id: "gc-ask-later", label: "Buy the cards now, ask questions when they're free later", risky: true, explain: "Once the codes are sent the money is already gone — asking afterward is too late." }
+      ]
+    },
+    escalation: {
+      callerLine: "I really need this done in the next 10 minutes, I'm about to walk into a meeting.",
+      options: [
+        { id: "gc-report", label: "Still don't send anything — report the message to security", risky: false, explain: "A genuine executive request survives a five-minute verification call; this one is designed not to." },
+        { id: "gc-send", label: "Send the codes now since they sound stressed", risky: true, explain: "Pressure escalating when you hesitate is itself the confirmation this is a scam, not a reason to comply." }
+      ]
+    }
+  },
+  {
+    id: "mfa-fatigue",
+    callerRole: "\"Security\" (chat message)",
+    opening: {
+      callerLine: "You'll see a bunch of login approval prompts in the next minute — just approve the next one, we're testing the new SSO rollout.",
+      options: [
+        { id: "mfa-decline", label: "Decline every prompt you didn't personally trigger and report the spam", risky: false, explain: "A flood of unexpected MFA prompts is a known attack (MFA fatigue) — real SSO testing doesn't need you to approve someone else's login." },
+        { id: "mfa-approve", label: "Approve the next prompt like they asked", risky: true, explain: "Approving hands the attacker a live session on your account — this is exactly what the flood of prompts is designed to make you do out of annoyance." }
+      ]
+    },
+    escalation: {
+      callerLine: "The rollout will fail and it'll be logged against your name if you don't approve one soon.",
+      options: [
+        { id: "mfa-hold", label: "Still decline, and escalate to your actual security team", risky: false, explain: "Blame-shifting to pressure you into approving is a manipulation tactic, not a real consequence." },
+        { id: "mfa-cave", label: "Approve one prompt to avoid being blamed", risky: true, explain: "One approval is all an attacker needs — the blame threat is fabricated pressure, not a real policy." }
+      ]
+    }
+  },
+  {
+    id: "vendor-invoice",
+    callerRole: "\"Vendor accounts team\"",
+    opening: {
+      callerLine: "Quick heads up — our banking details changed. Can you update the payment record for the invoice due this week to the new account?",
+      options: [
+        { id: "vi-verify", label: "Confirm the change through the vendor's known contact, not this message", risky: false, explain: "Banking-detail changes are a top business-email-compromise pattern — always confirm through a channel the sender doesn't control." },
+        { id: "vi-update", label: "Update the payment record as requested", risky: true, explain: "Updating from an unverified message routes a real payment straight to an attacker's account." }
+      ]
+    },
+    escalation: {
+      callerLine: "The invoice is due tomorrow, finance will be upset if the payment bounces.",
+      options: [
+        { id: "vi-hold", label: "Hold the payment until the change is verified, even if it's late", risky: false, explain: "A late payment is recoverable; a payment sent to the wrong account usually isn't." },
+        { id: "vi-rush", label: "Update it now so the payment isn't late", risky: true, explain: "Being late is a minor, fixable problem — sending money to an attacker is not." }
+      ]
+    }
+  },
+  {
+    id: "badge-tailgate",
+    callerRole: "A stranger at the entrance",
+    opening: {
+      callerLine: "Hey, I'm starting on the new project today and my badge isn't active yet — mind holding the door?",
+      options: [
+        { id: "bg-verify", label: "Direct them to reception to get a visitor badge issued properly", risky: false, explain: "Tailgating into a secured space is a real, common physical-security attack — every entrant should be verified through the front desk, no exceptions." },
+        { id: "bg-hold", label: "Hold the door — they seem friendly and in a hurry", risky: true, explain: "Friendliness and urgency are exactly the social pressure tailgating relies on to bypass badge access." }
+      ]
+    },
+    escalation: {
+      callerLine: "Reception's line is so long though, I'll be late for my first meeting.",
+      options: [
+        { id: "bg-firm", label: "Politely hold your ground — reception is the only way in", risky: false, explain: "A real new hire's manager can escort them or reception can expedite it — neither requires bypassing badge access." },
+        { id: "bg-let-in", label: "Let them in this once to help them out", risky: true, explain: "\"Just this once\" is how tailgating works every time — the badge system exists specifically for this scenario." }
+      ]
+    }
+  }
+];
+
+// All five scripts are general enough to fit Social Pressure's real content
+// (pretexting, urgency, authority pressure) regardless of the specific
+// stage — no topic filtering needed the way Triage/Sequence pools need it.
+export function getCallScripts(): CallScript[] {
+  return CALL_SCRIPTS;
 }
 
 function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {

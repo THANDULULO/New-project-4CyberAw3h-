@@ -1,11 +1,13 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type GameStage } from "../lib/api";
 import {
+  type CallResponseOption,
   type CyberWordPuzzle,
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
   type TriageScenario,
+  getCallScripts,
   getCrossTopicStepPool,
   getCyberWordPuzzles,
   getEffectiveGameMode,
@@ -80,6 +82,17 @@ export function CyberGameEngine({
     return (
       <MazeMission
         allStages={allStages}
+        assistActive={assistActive}
+        onComplete={onComplete}
+        powerMovesUnlocked={powerMovesUnlocked}
+        stage={stage}
+      />
+    );
+  }
+
+  if (effectiveMode === "CALL") {
+    return (
+      <CallMission
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
@@ -1592,6 +1605,284 @@ function MazeMission({
       {effectivePowerMovesUnlocked ? (
         <div className="word-power-bar">
           <button className="reveal-step-btn" disabled={usedHint || locked} onClick={grantTimeBonus} type="button">
+            ⏱️ +8s Thinking Time
+          </button>
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +8 seconds!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
+    </div>
+  );
+}
+
+/* ─── THE CALL (Social Pressure) ─────────────────────────────── */
+
+function CallMission({
+  stage,
+  onComplete,
+  powerMovesUnlocked,
+  assistActive
+}: {
+  stage: GameStage;
+  onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked: boolean;
+  assistActive: boolean;
+}) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const allScripts = useMemo(() => getCallScripts(), []);
+  const rounds = useMemo(
+    () => shuffle(allScripts).slice(0, Math.min(5, allScripts.length)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage]
+  );
+
+  const maxMistakes = assistActive ? 4 : 3;
+  const zoneOrder = Math.max(0, stage.levelNumber - 1);
+  const totalTime = Math.max(50, 100 - zoneOrder * 6);
+
+  const [roundIndex, setRoundIndex] = useState(0);
+  const [turnPhase, setTurnPhase] = useState<"opening" | "escalation">("opening");
+  const [correct, setCorrect] = useState(0);
+  const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
+  const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedRisky, setPickedRisky] = useState<boolean | null>(null);
+  const [revealExplain, setRevealExplain] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(totalTime);
+  const [usedHint, setUsedHint] = useState(false);
+  const startedAt = useRef(Date.now());
+  const finishedRef = useRef(false);
+  const round = rounds[roundIndex];
+  const currentTurn = round ? (turnPhase === "opening" ? round.opening : round.escalation) : null;
+
+  const isTutorialLevel = stage.levelNumber === 1;
+  const showTutorial = isTutorialLevel && roundIndex === 0 && turnPhase === "opening" && !pickedId;
+
+  useEffect(() => {
+    speakLine(
+      "Someone's on the line applying pressure. Read what they're asking, then pick how you respond. Give in once, and the call is compromised — hold firm through both parts of the call to clear it safely."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalCorrect = correct,
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents
+  ) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length === 1 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { callsCleared: finalCorrect, mistakes: finalMistakes.length }
+    );
+    window.setTimeout(() => {
+      const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
+      onComplete({
+        outcome,
+        clientScore: Math.max(0, finalCorrect * 260 + timeLeft * 4 - finalMistakes.length * 100),
+        movesUsed: roundIndex + 1,
+        timeTaken,
+        boostersUsed: usedHint ? ["READ_TIME_BONUS"] : [],
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
+      });
+    }, 1600);
+  }
+
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (finishedRef.current) return;
+      setTimeLeft((t) => {
+        if (t <= 1) {
+          window.clearInterval(timer);
+          finishRef.current("FAILED");
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      grantTimeBonus();
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
+
+  function grantTimeBonus() {
+    if (usedHint || pickedId) return;
+    setUsedHint(true);
+    setTimeLeft((t) => t + 8);
+  }
+
+  function choose(option: CallResponseOption) {
+    if (finished || pickedId || !round || !currentTurn) return;
+    setPickedId(option.id);
+    setPickedRisky(option.risky);
+
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent(
+        option.risky ? "RISKY_CHOICE_SELECTED" : "SECURE_CHOICE_SELECTED",
+        stage.topic,
+        option.risky ? "HIGH" : "LOW",
+        startedAt.current,
+        { picked: option.label, turn: turnPhase, call: round.id }
+      )
+    ];
+    setTelemetryEvents(nextTelemetry);
+
+    if (option.risky) {
+      triggerFlash("miss");
+      setStreak(0);
+      const nextMistakes = [...mistakes, { type: "GAVE_IN_TO_PRESSURE", call: round.id, turn: turnPhase, picked: option.label }];
+      setMistakes(nextMistakes);
+      setRevealExplain(true);
+      window.setTimeout(() => {
+        setPickedId(null);
+        setPickedRisky(null);
+        setRevealExplain(false);
+        setTurnPhase("opening");
+        const nextIndex = roundIndex + 1;
+        if (nextMistakes.length >= maxMistakes) {
+          finish("FAILED", correct, nextMistakes, nextTelemetry);
+        } else if (nextIndex >= rounds.length) {
+          finish(correct >= Math.ceil(rounds.length * 0.6) ? "PASSED" : "FAILED", correct, nextMistakes, nextTelemetry);
+        } else {
+          setRoundIndex(nextIndex);
+        }
+      }, 2400);
+      return;
+    }
+
+    triggerFlash("hit");
+    setRevealExplain(true);
+    window.setTimeout(() => {
+      setPickedId(null);
+      setPickedRisky(null);
+      setRevealExplain(false);
+      if (turnPhase === "opening") {
+        setTurnPhase("escalation");
+        return;
+      }
+      // Cleared both turns of this call safely.
+      const nextCorrect = correct + 1;
+      setCorrect(nextCorrect);
+      setStreak((s) => s + 1);
+      setTurnPhase("opening");
+      const nextIndex = roundIndex + 1;
+      if (nextIndex >= rounds.length) {
+        finish(nextCorrect >= Math.ceil(rounds.length * 0.6) ? "PASSED" : "FAILED", nextCorrect, mistakes, nextTelemetry);
+      } else {
+        setRoundIndex(nextIndex);
+      }
+    }, 1400);
+  }
+
+  if (!round || !currentTurn) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No call scripts available</h2>
+          <p>Something went wrong loading this mission's content.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cyber-ops-surface call-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="compare-hud">
+        <div className="compare-hud-timer">
+          <span className="kicker">Time</span>
+          <strong className={timeLeft <= 10 ? "is-danger" : ""}>{timeLeft}s</strong>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">Call</span>
+          <strong>{roundIndex + 1} / {rounds.length}</strong>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">Part</span>
+          <strong>{turnPhase === "opening" ? "Opening" : "Escalation"}</strong>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      {showTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Read the pressure tactic · pick the safe response · hold firm through both parts
+        </div>
+      ) : null}
+
+      <div className="call-transcript">
+        <span className="call-role">{round.callerRole}</span>
+        <p className="call-line">"{currentTurn.callerLine}"</p>
+      </div>
+
+      <div className="call-options">
+        {currentTurn.options.map((option) => {
+          const isPicked = pickedId === option.id;
+          const showAsSafe = revealExplain && isPicked && !option.risky;
+          const showAsRisky = revealExplain && isPicked && option.risky;
+          return (
+            <button
+              key={option.id}
+              className={[
+                "compare-card",
+                pickedId ? "is-locked" : "is-idle",
+                isPicked ? "is-picked" : "",
+                showAsSafe ? "is-real" : "",
+                showAsRisky ? "is-fake" : ""
+              ].filter(Boolean).join(" ")}
+              disabled={Boolean(pickedId)}
+              onClick={() => choose(option)}
+              type="button"
+            >
+              <strong className="compare-card-subject">{option.label}</strong>
+              {revealExplain && isPicked ? <span className="compare-card-clue">{option.explain}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <div className="word-power-bar">
+          <button className="reveal-step-btn" disabled={usedHint || Boolean(pickedId)} onClick={grantTimeBonus} type="button">
             ⏱️ +8s Thinking Time
           </button>
         </div>

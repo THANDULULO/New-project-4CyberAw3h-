@@ -1180,6 +1180,16 @@ function getModeCopy(mode: EffectiveGameMode) {
     };
   }
 
+  if (mode === "CALL") {
+    return {
+      label: "The Call",
+      mapLabel: "Hold the line",
+      title: "Someone's applying pressure — pick your response",
+      description:
+        "A caller or message pushes for something they shouldn't get. Read the ask, pick the safe response, and hold firm through their follow-up push to clear the call."
+    };
+  }
+
   return {
     label: "Cyber Word",
     mapLabel: "Decode the term",
@@ -1222,6 +1232,14 @@ function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolea
     ];
   }
 
+  if (mode === "CALL") {
+    return [
+      "Read the caller's ask, then pick the response that doesn't give anything away.",
+      "Hold firm on their follow-up push too — caving on either part compromises the whole call.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap the word the clues describe from three options. One wrong tap fails it.",
@@ -1259,6 +1277,14 @@ function getPracticeGoals(mode: EffectiveGameMode) {
       "Pick the door naming the right protocol at each junction",
       "A wrong door costs time, not the run — you can retry",
       "Reach the exit before the clock runs out"
+    ];
+  }
+
+  if (mode === "CALL") {
+    return [
+      "Read the pressure tactic before picking a response",
+      "The safe response never gives anything away, even under pushback",
+      "Hold firm through both parts of the call to clear it"
     ];
   }
 
@@ -1363,6 +1389,7 @@ function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "SEQUENCE") return getPracticeGoals(mode);
   if (mode === "COMPARE") return getPracticeGoals(mode);
   if (mode === "MAZE") return getPracticeGoals(mode);
+  if (mode === "CALL") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1406,6 +1433,7 @@ function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "SEQUENCE") return `${topic} response sequencing`;
   if (mode === "COMPARE") return `${topic} authenticity judgment — spotting the lookalike`;
   if (mode === "MAZE") return `${topic} incident response under time pressure`;
+  if (mode === "CALL") return `${topic} resistance to social pressure`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 
