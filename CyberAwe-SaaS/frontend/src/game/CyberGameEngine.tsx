@@ -6,6 +6,7 @@ import {
   type Match3Result,
   type SequenceStep,
   type TriageScenario,
+  getCrossTopicStepPool,
   getCyberWordPuzzles,
   getEffectiveGameMode,
   getMissionConfig,
@@ -66,6 +67,18 @@ export function CyberGameEngine({
   if (effectiveMode === "COMPARE") {
     return (
       <CompareMission
+        allStages={allStages}
+        assistActive={assistActive}
+        onComplete={onComplete}
+        powerMovesUnlocked={powerMovesUnlocked}
+        stage={stage}
+      />
+    );
+  }
+
+  if (effectiveMode === "MAZE") {
+    return (
+      <MazeMission
         allStages={allStages}
         assistActive={assistActive}
         onComplete={onComplete}
@@ -1298,6 +1311,297 @@ function MissionFinale({
             ? "That one got you — happens to the best of us. Try again?"
             : "Cyber Chip consumed — retry when ready"}
       </span>
+    </div>
+  );
+}
+
+/* ─── BREACH MAZE (Ghost Protocol) ───────────────────────────── */
+
+type MazeJunction = {
+  key: string;
+  correctId: string;
+  doors: SequenceStep[];
+};
+
+function buildMazeJunctions(path: SequenceStep[], decoyPool: SequenceStep[], doorCount: number): MazeJunction[] {
+  const decoys = shuffle(decoyPool);
+  let decoyCursor = 0;
+
+  return path.map((step, index) => {
+    const needed = Math.max(0, doorCount - 1);
+    const picked: SequenceStep[] = [];
+    while (picked.length < needed && decoys.length > 0) {
+      const candidate = decoys[decoyCursor % decoys.length];
+      decoyCursor += 1;
+      if (candidate.id !== step.id && !picked.some((d) => d.id === candidate.id)) picked.push(candidate);
+      if (decoyCursor > decoys.length * 2) break; // avoid an infinite loop on a tiny pool
+    }
+    return {
+      key: `${step.id}-${index}`,
+      correctId: step.id,
+      doors: shuffle([step, ...picked])
+    };
+  });
+}
+
+function MazeMission({
+  stage,
+  onComplete,
+  powerMovesUnlocked,
+  assistActive,
+  allStages
+}: {
+  stage: GameStage;
+  onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked: boolean;
+  assistActive: boolean;
+  allStages?: GameStage[];
+}) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  // Levels are zone-local, so a zone's own level 1 is the easiest — a short
+  // corridor, generous time, only 2 doors per junction. Deeper levels add
+  // doors, tighten the clock, and make a wrong turn cost more time.
+  const zoneOrder = Math.max(0, stage.levelNumber - 1);
+  const totalTime = Math.max(35, 75 - zoneOrder * 6);
+  const doorCount = Math.min(4, 2 + Math.floor(zoneOrder / 2));
+  const wrongPenaltySec = Math.min(12, 5 + Math.floor(zoneOrder / 2));
+
+  const path = useMemo(() => getSequenceStepPool(stage, allStages), [stage, allStages]);
+  const decoyPool = useMemo(() => getCrossTopicStepPool(stage, allStages), [stage, allStages]);
+  const junctions = useMemo(
+    () => buildMazeJunctions(path, decoyPool, doorCount),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage]
+  );
+
+  const [junctionIndex, setJunctionIndex] = useState(0);
+  const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
+  const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const [wrongDoorId, setWrongDoorId] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(totalTime);
+  const [usedHint, setUsedHint] = useState(false);
+  const startedAt = useRef(Date.now());
+  const finishedRef = useRef(false);
+  const junction = junctions[junctionIndex];
+
+  const isTutorialLevel = stage.levelNumber === 1;
+  const showTutorial = isTutorialLevel && junctionIndex === 0 && mistakes.length === 0;
+
+  useEffect(() => {
+    speakLine(
+      "You're inside a compromised network. Pick the right protocol at each junction to clear a path to the exit before the clock runs out. A wrong door costs you time, not the run — so choose fast, but choose right."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents,
+    finalJunctionIndex = junctionIndex
+  ) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length <= 2 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { junctionsCleared: finalJunctionIndex, mistakes: finalMistakes.length }
+    );
+    window.setTimeout(() => {
+      const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
+      onComplete({
+        outcome,
+        clientScore: Math.max(0, finalJunctionIndex * 200 + timeLeft * 4 - finalMistakes.length * 60),
+        movesUsed: finalJunctionIndex + finalMistakes.length,
+        timeTaken,
+        boostersUsed: usedHint ? ["READ_TIME_BONUS"] : [],
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
+      });
+    }, 1600);
+  }
+
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  // The countdown timer's effect was set up once on mount, so its callback
+  // would otherwise keep calling that mount-time `finish` closure — routing
+  // through finishRef keeps a time-out failure reporting real progress
+  // (same pattern as Sequence and Compare mode).
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (finishedRef.current) return;
+      setTimeLeft((t) => {
+        if (t <= 1) {
+          window.clearInterval(timer);
+          finishRef.current("FAILED");
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      grantTimeBonus();
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
+
+  function grantTimeBonus() {
+    if (usedHint || locked) return;
+    setUsedHint(true);
+    setTimeLeft((t) => t + 8);
+  }
+
+  function chooseDoor(door: SequenceStep) {
+    if (finished || locked || !junction) return;
+    const wasCorrect = door.id === junction.correctId;
+
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent(
+        wasCorrect ? "SECURE_CHOICE_SELECTED" : "RISKY_CHOICE_SELECTED",
+        stage.topic,
+        wasCorrect ? "LOW" : "MEDIUM",
+        startedAt.current,
+        { picked: door.label, junction: junctionIndex }
+      )
+    ];
+    setTelemetryEvents(nextTelemetry);
+
+    if (wasCorrect) {
+      triggerFlash("hit");
+      setStreak((s) => s + 1);
+      setLocked(true);
+      window.setTimeout(() => {
+        setLocked(false);
+        const nextIndex = junctionIndex + 1;
+        if (nextIndex >= junctions.length) {
+          finish("PASSED", mistakes, nextTelemetry, nextIndex);
+        } else {
+          setJunctionIndex(nextIndex);
+        }
+      }, 550);
+      return;
+    }
+
+    triggerFlash("miss");
+    setStreak(0);
+    setWrongDoorId(door.id);
+    const nextMistakes = [...mistakes, { type: "WRONG_TURN", picked: door.label, expected: junction.correctId }];
+    setMistakes(nextMistakes);
+    setLocked(true);
+
+    window.setTimeout(() => {
+      setWrongDoorId(null);
+      setLocked(false);
+      const nextTime = Math.max(0, timeLeft - wrongPenaltySec);
+      setTimeLeft(nextTime);
+      if (nextTime <= 0) finish("FAILED", nextMistakes, nextTelemetry, junctionIndex);
+    }, 650);
+  }
+
+  if (!junction) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No maze path available</h2>
+          <p>Not enough seeded response steps were found for this topic yet.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cyber-ops-surface maze-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="maze-hud">
+        <div className={`maze-hud-timer ${timeLeft <= 10 ? "is-danger" : ""}`}>
+          <span className="kicker">Time</span>
+          <strong>{timeLeft}s</strong>
+        </div>
+        <div className="maze-hud-progress">
+          <span className="kicker">Junction</span>
+          <strong>{junctionIndex + 1} / {junctions.length}</strong>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      {showTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Pick the right protocol at each junction · a wrong door costs time, not the run
+        </div>
+      ) : null}
+
+      <div className="maze-corridor" aria-hidden="true">
+        {junctions.map((j, index) => (
+          <span
+            key={j.key}
+            className={
+              index < junctionIndex ? "hud-pip is-cleared" : index === junctionIndex ? "hud-pip is-active" : "hud-pip"
+            }
+          />
+        ))}
+      </div>
+
+      <div className="maze-doors-grid">
+        {junction.doors.map((door) => (
+          <button
+            key={door.id}
+            className={[
+              "word-option-btn",
+              locked ? "" : "is-idle",
+              wrongDoorId === door.id ? "is-wrong" : ""
+            ].filter(Boolean).join(" ")}
+            disabled={locked}
+            onClick={() => chooseDoor(door)}
+            type="button"
+          >
+            <strong>{door.label}</strong>
+            <span className="maze-door-detail">{door.detail}</span>
+          </button>
+        ))}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <div className="word-power-bar">
+          <button className="reveal-step-btn" disabled={usedHint || locked} onClick={grantTimeBonus} type="button">
+            ⏱️ +8s Thinking Time
+          </button>
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +8 seconds!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
   );
 }

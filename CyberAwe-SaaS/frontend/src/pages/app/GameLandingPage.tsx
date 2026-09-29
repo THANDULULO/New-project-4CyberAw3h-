@@ -1170,6 +1170,16 @@ function getModeCopy(mode: EffectiveGameMode) {
     };
   }
 
+  if (mode === "MAZE") {
+    return {
+      label: "Breach Maze",
+      mapLabel: "Escape the network",
+      title: "Navigate the breach — pick the right protocol at each junction",
+      description:
+        "You're inside a compromised network. Pick the right protocol at each junction to clear a path to the exit before the clock runs out. A wrong door costs time, not the run."
+    };
+  }
+
   return {
     label: "Cyber Word",
     mapLabel: "Decode the term",
@@ -1204,6 +1214,14 @@ function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolea
     ];
   }
 
+  if (mode === "MAZE") {
+    return [
+      "Each junction shows a few doors — tap the one naming the right protocol to move forward.",
+      "A wrong door doesn't end the run, but it costs real time off the clock — choose fast, but choose right.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap the word the clues describe from three options. One wrong tap fails it.",
@@ -1233,6 +1251,14 @@ function getPracticeGoals(mode: EffectiveGameMode) {
       "Read both messages before tapping either one",
       "Look for the lookalike sender or the rushed ask",
       "Tap the genuine message — one wrong tap costs a life"
+    ];
+  }
+
+  if (mode === "MAZE") {
+    return [
+      "Pick the door naming the right protocol at each junction",
+      "A wrong door costs time, not the run — you can retry",
+      "Reach the exit before the clock runs out"
     ];
   }
 
@@ -1336,6 +1362,7 @@ function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "TRIAGE") return getPracticeGoals(mode);
   if (mode === "SEQUENCE") return getPracticeGoals(mode);
   if (mode === "COMPARE") return getPracticeGoals(mode);
+  if (mode === "MAZE") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1378,6 +1405,7 @@ function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "TRIAGE") return `${topic} recognition and reporting judgment`;
   if (mode === "SEQUENCE") return `${topic} response sequencing`;
   if (mode === "COMPARE") return `${topic} authenticity judgment — spotting the lookalike`;
+  if (mode === "MAZE") return `${topic} incident response under time pressure`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 

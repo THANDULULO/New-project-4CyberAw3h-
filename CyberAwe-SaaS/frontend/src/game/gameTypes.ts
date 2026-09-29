@@ -216,7 +216,7 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   };
 }
 
-export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE";
+export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE";
 
 // The single source of truth for which minigame a level actually renders —
 // CyberGameEngine's dispatcher and every pre-level briefing screen must call
@@ -249,11 +249,18 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 //    enough in real/fake scenario content to be the first Compare zone.
 //  - Social Pressure: social-engineering and credential-phishing tactics —
 //    well-known named terms fit the "guess the term from clues" format.
-//  - Identity Wars / Nexus Command: incident-response and compliance
-//    process content, majority-SEQUENCE in the seed data.
-//  - Department Elite / Ghost Protocol: majority-TRIAGE in the seed data.
-//  - Omega Sentinel: the final zone — "assemble the correct response"
-//    fits a climactic zone better than more slashing.
+//  - Identity Wars: incident-response and compliance process content.
+//  - Department Elite: role-specific, majority-TRIAGE in the seed data.
+//  - Ghost Protocol: network lateral movement, incident-response
+//    prioritisation, backup/recovery — literally "navigate a compromised
+//    network to a safe exit before it's too late," which a timed maze is
+//    the natural shape of, not a stretch.
+//  - Nexus Command: elite/strategic defense content — a resource/wave
+//    defense mechanic (Command Center) is planned but not yet built;
+//    stays on Sequence in the meantime rather than leaving it broken.
+//  - Omega Sentinel: the final, "Cyber Mastery Certification" zone — a
+//    vocabulary/term-mastery closer fits a capstone better than more
+//    slashing or ordering.
 const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
   "Signal Basics": "TRIAGE",
   "Threat Vectors": "COMPARE",
@@ -261,8 +268,8 @@ const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
   "Identity Wars": "SEQUENCE",
   "Nexus Command": "SEQUENCE",
   "Department Elite": "TRIAGE",
-  "Ghost Protocol": "TRIAGE",
-  "Omega Sentinel": "SEQUENCE"
+  "Ghost Protocol": "MAZE",
+  "Omega Sentinel": "WORD"
 };
 
 function getZoneMechanic(world: string, allStages: GameStage[]): EffectiveGameMode {
@@ -614,6 +621,28 @@ export function getSequenceStepPool(stage: GameStage, allStages?: GameStage[]): 
   if (variants.length === 0) return getSequenceSteps(stage);
 
   return variants[Math.floor(Math.random() * variants.length)];
+}
+
+// For Breach Maze: genuine wrong turns at a junction should be plausible
+// security actions that just don't belong to THIS topic's correct chain —
+// pulled from every other topic's seeded steps, never this stage's own.
+export function getCrossTopicStepPool(stage: GameStage, allStages?: GameStage[]): SequenceStep[] {
+  if (!allStages || allStages.length === 0) return [];
+
+  const topic = normalizeGameTopic(stage.topic);
+  const seen = new Set<string>();
+  const pool: SequenceStep[] = [];
+
+  for (const candidate of allStages) {
+    if (normalizeGameTopic(candidate.topic) === topic) continue;
+    for (const step of getSequenceSteps(candidate)) {
+      if (seen.has(step.id)) continue;
+      seen.add(step.id);
+      pool.push(step);
+    }
+  }
+
+  return pool;
 }
 
 function normalizeGameTopic(topic: string) {
