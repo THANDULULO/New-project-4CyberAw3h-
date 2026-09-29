@@ -3,13 +3,17 @@ import { type GameStage } from "../lib/api";
 import {
   type CallResponseOption,
   type CyberWordPuzzle,
+  type DefenseResourceType,
+  type DefenseThreat,
   type GameTelemetryEvent,
   type Match3Result,
   type SequenceStep,
   type TriageScenario,
+  DEFENSE_RESOURCES,
   getCallScripts,
   getCrossTopicStepPool,
   getCyberWordPuzzles,
+  getDefenseThreats,
   getEffectiveGameMode,
   getMissionConfig,
   getSequenceStepPool,
@@ -93,6 +97,17 @@ export function CyberGameEngine({
   if (effectiveMode === "CALL") {
     return (
       <CallMission
+        assistActive={assistActive}
+        onComplete={onComplete}
+        powerMovesUnlocked={powerMovesUnlocked}
+        stage={stage}
+      />
+    );
+  }
+
+  if (effectiveMode === "COMMAND") {
+    return (
+      <CommandCenterMission
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
@@ -1605,6 +1620,284 @@ function MazeMission({
       {effectivePowerMovesUnlocked ? (
         <div className="word-power-bar">
           <button className="reveal-step-btn" disabled={usedHint || locked} onClick={grantTimeBonus} type="button">
+            ⏱️ +8s Thinking Time
+          </button>
+        </div>
+      ) : null}
+
+      {streakBonus ? (
+        <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — +8 seconds!</div>
+      ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
+    </div>
+  );
+}
+
+/* ─── COMMAND CENTER (Nexus Command) ─────────────────────────── */
+
+function buildDefenseCharges(waves: DefenseThreat[]): Record<DefenseResourceType, number> {
+  const counts: Record<DefenseResourceType, number> = { PATCH: 0, ISOLATE: 0, TRAIN: 0, RESTORE: 0 };
+  for (const wave of waves) counts[wave.correctResource] += 1;
+  // A one-charge buffer per resource forgives a single misuse without
+  // making the mission unwinnable — repeated misuse of the same resource
+  // still runs it dry.
+  return {
+    PATCH: counts.PATCH + 1,
+    ISOLATE: counts.ISOLATE + 1,
+    TRAIN: counts.TRAIN + 1,
+    RESTORE: counts.RESTORE + 1
+  };
+}
+
+function CommandCenterMission({
+  stage,
+  onComplete,
+  powerMovesUnlocked,
+  assistActive
+}: {
+  stage: GameStage;
+  onComplete: (result: Match3Result) => void;
+  powerMovesUnlocked: boolean;
+  assistActive: boolean;
+}) {
+  const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
+  const zoneOrder = Math.max(0, stage.levelNumber - 1);
+  const waveCount = Math.min(8, 5 + Math.floor(zoneOrder / 2));
+  const maxMistakes = assistActive ? 4 : 3;
+  const totalTime = Math.max(50, 95 - zoneOrder * 5);
+
+  const waves = useMemo(
+    () => shuffle(getDefenseThreats()).slice(0, waveCount),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage]
+  );
+  const initialCharges = useMemo(
+    () => buildDefenseCharges(waves),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [waves]
+  );
+
+  const [waveIndex, setWaveIndex] = useState(0);
+  const [charges, setCharges] = useState<Record<DefenseResourceType, number>>(initialCharges);
+  const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
+  const [correct, setCorrect] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [streakBonus, setStreakBonus] = useState(false);
+  const [pickedType, setPickedType] = useState<DefenseResourceType | null>(null);
+  const [pickedCorrect, setPickedCorrect] = useState<boolean | null>(null);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [telemetryEvents, setTelemetryEvents] = useState<GameTelemetryEvent[]>([]);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(totalTime);
+  const [usedHint, setUsedHint] = useState(false);
+  const startedAt = useRef(Date.now());
+  const finishedRef = useRef(false);
+  const wave = waves[waveIndex];
+
+  const isTutorialLevel = stage.levelNumber === 1;
+  const showTutorial = isTutorialLevel && waveIndex === 0 && mistakes.length === 0 && correct === 0;
+
+  useEffect(() => {
+    speakLine(
+      "Threats are inbound. Each one needs a specific resource to neutralize it — but every resource has limited charges, so use the right tool for the right threat. Wasting a charge on the wrong one might cost you later."
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(
+    outcome: "PASSED" | "FAILED",
+    finalCorrect = correct,
+    finalMistakes = mistakes,
+    finalTelemetry = telemetryEvents
+  ) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : finalMistakes.length === 0 ? 3 : finalMistakes.length <= 2 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    const completionEvent = telemetryEvent(
+      outcome === "PASSED" ? "OBJECTIVE_COMPLETED" : "OBJECTIVE_FAILED",
+      stage.topic,
+      outcome === "PASSED" ? "LOW" : "MEDIUM",
+      startedAt.current,
+      { threatsNeutralized: finalCorrect, mistakes: finalMistakes.length }
+    );
+    window.setTimeout(() => {
+      const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
+      onComplete({
+        outcome,
+        clientScore: Math.max(0, finalCorrect * 220 + timeLeft * 4 - finalMistakes.length * 80),
+        movesUsed: waveIndex + 1,
+        timeTaken,
+        boostersUsed: usedHint ? ["READ_TIME_BONUS"] : [],
+        mistakes: finalMistakes,
+        telemetryEvents: [...finalTelemetry, completionEvent]
+      });
+    }, 1600);
+  }
+
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (finishedRef.current) return;
+      setTimeLeft((t) => {
+        if (t <= 1) {
+          window.clearInterval(timer);
+          finishRef.current("FAILED");
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (streak === 3 && !usedHint && !finishedRef.current) {
+      grantTimeBonus();
+      setStreakBonus(true);
+      playStreakHit();
+      window.setTimeout(() => setStreakBonus(false), 1800);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak]);
+
+  function grantTimeBonus() {
+    if (usedHint || pickedType) return;
+    setUsedHint(true);
+    setTimeLeft((t) => t + 8);
+  }
+
+  function allocate(resourceType: DefenseResourceType) {
+    if (finished || pickedType || !wave || charges[resourceType] <= 0) return;
+    const wasCorrect = resourceType === wave.correctResource;
+    setPickedType(resourceType);
+    setPickedCorrect(wasCorrect);
+    const nextCharges = { ...charges, [resourceType]: charges[resourceType] - 1 };
+    setCharges(nextCharges);
+
+    const nextTelemetry = [
+      ...telemetryEvents,
+      telemetryEvent(
+        wasCorrect ? "SECURE_CHOICE_SELECTED" : "RISKY_CHOICE_SELECTED",
+        stage.topic,
+        wasCorrect ? "LOW" : "MEDIUM",
+        startedAt.current,
+        { picked: resourceType, expected: wave.correctResource, wave: wave.id }
+      )
+    ];
+    setTelemetryEvents(nextTelemetry);
+
+    const nextCorrect = wasCorrect ? correct + 1 : correct;
+    const nextMistakes = wasCorrect
+      ? mistakes
+      : [...mistakes, { type: "WRONG_RESOURCE", threat: wave.headline, picked: resourceType, expected: wave.correctResource }];
+
+    if (wasCorrect) {
+      triggerFlash("hit");
+      setCorrect(nextCorrect);
+      setStreak((s) => s + 1);
+    } else {
+      triggerFlash("miss");
+      setStreak(0);
+      setMistakes(nextMistakes);
+    }
+
+    window.setTimeout(() => {
+      setPickedType(null);
+      setPickedCorrect(null);
+      const nextIndex = waveIndex + 1;
+      if (nextMistakes.length >= maxMistakes) {
+        finish("FAILED", nextCorrect, nextMistakes, nextTelemetry);
+      } else if (nextIndex >= waves.length) {
+        finish(nextCorrect >= Math.ceil(waves.length * 0.6) ? "PASSED" : "FAILED", nextCorrect, nextMistakes, nextTelemetry);
+      } else {
+        setWaveIndex(nextIndex);
+      }
+    }, 1100);
+  }
+
+  if (!wave) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No threat waves available</h2>
+          <p>Something went wrong loading this mission's content.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cyber-ops-surface command-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="compare-hud">
+        <div className="compare-hud-timer">
+          <span className="kicker">Time</span>
+          <strong className={timeLeft <= 10 ? "is-danger" : ""}>{timeLeft}s</strong>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">Wave</span>
+          <strong>{waveIndex + 1} / {waves.length}</strong>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      {showTutorial ? (
+        <div className="seq-tutorial-banner" aria-live="polite">
+          Match the resource to the threat · charges are limited · spend them wisely
+        </div>
+      ) : null}
+
+      <div className="call-transcript">
+        <span className="call-role">Incoming threat</span>
+        <p className="call-line">{wave.headline}</p>
+        <span className="maze-door-detail">{wave.detail}</span>
+      </div>
+
+      <div className="command-resource-grid">
+        {DEFENSE_RESOURCES.map((resource) => {
+          const isPicked = pickedType === resource.type;
+          const depleted = charges[resource.type] <= 0;
+          return (
+            <button
+              key={resource.type}
+              className={[
+                "word-option-btn",
+                "command-resource-btn",
+                pickedType || depleted ? "" : "is-idle",
+                isPicked && pickedCorrect ? "is-correct" : "",
+                isPicked && pickedCorrect === false ? "is-wrong" : "",
+                depleted ? "is-eliminated" : ""
+              ].filter(Boolean).join(" ")}
+              disabled={Boolean(pickedType) || depleted}
+              onClick={() => allocate(resource.type)}
+              type="button"
+            >
+              <span className="command-resource-icon" aria-hidden="true">{resource.icon}</span>
+              <strong>{resource.label}</strong>
+              <span className="maze-door-detail">{charges[resource.type]} charge{charges[resource.type] === 1 ? "" : "s"} left</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {effectivePowerMovesUnlocked ? (
+        <div className="word-power-bar">
+          <button className="reveal-step-btn" disabled={usedHint || Boolean(pickedType)} onClick={grantTimeBonus} type="button">
             ⏱️ +8s Thinking Time
           </button>
         </div>

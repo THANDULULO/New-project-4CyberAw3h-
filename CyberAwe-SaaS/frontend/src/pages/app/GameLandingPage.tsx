@@ -1190,6 +1190,16 @@ function getModeCopy(mode: EffectiveGameMode) {
     };
   }
 
+  if (mode === "COMMAND") {
+    return {
+      label: "Command Center",
+      mapLabel: "Defend the network",
+      title: "Match the right resource to each incoming threat",
+      description:
+        "Threats are inbound. Each one needs a specific resource to neutralize it — but every resource has limited charges, so use the right tool for the right threat, not the same one every time."
+    };
+  }
+
   return {
     label: "Cyber Word",
     mapLabel: "Decode the term",
@@ -1240,6 +1250,14 @@ function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolea
     ];
   }
 
+  if (mode === "COMMAND") {
+    return [
+      "Read what the incoming threat needs, then tap the matching resource.",
+      "Each resource has limited charges — a wrong pick wastes one you might need later.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
     "Tap the word the clues describe from three options. One wrong tap fails it.",
@@ -1285,6 +1303,14 @@ function getPracticeGoals(mode: EffectiveGameMode) {
       "Read the pressure tactic before picking a response",
       "The safe response never gives anything away, even under pushback",
       "Hold firm through both parts of the call to clear it"
+    ];
+  }
+
+  if (mode === "COMMAND") {
+    return [
+      "Match each incoming threat to the resource that actually stops it",
+      "Charges are limited — don't burn one on the wrong threat",
+      "Neutralize enough waves before the clock runs out"
     ];
   }
 
@@ -1390,6 +1416,7 @@ function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "COMPARE") return getPracticeGoals(mode);
   if (mode === "MAZE") return getPracticeGoals(mode);
   if (mode === "CALL") return getPracticeGoals(mode);
+  if (mode === "COMMAND") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1434,6 +1461,7 @@ function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
   if (mode === "COMPARE") return `${topic} authenticity judgment — spotting the lookalike`;
   if (mode === "MAZE") return `${topic} incident response under time pressure`;
   if (mode === "CALL") return `${topic} resistance to social pressure`;
+  if (mode === "COMMAND") return `${topic} resource triage under pressure`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 

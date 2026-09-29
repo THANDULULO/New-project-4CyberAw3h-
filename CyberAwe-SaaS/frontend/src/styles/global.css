@@ -3089,6 +3089,36 @@ input[type="file"]:disabled {
 }
 
 /* ============================================================
+   COMMAND CENTER — Nexus Command
+   ============================================================ */
+
+.cyber-ops-surface.command-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.command-resource-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin: 0 auto;
+  max-width: 900px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.command-resource-btn {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 96px;
+  text-transform: none;
+}
+
+.command-resource-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* ============================================================
    THE CALL — Social Pressure
    ============================================================ */
 

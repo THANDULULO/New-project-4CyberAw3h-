@@ -216,7 +216,7 @@ export function getMissionConfig(stage: GameStage, opts: { assistActive?: boolea
   };
 }
 
-export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE" | "CALL";
+export type EffectiveGameMode = "SEQUENCE" | "TRIAGE" | "WORD" | "COMPARE" | "MAZE" | "CALL" | "COMMAND";
 
 // The single source of truth for which minigame a level actually renders —
 // CyberGameEngine's dispatcher and every pre-level briefing screen must call
@@ -256,9 +256,10 @@ export function getEffectiveGameMode(stage: GameStage, allStages?: GameStage[]):
 //    prioritisation, backup/recovery — literally "navigate a compromised
 //    network to a safe exit before it's too late," which a timed maze is
 //    the natural shape of, not a stretch.
-//  - Nexus Command: elite/strategic defense content — a resource/wave
-//    defense mechanic (Command Center) is planned but not yet built;
-//    stays on Sequence in the meantime rather than leaving it broken.
+//  - Nexus Command: "elite defense command," AI-driven attacks, full
+//    spectrum defense — Command Center (limited-charge resources matched
+//    against incoming threat waves) is a strategic/planning mechanic that
+//    fits a command-and-control zone better than another reflex game.
 //  - Omega Sentinel: the final, "Cyber Mastery Certification" zone — a
 //    vocabulary/term-mastery closer fits a capstone better than more
 //    slashing or ordering.
@@ -267,7 +268,7 @@ const ZONE_MECHANIC: Record<string, EffectiveGameMode> = {
   "Threat Vectors": "COMPARE",
   "Social Pressure": "CALL",
   "Identity Wars": "SEQUENCE",
-  "Nexus Command": "SEQUENCE",
+  "Nexus Command": "COMMAND",
   "Department Elite": "TRIAGE",
   "Ghost Protocol": "MAZE",
   "Omega Sentinel": "WORD"
@@ -777,6 +778,55 @@ const CALL_SCRIPTS: CallScript[] = [
 // stage — no topic filtering needed the way Triage/Sequence pools need it.
 export function getCallScripts(): CallScript[] {
   return CALL_SCRIPTS;
+}
+
+/* ── Command Center — resource/wave defense ──────────────────────── */
+
+export type DefenseResourceType = "PATCH" | "ISOLATE" | "TRAIN" | "RESTORE";
+
+export type DefenseResource = {
+  type: DefenseResourceType;
+  label: string;
+  icon: string;
+};
+
+// A strategic mechanic, not a reflex one: limited charges per resource
+// force real trade-offs instead of just picking the obviously-right answer
+// every time. Charge counts are derived per mission from the actual waves
+// drawn (see buildDefenseCharges in CyberGameEngine.tsx), so perfect play
+// is always winnable — the tension comes from a wrong pick wasting a
+// charge you may need later, not from an unfair shortage.
+export const DEFENSE_RESOURCES: DefenseResource[] = [
+  { type: "PATCH", label: "Deploy Patch", icon: "🛡️" },
+  { type: "ISOLATE", label: "Isolate & Firewall", icon: "🧱" },
+  { type: "TRAIN", label: "Train the Team", icon: "🎓" },
+  { type: "RESTORE", label: "Restore from Backup", icon: "💾" }
+];
+
+export type DefenseThreat = {
+  id: string;
+  headline: string;
+  detail: string;
+  correctResource: DefenseResourceType;
+};
+
+const DEFENSE_THREATS: DefenseThreat[] = [
+  { id: "unpatched-cve", headline: "Unpatched CVE actively exploited on the edge router", detail: "A known vulnerability with a public exploit is being scanned for across your network.", correctResource: "PATCH" },
+  { id: "zero-day-alert", headline: "Vendor discloses a zero-day in your VPN appliance", detail: "No exploit seen in the wild yet, but the vendor has issued an emergency fix.", correctResource: "PATCH" },
+  { id: "supply-chain-cve", headline: "A widely-used library your app depends on ships a critical fix", detail: "No exploitation seen yet, but the flaw is now public knowledge.", correctResource: "PATCH" },
+  { id: "lateral-movement", headline: "Unusual internal traffic between finance and dev servers", detail: "An account is moving between systems it's never touched before.", correctResource: "ISOLATE" },
+  { id: "c2-beacon", headline: "A workstation is beaconing to a known command-and-control domain", detail: "Regular outbound connections at fixed intervals to an unfamiliar external host.", correctResource: "ISOLATE" },
+  { id: "compromised-vendor", headline: "A third-party vendor with network access reports they were breached", detail: "Their credentials into your systems may already be in an attacker's hands.", correctResource: "ISOLATE" },
+  { id: "insider-tip", headline: "A departing employee downloaded the full client database Friday night", detail: "Access was technically authorized, but the timing and volume are unusual.", correctResource: "TRAIN" },
+  { id: "phishing-cluster", headline: "Twelve staff reported the same suspicious invoice email this morning", detail: "None clicked, but the pattern suggests a targeted campaign, not spam.", correctResource: "TRAIN" },
+  { id: "pretext-call", headline: "Helpdesk logs show three password resets approved without verification today", detail: "Staff are approving requests faster than policy allows.", correctResource: "TRAIN" },
+  { id: "ransomware-hit", headline: "File shares in the design department are encrypting on their own", detail: "A ransom note has appeared on three machines in the last ten minutes.", correctResource: "RESTORE" },
+  { id: "accidental-delete", headline: "A bulk maintenance script wiped last quarter's project archive", detail: "No attacker involved — a scheduled script ran with the wrong flag.", correctResource: "RESTORE" },
+  { id: "corrupted-backup", headline: "This week's automated backup completed, but the restore test failed", detail: "The backup job reported success — the data itself may not be recoverable.", correctResource: "RESTORE" }
+];
+
+export function getDefenseThreats(): DefenseThreat[] {
+  return DEFENSE_THREATS;
 }
 
 function getConfiguredTriageScenarios(stage: GameStage): TriageScenario[] {
