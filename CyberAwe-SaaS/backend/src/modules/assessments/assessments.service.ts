@@ -363,6 +363,380 @@ const BASELINE_QUESTIONS: BaselineQuestionDefinition[] = [
         explanation: "Public Wi-Fi can expose your activity to anyone else on the same network. A VPN encrypts your connection — always use one before reaching student records or grading systems on public Wi-Fi."
       }
     }
+  },
+
+  // ── Second concept per topic — see resolveBaselineQuestions: two are
+  // drawn per topic, per user, from that topic's now 4-deep pool, so
+  // people in the same category no longer all see the identical set.
+  {
+    id: "phishing-3",
+    topic: topicMap.phishing,
+    correctOptionId: "a",
+    default: {
+      prompt: "You get a message saying you've won a prize or gift card — just click the link and claim it before it expires. What's the safest response?",
+      options: [
+        { id: "a", text: "Don't click — treat an unsolicited 'you've won' message as a scam and report it" },
+        { id: "b", text: "Click through quickly before the offer expires" },
+        { id: "c", text: "Forward it to a few colleagues in case it's real" },
+        { id: "d", text: "Click the link but avoid entering any personal details" }
+      ],
+      explanation: "A prize you never entered for, with pressure to act before it 'expires,' is a classic lure — even just clicking can expose you to malicious pages. Treat it as a scam and report it."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You get a message saying you've won a free laptop or extra data bundle — just click the link and claim it before it expires. What's the safest response?",
+        options: [
+          { id: "a", text: "Don't click — treat an unsolicited 'you've won' message as a scam and report it" },
+          { id: "b", text: "Click through quickly before the offer expires" },
+          { id: "c", text: "Forward it to a few classmates in case it's real" },
+          { id: "d", text: "Click the link but avoid entering any personal details" }
+        ],
+        explanation: "A prize you never entered for, with pressure to act before it 'expires,' is a classic student-targeted lure — treat it as a scam and report it rather than clicking through."
+      },
+      LECTURER: {
+        prompt: "You get a message saying you've been selected for a paid webinar or honorarium — just click the link to claim payment before the deadline. What's the safest response?",
+        options: [
+          { id: "a", text: "Don't click — treat an unsolicited payment claim as a scam and report it" },
+          { id: "b", text: "Click through quickly before the deadline passes" },
+          { id: "c", text: "Forward it to a colleague in case it's real" },
+          { id: "d", text: "Click the link but avoid entering any personal details" }
+        ],
+        explanation: "An unexpected payment or honorarium claim with a tight deadline is designed to make you act before you verify — treat it as a scam and report it."
+      }
+    }
+  },
+  {
+    id: "phishing-4",
+    topic: topicMap.phishing,
+    correctOptionId: "c",
+    default: {
+      prompt: "An email appears to come from your manager, references a real recent meeting, and urgently asks you to buy gift cards and send the codes. What's the tell that this is likely fake, and what should you do?",
+      options: [
+        { id: "a", text: "It can't be fake — it references a real meeting, so comply quickly" },
+        { id: "b", text: "Reply asking for more details before buying anything" },
+        { id: "c", text: "Verify the request directly with your manager through a separate, known channel before doing anything" },
+        { id: "d", text: "Buy one gift card as a compromise while you check" }
+      ],
+      explanation: "Referencing a real, findable detail (a meeting, a project name) is exactly what makes targeted spear-phishing convincing — it doesn't make the request legitimate. Gift-card payment requests always need independent verification."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "An email appears to come from a lecturer, references a real recent class, and urgently asks you to pay an 'admin fee' through a link to avoid losing your module registration. What should you do?",
+        options: [
+          { id: "a", text: "It can't be fake — it references a real class, so pay quickly" },
+          { id: "b", text: "Reply asking for more details before paying" },
+          { id: "c", text: "Verify the request directly with the lecturer or the registrar through a known channel before paying anything" },
+          { id: "d", text: "Pay a smaller amount as a compromise while you check" }
+        ],
+        explanation: "Referencing a real class is exactly what makes this convincing — it doesn't make the payment request legitimate. Fee requests always need independent verification through the registrar or a known contact, never the email itself."
+      },
+      LECTURER: {
+        prompt: "An email appears to come from the Dean, references a real recent meeting, and urgently asks you to approve an unusual payment via a link. What should you do?",
+        options: [
+          { id: "a", text: "It can't be fake — it references a real meeting, so approve it quickly" },
+          { id: "b", text: "Reply asking for more details before approving" },
+          { id: "c", text: "Verify the request directly with the Dean through a separate, known channel before approving anything" },
+          { id: "d", text: "Approve a partial amount as a compromise while you check" }
+        ],
+        explanation: "Referencing a real meeting is exactly what makes targeted spear-phishing convincing — it doesn't make the request legitimate. Unusual payment approvals always need independent, out-of-band verification."
+      }
+    }
+  },
+  {
+    id: "passwords-3",
+    topic: topicMap.passwords,
+    correctOptionId: "b",
+    default: {
+      prompt: "You reuse your work password on a personal shopping site, and that shopping site is later breached. What's the real risk?",
+      options: [
+        { id: "a", text: "None — the breach only affects the shopping site" },
+        { id: "b", text: "Attackers can try that same leaked password against your work account" },
+        { id: "c", text: "Risk only exists if you used your work email to sign up too" },
+        { id: "d", text: "Risk only matters if the shopping site loses payment card details" }
+      ],
+      explanation: "Password reuse means one breach anywhere can compromise every account sharing that password — this is called credential stuffing, and it's one of the most common ways work accounts get taken over."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You reuse your student email password on a personal gaming or shopping site, and that site is later breached. What's the real risk?",
+        options: [
+          { id: "a", text: "None — the breach only affects that site" },
+          { id: "b", text: "Attackers can try that same leaked password against your student account" },
+          { id: "c", text: "Risk only exists if you used your student email to sign up too" },
+          { id: "d", text: "Risk only matters if the site loses payment details" }
+        ],
+        explanation: "Password reuse means a breach anywhere can compromise every account sharing that password, including your student email and portal — always use a unique password per account."
+      },
+      LECTURER: {
+        prompt: "You reuse your staff email password on a personal site, and that site is later breached. What's the real risk?",
+        options: [
+          { id: "a", text: "None — the breach only affects that site" },
+          { id: "b", text: "Attackers can try that same leaked password against your staff account, including grading and student-record systems" },
+          { id: "c", text: "Risk only exists if you used your staff email to sign up too" },
+          { id: "d", text: "Risk only matters if the site loses payment details" }
+        ],
+        explanation: "Password reuse means a breach anywhere can compromise every account sharing that password — including staff systems holding student records. Always use a unique password per account."
+      }
+    }
+  },
+  {
+    id: "passwords-4",
+    topic: topicMap.passwords,
+    correctOptionId: "d",
+    default: {
+      prompt: "What's the safest way to keep track of your passwords?",
+      options: [
+        { id: "a", text: "A sticky note on your monitor" },
+        { id: "b", text: "A plain text file on your desktop" },
+        { id: "c", text: "The same password everywhere, so there's nothing to keep track of" },
+        { id: "d", text: "An approved password manager" }
+      ],
+      explanation: "A password manager stores unique, strong passwords securely and is built to resist exactly the kind of casual or opportunistic access that sticky notes and plain text files don't protect against."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "What's the safest way to keep track of your student portal and other account passwords?",
+        options: [
+          { id: "a", text: "A notes app on your phone with no lock screen" },
+          { id: "b", text: "A plain text file on a shared library computer" },
+          { id: "c", text: "The same password everywhere, so there's nothing to keep track of" },
+          { id: "d", text: "An approved password manager" }
+        ],
+        explanation: "A password manager stores unique, strong passwords securely — a notes app on an unlocked phone or a shared computer is exactly what it's meant to protect against."
+      },
+      LECTURER: {
+        prompt: "What's the safest way to keep track of your staff and admin system passwords?",
+        options: [
+          { id: "a", text: "A sticky note on your office monitor" },
+          { id: "b", text: "A plain text file on a shared department computer" },
+          { id: "c", text: "The same password everywhere, so there's nothing to keep track of" },
+          { id: "d", text: "An approved password manager" }
+        ],
+        explanation: "A password manager stores unique, strong passwords securely — a sticky note or a plain text file on a shared department machine is exactly the exposure it's meant to prevent."
+      }
+    }
+  },
+  {
+    id: "data-3",
+    topic: topicMap.data,
+    correctOptionId: "c",
+    default: {
+      prompt: "You want a quick summary of a confidential document, so you paste its contents into a free public AI chatbot. What's the concern?",
+      options: [
+        { id: "a", text: "None — it's just for a summary, not for sharing" },
+        { id: "b", text: "It's fine as long as you don't mention names" },
+        { id: "c", text: "Pasted content may be stored or used by the tool — treat it like sending the data outside your organisation" },
+        { id: "d", text: "It's only a problem if the document is marked 'confidential' in the file name" }
+      ],
+      explanation: "Public AI tools aren't approved, monitored institutional systems — pasting confidential content into one is effectively sending that data outside your organisation's control."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "A friend's leaked exam paper or personal details end up in a group chat, and someone suggests pasting it into a public AI tool to 'summarize it.' What's the concern?",
+        options: [
+          { id: "a", text: "None — it's just for a summary" },
+          { id: "b", text: "It's fine as long as you don't mention names" },
+          { id: "c", text: "Pasting someone else's leaked personal data into a public tool spreads it further and is a real privacy issue" },
+          { id: "d", text: "It's only a problem if you post the AI's response publicly" }
+        ],
+        explanation: "Pasting someone else's leaked personal data into a public tool is another exposure on top of the original leak — the right move is not to spread it further, and to report the leak."
+      },
+      LECTURER: {
+        prompt: "You want to save time writing feedback, so you paste a batch of students' grades and comments into a public AI chatbot. What's the concern?",
+        options: [
+          { id: "a", text: "None — it's just for drafting feedback" },
+          { id: "b", text: "It's fine as long as you remove student names first" },
+          { id: "c", text: "Pasted student records may be stored or used by the tool — treat it like sending student data outside the institution" },
+          { id: "d", text: "It's only a problem if the tool is a paid version" }
+        ],
+        explanation: "Student marks and comments are personal data with real protection obligations. A public AI tool isn't an approved institutional system — pasting records into it is effectively sending that data outside your institution's control."
+      }
+    }
+  },
+  {
+    id: "data-4",
+    topic: topicMap.data,
+    correctOptionId: "d",
+    default: {
+      prompt: "You need to step away briefly while your laptop, containing sensitive files, is open at a public cafe table. What's the safest move?",
+      options: [
+        { id: "a", text: "Leave it — you'll only be gone a minute" },
+        { id: "b", text: "Ask a stranger nearby to keep an eye on it" },
+        { id: "c", text: "Just close the laptop lid without locking it" },
+        { id: "d", text: "Lock the screen and take it with you, or don't leave it unattended at all" }
+      ],
+      explanation: "An unattended, unlocked device in public is an easy target for theft or quick tampering — closing the lid isn't the same as locking it. Take it with you or lock it properly, every time."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You need to step away briefly while your laptop, logged into your student portal, is open on a library table. What's the safest move?",
+        options: [
+          { id: "a", text: "Leave it — you'll only be gone a minute" },
+          { id: "b", text: "Ask a stranger nearby to keep an eye on it" },
+          { id: "c", text: "Just close the laptop lid without locking it" },
+          { id: "d", text: "Lock the screen and take it with you, or don't leave it unattended at all" }
+        ],
+        explanation: "An unattended, unlocked device logged into your portal is an easy target — closing the lid isn't the same as locking the screen. Take it with you or lock it, every time."
+      },
+      LECTURER: {
+        prompt: "You need to step away briefly while your laptop, with the class gradebook open, is on the lectern in an empty lecture hall. What's the safest move?",
+        options: [
+          { id: "a", text: "Leave it — you'll only be gone a minute" },
+          { id: "b", text: "Ask a student nearby to keep an eye on it" },
+          { id: "c", text: "Just close the laptop lid without locking it" },
+          { id: "d", text: "Lock the screen and take it with you, or don't leave it unattended at all" }
+        ],
+        explanation: "An unattended, unlocked device with the gradebook open exposes every student's marks — closing the lid isn't the same as locking the screen. Take it with you or lock it, every time."
+      }
+    }
+  },
+  {
+    id: "reporting-3",
+    topic: topicMap.reporting,
+    correctOptionId: "a",
+    default: {
+      prompt: "You notice a colleague's account sending unusual messages that don't seem like something they'd normally send. It's not your account — should you still report it?",
+      options: [
+        { id: "a", text: "Yes — report it through the approved channel; unusual account activity affects everyone it reaches" },
+        { id: "b", text: "No — it's their account, so it's their responsibility" },
+        { id: "c", text: "Only mention it to them privately and leave it at that" },
+        { id: "d", text: "Wait to see if they notice it themselves first" }
+      ],
+      explanation: "Unusual activity on someone else's account often means it's compromised, and it can be spreading further while unreported. Reporting it helps security teams act quickly, regardless of whose account it is."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You notice a classmate's account posting unusual, spammy links in a shared class group chat. It's not your account — should you still report it?",
+        options: [
+          { id: "a", text: "Yes — report it through the approved channel; a compromised account can affect everyone in the group" },
+          { id: "b", text: "No — it's their account, so it's their responsibility" },
+          { id: "c", text: "Only mention it to them privately and leave it at that" },
+          { id: "d", text: "Wait to see if they notice it themselves first" }
+        ],
+        explanation: "Unusual activity on a classmate's account often means it's compromised and could spread to everyone in the group. Reporting it helps get it addressed quickly."
+      },
+      LECTURER: {
+        prompt: "You notice a colleague's account sending unusual bulk emails to students. It's not your account — should you still report it?",
+        options: [
+          { id: "a", text: "Yes — report it through the approved channel; a compromised staff account reaching students needs a fast response" },
+          { id: "b", text: "No — it's their account, so it's their responsibility" },
+          { id: "c", text: "Only mention it to them privately and leave it at that" },
+          { id: "d", text: "Wait to see if they notice it themselves first" }
+        ],
+        explanation: "Unusual bulk email from a colleague's account reaching students is a real, time-sensitive risk. Reporting it lets security teams contain it quickly, regardless of whose account it is."
+      }
+    }
+  },
+  {
+    id: "reporting-4",
+    topic: topicMap.reporting,
+    correctOptionId: "a",
+    default: {
+      prompt: "A senior colleague tells you not to bother reporting a suspicious message — it's \"probably nothing\" and they don't want to \"make a fuss.\" What should you do?",
+      options: [
+        { id: "a", text: "Report it anyway through the approved channel — seniority doesn't change whether something is a real risk" },
+        { id: "b", text: "Follow their guidance since they outrank you" },
+        { id: "c", text: "Report it only if it happens again" },
+        { id: "d", text: "Ask a different colleague what they think first" }
+      ],
+      explanation: "Security reporting exists specifically so individual judgment calls — including a senior person's — don't decide whether something gets looked at. Report it regardless of pushback."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "A senior student or mentor tells you not to bother reporting a suspicious 'scholarship' email — it's \"probably nothing.\" What should you do?",
+        options: [
+          { id: "a", text: "Report it anyway through the approved channel — their opinion doesn't change whether it's a real risk" },
+          { id: "b", text: "Follow their advice since they have more experience" },
+          { id: "c", text: "Report it only if it happens again" },
+          { id: "d", text: "Ask a different student what they think first" }
+        ],
+        explanation: "Reporting exists so that one person's opinion — even a well-meaning senior student's — doesn't decide whether a suspicious message gets looked at. Report it regardless."
+      },
+      LECTURER: {
+        prompt: "A department head suggests not escalating a phishing attempt targeting staff, to avoid it \"reflecting badly\" on the department. What should you do?",
+        options: [
+          { id: "a", text: "Report it anyway through the approved channel — reputational concerns don't change whether it's a real risk" },
+          { id: "b", text: "Follow their guidance since they're your department head" },
+          { id: "c", text: "Report it only if someone actually falls for it" },
+          { id: "d", text: "Ask a different colleague what they think first" }
+        ],
+        explanation: "Security reporting exists specifically so reputational or hierarchical pressure doesn't decide whether an incident gets looked at. Report it regardless of pushback."
+      }
+    }
+  },
+  {
+    id: "devices-3",
+    topic: topicMap.devices,
+    correctOptionId: "c",
+    default: {
+      prompt: "You find an unmarked USB drive in a common area. What's the safest thing to do with it?",
+      options: [
+        { id: "a", text: "Plug it into your work laptop to see what's on it, out of curiosity" },
+        { id: "b", text: "Plug it into a personal device instead, since that's safer" },
+        { id: "c", text: "Don't plug it into anything — hand it in to security or IT" },
+        { id: "d", text: "Leave it exactly where it is and ignore it" }
+      ],
+      explanation: "Unknown USB drives are a well-known attack method — plugging one in, even out of curiosity, can silently install malware. Hand it in without connecting it to anything."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You find an unmarked USB drive on a desk in a lecture hall. What's the safest thing to do with it?",
+        options: [
+          { id: "a", text: "Plug it into your laptop to see what's on it, out of curiosity" },
+          { id: "b", text: "Plug it into a friend's device instead, since that's safer" },
+          { id: "c", text: "Don't plug it into anything — hand it in to campus security or IT" },
+          { id: "d", text: "Leave it exactly where it is and ignore it" }
+        ],
+        explanation: "Unknown USB drives are a well-known attack method — plugging one in, even out of curiosity, can silently install malware. Hand it in without connecting it to anything."
+      },
+      LECTURER: {
+        prompt: "You find a USB drive in the staff room, labeled \"exam answers.\" What's the safest thing to do with it?",
+        options: [
+          { id: "a", text: "Plug it into your laptop to check if it's genuine" },
+          { id: "b", text: "Plug it into a shared department computer instead" },
+          { id: "c", text: "Don't plug it into anything — hand it in to IT or security" },
+          { id: "d", text: "Leave it exactly where it is and ignore it" }
+        ],
+        explanation: "An enticing label like \"exam answers\" is precisely what makes a dropped USB drive attack work — curiosity is the exploit. Hand it in without connecting it to anything."
+      }
+    }
+  },
+  {
+    id: "devices-4",
+    topic: topicMap.devices,
+    correctOptionId: "d",
+    default: {
+      prompt: "You find a free browser extension that promises to make a routine task faster. What's the safest approach before installing it on a work device?",
+      options: [
+        { id: "a", text: "Install it — free tools are generally fine if they have good reviews" },
+        { id: "b", text: "Install it, then uninstall later if something seems off" },
+        { id: "c", text: "Install it only on days you're not doing sensitive work" },
+        { id: "d", text: "Check whether it's approved by IT first, or don't install it at all" }
+      ],
+      explanation: "Unapproved extensions and third-party tools can access far more than they claim to — browsing activity, saved logins, even typed content. Unapproved software needs a check first, not after something goes wrong."
+    },
+    variants: {
+      STUDENT: {
+        prompt: "You find a free \"essay helper\" browser extension that promises to speed up your assignments. What's the safest approach before installing it on your laptop?",
+        options: [
+          { id: "a", text: "Install it — free tools are generally fine if they have good reviews" },
+          { id: "b", text: "Install it, then uninstall later if something seems off" },
+          { id: "c", text: "Install it only when you're not logged into anything important" },
+          { id: "d", text: "Check its permissions and reputation carefully first, or avoid installing unapproved extensions on a device you use for coursework" }
+        ],
+        explanation: "Unapproved extensions can access far more than they claim to — including saved logins and browsing activity on the same device you use for your student portal. Check before installing, not after."
+      },
+      LECTURER: {
+        prompt: "You find an unapproved \"grading assistant\" plugin from an untrusted source that promises to speed up marking. What's the safest approach before installing it on your staff laptop?",
+        options: [
+          { id: "a", text: "Install it — it looks useful and saves time" },
+          { id: "b", text: "Install it, then uninstall later if something seems off" },
+          { id: "c", text: "Install it only on days you're not handling sensitive grades" },
+          { id: "d", text: "Check whether it's approved by IT first, or don't install it at all" }
+        ],
+        explanation: "An unapproved plugin with access to your grading workflow can also access the student data flowing through it. Unapproved software on a staff device needs an IT check first, not after."
+      }
+    }
   }
 ];
 
@@ -371,22 +745,76 @@ function resolveBaselineAudience(institutionCategory: string | null | undefined)
   return null;
 }
 
-// The one place both serving and grading resolve a question's wording from
-// — keeping them in sync matters: if a lecturer is served the lecturer
-// variant but graded against the generic one, a reordered/reworded option
-// could silently mark a correct answer wrong.
-export function resolveBaselineQuestions(institutionCategory: string | null | undefined) {
+// A small deterministic PRNG (not cryptographic — doesn't need to be) so the
+// same seed always produces the same sequence. Used to pick a stable-but-
+// varied subset of each topic's question pool per user, with no schema
+// change and no extra write: the same (userId, topic) always resolves to
+// the same draw, which is what lets serving and grading agree without
+// persisting the drawn set anywhere.
+function hashSeed(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash << 5) - hash + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed: number) {
+  let state = seed;
+  return function random() {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededPick<T>(items: T[], count: number, seedKey: string): T[] {
+  const random = mulberry32(hashSeed(seedKey));
+  const pool = [...items];
+  const picked: T[] = [];
+  while (picked.length < count && pool.length > 0) {
+    const index = Math.floor(random() * pool.length);
+    picked.push(pool[index]);
+    pool.splice(index, 1);
+  }
+  return picked;
+}
+
+// Two questions are drawn per topic (5 topics × 2 = 10 total, matching the
+// assessment's existing length/timing) from that topic's 4-question pool —
+// so two people in the same audience no longer necessarily see the exact
+// same 10 questions, on top of already seeing audience-tailored wording.
+const QUESTIONS_PER_TOPIC = 2;
+const BASELINE_TOPICS = Object.values(topicMap);
+
+// The one place both serving and grading resolve a user's question set
+// from — keeping them in sync matters twice over here: if a lecturer is
+// served the lecturer variant but graded against the generic one, or if
+// the drawn question set itself differs between the GET and the submit,
+// a reordered/reworded option (or a question that was never shown) could
+// silently mark a correct answer wrong. Both calls must pass the SAME
+// userId and institutionCategory for that guarantee to hold.
+export function resolveBaselineQuestions(userId: string, institutionCategory: string | null | undefined) {
   const audience = resolveBaselineAudience(institutionCategory);
-  return BASELINE_QUESTIONS.map((question) => {
-    const variant = (audience && question.variants?.[audience]) || question.default;
-    return {
-      id: question.id,
-      topic: question.topic,
-      correctOptionId: question.correctOptionId,
-      prompt: variant.prompt,
-      options: variant.options,
-      explanation: variant.explanation
-    };
+  const seedBase = userId || "anonymous";
+
+  return BASELINE_TOPICS.flatMap((topic) => {
+    const pool = BASELINE_QUESTIONS.filter((question) => question.topic === topic);
+    const drawn = seededPick(pool, QUESTIONS_PER_TOPIC, `${seedBase}:${topic}`);
+
+    return drawn.map((question) => {
+      const variant = (audience && question.variants?.[audience]) || question.default;
+      return {
+        id: question.id,
+        topic: question.topic,
+        correctOptionId: question.correctOptionId,
+        prompt: variant.prompt,
+        options: variant.options,
+        explanation: variant.explanation
+      };
+    });
   });
 }
 
@@ -424,7 +852,7 @@ export async function getBaselineAssessment(userContext?: { tenantId: string; us
         select: { institutionCategory: true }
       })
     : null;
-  const resolvedQuestions = resolveBaselineQuestions(user?.institutionCategory);
+  const resolvedQuestions = resolveBaselineQuestions(userContext?.userId ?? "anonymous", user?.institutionCategory);
 
   return {
     assessment,
@@ -458,7 +886,7 @@ export async function submitBaselineAssessment(
     where: { id: userId, tenantId },
     select: { institutionCategory: true }
   });
-  const resolvedQuestions = resolveBaselineQuestions(user?.institutionCategory);
+  const resolvedQuestions = resolveBaselineQuestions(userId, user?.institutionCategory);
 
   const gradedQuestions = resolvedQuestions.map((question) => {
     const selectedOptionId = input.answers[question.id] ?? "";
