@@ -20,7 +20,9 @@ import {
   getSequenceStepPool,
   getSortRequests,
   getTriageScenarioPool,
-  inferGameBehaviorArea
+  inferGameBehaviorArea,
+  seededBool,
+  seededShuffle
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
@@ -28,7 +30,8 @@ export function CyberGameEngine({
   stage,
   onComplete,
   powerMovesUnlocked,
-  allStages
+  allStages,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
@@ -39,6 +42,12 @@ export function CyberGameEngine({
   // getEffectiveGameMode decide whether a phishing-topic level qualifies
   // for Compare mode.
   allStages?: GameStage[];
+  // The per-session seed startGameSession already returns
+  // (`${session.id}:${stage.id}`). Threaded down so each mission's content
+  // draw — which scripts/threats/requests/chain a playthrough actually
+  // uses — varies per attempt instead of everyone drawing from the same
+  // front slice of a Math.random() shuffle every time.
+  seed?: string;
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = useMemo(() => getMissionConfig(stage, { assistActive }), [stage, assistActive]);
@@ -67,6 +76,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -79,6 +89,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -91,6 +102,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -102,6 +114,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -113,6 +126,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -124,6 +138,7 @@ export function CyberGameEngine({
         assistActive={assistActive}
         onComplete={onComplete}
         powerMovesUnlocked={powerMovesUnlocked}
+        seed={seed}
         stage={stage}
       />
     );
@@ -985,13 +1000,15 @@ function SequenceMission({
   onComplete,
   powerMovesUnlocked,
   assistActive,
-  allStages
+  allStages,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
   allStages?: GameStage[];
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   // Levels are zone-local — lives tighten as a Sequence zone progresses,
@@ -1000,9 +1017,14 @@ function SequenceMission({
   const maxMistakes = Math.max(2, (assistActive ? 4 : 3) - Math.floor(seqOrder / 2));
   // Drawn from every stage sharing this topic, not just this exact stage —
   // otherwise two users on "the same level" would always see the identical
-  // fixed chain and could just copy each other's answers.
-  const steps = useMemo(() => getSequenceStepPool(stage, allStages), [stage, allStages]);
-  const shuffledSteps = useMemo(() => shuffle(steps), [steps]);
+  // fixed chain and could just copy each other's answers. Keyed off the
+  // per-session seed so the draw differs attempt to attempt, not just
+  // display order.
+  const steps = useMemo(() => getSequenceStepPool(stage, allStages, seed), [stage, allStages, seed]);
+  const shuffledSteps = useMemo(
+    () => (seed ? seededShuffle(steps, `${seed}:order`) : shuffle(steps)),
+    [steps, seed]
+  );
   const [selected, setSelected] = useState<SequenceStep[]>([]);
   const [mistakes, setMistakes] = useState<Array<Record<string, unknown>>>([]);
   const [shakingId, setShakingId] = useState<string | null>(null);
@@ -1364,8 +1386,13 @@ type MazeJunction = {
   doors: SequenceStep[];
 };
 
-function buildMazeJunctions(path: SequenceStep[], decoyPool: SequenceStep[], doorCount: number): MazeJunction[] {
-  const decoys = shuffle(decoyPool);
+function buildMazeJunctions(
+  path: SequenceStep[],
+  decoyPool: SequenceStep[],
+  doorCount: number,
+  seed?: string
+): MazeJunction[] {
+  const decoys = seed ? seededShuffle(decoyPool, `${seed}:decoys`) : shuffle(decoyPool);
   let decoyCursor = 0;
 
   return path.map((step, index) => {
@@ -1377,10 +1404,11 @@ function buildMazeJunctions(path: SequenceStep[], decoyPool: SequenceStep[], doo
       if (candidate.id !== step.id && !picked.some((d) => d.id === candidate.id)) picked.push(candidate);
       if (decoyCursor > decoys.length * 2) break; // avoid an infinite loop on a tiny pool
     }
+    const doors = [step, ...picked];
     return {
       key: `${step.id}-${index}`,
       correctId: step.id,
-      doors: shuffle([step, ...picked])
+      doors: seed ? seededShuffle(doors, `${seed}:junction-${index}`) : shuffle(doors)
     };
   });
 }
@@ -1390,13 +1418,15 @@ function MazeMission({
   onComplete,
   powerMovesUnlocked,
   assistActive,
-  allStages
+  allStages,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
   allStages?: GameStage[];
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   // Levels are zone-local, so a zone's own level 1 is the easiest — a short
@@ -1407,12 +1437,12 @@ function MazeMission({
   const doorCount = Math.min(4, 2 + Math.floor(zoneOrder / 2));
   const wrongPenaltySec = Math.min(12, 5 + Math.floor(zoneOrder / 2));
 
-  const path = useMemo(() => getSequenceStepPool(stage, allStages), [stage, allStages]);
+  const path = useMemo(() => getSequenceStepPool(stage, allStages, seed), [stage, allStages, seed]);
   const decoyPool = useMemo(() => getCrossTopicStepPool(stage, allStages), [stage, allStages]);
   const junctions = useMemo(
-    () => buildMazeJunctions(path, decoyPool, doorCount),
+    () => buildMazeJunctions(path, decoyPool, doorCount, seed),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage]
+    [stage, seed]
   );
 
   const [junctionIndex, setJunctionIndex] = useState(0);
@@ -1659,12 +1689,14 @@ function SortMission({
   stage,
   onComplete,
   powerMovesUnlocked,
-  assistActive
+  assistActive,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const zoneOrder = Math.max(0, stage.levelNumber - 1);
@@ -1672,10 +1704,11 @@ function SortMission({
   const perItemSeconds = Math.max(6, 14 - zoneOrder);
   const maxMistakes = assistActive ? 4 : 3;
 
+  // Eighteen requests in the pool now, at most 10 drawn per playthrough —
+  // same reasoning as Command Center's wave pool.
   const requests = useMemo(
-    () => shuffle(getSortRequests()).slice(0, requestCount),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage]
+    () => (seed ? seededShuffle(getSortRequests(), `${seed}:sort`) : shuffle(getSortRequests())).slice(0, requestCount),
+    [stage, requestCount, seed]
   );
 
   const [requestIndex, setRequestIndex] = useState(0);
@@ -1965,12 +1998,14 @@ function CommandCenterMission({
   stage,
   onComplete,
   powerMovesUnlocked,
-  assistActive
+  assistActive,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const zoneOrder = Math.max(0, stage.levelNumber - 1);
@@ -1978,10 +2013,12 @@ function CommandCenterMission({
   const maxMistakes = assistActive ? 4 : 3;
   const totalTime = Math.max(50, 95 - zoneOrder * 5);
 
+  // Eighteen threats in the pool now, at most 8 drawn per playthrough — a
+  // healthier pool-to-draw ratio than the 12-threat pool this used to pull
+  // from almost entirely every time.
   const waves = useMemo(
-    () => shuffle(getDefenseThreats()).slice(0, waveCount),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage]
+    () => (seed ? seededShuffle(getDefenseThreats(), `${seed}:command`) : shuffle(getDefenseThreats())).slice(0, waveCount),
+    [stage, waveCount, seed]
   );
   const initialCharges = useMemo(
     () => buildDefenseCharges(waves),
@@ -2229,19 +2266,27 @@ function CallMission({
   stage,
   onComplete,
   powerMovesUnlocked,
-  assistActive
+  assistActive,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const allScripts = useMemo(() => getCallScripts(), []);
+  // Ten scripts in the pool, five drawn per playthrough — two people (or
+  // one person on two attempts) now genuinely get a different handful of
+  // pretexts, not the same five every time just reordered.
   const rounds = useMemo(
-    () => shuffle(allScripts).slice(0, Math.min(5, allScripts.length)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage]
+    () =>
+      (seed ? seededShuffle(allScripts, `${seed}:call`) : shuffle(allScripts)).slice(
+        0,
+        Math.min(5, allScripts.length)
+      ),
+    [stage, allScripts, seed]
   );
 
   const maxMistakes = assistActive ? 4 : 3;
@@ -2514,16 +2559,23 @@ type CompareRound = {
 // the same pooled scenario content Squash mode uses. Pairing an unused real
 // one with an unused fake one each round (falling back to reuse once a side
 // runs out) keeps rounds from repeating the exact same pair within a level.
-function buildCompareRounds(realPool: TriageScenario[], fakePool: TriageScenario[], count: number): CompareRound[] {
-  const reals = shuffle(realPool);
-  const fakes = shuffle(fakePool);
+function buildCompareRounds(
+  realPool: TriageScenario[],
+  fakePool: TriageScenario[],
+  count: number,
+  seed?: string
+): CompareRound[] {
+  const reals = seed ? seededShuffle(realPool, `${seed}:compare-real`) : shuffle(realPool);
+  const fakes = seed ? seededShuffle(fakePool, `${seed}:compare-fake`) : shuffle(fakePool);
   const rounds: CompareRound[] = [];
 
   for (let i = 0; i < count; i++) {
     const real = reals[i % reals.length];
     const fake = fakes[i % fakes.length];
     if (!real || !fake) break;
-    const realSide: "left" | "right" = Math.random() < 0.5 ? "left" : "right";
+    const realSide: "left" | "right" = (seed ? seededBool(`${seed}:compare-side-${i}`) : Math.random() < 0.5)
+      ? "left"
+      : "right";
     rounds.push({
       key: `${real.id}-${fake.id}-${i}`,
       left: realSide === "left" ? real : fake,
@@ -2540,13 +2592,15 @@ function CompareMission({
   onComplete,
   powerMovesUnlocked,
   assistActive,
-  allStages
+  allStages,
+  seed
 }: {
   stage: GameStage;
   onComplete: (result: Match3Result) => void;
   powerMovesUnlocked: boolean;
   assistActive: boolean;
   allStages?: GameStage[];
+  seed?: string;
 }) {
   const effectivePowerMovesUnlocked = powerMovesUnlocked || assistActive;
   const pool = useMemo(() => getTriageScenarioPool(stage, allStages), [stage, allStages]);
@@ -2554,9 +2608,8 @@ function CompareMission({
   const fakePool = useMemo(() => pool.filter((scenario) => scenario.isThreat), [pool]);
   const roundCount = Math.max(3, Math.min(6, Math.min(realPool.length, fakePool.length)));
   const rounds = useMemo(
-    () => buildCompareRounds(realPool, fakePool, roundCount),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage]
+    () => buildCompareRounds(realPool, fakePool, roundCount, seed),
+    [realPool, fakePool, roundCount, seed]
   );
 
   const maxMistakes = assistActive ? 4 : 3;

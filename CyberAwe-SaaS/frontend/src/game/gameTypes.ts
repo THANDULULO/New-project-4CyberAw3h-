@@ -615,7 +615,7 @@ export function getTriageScenarioPool(stage: GameStage, allStages?: GameStage[])
   return pool;
 }
 
-export function getSequenceStepPool(stage: GameStage, allStages?: GameStage[]): SequenceStep[] {
+export function getSequenceStepPool(stage: GameStage, allStages?: GameStage[], seed?: string): SequenceStep[] {
   if (!allStages || allStages.length === 0) return getSequenceSteps(stage);
 
   const topic = normalizeGameTopic(stage.topic);
@@ -628,7 +628,9 @@ export function getSequenceStepPool(stage: GameStage, allStages?: GameStage[]): 
   }
 
   if (variants.length === 0) return getSequenceSteps(stage);
+  if (variants.length === 1) return variants[0];
 
+  if (seed) return seededPick(variants, `${seed}:${stage.id}:sequence-variant`);
   return variants[Math.floor(Math.random() * variants.length)];
 }
 
@@ -656,6 +658,54 @@ export function getCrossTopicStepPool(stage: GameStage, allStages?: GameStage[])
 
 function normalizeGameTopic(topic: string) {
   return topic.trim().toLowerCase();
+}
+
+/* ── Deterministic per-session content draw ───────────────────────
+   Same idea as the baseline assessment's seeded picker (backend
+   assessments.service.ts): `startGameSession` already returns a per-
+   attempt seed (`${session.id}:${stage.id}`) that the frontend used to
+   just discard. Keying a mission's content draw off that seed means two
+   different people — or the same person on a different attempt — land on
+   a different concrete slice of a level's content bank, instead of a plain
+   Math.random() shuffle of a small pool mostly just reordering the same
+   handful of items everyone always sees. Not cryptographic — doesn't need
+   to be, it only has to be stable for one render and vary across seeds. */
+function hashSeed(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash << 5) - hash + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed: number) {
+  let state = seed;
+  return function random() {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function seededShuffle<T>(items: T[], seedKey: string): T[] {
+  const random = mulberry32(hashSeed(seedKey));
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function seededBool(seedKey: string): boolean {
+  return mulberry32(hashSeed(seedKey))() < 0.5;
+}
+
+export function seededPick<T>(items: T[], seedKey: string): T {
+  const random = mulberry32(hashSeed(seedKey));
+  return items[Math.floor(random() * items.length)];
 }
 
 /* ── The Call — branching phone/chat social-engineering scripts ─────── */
@@ -777,10 +827,103 @@ const CALL_SCRIPTS: CallScript[] = [
         { id: "bg-let-in", label: "Let them in this once to help them out", risky: true, explain: "\"Just this once\" is how tailgating works every time — the badge system exists specifically for this scenario." }
       ]
     }
+  },
+  {
+    id: "deepfake-voicemail",
+    callerRole: "\"Your manager\" (voice note)",
+    opening: {
+      callerLine: "Hey, it's me — sorry for the voice note, bad signal. I need you to approve that supplier payment today, I already spoke to finance about it.",
+      options: [
+        { id: "df-verify", label: "Message your manager directly through a known channel to confirm it's really them", risky: false, explain: "AI voice-cloning can convincingly fake a familiar voice in seconds — a short voice note proves nothing by itself, even if it sounds exactly right." },
+        { id: "df-approve", label: "Approve the payment since it sounds just like them", risky: true, explain: "Sounding right is no longer proof of identity — cloned-voice scams are specifically designed to pass this test." }
+      ]
+    },
+    escalation: {
+      callerLine: "I'm about to lose signal again, just get it done and I'll explain properly later.",
+      options: [
+        { id: "df-hold", label: "Still hold off and verify through text or another known contact first", risky: false, explain: "A real manager can always confirm through a second channel — losing signal at the exact moment verification is needed is the tell, not bad luck." },
+        { id: "df-cave", label: "Approve it now since they're clearly in a rush", risky: true, explain: "The excuse to avoid a callback is the manipulation — a genuine request survives a short delay to verify." }
+      ]
+    }
+  },
+  {
+    id: "satisfaction-survey",
+    callerRole: "\"IT satisfaction survey\" (phone)",
+    opening: {
+      callerLine: "Hi, we're running a quick two-minute IT satisfaction survey — to start, can you confirm the answer to your account recovery security question?",
+      options: [
+        { id: "ss-decline", label: "Decline to answer and note the call details to report to security", risky: false, explain: "A real satisfaction survey never needs your account-recovery answers — that question exists purely to harvest them." },
+        { id: "ss-answer", label: "Answer it, it's just a short survey", risky: true, explain: "Security-question answers are exactly what resets your account access — there's no legitimate survey reason to ask for them." }
+      ]
+    },
+    escalation: {
+      callerLine: "It's completely anonymous, this won't be linked to your account at all.",
+      options: [
+        { id: "ss-hold", label: "Still decline — hang up and report the call", risky: false, explain: "\"Anonymous\" doesn't change what the answer unlocks once it's been said out loud to a stranger." },
+        { id: "ss-cave", label: "Answer since it's anonymous anyway", risky: true, explain: "The anonymity claim is unverifiable and irrelevant — the information itself is what matters, not who claims to be collecting it." }
+      ]
+    }
+  },
+  {
+    id: "courier-id-check",
+    callerRole: "A courier at reception",
+    opening: {
+      callerLine: "Got a parcel for your department, just need you to confirm the recipient's employee ID number so I can log the drop-off.",
+      options: [
+        { id: "cr-verify", label: "Have reception sign for it through the normal process instead", risky: false, explain: "Legitimate couriers log deliveries against a name or signature, never an internal employee ID number — that detail has no delivery purpose at all." },
+        { id: "cr-give", label: "Give the employee ID number so the parcel isn't held up", risky: true, explain: "An internal ID number handed to a stranger at the door is exactly the kind of detail used later to impersonate staff convincingly." }
+      ]
+    },
+    escalation: {
+      callerLine: "I've got a full round after this, can you just quickly check it for me?",
+      options: [
+        { id: "cr-hold", label: "Still redirect them to reception's normal sign-in process", risky: false, explain: "Being in a hurry doesn't change what information a delivery actually requires — redirect to the standard process regardless." },
+        { id: "cr-rush", label: "Check it quickly to help them move on", risky: true, explain: "Rushing to be helpful is exactly the opening this kind of pretext is built to create." }
+      ]
+    }
+  },
+  {
+    id: "recruiter-onboarding",
+    callerRole: "\"A recruiter\" (phone)",
+    opening: {
+      callerLine: "Congratulations, you've been selected for a great remote role — to start onboarding today, I just need your ID number and bank details for the contract.",
+      options: [
+        { id: "rc-verify", label: "Ask for the offer in writing on a verifiable company domain before sharing anything", risky: false, explain: "A real employer sends a written offer and collects banking details only after a signed contract, through an official HR process — never upfront by phone." },
+        { id: "rc-give", label: "Give the details so the great opportunity isn't missed", risky: true, explain: "ID numbers and banking details handed over before any real contract exists is a classic job-scam pattern, not fast-tracked onboarding." }
+      ]
+    },
+    escalation: {
+      callerLine: "These roles fill up fast, I really can't hold your spot without that information today.",
+      options: [
+        { id: "rc-hold", label: "Let the spot go rather than share sensitive details unverified", risky: false, explain: "Artificial scarcity pushing you to skip verification is the scam's pressure tactic, not a real hiring deadline." },
+        { id: "rc-cave", label: "Share the details now so you don't lose the opportunity", risky: true, explain: "A genuine opportunity doesn't evaporate over the time it takes to verify who's actually asking." }
+      ]
+    }
+  },
+  {
+    id: "fake-tech-support",
+    callerRole: "\"Microsoft support\" (cold call)",
+    opening: {
+      callerLine: "We've detected a serious virus on your computer from our monitoring systems. I can fix it now if you let me remote into your machine.",
+      options: [
+        { id: "ts-verify", label: "Hang up — Microsoft doesn't make unsolicited calls about your device", risky: false, explain: "No legitimate vendor proactively cold-calls about a virus it 'detected' on your specific machine — this is a long-running scam format, not a real monitoring alert." },
+        { id: "ts-allow", label: "Let them remote in since they sound official and want to help", risky: true, explain: "Granting remote access to an unsolicited caller hands over full control of your device — this is the entire goal of the call." }
+      ]
+    },
+    escalation: {
+      callerLine: "If you don't act now, the virus could spread and destroy all your files within the hour.",
+      options: [
+        { id: "ts-hold", label: "Still hang up and report the call instead of acting under pressure", risky: false, explain: "A fabricated countdown is there to stop you thinking clearly — a real infection doesn't get diagnosed over an inbound cold call." },
+        { id: "ts-cave", label: "Allow remote access to stop the damage immediately", risky: true, explain: "The urgency is manufactured specifically to make this exact choice feel necessary — it isn't." }
+      ]
+    }
   }
 ];
 
-// All five scripts are general enough to fit Social Pressure's real content
+// Ten scripts now (was five) — CallMission draws a subset per playthrough
+// rather than every script every time, so two different people genuinely
+// see a different handful of pretexts, not just the same five reordered.
+// All of them are general enough to fit Social Pressure's real content
 // (pretexting, urgency, authority pressure) regardless of the specific
 // stage — no topic filtering needed the way Triage/Sequence pools need it.
 export function getCallScripts(): CallScript[] {
@@ -829,7 +972,13 @@ const DEFENSE_THREATS: DefenseThreat[] = [
   { id: "pretext-call", headline: "Helpdesk logs show three password resets approved without verification today", detail: "Staff are approving requests faster than policy allows.", correctResource: "TRAIN" },
   { id: "ransomware-hit", headline: "File shares in the design department are encrypting on their own", detail: "A ransom note has appeared on three machines in the last ten minutes.", correctResource: "RESTORE" },
   { id: "accidental-delete", headline: "A bulk maintenance script wiped last quarter's project archive", detail: "No attacker involved — a scheduled script ran with the wrong flag.", correctResource: "RESTORE" },
-  { id: "corrupted-backup", headline: "This week's automated backup completed, but the restore test failed", detail: "The backup job reported success — the data itself may not be recoverable.", correctResource: "RESTORE" }
+  { id: "corrupted-backup", headline: "This week's automated backup completed, but the restore test failed", detail: "The backup job reported success — the data itself may not be recoverable.", correctResource: "RESTORE" },
+  { id: "ai-voice-clone-alert", headline: "An AI-cloned voicemail impersonating your CFO is circulating internally", detail: "Several staff report receiving the same convincing voice note asking for payment approvals.", correctResource: "TRAIN" },
+  { id: "ai-phishing-wave", headline: "AI-personalised phishing emails are targeting named executives by role and project", detail: "Each message references real, specific details scraped from public sources — no obvious red flags.", correctResource: "TRAIN" },
+  { id: "unpatched-iot-camera", headline: "A building security camera is running firmware with a known public exploit", detail: "The vendor shipped a fix two months ago; this unit was never updated.", correctResource: "PATCH" },
+  { id: "leaked-api-key", headline: "A developer accidentally committed a live API key to a public code repository", detail: "The key has broad access and has been publicly visible for several hours.", correctResource: "ISOLATE" },
+  { id: "shadow-ai-tool", headline: "Staff are pasting confidential project data into an unapproved public AI chatbot", detail: "No breach yet, but sensitive content is leaving approved systems daily.", correctResource: "ISOLATE" },
+  { id: "backup-readiness-gap", headline: "Threat intelligence flags your sector as a current ransomware target", detail: "No active incident yet, but your last full restore test was over six months ago.", correctResource: "RESTORE" }
 ];
 
 export function getDefenseThreats(): DefenseThreat[] {
@@ -865,7 +1014,13 @@ const SORT_REQUESTS: SortRequest[] = [
   { id: "budgeted-renewal", headline: "Two departments both request the same software renewal — the budget was already approved last quarter", correctAction: "APPROVE", rationale: "Already budgeted and routine — no red flags." },
   { id: "bypass-approval", headline: "A manager asks to bypass the normal approval chain 'just this once' for an urgent vendor payment", correctAction: "DENY", rationale: "Bypassing approval controls is exactly the pattern fraud relies on — urgency is never a valid reason to skip them." },
   { id: "auditor-access", headline: "An external auditor requests read access to last year's financial records for the annual review", correctAction: "ESCALATE", rationale: "Even a legitimate-sounding external request needs identity and scope verification through the audit engagement lead first." },
-  { id: "normal-license", headline: "Employee's device shows normal login patterns and requests a routine software license renewal", correctAction: "APPROVE", rationale: "Consistent behavior, routine request, no anomalies." }
+  { id: "normal-license", headline: "Employee's device shows normal login patterns and requests a routine software license renewal", correctAction: "APPROVE", rationale: "Consistent behavior, routine request, no anomalies." },
+  { id: "cfo-wire-personal-email", headline: "An urgent wire transfer request arrives from the CFO's personal email, bypassing the usual finance workflow", correctAction: "ESCALATE", rationale: "An unusual channel plus urgency on a wire transfer is a known fraud pattern — the fraud/finance team needs to verify it independently before anything moves." },
+  { id: "journalist-student-list", headline: "A self-described journalist emails asking for a list of students affected by a recent incident", correctAction: "DENY", rationale: "Disclosing affected individuals' details directly to an unverified outside requester is a data-protection violation — redirect to the official communications channel instead." },
+  { id: "lms-completion-sync", headline: "Routine request to mark a training module complete, matching the learner's normal activity log", correctAction: "APPROVE", rationale: "Matches expected behavior with nothing unusual — a standard, low-risk record update." },
+  { id: "shared-admin-login", headline: "A new hire asks to use a shared departmental admin login instead of getting their own account set up", correctAction: "DENY", rationale: "Shared credentials break accountability for every action taken under that login — a clear policy violation to block, not a convenience to allow." },
+  { id: "contractor-badge-renewal", headline: "A contractor's badge-access renewal request arrives with documents and manager sign-off matching the original contract", correctAction: "APPROVE", rationale: "Documented, verifiable, and consistent with the existing agreement — a normal renewal." },
+  { id: "unusual-bulk-export", headline: "The entire alumni donor database is exported from an account at 2am, well outside its normal usage pattern", correctAction: "ESCALATE", rationale: "The timing and volume don't match normal use — this needs the security team to confirm whether it's legitimate before concluding either way." }
 ];
 
 export function getSortRequests(): SortRequest[] {

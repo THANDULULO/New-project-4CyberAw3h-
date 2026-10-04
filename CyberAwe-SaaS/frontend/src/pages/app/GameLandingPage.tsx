@@ -82,6 +82,7 @@ export function GameLandingPage({
   const [briefingStage, setBriefingStage] = useState<GameStage | null>(null);
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
+  const [activeSeed, setActiveSeed] = useState<string | null>(null);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -155,6 +156,7 @@ export function GameLandingPage({
       const response = await startGameSession(token, stage.id);
       setActiveSession(response.session);
       setActiveStage(stage);
+      setActiveSeed(response.seed);
       setBriefingStage(null);
       await refresh();
     } catch (error) {
@@ -176,6 +178,7 @@ export function GameLandingPage({
     // finale screen with a disabled button while the API call runs.
     setActiveSession(null);
     setActiveStage(null);
+    setActiveSeed(null);
 
     try {
       const response = await completeGameSession(token, {
@@ -241,6 +244,7 @@ export function GameLandingPage({
       });
       setActiveSession(null);
       setActiveStage(null);
+      setActiveSeed(null);
       await refresh();
       setNotice("Stage abandoned. Your campaign map is still saved.");
     } catch (error) {
@@ -350,6 +354,7 @@ export function GameLandingPage({
               allStages={stages}
               onComplete={completeFromGame}
               powerMovesUnlocked={powerMovesUnlocked}
+              seed={activeSeed ?? undefined}
               stage={activeStage}
             />
           </Suspense>
