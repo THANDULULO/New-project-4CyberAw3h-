@@ -708,6 +708,23 @@ export function seededPick<T>(items: T[], seedKey: string): T {
   return items[Math.floor(random() * items.length)];
 }
 
+/* ── Shared voice-mute setting ─────────────────────────────────────
+   Lives here (not in CyberGameEngine.tsx, which is lazy-loaded) so the
+   in-game menu on GameLandingPage — loaded eagerly — can read and toggle
+   the same setting every mission's spoken tutorial lines already check,
+   without pulling the whole game engine bundle in just for a mute switch. */
+export const VOICE_MUTED_KEY = "cyberaw3h-game-voice-muted";
+
+export function isVoiceMuted(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.localStorage.getItem(VOICE_MUTED_KEY) === "true";
+}
+
+export function setVoiceMuted(muted: boolean): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(VOICE_MUTED_KEY, String(muted));
+}
+
 /* ── The Call — branching phone/chat social-engineering scripts ─────── */
 
 export type CallResponseOption = {
@@ -1490,4 +1507,299 @@ function numberFromDirective(directives: Array<Record<string, unknown>>, key: st
 
 function stringFromDirective(directive: Record<string, unknown>, key: string) {
   return typeof directive[key] === "string" ? directive[key].trim() : "";
+}
+
+/* ── Mystery Challenges — cross-zone capstone levels ───────────────
+   Not a 9th zone with its own backend content: each challenge draws real
+   content from the zones it names, normalized into one shared "pick the
+   right call" card shape so Triage scenarios, Call scripts, Sort
+   requests, etc. can all sit in the same playthrough. Unlocking is based
+   on combined star progress across those zones (same 50%-to-advance
+   convention computeWorldGatedUnlocks already uses), not a new backend
+   gate — so no schema change was needed to ship this. Deliberately
+   client-side and not submitted through completeGameSession: there's no
+   real GameStage behind a challenge, so its result is a local bonus
+   badge, not a session that feeds XP or the leaderboard. */
+
+export type MysteryOption = { id: string; label: string };
+
+export type MysteryCard = {
+  id: string;
+  zone: string;
+  mechanicLabel: string;
+  prompt: string;
+  options: MysteryOption[];
+  correctOptionId: string;
+  explanation: string;
+};
+
+export type MysteryChallengeDefinition = {
+  id: string;
+  title: string;
+  tagline: string;
+  sourceZones: string[];
+};
+
+export const MYSTERY_CHALLENGES: MysteryChallengeDefinition[] = [
+  {
+    id: "phishing-mastery",
+    title: "Phishing Mastery",
+    tagline: "Signal Basics + Threat Vectors",
+    sourceZones: ["Signal Basics", "Threat Vectors"]
+  },
+  {
+    id: "trust-and-judgment",
+    title: "Trust & Judgment",
+    tagline: "Social Pressure + Identity Wars + Department Elite",
+    sourceZones: ["Social Pressure", "Identity Wars", "Department Elite"]
+  },
+  {
+    id: "elite-defense",
+    title: "Elite Defense",
+    tagline: "Nexus Command + Ghost Protocol + Omega Sentinel",
+    sourceZones: ["Nexus Command", "Ghost Protocol", "Omega Sentinel"]
+  }
+];
+
+export type MysteryProgress = {
+  earned: number;
+  total: number;
+  required: number;
+  unlocked: boolean;
+};
+
+export function getMysteryProgress(challenge: MysteryChallengeDefinition, stages: GameStage[]): MysteryProgress {
+  let earned = 0;
+  let total = 0;
+  const seenWorlds = new Set<string>();
+
+  for (const stage of stages) {
+    if (!challenge.sourceZones.includes(stage.world)) continue;
+    if (seenWorlds.has(stage.world)) continue;
+    seenWorlds.add(stage.world);
+
+    if (stage.worldProgress) {
+      earned += stage.worldProgress.earnedStars;
+      total += stage.worldProgress.totalPossibleStars;
+    }
+  }
+
+  const required = Math.ceil(total * 0.5);
+  return { earned, total, required, unlocked: total > 0 && earned >= required };
+}
+
+function mysteryTriageCards(stage: GameStage, allStages: GameStage[], seed: string, count: number): MysteryCard[] {
+  const pool = getTriageScenarioPool(stage, allStages);
+  if (pool.length < 2) return [];
+
+  return seededShuffle(pool, `${seed}:${stage.world}:mystery-triage`)
+    .slice(0, count)
+    .map((scenario) => ({
+      id: `${stage.world}-triage-${scenario.id}`,
+      zone: stage.world,
+      mechanicLabel: "Squash the Threat",
+      prompt: `An email arrives — subject "${scenario.subject}" from ${scenario.sender}. What's the right call?`,
+      options: [
+        { id: "threat", label: "Treat it as a threat" },
+        { id: "safe", label: "Treat it as safe" }
+      ],
+      correctOptionId: scenario.isThreat ? "threat" : "safe",
+      explanation: scenario.clue
+    }));
+}
+
+function mysteryCompareCards(stage: GameStage, allStages: GameStage[], seed: string, count: number): MysteryCard[] {
+  const pool = getTriageScenarioPool(stage, allStages);
+  const reals = pool.filter((scenario) => !scenario.isThreat);
+  const fakes = pool.filter((scenario) => scenario.isThreat);
+  if (reals.length === 0 || fakes.length === 0) return [];
+
+  const realsShuffled = seededShuffle(reals, `${seed}:${stage.world}:mystery-compare-real`);
+  const fakesShuffled = seededShuffle(fakes, `${seed}:${stage.world}:mystery-compare-fake`);
+  const cards: MysteryCard[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const real = realsShuffled[i % realsShuffled.length];
+    const fake = fakesShuffled[i % fakesShuffled.length];
+    if (!real || !fake) break;
+
+    const realSide = seededBool(`${seed}:${stage.world}:mystery-compare-side-${i}`) ? "a" : "b";
+    const [optA, optB] = realSide === "a" ? [real, fake] : [fake, real];
+
+    cards.push({
+      id: `${stage.world}-compare-${real.id}-${fake.id}-${i}`,
+      zone: stage.world,
+      mechanicLabel: "Which One's Real",
+      prompt: "Two messages, one genuine, one faked. Which is real?",
+      options: [
+        { id: "a", label: `"${optA.subject}" — ${optA.sender}` },
+        { id: "b", label: `"${optB.subject}" — ${optB.sender}` }
+      ],
+      correctOptionId: realSide,
+      explanation: real.clue
+    });
+  }
+
+  return cards;
+}
+
+function mysterySequenceCards(stage: GameStage, allStages: GameStage[], seed: string, count: number): MysteryCard[] {
+  const steps = getSequenceStepPool(stage, allStages, seed);
+  const decoyPool = getCrossTopicStepPool(stage, allStages);
+  if (steps.length === 0 || decoyPool.length === 0) return [];
+
+  const picks = seededShuffle(steps, `${seed}:${stage.world}:mystery-seq`).slice(0, count);
+  const cards: MysteryCard[] = [];
+
+  picks.forEach((step, index) => {
+    const decoys = seededShuffle(
+      decoyPool.filter((decoy) => decoy.id !== step.id),
+      `${seed}:${stage.world}:mystery-seq-decoy-${index}`
+    ).slice(0, 2);
+    if (decoys.length === 0) return;
+
+    const options = seededShuffle(
+      [step, ...decoys],
+      `${seed}:${stage.world}:mystery-seq-order-${index}`
+    ).map((candidate) => ({ id: candidate.id, label: candidate.label }));
+
+    cards.push({
+      id: `${stage.world}-seq-${step.id}`,
+      zone: stage.world,
+      mechanicLabel: "Response Chain",
+      prompt: "Which of these is the correct step in this response chain?",
+      options,
+      correctOptionId: step.id,
+      explanation: step.detail
+    });
+  });
+
+  return cards;
+}
+
+function mysteryCallCards(seed: string, count: number): MysteryCard[] {
+  const zone = "Social Pressure";
+  return seededShuffle(getCallScripts(), `${seed}:${zone}:mystery-call`)
+    .slice(0, count)
+    .map((script) => {
+      const safeOption = script.opening.options.find((option) => !option.risky) ?? script.opening.options[0];
+      return {
+        id: `${zone}-call-${script.id}`,
+        zone,
+        mechanicLabel: "The Call",
+        prompt: `${script.callerRole} says: "${script.opening.callerLine}" What's the safe response?`,
+        options: script.opening.options.map((option) => ({ id: option.id, label: option.label })),
+        correctOptionId: safeOption.id,
+        explanation: safeOption.explain
+      };
+    });
+}
+
+function mysteryCommandCards(seed: string, count: number): MysteryCard[] {
+  const zone = "Nexus Command";
+  return seededShuffle(getDefenseThreats(), `${seed}:${zone}:mystery-command`)
+    .slice(0, count)
+    .map((threat) => {
+      const resource = DEFENSE_RESOURCES.find((candidate) => candidate.type === threat.correctResource);
+      return {
+        id: `${zone}-command-${threat.id}`,
+        zone,
+        mechanicLabel: "Command Center",
+        prompt: `${threat.headline}. ${threat.detail} What's the right response?`,
+        options: DEFENSE_RESOURCES.map((candidate) => ({ id: candidate.type, label: candidate.label })),
+        correctOptionId: threat.correctResource,
+        explanation: `The right call here is to ${(resource?.label ?? threat.correctResource).toLowerCase()}.`
+      };
+    });
+}
+
+const MYSTERY_SORT_OPTIONS: MysteryOption[] = [
+  { id: "APPROVE", label: "Approve" },
+  { id: "DENY", label: "Deny" },
+  { id: "ESCALATE", label: "Escalate" }
+];
+
+function mysterySortCards(seed: string, count: number): MysteryCard[] {
+  const zone = "Department Elite";
+  return seededShuffle(getSortRequests(), `${seed}:${zone}:mystery-sort`)
+    .slice(0, count)
+    .map((request) => ({
+      id: `${zone}-sort-${request.id}`,
+      zone,
+      mechanicLabel: "Sort & Escalate",
+      prompt: request.headline,
+      options: MYSTERY_SORT_OPTIONS,
+      correctOptionId: request.correctAction,
+      explanation: request.rationale
+    }));
+}
+
+function mysteryWordCards(stage: GameStage, seed: string, count: number): MysteryCard[] {
+  const puzzles = getCyberWordPuzzles(stage);
+  if (puzzles.length < 3) return [];
+
+  return seededShuffle(puzzles, `${seed}:${stage.world}:mystery-word`)
+    .slice(0, count)
+    .map((puzzle, index) => {
+      const decoys = seededShuffle(
+        puzzles.filter((candidate) => candidate.word !== puzzle.word),
+        `${seed}:${stage.world}:mystery-word-decoy-${index}`
+      ).slice(0, 2);
+      const options = seededShuffle(
+        [{ id: puzzle.word, label: puzzle.word }, ...decoys.map((decoy) => ({ id: decoy.word, label: decoy.word }))],
+        `${seed}:${stage.world}:mystery-word-order-${index}`
+      );
+
+      return {
+        id: `${stage.world}-word-${puzzle.word}-${index}`,
+        zone: stage.world,
+        mechanicLabel: "Cyber Word Puzzle",
+        prompt: `Clues: ${puzzle.clues.join(" ")} — ${puzzle.hint}`,
+        options,
+        correctOptionId: puzzle.word,
+        explanation: puzzle.hint
+      };
+    });
+}
+
+export function buildMysteryCards(
+  challenge: MysteryChallengeDefinition,
+  allStages: GameStage[],
+  seed: string,
+  perZoneCount = 2
+): MysteryCard[] {
+  const cards: MysteryCard[] = [];
+
+  for (const zone of challenge.sourceZones) {
+    const repStage = allStages.find((candidate) => candidate.world === zone);
+    if (!repStage) continue;
+
+    const mechanic = getZoneMechanic(zone, allStages);
+    switch (mechanic) {
+      case "TRIAGE":
+        cards.push(...mysteryTriageCards(repStage, allStages, seed, perZoneCount));
+        break;
+      case "COMPARE":
+        cards.push(...mysteryCompareCards(repStage, allStages, seed, perZoneCount));
+        break;
+      case "SEQUENCE":
+      case "MAZE":
+        cards.push(...mysterySequenceCards(repStage, allStages, seed, perZoneCount));
+        break;
+      case "CALL":
+        cards.push(...mysteryCallCards(seed, perZoneCount));
+        break;
+      case "COMMAND":
+        cards.push(...mysteryCommandCards(seed, perZoneCount));
+        break;
+      case "SORT":
+        cards.push(...mysterySortCards(seed, perZoneCount));
+        break;
+      case "WORD":
+        cards.push(...mysteryWordCards(repStage, seed, perZoneCount));
+        break;
+    }
+  }
+
+  return seededShuffle(cards, `${seed}:${challenge.id}:order`);
 }

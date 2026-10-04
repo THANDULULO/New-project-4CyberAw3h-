@@ -11,6 +11,7 @@ import {
   Lock,
   MailWarning,
   Medal,
+  Menu,
   Play,
   RotateCcw,
   ShieldCheck,
@@ -24,10 +25,17 @@ import {
 import {
   type EffectiveGameMode,
   type Match3Result,
+  type MysteryChallengeDefinition,
+  MYSTERY_CHALLENGES,
+  buildMysteryCards,
   getEffectiveGameMode,
   getMissionConfig,
-  getStageConcept
+  getMysteryProgress,
+  getStageConcept,
+  isVoiceMuted,
+  setVoiceMuted
 } from "../../game/gameTypes";
+import { type MysteryResult } from "../../game/CyberGameEngine";
 import {
   type GameLeaderboard,
   type GameLeaderboardEntry,
@@ -47,6 +55,9 @@ import { AnimatedNumber } from "../../components/AnimatedNumber";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
+);
+const MysteryMission = lazy(() =>
+  import("../../game/CyberGameEngine").then((module) => ({ default: module.MysteryMission }))
 );
 
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
@@ -83,6 +94,12 @@ export function GameLandingPage({
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
   const [activeSeed, setActiveSeed] = useState<string | null>(null);
+  const [activeMysteryChallenge, setActiveMysteryChallenge] = useState<MysteryChallengeDefinition | null>(null);
+  const [mysterySeed, setMysterySeed] = useState<string | null>(null);
+  const [mysteryResultSummary, setMysteryResultSummary] = useState<{
+    challenge: MysteryChallengeDefinition;
+    result: MysteryResult;
+  } | null>(null);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -254,6 +271,43 @@ export function GameLandingPage({
     }
   }, [activeSession, refresh, token]);
 
+  // Mystery Challenges don't have a real backend GameStage behind them —
+  // they're a client-side mashup of existing zone content, gated by
+  // combined star progress across the zones they draw from (see
+  // getMysteryProgress in gameTypes.ts). So this whole flow runs outside
+  // startGameSession/completeGameSession: no session to abandon, and the
+  // result is a local bonus badge rather than XP or a leaderboard entry.
+  const mysteryCards = useMemo(
+    () => (activeMysteryChallenge && mysterySeed ? buildMysteryCards(activeMysteryChallenge, stages, mysterySeed) : []),
+    [activeMysteryChallenge, mysterySeed, stages]
+  );
+
+  function launchMystery(challenge: MysteryChallengeDefinition) {
+    setActiveMysteryChallenge(challenge);
+    setMysterySeed(`mystery:${challenge.id}:${Date.now()}`);
+  }
+
+  function exitMystery() {
+    setActiveMysteryChallenge(null);
+    setMysterySeed(null);
+  }
+
+  function completeMystery(result: MysteryResult) {
+    if (!activeMysteryChallenge) return;
+    const challenge = activeMysteryChallenge;
+    try {
+      const key = `cyberaw3h-mystery-${challenge.id}-best-stars`;
+      const previousBest = Number(window.localStorage.getItem(key) ?? "0");
+      if (result.stars > previousBest) window.localStorage.setItem(key, String(result.stars));
+    } catch {
+      // Best-effort only — a private-browsing session that blocks
+      // localStorage just won't remember a best score between visits.
+    }
+    setActiveMysteryChallenge(null);
+    setMysterySeed(null);
+    setMysteryResultSummary({ challenge, result });
+  }
+
   return (
     <section className="game-world-page">
       <div className="game-world-gridlines" aria-hidden="true" />
@@ -305,6 +359,38 @@ export function GameLandingPage({
         totalStars={totalStars}
       />
 
+      <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
+
+      {mysteryResultSummary ? (
+        <div className="confirmation-backdrop" aria-label="Mystery challenge result" aria-modal="true" role="dialog">
+          <div className="confirmation-modal game-menu-modal">
+            <h2>{mysteryResultSummary.result.outcome === "PASSED" ? "Challenge cleared!" : "Challenge failed"}</h2>
+            <p>
+              {mysteryResultSummary.challenge.title} — {mysteryResultSummary.result.correct}/
+              {mysteryResultSummary.result.total} correct
+              {mysteryResultSummary.result.stars > 0 ? ` — ${"⭐".repeat(mysteryResultSummary.result.stars)}` : ""}
+            </p>
+            <p className="mystery-result-note">
+              Bonus challenge — this result is saved on this device only and doesn't affect your XP or leaderboard
+              rank.
+            </p>
+            <div className="confirmation-actions">
+              <button className="secondary-action is-complete" onClick={() => setMysteryResultSummary(null)} type="button">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {activeMysteryChallenge && mysterySeed ? (
+        <MysteryFullscreenShell onExit={exitMystery} tagline={activeMysteryChallenge.tagline} title={activeMysteryChallenge.title}>
+          <Suspense fallback={<div className="playable-loading">Loading challenge...</div>}>
+            <MysteryMission cards={mysteryCards} onComplete={completeMystery} title={activeMysteryChallenge.title} />
+          </Suspense>
+        </MysteryFullscreenShell>
+      ) : null}
+
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
@@ -325,7 +411,9 @@ export function GameLandingPage({
         <GameFullscreenShell
           allStages={stages}
           isBusy={isBusy}
+          leaderboard={leaderboard}
           onExit={() => setBriefingStage(null)}
+          powerMovesUnlocked={powerMovesUnlocked}
           stage={briefingStage}
           title="Mission Briefing"
         >
@@ -345,7 +433,9 @@ export function GameLandingPage({
         <GameFullscreenShell
           allStages={stages}
           isBusy={isBusy}
+          leaderboard={leaderboard}
           onExit={abandonSession}
+          powerMovesUnlocked={powerMovesUnlocked}
           stage={activeStage}
           title="Mission Active"
         >
@@ -999,7 +1089,9 @@ function GameFullscreenShell({
   onExit,
   stage,
   title,
-  allStages
+  allStages,
+  leaderboard,
+  powerMovesUnlocked
 }: {
   children: ReactNode;
   isBusy: boolean;
@@ -1007,9 +1099,12 @@ function GameFullscreenShell({
   stage: GameStage;
   title: string;
   allStages?: GameStage[];
+  leaderboard?: GameLeaderboard | null;
+  powerMovesUnlocked?: boolean;
 }) {
   const mode = getEffectiveGameMode(stage, allStages);
   const modeCopy = getModeCopy(mode);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <section className="game-fullscreen-shell">
@@ -1021,12 +1116,189 @@ function GameFullscreenShell({
             {stage.world} / Level {stage.levelNumber} / {modeCopy.label} / {stage.difficulty}
           </p>
         </div>
+        <div className="game-fullscreen-topbar-actions">
+        <button onClick={() => setMenuOpen(true)} type="button">
+          <Menu size={18} />
+          Menu
+        </button>
         <button disabled={isBusy} onClick={onExit} type="button">
           <X size={18} />
           {title === "Mission Active" ? "Abort Stage" : "Back to Map"}
         </button>
+        </div>
       </header>
       <div className="game-fullscreen-body">{children}</div>
+
+      {menuOpen ? (
+        <InGameMenu
+          instructions={getModeInstructions(mode, Boolean(powerMovesUnlocked))}
+          leaderboard={leaderboard}
+          modeLabel={modeCopy.label}
+          onClose={() => setMenuOpen(false)}
+          onExit={() => {
+            setMenuOpen(false);
+            onExit();
+          }}
+          stage={stage}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function InGameMenu({
+  onClose,
+  onExit,
+  stage,
+  modeLabel,
+  instructions,
+  leaderboard
+}: {
+  onClose: () => void;
+  onExit: () => void;
+  stage: GameStage;
+  modeLabel: string;
+  instructions: string[];
+  leaderboard?: GameLeaderboard | null;
+}) {
+  const [voiceMuted, setMuted] = useState(() => isVoiceMuted());
+  const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
+
+  function toggleVoice() {
+    const next = !voiceMuted;
+    setMuted(next);
+    setVoiceMuted(next);
+  }
+
+  return (
+    <div className="confirmation-backdrop" aria-label="In-game menu" aria-modal="true" role="dialog">
+      <div className="confirmation-modal game-menu-modal">
+        <h2>Menu</h2>
+
+        {stage.worldProgress ? (
+          <div className="game-menu-section">
+            <span className="kicker">{stage.worldProgress.world}</span>
+            <strong>
+              {stage.worldProgress.earnedStars}/{stage.worldProgress.totalPossibleStars} stars
+            </strong>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section">
+          <span className="kicker">How to play — {modeLabel}</span>
+          <ul className="game-menu-instructions">
+            {instructions.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+
+        {topEntries.length ? (
+          <div className="game-menu-section">
+            <span className="kicker">Leaderboard</span>
+            <ul className="game-menu-leaderboard">
+              {topEntries.map((entry) => (
+                <li className={entry.isCurrentUser ? "is-current" : ""} key={entry.userId}>
+                  <span>#{entry.rank} {entry.displayName}</span>
+                  <span>{entry.stars} ★</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section game-menu-audio-row">
+          <span className="kicker">Audio</span>
+          <button className="secondary-action" onClick={toggleVoice} type="button">
+            {voiceMuted ? "🔇 Voice tips off" : "🔊 Voice tips on"}
+          </button>
+        </div>
+
+        <div className="confirmation-actions">
+          <button className="secondary-action" onClick={onExit} type="button">
+            Exit to Map
+          </button>
+          <button className="secondary-action is-complete" onClick={onClose} type="button">
+            Resume
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MysteryFullscreenShell({
+  children,
+  onExit,
+  title,
+  tagline
+}: {
+  children: ReactNode;
+  onExit: () => void;
+  title: string;
+  tagline: string;
+}) {
+  return (
+    <section className="game-fullscreen-shell">
+      <header className="game-fullscreen-topbar">
+        <div>
+          <span className="kicker">Mystery Challenge</span>
+          <h1>{title}</h1>
+          <p>{tagline}</p>
+        </div>
+        <button onClick={onExit} type="button">
+          <X size={18} />
+          Exit Challenge
+        </button>
+      </header>
+      <div className="game-fullscreen-body">{children}</div>
+    </section>
+  );
+}
+
+function MysteryChallengesStrip({
+  stages,
+  onLaunch
+}: {
+  stages: GameStage[];
+  onLaunch: (challenge: MysteryChallengeDefinition) => void;
+}) {
+  if (!stages.length) return null;
+
+  return (
+    <section aria-label="Mystery challenges" className="mystery-strip">
+      <div className="mystery-strip-heading">
+        <span className="kicker">Mystery Challenges</span>
+        <h3>Cross-zone capstones</h3>
+        <p>Clear enough of the zones behind each challenge to unlock a mashup pulling scenarios from all of them at once.</p>
+      </div>
+      <div className="mystery-card-grid">
+        {MYSTERY_CHALLENGES.map((challenge) => {
+          const progress = getMysteryProgress(challenge, stages);
+          const percent = progress.total ? Math.min(100, Math.round((progress.earned / progress.total) * 100)) : 0;
+          return (
+            <button
+              className={progress.unlocked ? "mystery-challenge-card is-unlocked" : "mystery-challenge-card is-locked"}
+              disabled={!progress.unlocked}
+              key={challenge.id}
+              onClick={() => onLaunch(challenge)}
+              type="button"
+            >
+              <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+              <strong>{challenge.title}</strong>
+              <span className="mystery-challenge-tagline">{challenge.tagline}</span>
+              <div className="mystery-progress-bar">
+                <i style={{ "--progress": percent } as CSSProperties} />
+              </div>
+              <span className="mystery-progress-label">
+                {progress.unlocked
+                  ? "Unlocked — tap to play"
+                  : `${progress.earned}/${progress.required} stars needed across these zones`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

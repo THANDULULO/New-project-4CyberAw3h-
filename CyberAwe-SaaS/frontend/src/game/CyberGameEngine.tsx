@@ -7,6 +7,7 @@ import {
   type DefenseThreat,
   type GameTelemetryEvent,
   type Match3Result,
+  type MysteryCard,
   type SequenceStep,
   type SortAction,
   type TriageScenario,
@@ -21,8 +22,10 @@ import {
   getSortRequests,
   getTriageScenarioPool,
   inferGameBehaviorArea,
+  isVoiceMuted,
   seededBool,
-  seededShuffle
+  seededShuffle,
+  setVoiceMuted as persistVoiceMuted
 } from "./gameTypes";
 import { playCompromised, playCorrect, playMissionClear, playMissionFail, playSquash, playStreakHit, playWrong } from "./gameAudio.js";
 
@@ -237,18 +240,15 @@ function pickRandom<T>(items: T[]) {
 }
 
 const BOMB_SEEN_KEY = "cyberaw3h-game-bomb-seen";
-const VOICE_MUTED_KEY = "cyberaw3h-game-voice-muted";
 
 // Spoken tutorial briefing — same idea as a mobile sports game's voiced
 // coach tips: the on-screen banner text is also read aloud automatically,
 // with a mute control that works as the "skip" control (once muted, no
 // line speaks again until it's turned back on). Uses the browser's built-in
-// speech synthesis, so it needs no audio files and no backend.
-function isVoiceMuted() {
-  if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(VOICE_MUTED_KEY) === "true";
-}
-
+// speech synthesis, so it needs no audio files and no backend. The mute
+// setting itself lives in gameTypes.ts — see isVoiceMuted there — so the
+// in-game menu can read/toggle the same setting without this lazy-loaded
+// module.
 function speakLine(text: string, opts: { interrupt?: boolean } = {}) {
   if (typeof window === "undefined" || isVoiceMuted()) return;
   const synth = window.speechSynthesis;
@@ -392,8 +392,8 @@ function TriageMission({
   function toggleVoice() {
     const next = !voiceMuted;
     setVoiceMuted(next);
+    persistVoiceMuted(next);
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(VOICE_MUTED_KEY, String(next));
       if (next) window.speechSynthesis?.cancel();
       else speakLine("Voice briefing on.", { interrupt: true });
     }
@@ -3247,6 +3247,214 @@ function CyberWordGame({
       {streakBonus ? (
         <div className="streak-bonus-toast" aria-live="polite">🔥 Streak Bonus — a wrong option eliminated!</div>
       ) : null}
+
+      {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
+    </div>
+  );
+}
+
+/* ─── MYSTERY CHALLENGE (cross-zone capstone) ─────────────────
+   Not wired through completeGameSession — there's no real GameStage
+   behind a challenge, so GameLandingPage gives this its own onComplete
+   that just computes a local result. Everything else (timer, lives,
+   streak, reveal-then-advance) mirrors Sort & Escalate's single-card-at-
+   a-time pattern, generalized to a variable 2-4 option card instead of
+   the fixed three sort actions. */
+
+export type MysteryResult = {
+  outcome: "PASSED" | "FAILED";
+  stars: number;
+  correct: number;
+  total: number;
+};
+
+export function MysteryMission({
+  title,
+  cards,
+  onComplete
+}: {
+  title: string;
+  cards: MysteryCard[];
+  onComplete: (result: MysteryResult) => void;
+}) {
+  const perCardSeconds = 22;
+  const maxMistakes = 3;
+
+  const [cardIndex, setCardIndex] = useState(0);
+  const [correct, setCorrect] = useState(0);
+  const [mistakeCount, setMistakeCount] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<"hit" | "miss" | null>(null);
+  const [finished, setFinished] = useState<"PASSED" | "FAILED" | null>(null);
+  const [finaleStars, setFinaleStars] = useState<number | undefined>(undefined);
+  const [timeLeft, setTimeLeft] = useState(perCardSeconds);
+  const finishedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const timeLeftRef = useRef(perCardSeconds);
+  const card = cards[cardIndex];
+
+  useEffect(() => {
+    speakLine(`${title}. Mixed scenarios from every zone in this challenge — read each one carefully.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function triggerFlash(type: "hit" | "miss") {
+    setScreenFlash(type);
+    if (type === "hit") playCorrect(); else playWrong();
+    window.setTimeout(() => setScreenFlash(null), 480);
+  }
+
+  function finish(outcome: "PASSED" | "FAILED", finalCorrect = correct) {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const stars = outcome === "FAILED" ? 0 : mistakeCount === 0 ? 3 : mistakeCount <= 1 ? 2 : 1;
+    setFinished(outcome);
+    setFinaleStars(stars);
+    if (outcome === "PASSED") playMissionClear(); else playMissionFail();
+    window.setTimeout(() => {
+      onComplete({ outcome, stars, correct: finalCorrect, total: cards.length });
+    }, 1600);
+  }
+
+  useEffect(() => {
+    timeLeftRef.current = perCardSeconds;
+    setTimeLeft(perCardSeconds);
+    pausedRef.current = false;
+    const timer = window.setInterval(() => {
+      if (finishedRef.current || pausedRef.current) return;
+      timeLeftRef.current = Math.max(0, timeLeftRef.current - 1);
+      setTimeLeft(timeLeftRef.current);
+      if (timeLeftRef.current <= 0) {
+        pausedRef.current = true;
+        handleTimeout();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardIndex]);
+
+  function advance(nextCorrect: number, nextMistakeCount: number) {
+    window.setTimeout(() => {
+      setPickedId(null);
+      setTimedOut(false);
+      const nextIndex = cardIndex + 1;
+      if (nextMistakeCount >= maxMistakes) {
+        finish("FAILED", nextCorrect);
+      } else if (nextIndex >= cards.length) {
+        finish(nextCorrect >= Math.ceil(cards.length * 0.6) ? "PASSED" : "FAILED", nextCorrect);
+      } else {
+        setCardIndex(nextIndex);
+      }
+    }, 1800);
+  }
+
+  function handleTimeout() {
+    if (finished || !card) return;
+    setTimedOut(true);
+    triggerFlash("miss");
+    setStreak(0);
+    const nextMistakeCount = mistakeCount + 1;
+    setMistakeCount(nextMistakeCount);
+    advance(correct, nextMistakeCount);
+  }
+
+  function choose(optionId: string) {
+    if (finished || pickedId || pausedRef.current || !card) return;
+    pausedRef.current = true;
+    setPickedId(optionId);
+    const wasCorrect = optionId === card.correctOptionId;
+
+    if (wasCorrect) {
+      triggerFlash("hit");
+      const nextCorrect = correct + 1;
+      setCorrect(nextCorrect);
+      setStreak((s) => s + 1);
+      advance(nextCorrect, mistakeCount);
+    } else {
+      triggerFlash("miss");
+      setStreak(0);
+      const nextMistakeCount = mistakeCount + 1;
+      setMistakeCount(nextMistakeCount);
+      advance(correct, nextMistakeCount);
+    }
+  }
+
+  if (!card) {
+    return (
+      <div className="cyber-ops-surface">
+        <div className="cyber-unavailable">
+          <h2>No challenge cards available</h2>
+          <p>Clear a few more levels across this challenge's zones first, then try again.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const timerPct = perCardSeconds > 0 ? (timeLeft / perCardSeconds) * 100 : 0;
+  const timerCircumference = 2 * Math.PI * 40;
+  const timerDanger = timeLeft <= Math.max(3, Math.floor(perCardSeconds * 0.3));
+  const revealNow = Boolean(pickedId) || timedOut;
+
+  return (
+    <div className="cyber-ops-surface sort-mode">
+      {screenFlash ? <div className={`cyber-screen-flash is-${screenFlash}`} aria-hidden="true" /> : null}
+
+      <div className="compare-hud">
+        <div className="sort-hud-timer">
+          <svg viewBox="0 0 90 90" width="46" height="46" aria-label={`${timeLeft} seconds remaining on this card`}>
+            <circle cx="45" cy="45" r="40" className="timer-track-circle" />
+            <circle
+              cx="45" cy="45" r="40"
+              className="timer-fill-circle"
+              style={{
+                strokeDasharray: timerCircumference,
+                strokeDashoffset: timerCircumference * (1 - timerPct / 100),
+                stroke: timerDanger ? "#ff6b6b" : "#5fd0c5",
+                transition: "stroke-dashoffset 0.9s linear, stroke 0.5s"
+              }}
+            />
+          </svg>
+          <span className={timerDanger ? "is-danger" : ""}>{timeLeft}s</span>
+        </div>
+        <div className="compare-hud-progress">
+          <span className="kicker">{card.zone} · {card.mechanicLabel}</span>
+          <strong>{cardIndex + 1} / {cards.length}</strong>
+        </div>
+        {streak >= 2 ? <span className="seq-streak-pip">🔥×{streak}</span> : null}
+      </div>
+
+      <div className="call-transcript">
+        <span className="call-role">{card.zone}</span>
+        <p className="call-line">{card.prompt}</p>
+        {revealNow ? <span className="maze-door-detail">{card.explanation}</span> : null}
+      </div>
+
+      <div className="sort-actions-grid mystery-options-grid">
+        {card.options.map((option) => {
+          const isPicked = pickedId === option.id;
+          const showAsCorrect = revealNow && option.id === card.correctOptionId;
+          const showAsWrong = revealNow && isPicked && option.id !== card.correctOptionId;
+          return (
+            <button
+              key={option.id}
+              className={[
+                "word-option-btn",
+                "mystery-option-btn",
+                pickedId || timedOut ? "" : "is-idle",
+                showAsCorrect ? "is-correct" : "",
+                showAsWrong ? "is-wrong" : ""
+              ].filter(Boolean).join(" ")}
+              disabled={Boolean(pickedId) || timedOut}
+              onClick={() => choose(option.id)}
+              type="button"
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
 
       {finished ? <MissionFinale outcome={finished} stars={finaleStars} /> : null}
     </div>
