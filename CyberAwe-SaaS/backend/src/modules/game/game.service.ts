@@ -217,6 +217,74 @@ const RECOMMENDED_ZONE_RISK_THRESHOLD = RECOMMENDED_RISK_THRESHOLD;
 // today (e.g. "Department Elite" covers finance fraud, HR data breaches and
 // privilege management), so this matches on any of a world's topics rather
 // than assuming one topic per world.
+// The baseline assessment only ever produces risk scores under these five
+// exact names. Most zone topics are far more specific ("SMS Phishing",
+// "Network Lateral Movement", "Password Spray and Credential Attack") and
+// will never equal one of them — checked against the real seed data, and
+// an exact-match-only version of this function could only ever recommend
+// 3 of the 8 zones (the only ones containing a literally exact topic
+// name). This classifies a zone topic into whichever baseline categories
+// it's actually about, so a risk score on "Phishing Awareness" also lifts
+// zones about SMS phishing, pretexting, business email compromise, and so
+// on — not just the zone that happens to share the exact wording. A topic
+// can belong to more than one category (e.g. "Student Identity Fraud" is
+// both fraud/phishing-adjacent and identity/access); some advanced-zone
+// topics (AI Security and Model Integrity, Nation-State Cyber Warfare)
+// genuinely don't map to any of the five and are left unmatched — the
+// baseline was never designed to test for those, so that's accurate, not
+// a bug.
+const BASELINE_TOPIC_KEYWORDS: Array<{ canonical: string; keywords: string[] }> = [
+  {
+    canonical: "Phishing Awareness",
+    keywords: [
+      "phish", "social engineering", "pretext", "vishing", "smishing", "business email compromise",
+      "deception", "disinformation", "influence operations", "fraud", "scam", "synthesised voice",
+      "synthesized voice", "helpdesk social", "open source intelligence", "osint", "executive social"
+    ]
+  },
+  {
+    canonical: "Password Security",
+    keywords: [
+      "password", "credential", "mfa", "multi-factor", "passkey", "login", "authentication",
+      "access control", "account security", "access management", "oauth", "app permission",
+      "privilege", "zero trust", "identity fraud"
+    ]
+  },
+  {
+    canonical: "Data Handling",
+    keywords: [
+      "data protection", "data breach", "data compliance", "data handling", "data security", "privacy",
+      "popia", "gdpr", "encrypt", "cryptography", "backup", "recovery", "hr data", "healthcare data",
+      "governance", "ip theft", "research security"
+    ]
+  },
+  {
+    canonical: "Incident Reporting",
+    keywords: [
+      "incident", "response", "forensic", "report", "ransomware", "malware", "crisis", "prioriti",
+      "coordination", "containment", "advanced persistent threat", "insider", "malicious insider",
+      "vulnerability response"
+    ]
+  },
+  {
+    canonical: "Device Security",
+    keywords: [
+      "device", "iot", "smart device", "mobile", "usb", "network", "endpoint", "patch", "vpn", "cloud",
+      "remote work", "home network", "physical security", "conference and meeting", "supply chain",
+      "infrastructure", "industrial control", "software development", "third party"
+    ]
+  }
+];
+
+export function canonicalBaselineTopics(topic: string): string[] {
+  const normalized = topic.toLowerCase();
+  const matches: string[] = [];
+  for (const { canonical, keywords } of BASELINE_TOPIC_KEYWORDS) {
+    if (keywords.some((keyword) => normalized.includes(keyword))) matches.push(canonical);
+  }
+  return matches;
+}
+
 export function rankWorldsByRisk<T extends { world: string; topic: string }>(
   stagesInDefaultOrder: T[],
   riskScores: Array<{ topic: string; score: number }>
@@ -242,8 +310,18 @@ export function rankWorldsByRisk<T extends { world: string; topic: string }>(
   for (const [world, topics] of worldTopics) {
     let best = -1;
     for (const topic of topics) {
-      const score = riskByTopic.get(topic);
-      if (score !== undefined && score > best) best = score;
+      // Exact match first — covers the few zone topics that already share
+      // the baseline's literal wording.
+      const exactScore = riskByTopic.get(topic);
+      if (exactScore !== undefined && exactScore > best) best = exactScore;
+
+      // Keyword classification — covers every zone topic that's really
+      // about one of the five baseline categories but never literally
+      // equals its name.
+      for (const canonical of canonicalBaselineTopics(topic)) {
+        const score = riskByTopic.get(normalizeTopic(canonical));
+        if (score !== undefined && score > best) best = score;
+      }
     }
     worldScore.set(world, best);
   }

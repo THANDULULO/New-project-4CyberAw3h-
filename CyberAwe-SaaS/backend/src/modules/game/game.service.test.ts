@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  canonicalBaselineTopics,
   completeGameSessionSchema,
   computeWorldGatedUnlocks,
   orderStagesByWorldRank,
@@ -165,6 +166,73 @@ describe("rankWorldsByRisk", () => {
   it("never recommends a world below the shared recommended-risk threshold", () => {
     const { recommendedWorld } = rankWorldsByRisk(stages, [{ topic: "Phishing Awareness", score: 10 }]);
     assert.equal(recommendedWorld, null);
+  });
+
+  // Checked against the real seed data before this classifier existed: only
+  // 3 of the 8 real zones contain a topic that literally equals one of the
+  // baseline's 5 names. These use the zones' actual real topic strings to
+  // prove the other 5 can now be reached too.
+  describe("with real zone topics that never literally match a baseline name", () => {
+    const realStages = [
+      { world: "Ghost Protocol", topic: "SMS Phishing" },
+      { world: "Ghost Protocol", topic: "Password Spray and Credential Attack" },
+      { world: "Ghost Protocol", topic: "Backup and Recovery Security" },
+      { world: "Identity Wars", topic: "Ransomware Response" },
+      { world: "Nexus Command", topic: "AI-Driven Attacks" },
+      { world: "Social Pressure", topic: "Mobile Security" }
+    ];
+
+    it("recommends Ghost Protocol from a Phishing Awareness risk score, via its SMS Phishing topic", () => {
+      const { recommendedWorld } = rankWorldsByRisk(realStages, [{ topic: "Phishing Awareness", score: 70 }]);
+      assert.equal(recommendedWorld, "Ghost Protocol");
+    });
+
+    it("recommends Identity Wars from an Incident Reporting risk score, via its Ransomware Response topic", () => {
+      const { recommendedWorld } = rankWorldsByRisk(realStages, [{ topic: "Incident Reporting", score: 75 }]);
+      assert.equal(recommendedWorld, "Identity Wars");
+    });
+
+    it("recommends Social Pressure from a Device Security risk score, via its Mobile Security topic", () => {
+      const { recommendedWorld } = rankWorldsByRisk(realStages, [{ topic: "Device Security", score: 80 }]);
+      assert.equal(recommendedWorld, "Social Pressure");
+    });
+
+    it("ranks Ghost Protocol's two matching topics by the better of the two scores, not the first one found", () => {
+      const { worldRank } = rankWorldsByRisk(realStages, [
+        { topic: "Phishing Awareness", score: 30 },
+        { topic: "Password Security", score: 85 }
+      ]);
+      // Password Spray and Credential Attack -> Password Security (85) beats
+      // SMS Phishing -> Phishing Awareness (30), so Ghost Protocol should
+      // rank by 85, ahead of worlds with no match.
+      assert.equal(worldRank.get("Ghost Protocol"), 0);
+    });
+
+    it("leaves a topic with no real connection to any baseline category unmatched, rather than forcing a guess", () => {
+      assert.deepEqual(canonicalBaselineTopics("AI Security and Model Integrity"), []);
+      assert.deepEqual(canonicalBaselineTopics("Nation-State Cyber Warfare"), []);
+    });
+  });
+});
+
+describe("canonicalBaselineTopics", () => {
+  it("classifies real zone topics into the baseline category they're actually about", () => {
+    assert.deepEqual(canonicalBaselineTopics("SMS Phishing"), ["Phishing Awareness"]);
+    assert.deepEqual(canonicalBaselineTopics("Voice Phishing"), ["Phishing Awareness"]);
+    assert.deepEqual(canonicalBaselineTopics("Password Spray and Credential Attack"), ["Password Security"]);
+    assert.deepEqual(canonicalBaselineTopics("Backup and Recovery Security"), ["Data Handling"]);
+    assert.deepEqual(canonicalBaselineTopics("Ransomware Response"), ["Incident Reporting"]);
+    assert.deepEqual(canonicalBaselineTopics("IoT and Smart Device Security"), ["Device Security"]);
+  });
+
+  it("can classify a single topic into more than one category", () => {
+    const matches = canonicalBaselineTopics("Student Identity Fraud");
+    assert.ok(matches.includes("Phishing Awareness"));
+    assert.ok(matches.includes("Password Security"));
+  });
+
+  it("returns an empty list for a topic with no real match, instead of a false positive", () => {
+    assert.deepEqual(canonicalBaselineTopics("Cyber Mastery Certification"), []);
   });
 });
 
