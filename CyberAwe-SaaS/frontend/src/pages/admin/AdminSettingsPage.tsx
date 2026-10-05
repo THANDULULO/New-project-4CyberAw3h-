@@ -5,6 +5,7 @@ import {
   type EmailDelivery,
   type InstitutionSettings,
   type SsoConfig,
+  type TenantSector,
   type UserPreferences,
   getEmailDeliveries,
   getInstitutionSettings,
@@ -58,6 +59,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
   });
   const [form, setForm] = useState({
     name: "",
+    sector: "HIGHER_EDUCATION" as TenantSector,
     productName: "CyberAw3h",
     logoUrl: "",
     primaryColor: "#2563eb",
@@ -96,6 +98,7 @@ export function AdminSettingsPage({ token }: { token: string }) {
         setSettings(institution);
         setForm({
           name: institution.name,
+          sector: institution.sector,
           productName: institution.branding?.productName ?? "CyberAw3h",
           logoUrl: institution.branding?.logoUrl ?? "",
           primaryColor: institution.branding?.primaryColor ?? "#2563eb",
@@ -317,6 +320,21 @@ export function AdminSettingsPage({ token }: { token: string }) {
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
+            </label>
+            <label>
+              Organization Type
+              <select
+                value={form.sector}
+                onChange={(event) => setForm({ ...form, sector: event.target.value as TenantSector })}
+              >
+                <option value="HIGHER_EDUCATION">Higher Education</option>
+                <option value="FINANCIAL_SERVICES">Financial Services</option>
+                <option value="HEALTHCARE">Healthcare</option>
+                <option value="GOVERNMENT">Government</option>
+                <option value="CORPORATE">Corporate</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <small>Controls which people-category options (Student, Lecturer, etc.) make sense to offer under People.</small>
             </label>
             <label>
               Workspace Product Name
