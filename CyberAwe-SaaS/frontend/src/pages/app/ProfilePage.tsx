@@ -174,7 +174,7 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
           : <>
               <MetricCard
                 label="Personal Risk"
-                value={feed?.profile.overallRisk === null ? "Baseline" : `${feed?.profile.overallRisk ?? 0}/100`}
+                value={feed?.profile.overallRisk === null ? "Baseline" : `${feed?.profile.overallRisk ?? 0}%`}
                 icon={ShieldCheck}
                 tone="cyan"
               />

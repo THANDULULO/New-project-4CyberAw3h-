@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
+  type PlatformContentModule,
   type QuizAttempt,
   type QuizQuestion,
   type QuizResult,
@@ -32,6 +33,7 @@ export function QuizPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [contentViewed, setContentViewed] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [videoRewatched, setVideoRewatched] = useState(false);
   const quizStartedAtRef = useRef(Date.now());
 
   const answeredCount = useMemo(
@@ -88,6 +90,7 @@ export function QuizPage({
       setAssignment(response.assignment);
       await refresh();
       setResult(response.result);
+      setVideoRewatched(false);
       setNotice(
         response.result.passed
           ? "Quiz passed. Training assignment completed."
@@ -224,7 +227,20 @@ export function QuizPage({
         >
           {isSubmitting ? "Submitting..." : "Submit quiz"}
         </button>
-        {result ? (
+        {result && !result.passed ? (
+          <RetryGate
+            content={content}
+            onRetry={() => {
+              setAnswers({});
+              setResult(null);
+              setVideoRewatched(false);
+              setNotice("Review the lesson cues, then answer again.");
+              quizStartedAtRef.current = Date.now();
+            }}
+            onVideoRewatched={() => setVideoRewatched(true)}
+            videoRewatched={videoRewatched}
+          />
+        ) : result ? (
           <button
             className="secondary-action full-button"
             onClick={() => {
@@ -243,6 +259,51 @@ export function QuizPage({
 
       {result ? <QuizResultPanel result={result} /> : null}
     </>
+  );
+}
+
+// A failed attempt means retrying should mean something — this forces a
+// real re-review of the topic's own content module before "Retry quiz"
+// becomes clickable: the module's video if it has one (watched start to
+// end, not just opened), or an explicit acknowledgment checkbox when the
+// module has no video to show. Passing retries (someone replaying to
+// improve their score) are left ungated — only a fail triggers this.
+function RetryGate({
+  content,
+  onRetry,
+  onVideoRewatched,
+  videoRewatched
+}: {
+  content: PlatformContentModule | null | undefined;
+  onRetry: () => void;
+  onVideoRewatched: () => void;
+  videoRewatched: boolean;
+}) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const hasVideo = Boolean(content?.videoUrl);
+  const canRetry = hasVideo ? videoRewatched : acknowledged;
+
+  return (
+    <div className="quiz-retry-gate">
+      <span className="kicker">Before you retry</span>
+      <h3>{hasVideo ? "Watch this again" : "Review the material again"}</h3>
+      {hasVideo ? (
+        <video className="quiz-brief-video" controls onEnded={onVideoRewatched} src={content!.videoUrl!} />
+      ) : (
+        <p className="panel-copy">
+          {content?.summary ?? "Review the topic above, then confirm you're ready to try again."}
+        </p>
+      )}
+      {!hasVideo ? (
+        <label className="quiz-retry-ack">
+          <input checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} type="checkbox" />
+          <span>I've reviewed this topic again</span>
+        </label>
+      ) : null}
+      <button className="secondary-action full-button" disabled={!canRetry} onClick={onRetry} type="button">
+        {canRetry ? "Retry quiz" : hasVideo ? "Watch the full video to retry" : "Confirm review to retry"}
+      </button>
+    </div>
   );
 }
 
