@@ -356,3 +356,108 @@ body[data-theme="light"] .topic-coverage-item.is-ready svg {
   grid-column: auto !important;
 }
 
+/* Simulation result: brighter verdict, tile stats and clearer red-flag cards */
+.sim-reveal-verdict.correct {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.24), rgba(34, 197, 94, 0.04));
+  border-bottom: 3px solid #22c55e;
+}
+
+.sim-reveal-verdict.incorrect {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.22), rgba(239, 68, 68, 0.04));
+  border-bottom: 3px solid #ef4444;
+}
+
+.sim-reveal-verdict svg {
+  height: 46px;
+  width: 46px;
+}
+
+.sim-reveal-verdict.correct h2 {
+  color: #4ade80;
+}
+
+.sim-reveal-verdict.incorrect h2 {
+  color: #f87171;
+}
+
+.sim-reveal-meta {
+  border: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 20px 28px;
+}
+
+.sim-reveal-meta > div {
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  border-radius: 12px;
+  padding: 14px 10px;
+}
+
+.sim-reveal-meta > div:last-child {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.sim-reveal-meta > div:last-child strong {
+  color: #4ade80;
+}
+
+.sim-red-flag {
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-left: 4px solid #f59e0b;
+}
+
+.sim-red-flag strong {
+  color: #fbbf24;
+}
+
+body[data-theme="light"] .sim-reveal-verdict.correct {
+  background: linear-gradient(180deg, #dcfce7, #f0fdf4);
+}
+
+body[data-theme="light"] .sim-reveal-verdict.incorrect {
+  background: linear-gradient(180deg, #fee2e2, #fef2f2);
+}
+
+body[data-theme="light"] .sim-reveal-verdict.correct h2,
+body[data-theme="light"] .sim-reveal-verdict.correct svg {
+  color: #15803d;
+}
+
+body[data-theme="light"] .sim-reveal-verdict.incorrect h2,
+body[data-theme="light"] .sim-reveal-verdict.incorrect svg {
+  color: #b91c1c;
+}
+
+body[data-theme="light"] .sim-reveal-meta > div {
+  background: #ecfeff;
+  border-color: #a5f3fc;
+}
+
+body[data-theme="light"] .sim-reveal-meta > div:last-child {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+body[data-theme="light"] .sim-reveal-meta > div:last-child strong {
+  color: #15803d;
+}
+
+body[data-theme="light"] .sim-red-flag {
+  background: #fffbeb;
+  border-color: #fde68a;
+  border-left-color: #f59e0b;
+}
+
+body[data-theme="light"] .sim-red-flag strong {
+  color: #92400e;
+}
+
+@media (max-width: 640px) {
+  .sim-reveal-meta {
+    grid-template-columns: 1fr;
+  }
+}

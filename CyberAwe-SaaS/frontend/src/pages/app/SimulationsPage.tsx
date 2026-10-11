@@ -216,21 +216,8 @@ export function SimulationsPage({
         });
       });
 
-      window.setTimeout(() => {
-        const nextStage = updatedSimulations.find(
-          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked &&
-            s.runId === activeSimulation?.runId
-        );
-        const nextAny = updatedSimulations.find(
-          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked
-        );
-        const next = nextStage ?? nextAny;
-        if (next) {
-          setActiveSimulationId(next.id);
-          setPhase("inbox");
-          setLastResult(null);
-        }
-      }, 8000);
+      // No auto-advance: the result stays up until the learner clicks
+      // "Next scenario" / "Back to inbox" on the reveal screen.
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to record this simulation action.");
     } finally {
