@@ -367,6 +367,8 @@ export function GameLandingPage({
         </div>
       ) : null}
 
+      <RecommendedPathCallout stages={stages} />
+
       <GameHeroHub
         clearedStageCount={clearedStageCount}
         continueStage={continueStage}
@@ -561,6 +563,51 @@ function IntelTabs({ activeTab, onChange }: { activeTab: GameIntelTab; onChange:
         </button>
       ))}
     </div>
+  );
+}
+
+// Shows the player's ACTUAL personalized zone order — stages already arrive
+// from the backend sorted by this user's own risk ranking (see
+// rankWorldsByRisk/orderStagesByWorldRank in game.service.ts), so this just
+// reads that real order off the data instead of describing a separate,
+// possibly-wrong "suggested" sequence.
+function RecommendedPathCallout({ stages }: { stages: GameStage[] }) {
+  const zoneOrder = useMemo(() => {
+    const seen = new Set<string>();
+    const order: string[] = [];
+    for (const stage of stages) {
+      if (!seen.has(stage.world)) {
+        seen.add(stage.world);
+        order.push(stage.world);
+      }
+    }
+    return order;
+  }, [stages]);
+
+  const recommendedWorld = useMemo(() => stages.find((stage) => stage.isRecommendedZone)?.world ?? null, [stages]);
+
+  if (zoneOrder.length < 2) return null;
+
+  return (
+    <section aria-label="Your recommended play order" className="recommended-path-callout">
+      <span className="kicker">{recommendedWorld ? "Your recommended path" : "Zone order"}</span>
+      <div className="recommended-path-track">
+        {zoneOrder.map((zone, index) => (
+          <span className="recommended-path-step" key={zone}>
+            {index > 0 ? <span aria-hidden="true" className="recommended-path-arrow">→</span> : null}
+            <span className={zone === recommendedWorld ? "recommended-path-zone is-start" : "recommended-path-zone"}>
+              <span aria-hidden="true">{ZONE_ICON[zone] ?? "🔹"}</span> {zone}
+            </span>
+          </span>
+        ))}
+      </div>
+      {recommendedWorld ? (
+        <p>
+          <strong>{recommendedWorld}</strong> is first because your baseline flagged it as your biggest gap — clear
+          enough of it and the next zones open, most-relevant first.
+        </p>
+      ) : null}
+    </section>
   );
 }
 
