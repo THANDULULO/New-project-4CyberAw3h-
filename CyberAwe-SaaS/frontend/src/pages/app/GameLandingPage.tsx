@@ -56,6 +56,7 @@ import {
   startGameSession
 } from "../../lib/api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
+import { FirstTimeTour } from "./FirstTimeTour";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
@@ -324,6 +325,7 @@ export function GameLandingPage({
 
   return (
     <section className="game-world-page">
+      <FirstTimeTour ready={stages.length > 0} />
       <div className="game-world-gridlines" aria-hidden="true" />
 
       <header className="game-world-topbar">
@@ -332,7 +334,7 @@ export function GameLandingPage({
             <ArrowLeft size={18} />
             Dashboard
           </button>
-          <button aria-label="Open game menu" className="game-hub-menu-button" onClick={() => setHubMenuOpen(true)} type="button">
+          <button aria-label="Open game menu" className="game-hub-menu-button" id="game-hub-menu-button" onClick={() => setHubMenuOpen(true)} type="button">
             <Menu size={18} />
           </button>
         </div>
@@ -342,7 +344,7 @@ export function GameLandingPage({
           <h1>Cyber Training Game</h1>
         </div>
 
-        <div className="game-world-status" aria-label="Game profile status">
+        <div className="game-world-status" aria-label="Game profile status" id="game-stats-pills">
           <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
           <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
@@ -602,7 +604,7 @@ function RecommendedPathCallout({ stages }: { stages: GameStage[] }) {
   if (zoneOrder.length < 2) return null;
 
   return (
-    <section aria-label="Your recommended play order" className="recommended-path-callout">
+    <section aria-label="Your recommended play order" className="recommended-path-callout" id="recommended-path">
       <span className="kicker">{recommendedWorld ? "Your recommended path" : "Zone order"}</span>
       <div className="recommended-path-track">
         {zoneOrder.map((zone, index) => (
@@ -1485,7 +1487,7 @@ function ZoneMysteryStrip({
   if (!stages.length) return null;
 
   return (
-    <section aria-label="Zone mystery levels" className="mystery-strip">
+    <section aria-label="Zone mystery levels" className="mystery-strip" id="zone-mystery-levels">
       <div className="mystery-strip-heading">
         <span className="kicker">Zone Mystery Levels</span>
         <h3>One bonus level per zone</h3>
