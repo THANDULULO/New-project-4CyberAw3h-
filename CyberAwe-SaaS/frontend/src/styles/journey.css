@@ -1,0 +1,319 @@
+/* Guided learner journey: stepper, review-topic links, topic pages.
+   Colours lean on currentColor / translucent greys so the same rules read
+   correctly in both the dark and light themes; the light theme only needs a
+   couple of accent overrides at the bottom. */
+
+.journey-bar {
+  margin-bottom: 16px;
+}
+
+.journey-bar.is-compact {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+}
+
+.journey-bar.is-full .panel-heading {
+  margin-bottom: 14px;
+}
+
+.journey-steps {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.journey-bar.is-compact .journey-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.journey-step {
+  align-items: center;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.journey-bar.is-compact .journey-step {
+  border: 0;
+  padding: 2px 0;
+}
+
+.journey-step-button {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.journey-step-marker {
+  display: inline-flex;
+  flex: none;
+  opacity: 0.6;
+}
+
+.journey-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.journey-step-text strong {
+  font-size: 0.88rem;
+}
+
+.journey-step-text small {
+  font-size: 0.76rem;
+  opacity: 0.7;
+}
+
+.journey-step.is-done .journey-step-marker {
+  color: #22c55e;
+  opacity: 1;
+}
+
+.journey-step.is-unavailable {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.journey-step.is-current {
+  border-color: rgba(34, 211, 238, 0.7);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
+}
+
+.journey-bar.is-compact .journey-step.is-current {
+  box-shadow: none;
+}
+
+.journey-bar.is-compact .journey-step.is-current strong {
+  border-bottom: 2px solid rgba(34, 211, 238, 0.8);
+}
+
+.journey-step.is-current .journey-step-marker {
+  color: #22d3ee;
+  opacity: 1;
+}
+
+.journey-next-link,
+.journey-recommend {
+  align-items: center;
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.84rem;
+  gap: 8px;
+  padding: 6px 14px;
+}
+
+.journey-recommend {
+  margin-top: 14px;
+}
+
+.journey-note {
+  font-size: 0.84rem;
+  margin: 12px 0 0;
+}
+
+.review-topic-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.review-topic-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-topic-link {
+  align-items: center;
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.review-topic-link.is-inline {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.review-topic-link:hover,
+.journey-next-link:hover,
+.journey-recommend:hover {
+  background: rgba(34, 211, 238, 0.2);
+}
+
+.review-topic-link.is-inline:hover {
+  background: none;
+}
+
+/* Baseline result: the five topics ranked by risk */
+.journey-topic-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+}
+
+.journey-topic-item {
+  align-items: center;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  justify-content: space-between;
+  padding: 12px 14px;
+}
+
+.journey-topic-item.is-recommended {
+  border-color: rgba(245, 208, 97, 0.55);
+}
+
+.journey-topic-item strong {
+  display: block;
+}
+
+.journey-topic-item small {
+  opacity: 0.7;
+}
+
+/* Learn page opened from a "review this topic" link */
+.learn-topic-banner {
+  align-items: center;
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+.learn-topic-banner p {
+  margin: 2px 0 0;
+}
+
+.learn-topic-empty {
+  margin-bottom: 16px;
+}
+
+body[data-theme="light"] .journey-step.is-current .journey-step-marker {
+  color: #0369a1;
+}
+
+body[data-theme="light"] .journey-step.is-current {
+  border-color: rgba(3, 105, 161, 0.7);
+  box-shadow: 0 0 0 1px rgba(3, 105, 161, 0.2);
+}
+
+body[data-theme="light"] .journey-bar.is-compact .journey-step.is-current strong {
+  border-bottom-color: #0369a1;
+}
+
+body[data-theme="light"] .journey-step.is-done .journey-step-marker {
+  color: #15803d;
+}
+
+body[data-theme="light"] .journey-next-link,
+body[data-theme="light"] .journey-recommend,
+body[data-theme="light"] .review-topic-link,
+body[data-theme="light"] .learn-topic-banner {
+  border-color: rgba(3, 105, 161, 0.4);
+}
+
+@media (max-width: 760px) {
+  .journey-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Admin: topic coverage */
+.topic-coverage-panel {
+  margin-bottom: 16px;
+}
+
+.topic-coverage-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.topic-coverage-item {
+  align-items: flex-start;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.topic-coverage-item strong,
+.topic-coverage-item small {
+  display: block;
+}
+
+.topic-coverage-item small {
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.topic-coverage-item.is-covered svg {
+  color: #22c55e;
+}
+
+.topic-coverage-item.is-ready svg {
+  color: #f5d061;
+}
+
+.topic-coverage-item.is-missing {
+  border-style: dashed;
+}
+
+body[data-theme="light"] .topic-coverage-item.is-covered svg {
+  color: #15803d;
+}
+
+body[data-theme="light"] .topic-coverage-item.is-ready svg {
+  color: #b45309;
+}
