@@ -89,10 +89,12 @@ export function UserRoute({
       </Suspense>
     );
   }
-  if (path === "/app/learn") {
+  if (path === "/app/learn" || path.startsWith("/app/learn/")) {
+    // /app/learn/phishing opens the Learn library focused on that core topic.
+    const topicKey = path === "/app/learn" ? undefined : path.split("/")[3];
     return (
       <Suspense fallback={<RouteFallback label="Loading videos..." />}>
-        <LearnPage token={session.accessToken} />
+        <LearnPage onNavigate={onNavigate} token={session.accessToken} topicKey={topicKey} />
       </Suspense>
     );
   }
