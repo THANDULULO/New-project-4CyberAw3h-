@@ -166,7 +166,7 @@ export function UserDashboard({
           : <>
               <MetricCard
                 label={`Risk: ${riskLabel}`}
-                value={riskLevel === null ? "Baseline" : `${riskLevel}/100`}
+                value={riskLevel === null ? "Baseline" : `${riskLevel}%`}
                 icon={Gauge}
                 tone={riskTone as "cyan" | "green" | "blue"}
               />

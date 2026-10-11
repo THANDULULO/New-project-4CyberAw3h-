@@ -1393,11 +1393,183 @@ input[type="file"]:disabled {
   padding: 0 14px;
 }
 
+.game-fullscreen-topbar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .game-fullscreen-body {
   display: grid;
   min-height: 0;
   overflow: auto;
   padding-top: 14px;
+}
+
+.game-menu-modal {
+  display: grid;
+  gap: 16px;
+  max-width: 480px;
+  max-height: min(84vh, 640px);
+  overflow-y: auto;
+  width: min(100%, 480px);
+}
+
+.game-menu-section {
+  display: grid;
+  gap: 8px;
+}
+
+.game-menu-section .kicker {
+  color: #5fd0c5;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-menu-section strong {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.game-menu-instructions {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.game-menu-instructions li {
+  background: rgba(22, 27, 41, 0.65);
+  border-radius: 8px;
+  color: #c3cadf;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  padding: 10px 12px;
+}
+
+.game-menu-leaderboard {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.game-menu-leaderboard li {
+  align-items: center;
+  background: rgba(22, 27, 41, 0.65);
+  border-radius: 8px;
+  color: #c3cadf;
+  display: flex;
+  font-size: 0.86rem;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.game-menu-leaderboard li.is-current {
+  background: rgba(161, 228, 255, 0.14);
+  color: #ffffff;
+}
+
+.game-menu-audio-row {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.mystery-strip {
+  background: rgba(10, 14, 26, 0.6);
+  border: 1px solid rgba(161, 228, 255, 0.14);
+  border-radius: 14px;
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px;
+}
+
+.mystery-strip-heading h3 {
+  color: #ffffff;
+  margin: 4px 0;
+}
+
+.mystery-strip-heading p {
+  color: #91a4bd;
+  margin: 0;
+  max-width: 640px;
+}
+
+.mystery-card-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.mystery-challenge-card {
+  background: rgba(22, 27, 41, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  cursor: pointer;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  text-align: left;
+}
+
+.mystery-challenge-card.is-unlocked {
+  border-color: rgba(115, 226, 167, 0.4);
+}
+
+.mystery-challenge-card.is-locked {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.mystery-challenge-card strong {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.mystery-challenge-icon {
+  font-size: 1.4rem;
+}
+
+.mystery-challenge-tagline {
+  color: #91a4bd;
+  font-size: 0.82rem;
+}
+
+.mystery-progress-bar {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.mystery-progress-bar i {
+  background: #73e2a7;
+  display: block;
+  height: 100%;
+  width: calc(var(--progress, 0) * 1%);
+}
+
+.mystery-progress-label {
+  color: #c3cadf;
+  font-size: 0.78rem;
+}
+
+.mystery-options-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.mystery-result-note {
+  color: #91a4bd;
+  font-size: 0.82rem;
 }
 
 .game-fullscreen-body .playable-game {
@@ -1500,6 +1672,520 @@ input[type="file"]:disabled {
 
 .cyber-ops-surface.sequence-mode {
   grid-template-rows: auto auto 1fr auto;
+}
+
+.cyber-ops-surface.squash-mode {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+
+/* ──────── SQUASH THE THREAT — the arena IS the screen ──────── */
+
+.squash-arena {
+  background: linear-gradient(160deg, rgba(8, 16, 30, 0.96) 0%, rgba(5, 12, 22, 0.94) 100%);
+  border: 1px solid rgba(95, 208, 197, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  cursor: crosshair;
+  height: min(78vh, 760px);
+  min-height: 420px;
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+  /* On desktop, a mouse click-drag across the object labels is otherwise
+     read by the browser as "select this text" / "drag this out of the
+     page" — that native gesture eats the drag before our pointer-move
+     handler ever sees it, which is why this played fine on a phone (no
+     text-selection gesture there) but did nothing on a PC. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  width: 100%;
+}
+
+.squash-arena * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.squash-hud-bar {
+  align-items: center;
+  background: rgba(4, 10, 20, 0.82);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(95, 208, 197, 0.2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 18px);
+  left: 0;
+  padding: 8px 14px;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 6;
+}
+
+.squash-hud-bar.is-danger {
+  border-bottom-color: rgba(255, 107, 107, 0.5);
+}
+
+.squash-hud-timer {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  position: relative;
+}
+
+.squash-hud-timer svg {
+  transform: rotate(-90deg);
+}
+
+.squash-hud-timer span {
+  color: #c7f7f1;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.squash-hud-timer span.is-danger {
+  animation: timerDangerPulse 0.6s ease-in-out infinite;
+  color: #ff6b6b;
+}
+
+.squash-hud-stat {
+  color: #c7f7f1;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.squash-hud-stat.is-streak {
+  color: #f5d061;
+}
+
+.squash-hud-stat-end {
+  margin-left: auto;
+  opacity: 0.75;
+}
+
+.squash-tutorial-banner {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  border-radius: 999px;
+  color: #ffe8a3;
+  font-size: 0.76rem;
+  font-weight: 800;
+  left: 50%;
+  max-width: 92%;
+  overflow: hidden;
+  padding: 6px 16px;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  text-overflow: ellipsis;
+  top: 52px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 6;
+}
+
+.squash-tutorial-banner.is-feature {
+  background: rgba(95, 208, 197, 0.14);
+  border-color: rgba(95, 208, 197, 0.4);
+  color: #c7f7f1;
+}
+
+.squash-tutorial-banner.is-baseline {
+  background: rgba(200, 210, 224, 0.1);
+  border-color: rgba(200, 210, 224, 0.24);
+  color: #c3ccd8;
+  font-weight: 700;
+}
+
+.squash-tap-feedback {
+  background: rgba(4, 10, 20, 0.92);
+  border-radius: 999px;
+  border: 1px solid rgba(95, 208, 197, 0.3);
+  bottom: 14px;
+  color: #d8e6e8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  left: 50%;
+  max-width: min(90%, 420px);
+  padding: 8px 16px;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  transform: translateX(-50%);
+  z-index: 6;
+}
+
+.squash-tap-feedback.is-correct {
+  border-color: rgba(115, 226, 167, 0.5);
+  color: #73e2a7;
+}
+
+.squash-tap-feedback.is-wrong {
+  border-color: rgba(255, 107, 107, 0.5);
+  color: #ff6b6b;
+}
+
+.squash-arena-empty {
+  align-items: center;
+  color: #5e7a82;
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 700;
+  height: 100%;
+  justify-content: center;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.squash-hint-fab {
+  align-items: center;
+  background: rgba(185, 140, 255, 0.16);
+  border: 1px solid rgba(185, 140, 255, 0.4);
+  border-radius: 999px;
+  bottom: 14px;
+  color: #c0a0ff;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.15rem;
+  height: 44px;
+  justify-content: center;
+  position: absolute;
+  right: 14px;
+  width: 44px;
+  z-index: 6;
+}
+
+.squash-hint-fab:disabled {
+  opacity: 0.4;
+}
+
+.squash-help-fab,
+.squash-voice-fab {
+  align-items: center;
+  background: rgba(20, 30, 48, 0.7);
+  border: 1px solid rgba(200, 210, 224, 0.3);
+  border-radius: 999px;
+  bottom: 14px;
+  color: #dbe4ee;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.1rem;
+  height: 44px;
+  justify-content: center;
+  left: 14px;
+  position: absolute;
+  width: 44px;
+  z-index: 6;
+}
+
+.squash-voice-fab {
+  bottom: 66px;
+}
+
+.squash-object {
+  background: linear-gradient(160deg, rgba(20, 30, 48, 0.96) 0%, rgba(10, 18, 32, 0.96) 100%);
+  border: 2px solid rgba(95, 208, 197, 0.4);
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  max-width: min(260px, 66vw);
+  overflow: hidden;
+  padding: 12px 20px;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.squash-object.is-hit-correct {
+  animation: squashTearOut 0.32s ease-out forwards;
+  border-color: #73e2a7;
+}
+
+@keyframes squashTearOut {
+  0% { transform: translateX(-50%) scale(1); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1.15); opacity: 0; }
+}
+
+.squash-object.is-hit-wrong {
+  animation: squashCrumple 0.36s ease-out forwards;
+  border-color: #ff6b6b;
+}
+
+@keyframes squashCrumple {
+  0% { transform: translateX(-50%) scale(1) rotate(0deg); opacity: 1; }
+  30% { transform: translateX(-50%) scale(0.92) rotate(-4deg); }
+  60% { transform: translateX(-50%) scale(0.85) rotate(5deg); }
+  100% { transform: translateX(-50%) scale(0.6) rotate(0deg); opacity: 0; }
+}
+
+.squash-object.is-hint-threat {
+  border-color: #ff6b6b;
+  box-shadow: 0 0 16px rgba(255, 107, 107, 0.35);
+}
+
+.squash-object.is-hint-safe {
+  border-color: #73e2a7;
+  box-shadow: 0 0 16px rgba(115, 226, 167, 0.35);
+}
+
+.squash-object.is-guided {
+  border-color: #f5d061;
+  box-shadow: 0 0 22px rgba(245, 208, 97, 0.5);
+}
+
+.squash-guide-tag {
+  animation: guideTagPulse 1s ease-in-out infinite;
+  background: #f5d061;
+  border-radius: 999px;
+  color: #1a1404;
+  font-size: 0.68rem;
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  position: absolute;
+  top: -30px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@keyframes guideTagPulse {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.08); }
+}
+
+/* The tear pieces spawned on a successful slash — two halves flung apart */
+.squash-tear-effect {
+  height: 0;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 0;
+  z-index: 3;
+}
+
+.squash-tear-effect i {
+  background: #73e2a7;
+  border-radius: 3px;
+  display: block;
+  height: 26px;
+  position: absolute;
+  top: -13px;
+  width: 34px;
+}
+
+.squash-tear-effect .tear-left {
+  animation: tearFlingLeft 0.38s ease-out forwards;
+  left: -34px;
+}
+
+.squash-tear-effect .tear-right {
+  animation: tearFlingRight 0.38s ease-out forwards;
+  right: -34px;
+}
+
+@keyframes tearFlingLeft {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-38px, 30px) rotate(-70deg); opacity: 0; }
+}
+
+@keyframes tearFlingRight {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(38px, 30px) rotate(70deg); opacity: 0; }
+}
+
+/* A high-value slash gets bigger pieces and a brighter flash — the "smash" */
+.squash-tear-effect.is-big i {
+  background: #f5d061;
+  height: 34px;
+  width: 44px;
+}
+
+.squash-tear-effect.is-big .tear-left {
+  animation-name: tearFlingLeftBig;
+  left: -44px;
+}
+
+.squash-tear-effect.is-big .tear-right {
+  animation-name: tearFlingRightBig;
+  right: -44px;
+}
+
+@keyframes tearFlingLeftBig {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(-60px, 48px) rotate(-100deg) scale(0.8); opacity: 0; }
+}
+
+@keyframes tearFlingRightBig {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(60px, 48px) rotate(100deg) scale(0.8); opacity: 0; }
+}
+
+/* Floating point value shown for a split second on every slash */
+.squash-score-popup {
+  animation: scorePopupRise 0.65s ease-out forwards;
+  color: #73e2a7;
+  font-size: 1.15rem;
+  font-weight: 900;
+  pointer-events: none;
+  position: absolute;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%);
+  z-index: 4;
+}
+
+.squash-score-popup.is-negative {
+  color: #ff6b6b;
+}
+
+@keyframes scorePopupRise {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -40px); opacity: 0; }
+}
+
+/* The bomb — a distinct silhouette, never text, so it's recognized by shape
+   and glow alone, the same way a Fruit Ninja bomb never looks like a fruit. */
+/* The bomb renders as a normal .squash-object card (same pill, same
+   label styling) — it's meant to blend in, not announce itself. The only
+   tell is this small red wire pinned to its top corner. */
+.squash-object.is-bomb {
+  border-color: rgba(255, 107, 107, 0.5);
+}
+
+.bomb-wire {
+  height: 16px;
+  pointer-events: none;
+  position: absolute;
+  right: 8px;
+  top: -7px;
+  width: 12px;
+  z-index: 3;
+}
+
+.bomb-wire::before {
+  background: #ff3b3b;
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 59, 59, 0.85);
+  content: "";
+  height: 13px;
+  position: absolute;
+  right: 3px;
+  top: 0;
+  transform: rotate(20deg);
+  width: 3px;
+}
+
+.bomb-wire::after {
+  background: #ff3b3b;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(255, 59, 59, 0.9);
+  content: "";
+  height: 6px;
+  position: absolute;
+  right: 1px;
+  top: -2px;
+  width: 6px;
+}
+
+.squash-object.is-bomb.is-bomb-hit {
+  animation: bombDetonate 0.44s ease-out forwards;
+}
+
+@keyframes bombDetonate {
+  0% { transform: translateX(-50%) scale(1); opacity: 1; }
+  40% { transform: translateX(-50%) scale(1.6); opacity: 1; box-shadow: 0 0 60px rgba(255, 107, 107, 0.9); }
+  100% { transform: translateX(-50%) scale(0.3); opacity: 0; }
+}
+
+.squash-bomb-warning {
+  background: linear-gradient(160deg, rgba(40, 10, 10, 0.97) 0%, rgba(20, 6, 8, 0.97) 100%);
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 0 60px rgba(255, 107, 107, 0.3);
+  display: grid;
+  gap: 10px;
+  inset: 50% auto auto 50%;
+  justify-items: center;
+  min-width: min(420px, calc(100vw - 48px));
+  padding: 24px;
+  position: fixed;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  z-index: 5010;
+}
+
+.squash-bomb-icon {
+  font-size: 2rem;
+}
+
+.squash-bomb-warning strong {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.squash-bomb-warning p {
+  color: #d8b3b3;
+  font-size: 0.88rem;
+  margin: 0;
+  max-width: 44ch;
+}
+
+.squash-bomb-warning button {
+  background: #ff6b6b;
+  border: none;
+  border-radius: 999px;
+  color: #1a0606;
+  cursor: pointer;
+  font-weight: 900;
+  padding: 10px 24px;
+}
+
+.mission-finale.is-compromised .finale-outcome-label {
+  color: #ff6b6b;
+}
+
+@media (max-width: 560px) {
+  .squash-arena {
+    border-radius: 10px;
+    height: min(82vh, 720px);
+  }
+
+  .squash-hud-bar {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .squash-hud-stat {
+    font-size: 0.7rem;
+  }
+
+  .squash-tutorial-banner {
+    font-size: 0.7rem;
+    top: 44px;
+  }
+
+  .squash-object {
+    font-size: 0.82rem;
+    max-width: 70vw;
+    padding: 10px 16px;
+  }
+
 }
 
 /* Screen flash overlay */
@@ -2154,6 +2840,18 @@ input[type="file"]:disabled {
 
 /* ──────── SEQUENCE HUD ──────── */
 
+.seq-tutorial-banner {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  border-radius: 999px;
+  color: #ffe8a3;
+  font-size: 0.8rem;
+  font-weight: 800;
+  justify-self: center;
+  padding: 8px 18px;
+  text-align: center;
+}
+
 .sequence-ops-hud {
   align-items: center;
   background: rgba(5, 12, 24, 0.88);
@@ -2161,8 +2859,30 @@ input[type="file"]:disabled {
   border-radius: 12px;
   display: grid;
   gap: 12px;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr auto auto auto auto;
   padding: 12px 18px;
+}
+
+.seq-hud-timer {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+}
+
+.seq-hud-timer strong {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.seq-hud-timer.is-danger strong {
+  color: #ff6b6b;
+}
+
+.seq-streak-pip {
+  color: #f5d061;
+  font-size: 0.76rem;
+  font-weight: 800;
 }
 
 .seq-hud-progress {
@@ -2475,6 +3195,305 @@ input[type="file"]:disabled {
 }
 
 /* ============================================================
+   BREACH MAZE — Ghost Protocol
+   ============================================================ */
+
+.cyber-ops-surface.maze-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.maze-hud {
+  align-items: center;
+  background: rgba(5, 12, 24, 0.88);
+  border: 1px solid rgba(95, 208, 197, 0.22);
+  border-radius: 12px;
+  display: flex;
+  gap: clamp(10px, 2vw, 20px);
+  padding: 12px 18px;
+}
+
+.maze-hud > div {
+  display: grid;
+  gap: 4px;
+}
+
+.maze-hud-timer strong {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.maze-hud-timer.is-danger strong {
+  color: #ff6b6b;
+}
+
+.maze-corridor {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.maze-doors-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin: 0 auto;
+  max-width: 900px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.maze-doors-grid .word-option-btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 80px;
+  text-transform: none;
+}
+
+.maze-door-detail {
+  color: #8891a3;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+/* ============================================================
+   SORT & ESCALATE — Department Elite
+   ============================================================ */
+
+.cyber-ops-surface.sort-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.sort-hud-timer {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.sort-hud-timer span {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sort-hud-timer span.is-danger {
+  color: #ff6b6b;
+}
+
+.sort-actions-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 auto;
+  max-width: 700px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.sort-action-btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 84px;
+  text-transform: none;
+}
+
+@media (max-width: 760px) {
+  .sort-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
+   COMMAND CENTER — Nexus Command
+   ============================================================ */
+
+.cyber-ops-surface.command-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.command-resource-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin: 0 auto;
+  max-width: 900px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.command-resource-btn {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 96px;
+  text-transform: none;
+}
+
+.command-resource-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* ============================================================
+   THE CALL — Social Pressure
+   ============================================================ */
+
+.cyber-ops-surface.call-mode {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.call-transcript {
+  background: rgba(5, 12, 24, 0.7);
+  border: 1px solid rgba(95, 208, 197, 0.2);
+  border-left: 3px solid #f5d061;
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px;
+}
+
+.call-role {
+  color: #f5d061;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.call-line {
+  color: #e6edf5;
+  font-size: 1.05rem;
+  font-style: italic;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.call-options {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 0 auto;
+  max-width: 900px;
+  padding: 4px 0;
+  width: 100%;
+}
+
+/* ============================================================
+   COMPARE MISSION — Which One's Real?
+   ============================================================ */
+
+.cyber-ops-surface.compare-mode {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.compare-hud {
+  align-items: center;
+  background: rgba(5, 12, 24, 0.88);
+  border: 1px solid rgba(95, 208, 197, 0.22);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2vw, 20px);
+  padding: 12px 18px;
+}
+
+.compare-hud > div {
+  display: grid;
+  gap: 4px;
+}
+
+.compare-hud-timer strong {
+  color: #c7f7f1;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-hud-timer strong.is-danger {
+  color: #ff6b6b;
+}
+
+.compare-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.compare-card {
+  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
+  border: 2px solid rgba(95, 208, 197, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s;
+}
+
+.compare-card.is-idle:hover {
+  border-color: rgba(95, 208, 197, 0.65);
+  transform: translateY(-3px);
+}
+
+.compare-card.is-locked {
+  cursor: default;
+}
+
+.compare-card-sender {
+  color: #8891a3;
+  font-size: 0.76rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-card-subject {
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.compare-card-clue {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #c7d3e6;
+  font-size: 0.82rem;
+  padding-top: 10px;
+}
+
+.compare-card.is-real {
+  background: rgba(115, 226, 167, 0.1);
+  border-color: rgba(115, 226, 167, 0.55);
+  box-shadow: 0 0 16px rgba(115, 226, 167, 0.24);
+}
+
+.compare-card.is-real .compare-card-clue {
+  color: #73e2a7;
+}
+
+.compare-card.is-fake {
+  background: rgba(255, 107, 107, 0.1);
+  border-color: rgba(255, 107, 107, 0.5);
+  box-shadow: 0 0 16px rgba(255, 107, 107, 0.22);
+}
+
+.compare-card.is-fake .compare-card-clue {
+  color: #ff9a9a;
+}
+
+@media (max-width: 760px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
    CYBER WORD GAME (MATCH3 mode)
    ============================================================ */
 
@@ -2533,53 +3552,63 @@ input[type="file"]:disabled {
 }
 
 /* Word blank slots */
-.word-blanks-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
+/* Word options — pick the whole word, not letter-by-letter */
+.word-options-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 auto;
+  max-width: 1100px;
   padding: 4px 0;
+  width: 100%;
 }
 
-.letter-blank {
+.word-option-btn {
   align-items: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  display: flex;
-  font-size: 1.6rem;
-  font-weight: 900;
-  height: 58px;
-  justify-content: center;
-  min-width: 50px;
-  padding: 0 6px;
-  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-}
-
-.letter-blank span {
+  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
+  border: 2px solid rgba(95, 208, 197, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
   color: #ffffff;
-  font-size: 1.4rem;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.3rem;
   font-weight: 900;
-  letter-spacing: 0.05em;
-  line-height: 1;
+  justify-content: center;
+  letter-spacing: 0.04em;
+  min-height: 68px;
+  padding: 16px 20px;
+  text-align: center;
   text-transform: uppercase;
+  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s, opacity 0.2s;
 }
 
-.letter-blank.is-active {
-  border-color: rgba(95, 208, 197, 0.7);
-  box-shadow: 0 0 14px rgba(95, 208, 197, 0.28);
+.word-option-btn.is-idle:hover {
+  background: linear-gradient(145deg, rgba(95, 208, 197, 0.18), rgba(60, 160, 155, 0.12));
+  border-color: rgba(95, 208, 197, 0.65);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(95, 208, 197, 0.22);
+  transform: translateY(-4px) scale(1.02);
 }
 
-.letter-blank.is-filled {
-  background: rgba(95, 208, 197, 0.08);
-  border-color: rgba(95, 208, 197, 0.4);
+.word-option-btn.is-idle:active {
+  transform: translateY(-1px) scale(0.98);
 }
 
-.letter-blank.is-win {
+.word-option-btn.is-eliminated {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.2);
+  cursor: default;
+  text-decoration: line-through;
+}
+
+.word-option-btn.is-correct {
   animation: blankWin 0.4s ease-out;
   background: rgba(115, 226, 167, 0.14);
   border-color: rgba(115, 226, 167, 0.55);
   box-shadow: 0 0 16px rgba(115, 226, 167, 0.28);
+  color: #73e2a7;
 }
 
 @keyframes blankWin {
@@ -2588,15 +3617,17 @@ input[type="file"]:disabled {
   100% { transform: scale(1); }
 }
 
-.letter-blank.is-reveal {
-  animation: blankReveal 0.3s ease-out;
-  background: rgba(255, 107, 107, 0.1);
-  border-color: rgba(255, 107, 107, 0.4);
+.word-option-btn.is-wrong {
+  animation: letterWrongShake 0.52s ease-out;
+  background: rgba(255, 107, 107, 0.14);
+  border-color: rgba(255, 107, 107, 0.55);
+  box-shadow: 0 0 14px rgba(255, 107, 107, 0.3);
+  color: #ff9a9a;
 }
 
-@keyframes blankReveal {
-  0% { transform: scale(1.1); opacity: 0.5; }
-  100% { transform: scale(1); opacity: 1; }
+.word-option-btn.is-dimmed {
+  cursor: default;
+  opacity: 0.45;
 }
 
 /* Word phase banners */
@@ -2645,62 +3676,6 @@ input[type="file"]:disabled {
   letter-spacing: 0.1em;
   opacity: 0.7;
   text-transform: uppercase;
-}
-
-/* Letter bank */
-.letter-bank-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  padding: 4px 0;
-}
-
-.letter-tile {
-  align-items: center;
-  background: linear-gradient(145deg, rgba(18, 32, 52, 0.96), rgba(10, 22, 38, 0.92));
-  border: 2px solid rgba(95, 208, 197, 0.28);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(95, 208, 197, 0.1);
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  font-size: 1.35rem;
-  font-weight: 900;
-  height: 58px;
-  justify-content: center;
-  letter-spacing: 0.06em;
-  position: relative;
-  text-transform: uppercase;
-  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.12s;
-  width: 54px;
-}
-
-.letter-tile.is-ready:hover {
-  background: linear-gradient(145deg, rgba(95, 208, 197, 0.18), rgba(60, 160, 155, 0.12));
-  border-color: rgba(95, 208, 197, 0.65);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(95, 208, 197, 0.22);
-  transform: translateY(-4px) scale(1.04);
-}
-
-.letter-tile.is-ready:active {
-  transform: translateY(-1px) scale(0.97);
-}
-
-.letter-tile.is-used {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.2);
-  cursor: default;
-}
-
-.letter-tile.is-wrong {
-  animation: letterWrongShake 0.52s ease-out;
-  background: rgba(255, 107, 107, 0.14);
-  border-color: rgba(255, 107, 107, 0.55);
-  box-shadow: 0 0 14px rgba(255, 107, 107, 0.3);
-  color: #ff9a9a;
 }
 
 @keyframes letterWrongShake {
@@ -2753,16 +3728,14 @@ input[type="file"]:disabled {
     font-size: 2.2rem;
   }
 
-  .letter-blank {
-    font-size: 1.2rem;
-    height: 48px;
-    min-width: 40px;
+  .word-options-grid {
+    grid-template-columns: 1fr;
   }
 
-  .letter-tile {
-    font-size: 1.1rem;
-    height: 50px;
-    width: 46px;
+  .word-option-btn {
+    font-size: 1.05rem;
+    min-height: 56px;
+    padding: 12px 16px;
   }
 
   .word-game-hud {
@@ -3287,6 +4260,39 @@ input[type="file"]:disabled {
   letter-spacing: 0.08em;
   padding: 10px clamp(18px, 2vw, 26px);
   text-transform: uppercase;
+}
+
+.hero-world-progress {
+  color: #5fd0c5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 0 clamp(18px, 2vw, 26px) 14px;
+  text-align: right;
+}
+
+.hero-zone-badge {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.74rem;
+  font-weight: 800;
+  gap: 6px;
+  margin: 0 clamp(18px, 2vw, 26px) 10px;
+  padding: 6px 14px;
+  width: fit-content;
+}
+
+.hero-zone-badge.is-recommended {
+  background: rgba(245, 208, 97, 0.14);
+  border: 1px solid rgba(245, 208, 97, 0.4);
+  color: #f5d061;
+}
+
+.hero-zone-badge.is-campaign {
+  background: rgba(95, 208, 197, 0.12);
+  border: 1px solid rgba(95, 208, 197, 0.35);
+  color: #5fd0c5;
 }
 
 /* ============================================================
@@ -5698,6 +6704,29 @@ body[data-theme="light"] .institution-row-info strong {
   color: #a7b1ba;
   line-height: 1.6;
   margin: 0;
+}
+
+.quiz-retry-gate {
+  background: rgba(255, 107, 107, 0.06);
+  border: 1px solid rgba(255, 107, 107, 0.22);
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.quiz-retry-gate h3 {
+  color: #ffffff;
+  margin: 0;
+}
+
+.quiz-retry-ack {
+  align-items: center;
+  color: #c3cadf;
+  display: flex;
+  font-size: 0.88rem;
+  gap: 8px;
 }
 
 .quiz-question-list,
@@ -11193,6 +12222,41 @@ body[data-theme="light"] .enterprise-shell textarea {
 
 .mission-verdict-strip {
   border-color: rgba(255, 208, 97, 0.28);
+}
+
+.mission-recommendation-top {
+  align-items: flex-start;
+  background: rgba(245, 208, 97, 0.1);
+  border: 1px solid rgba(245, 208, 97, 0.35);
+  border-radius: 10px;
+  color: #f5d061;
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.mission-recommendation-top > div {
+  display: grid;
+  gap: 4px;
+}
+
+.mission-recommendation-top span {
+  color: #ffe8a3;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mission-recommendation-top strong {
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.mission-recommendation-top p {
+  color: #f0dba8;
+  font-size: 0.84rem;
+  margin: 0;
 }
 
 .mission-quiz-nudge {

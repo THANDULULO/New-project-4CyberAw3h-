@@ -11,6 +11,7 @@ import {
   Lock,
   MailWarning,
   Medal,
+  Menu,
   Play,
   RotateCcw,
   ShieldCheck,
@@ -21,7 +22,20 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { type GameMode, type Match3Result, getMissionConfig, getStageConcept } from "../../game/gameTypes";
+import {
+  type EffectiveGameMode,
+  type Match3Result,
+  type MysteryChallengeDefinition,
+  MYSTERY_CHALLENGES,
+  buildMysteryCards,
+  getEffectiveGameMode,
+  getMissionConfig,
+  getMysteryProgress,
+  getStageConcept,
+  isVoiceMuted,
+  setVoiceMuted
+} from "../../game/gameTypes";
+import { type MysteryResult } from "../../game/CyberGameEngine";
 import {
   type GameLeaderboard,
   type GameLeaderboardEntry,
@@ -41,6 +55,9 @@ import { AnimatedNumber } from "../../components/AnimatedNumber";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
+);
+const MysteryMission = lazy(() =>
+  import("../../game/CyberGameEngine").then((module) => ({ default: module.MysteryMission }))
 );
 
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
@@ -76,6 +93,13 @@ export function GameLandingPage({
   const [briefingStage, setBriefingStage] = useState<GameStage | null>(null);
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeStage, setActiveStage] = useState<GameStage | null>(null);
+  const [activeSeed, setActiveSeed] = useState<string | null>(null);
+  const [activeMysteryChallenge, setActiveMysteryChallenge] = useState<MysteryChallengeDefinition | null>(null);
+  const [mysterySeed, setMysterySeed] = useState<string | null>(null);
+  const [mysteryResultSummary, setMysteryResultSummary] = useState<{
+    challenge: MysteryChallengeDefinition;
+    result: MysteryResult;
+  } | null>(null);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -149,6 +173,7 @@ export function GameLandingPage({
       const response = await startGameSession(token, stage.id);
       setActiveSession(response.session);
       setActiveStage(stage);
+      setActiveSeed(response.seed);
       setBriefingStage(null);
       await refresh();
     } catch (error) {
@@ -170,6 +195,7 @@ export function GameLandingPage({
     // finale screen with a disabled button while the API call runs.
     setActiveSession(null);
     setActiveStage(null);
+    setActiveSeed(null);
 
     try {
       const response = await completeGameSession(token, {
@@ -191,7 +217,7 @@ export function GameLandingPage({
         stage: completedStage,
         outcome: result.outcome,
         mistakes: result.mistakes.length,
-        behavior: getBehaviorTested(completedStage),
+        behavior: getBehaviorTested(completedStage, nextState.stages),
         recommendation:
           response.coachingFeedback?.summary ??
           getPostMissionRecommendation(completedStage, result.outcome, result.mistakes.length),
@@ -235,6 +261,7 @@ export function GameLandingPage({
       });
       setActiveSession(null);
       setActiveStage(null);
+      setActiveSeed(null);
       await refresh();
       setNotice("Stage abandoned. Your campaign map is still saved.");
     } catch (error) {
@@ -243,6 +270,43 @@ export function GameLandingPage({
       setIsBusy(false);
     }
   }, [activeSession, refresh, token]);
+
+  // Mystery Challenges don't have a real backend GameStage behind them —
+  // they're a client-side mashup of existing zone content, gated by
+  // combined star progress across the zones they draw from (see
+  // getMysteryProgress in gameTypes.ts). So this whole flow runs outside
+  // startGameSession/completeGameSession: no session to abandon, and the
+  // result is a local bonus badge rather than XP or a leaderboard entry.
+  const mysteryCards = useMemo(
+    () => (activeMysteryChallenge && mysterySeed ? buildMysteryCards(activeMysteryChallenge, stages, mysterySeed) : []),
+    [activeMysteryChallenge, mysterySeed, stages]
+  );
+
+  function launchMystery(challenge: MysteryChallengeDefinition) {
+    setActiveMysteryChallenge(challenge);
+    setMysterySeed(`mystery:${challenge.id}:${Date.now()}`);
+  }
+
+  function exitMystery() {
+    setActiveMysteryChallenge(null);
+    setMysterySeed(null);
+  }
+
+  function completeMystery(result: MysteryResult) {
+    if (!activeMysteryChallenge) return;
+    const challenge = activeMysteryChallenge;
+    try {
+      const key = `cyberaw3h-mystery-${challenge.id}-best-stars`;
+      const previousBest = Number(window.localStorage.getItem(key) ?? "0");
+      if (result.stars > previousBest) window.localStorage.setItem(key, String(result.stars));
+    } catch {
+      // Best-effort only — a private-browsing session that blocks
+      // localStorage just won't remember a best score between visits.
+    }
+    setActiveMysteryChallenge(null);
+    setMysterySeed(null);
+    setMysteryResultSummary({ challenge, result });
+  }
 
   return (
     <section className="game-world-page">
@@ -255,13 +319,13 @@ export function GameLandingPage({
         </button>
 
         <div className="game-world-title">
-          <span className="kicker">CyberAw3h Game Mode</span>
-          <h1>Nexus Defense Map</h1>
+          <span className="kicker">CyberAw3h Game</span>
+          <h1>Cyber Training Game</h1>
         </div>
 
         <div className="game-world-status" aria-label="Game profile status">
-          <StatusPill icon={<BatteryCharging size={17} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
-          <StatusPill icon={<Sparkles size={17} />} label="XP (Points)" value={(profile?.xp ?? 0).toString()} />
+          <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+          <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
         </div>
       </header>
@@ -276,7 +340,7 @@ export function GameLandingPage({
       ) : null}
       {!stages.length && !activeSession ? (
         <div className="game-world-notice">
-          Loading your department mission map. ICT, Finance, HR, Student, and Executive routes are filtered by your profile.
+          Loading your levels — matched to your role and department.
         </div>
       ) : null}
 
@@ -294,6 +358,38 @@ export function GameLandingPage({
         stages={stages}
         totalStars={totalStars}
       />
+
+      <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
+
+      {mysteryResultSummary ? (
+        <div className="confirmation-backdrop" aria-label="Mystery challenge result" aria-modal="true" role="dialog">
+          <div className="confirmation-modal game-menu-modal">
+            <h2>{mysteryResultSummary.result.outcome === "PASSED" ? "Challenge cleared!" : "Challenge failed"}</h2>
+            <p>
+              {mysteryResultSummary.challenge.title} — {mysteryResultSummary.result.correct}/
+              {mysteryResultSummary.result.total} correct
+              {mysteryResultSummary.result.stars > 0 ? ` — ${"⭐".repeat(mysteryResultSummary.result.stars)}` : ""}
+            </p>
+            <p className="mystery-result-note">
+              Bonus challenge — this result is saved on this device only and doesn't affect your XP or leaderboard
+              rank.
+            </p>
+            <div className="confirmation-actions">
+              <button className="secondary-action is-complete" onClick={() => setMysteryResultSummary(null)} type="button">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {activeMysteryChallenge && mysterySeed ? (
+        <MysteryFullscreenShell onExit={exitMystery} tagline={activeMysteryChallenge.tagline} title={activeMysteryChallenge.title}>
+          <Suspense fallback={<div className="playable-loading">Loading challenge...</div>}>
+            <MysteryMission cards={mysteryCards} onComplete={completeMystery} title={activeMysteryChallenge.title} />
+          </Suspense>
+        </MysteryFullscreenShell>
+      ) : null}
 
       {missionResult ? (
         <MissionResultPanel
@@ -313,12 +409,16 @@ export function GameLandingPage({
 
       {briefingStage ? (
         <GameFullscreenShell
+          allStages={stages}
           isBusy={isBusy}
+          leaderboard={leaderboard}
           onExit={() => setBriefingStage(null)}
+          powerMovesUnlocked={powerMovesUnlocked}
           stage={briefingStage}
           title="Mission Briefing"
         >
           <MissionBriefing
+            allStages={stages}
             onExit={() => setBriefingStage(null)}
             onNavigate={onNavigate}
             onSkip={() => void launch(briefingStage)}
@@ -331,15 +431,20 @@ export function GameLandingPage({
 
       {activeSession && activeStage ? (
         <GameFullscreenShell
+          allStages={stages}
           isBusy={isBusy}
+          leaderboard={leaderboard}
           onExit={abandonSession}
+          powerMovesUnlocked={powerMovesUnlocked}
           stage={activeStage}
           title="Mission Active"
         >
           <Suspense fallback={<div className="playable-loading">Loading game engine...</div>}>
             <CyberGameEngine
+              allStages={stages}
               onComplete={completeFromGame}
               powerMovesUnlocked={powerMovesUnlocked}
+              seed={activeSeed ?? undefined}
               stage={activeStage}
             />
           </Suspense>
@@ -463,14 +568,17 @@ function GameHeroHub({
   onStart: () => void;
   onSelectStage: (stageId: string) => void;
 }) {
-  const mode = selectedStage ? getMissionConfig(selectedStage).mode : "MATCH3";
+  const mode = selectedStage ? getEffectiveGameMode(selectedStage, stages) : "WORD";
   const modeCopy = getModeCopy(mode);
   const canPlay = selectedStage ? canPlayStage(selectedStage, profile) : false;
   const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
   const audienceRole = selectedStage ? getStageAudienceRole(selectedStage) : null;
-  const missionStory = selectedStage
-    ? getRoleMissionStory(audienceRole, selectedStage)
-    : "CyberAw3h is preparing your campaign map from your role, department, and current risk profile.";
+  const gate = selectedStage?.worldGatePending;
+  const missionStory = gate
+    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) in ${gate.world} to unlock this world — replay earlier levels for a better score.`
+    : selectedStage
+      ? getRoleMissionStory(audienceRole, selectedStage)
+      : "CyberAw3h is preparing your levels from your role, department, and current progress.";
   const selectedLevel = selectedStage ? `Level ${selectedStage.levelNumber}` : "Syncing";
   const totalStages = stages.length || 0;
   const nextChip = formatNextRegen(profile?.nextRegenerationAt);
@@ -480,18 +588,18 @@ function GameHeroHub({
     <section className="game-hero-hub" aria-label="Game launch overview">
       <div className="game-hero-primary">
         <div className="game-hero-copy">
-          <span className="kicker">Mission Control</span>
-          <h2>{complete ? "Campaign complete" : selectedStage?.title ?? "Loading your next mission"}</h2>
-          <p>{complete ? "Replay missions to improve your score or try harder simulations." : missionStory}</p>
+          <span className="kicker">Your Next Level</span>
+          <h2>{complete ? "You've cleared every level" : selectedStage?.title ?? "Loading your next level"}</h2>
+          <p>{complete ? "Replay levels to improve your score or try harder ones." : missionStory}</p>
 
           <div className="game-hero-actions">
             <button className="game-primary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onStart} type="button">
               <Play size={18} />
-              {selectedStage ? `Play Level ${selectedStage.levelNumber}` : "Play Mission"}
+              {selectedStage ? `Play Level ${selectedStage.levelNumber}` : "Play"}
             </button>
             <button className="game-secondary-action" disabled={!selectedStage || !canPlay || isBusy} onClick={onBriefing} type="button">
               <Target size={18} />
-              Briefing
+              How to play
             </button>
           </div>
         </div>
@@ -502,18 +610,18 @@ function GameHeroHub({
             <strong>{formatStageStatus(status)}</strong>
           </div>
           <div className="hero-readout-grid">
-            <HeroReadout icon={<Crosshair size={18} />} label="Mode" value={modeCopy.label} />
+            <HeroReadout icon={<Crosshair size={18} />} label="Game" value={modeCopy.label} />
             <HeroReadout icon={<ShieldCheck size={18} />} label="Progress" value={`${progressPercent}%`} />
-            <HeroReadout icon={<BatteryCharging size={18} />} label="Chips" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+            <HeroReadout icon={<BatteryCharging size={18} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
             <HeroReadout icon={<Star size={18} />} label="Stars" value={totalStars.toString()} />
           </div>
         </div>
       </div>
 
       <div className="hero-campaign-track">
-        <span>Campaign clearance</span>
+        <span>Levels cleared</span>
         <strong>
-          <AnimatedNumber value={clearedStageCount} />/{totalStages || "--"} stages
+          <AnimatedNumber value={clearedStageCount} />/{totalStages || "--"} levels
         </strong>
         <i style={{ "--progress": progressPercent } as CSSProperties} />
       </div>
@@ -527,9 +635,31 @@ function GameHeroHub({
       />
 
       <div className="hero-perk-strip">
-        <span>{powerMovesUnlocked ? "Power moves online" : "Power moves unlock at 10 cleared stages"}</span>
-        <span>{nextChip === "Full" ? "Cyber Chips full" : `Next chip ${nextChip}`}</span>
+        <span>{powerMovesUnlocked ? "Bonus moves unlocked" : "Bonus moves unlock at 10 cleared levels"}</span>
+        <span>{nextChip === "Full" ? "Lives full" : `Next life ${nextChip}`}</span>
       </div>
+
+      {selectedStage?.isRecommendedZone ? (
+        <div className="hero-zone-badge is-recommended">
+          <Target size={14} />
+          Recommended for you — your baseline flagged this as your biggest gap
+        </div>
+      ) : selectedStage?.unlockedByCampaign ? (
+        <div className="hero-zone-badge is-campaign">
+          <ShieldCheck size={14} />
+          Unlocked by an active campaign assigned to you
+        </div>
+      ) : null}
+
+      {selectedStage?.worldProgress ? (
+        <div className="hero-world-progress">
+          <span>
+            {selectedStage.worldProgress.world}: <AnimatedNumber value={selectedStage.worldProgress.earnedStars} />/
+            {selectedStage.worldProgress.totalPossibleStars} stars
+            {selectedStage.worldProgress.isGold ? " — Gold ★" : ` (need ${selectedStage.worldProgress.minStarsToAdvance} to advance)`}
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -570,7 +700,7 @@ function LinearStagePath({
     <div className="linear-stage-path" aria-label="Linear campaign route">
       {stages.map((stage, index) => {
         const status = getStageStatus(stage, continueStage);
-        const mode = getMissionConfig(stage).mode;
+        const mode = getEffectiveGameMode(stage, stages);
         const Icon = getModeIcon(mode);
         const isSelected = selectedStage?.id === stage.id;
         const canPlay = canPlayStage(stage, profile);
@@ -619,8 +749,8 @@ function CompactMissionInfo({
   powerMovesUnlocked: boolean;
   nextChip: string;
 }) {
-  const mode = getMissionConfig(selectedStage).mode;
-  const objectives = formatObjectives(selectedStage).slice(0, 3);
+  const mode = getEffectiveGameMode(selectedStage, stages);
+  const objectives = formatObjectives(selectedStage, stages).slice(0, 3);
   const nextStage = stages.find((stage) => stage.levelNumber === selectedStage.levelNumber + 1);
 
   return (
@@ -711,6 +841,17 @@ function MissionResultPanel({
         </div>
       </div>
 
+      {!passed && result.coachingFeedback ? (
+        <div className="mission-recommendation-top">
+          <Target size={18} />
+          <div>
+            <span>Recommended next</span>
+            <strong>{result.coachingFeedback.adaptiveNextStep.label}</strong>
+            <p>{result.coachingFeedback.adaptiveNextStep.reason}</p>
+          </div>
+        </div>
+      ) : null}
+
       <div className={passed ? "mission-verdict-strip is-passed" : "mission-verdict-strip"}>
         <strong>{passed ? "Behavior evidence improved" : "Behavior gap found"}</strong>
         <span>
@@ -779,25 +920,21 @@ function MissionResultPanel({
           <span>Evidence captured</span>
           <strong>Score, mistakes, telemetry</strong>
         </div>
-        <div>
-          <span>Recommended module</span>
-          <strong>{result.coachingFeedback?.adaptiveNextStep.label ?? result.stage.topic}</strong>
-        </div>
+        {passed ? (
+          <div>
+            <span>Recommended module</span>
+            <strong>{result.coachingFeedback?.adaptiveNextStep.label ?? result.stage.topic}</strong>
+          </div>
+        ) : null}
         <div>
           <span>Next unlock</span>
           <strong>{result.nextStageTitle ?? "Replay for more stars"}</strong>
         </div>
         {result.coachingFeedback ? (
-          <>
-            <div>
-              <span>Adaptive reason</span>
-              <strong>{result.coachingFeedback.adaptiveNextStep.reason}</strong>
-            </div>
-            <div>
-              <span>Team signal</span>
-              <strong>{result.coachingFeedback.teamSignal.label}</strong>
-            </div>
-          </>
+          <div>
+            <span>Team signal</span>
+            <strong>{result.coachingFeedback.teamSignal.label}</strong>
+          </div>
         ) : null}
       </div>
 
@@ -951,16 +1088,23 @@ function GameFullscreenShell({
   isBusy,
   onExit,
   stage,
-  title
+  title,
+  allStages,
+  leaderboard,
+  powerMovesUnlocked
 }: {
   children: ReactNode;
   isBusy: boolean;
   onExit: () => void;
   stage: GameStage;
   title: string;
+  allStages?: GameStage[];
+  leaderboard?: GameLeaderboard | null;
+  powerMovesUnlocked?: boolean;
 }) {
-  const mode = getMissionConfig(stage).mode;
+  const mode = getEffectiveGameMode(stage, allStages);
   const modeCopy = getModeCopy(mode);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <section className="game-fullscreen-shell">
@@ -972,12 +1116,189 @@ function GameFullscreenShell({
             {stage.world} / Level {stage.levelNumber} / {modeCopy.label} / {stage.difficulty}
           </p>
         </div>
+        <div className="game-fullscreen-topbar-actions">
+        <button onClick={() => setMenuOpen(true)} type="button">
+          <Menu size={18} />
+          Menu
+        </button>
         <button disabled={isBusy} onClick={onExit} type="button">
           <X size={18} />
           {title === "Mission Active" ? "Abort Stage" : "Back to Map"}
         </button>
+        </div>
       </header>
       <div className="game-fullscreen-body">{children}</div>
+
+      {menuOpen ? (
+        <InGameMenu
+          instructions={getModeInstructions(mode, Boolean(powerMovesUnlocked))}
+          leaderboard={leaderboard}
+          modeLabel={modeCopy.label}
+          onClose={() => setMenuOpen(false)}
+          onExit={() => {
+            setMenuOpen(false);
+            onExit();
+          }}
+          stage={stage}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function InGameMenu({
+  onClose,
+  onExit,
+  stage,
+  modeLabel,
+  instructions,
+  leaderboard
+}: {
+  onClose: () => void;
+  onExit: () => void;
+  stage: GameStage;
+  modeLabel: string;
+  instructions: string[];
+  leaderboard?: GameLeaderboard | null;
+}) {
+  const [voiceMuted, setMuted] = useState(() => isVoiceMuted());
+  const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
+
+  function toggleVoice() {
+    const next = !voiceMuted;
+    setMuted(next);
+    setVoiceMuted(next);
+  }
+
+  return (
+    <div className="confirmation-backdrop" aria-label="In-game menu" aria-modal="true" role="dialog">
+      <div className="confirmation-modal game-menu-modal">
+        <h2>Menu</h2>
+
+        {stage.worldProgress ? (
+          <div className="game-menu-section">
+            <span className="kicker">{stage.worldProgress.world}</span>
+            <strong>
+              {stage.worldProgress.earnedStars}/{stage.worldProgress.totalPossibleStars} stars
+            </strong>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section">
+          <span className="kicker">How to play — {modeLabel}</span>
+          <ul className="game-menu-instructions">
+            {instructions.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+
+        {topEntries.length ? (
+          <div className="game-menu-section">
+            <span className="kicker">Leaderboard</span>
+            <ul className="game-menu-leaderboard">
+              {topEntries.map((entry) => (
+                <li className={entry.isCurrentUser ? "is-current" : ""} key={entry.userId}>
+                  <span>#{entry.rank} {entry.displayName}</span>
+                  <span>{entry.stars} ★</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section game-menu-audio-row">
+          <span className="kicker">Audio</span>
+          <button className="secondary-action" onClick={toggleVoice} type="button">
+            {voiceMuted ? "🔇 Voice tips off" : "🔊 Voice tips on"}
+          </button>
+        </div>
+
+        <div className="confirmation-actions">
+          <button className="secondary-action" onClick={onExit} type="button">
+            Exit to Map
+          </button>
+          <button className="secondary-action is-complete" onClick={onClose} type="button">
+            Resume
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MysteryFullscreenShell({
+  children,
+  onExit,
+  title,
+  tagline
+}: {
+  children: ReactNode;
+  onExit: () => void;
+  title: string;
+  tagline: string;
+}) {
+  return (
+    <section className="game-fullscreen-shell">
+      <header className="game-fullscreen-topbar">
+        <div>
+          <span className="kicker">Mystery Challenge</span>
+          <h1>{title}</h1>
+          <p>{tagline}</p>
+        </div>
+        <button onClick={onExit} type="button">
+          <X size={18} />
+          Exit Challenge
+        </button>
+      </header>
+      <div className="game-fullscreen-body">{children}</div>
+    </section>
+  );
+}
+
+function MysteryChallengesStrip({
+  stages,
+  onLaunch
+}: {
+  stages: GameStage[];
+  onLaunch: (challenge: MysteryChallengeDefinition) => void;
+}) {
+  if (!stages.length) return null;
+
+  return (
+    <section aria-label="Mystery challenges" className="mystery-strip">
+      <div className="mystery-strip-heading">
+        <span className="kicker">Mystery Challenges</span>
+        <h3>Cross-zone capstones</h3>
+        <p>Clear enough of the zones behind each challenge to unlock a mashup pulling scenarios from all of them at once.</p>
+      </div>
+      <div className="mystery-card-grid">
+        {MYSTERY_CHALLENGES.map((challenge) => {
+          const progress = getMysteryProgress(challenge, stages);
+          const percent = progress.total ? Math.min(100, Math.round((progress.earned / progress.total) * 100)) : 0;
+          return (
+            <button
+              className={progress.unlocked ? "mystery-challenge-card is-unlocked" : "mystery-challenge-card is-locked"}
+              disabled={!progress.unlocked}
+              key={challenge.id}
+              onClick={() => onLaunch(challenge)}
+              type="button"
+            >
+              <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+              <strong>{challenge.title}</strong>
+              <span className="mystery-challenge-tagline">{challenge.tagline}</span>
+              <div className="mystery-progress-bar">
+                <i style={{ "--progress": percent } as CSSProperties} />
+              </div>
+              <span className="mystery-progress-label">
+                {progress.unlocked
+                  ? "Unlocked — tap to play"
+                  : `${progress.earned}/${progress.required} stars needed across these zones`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -988,7 +1309,8 @@ function MissionBriefing({
   onStart,
   onSkip,
   onExit,
-  onNavigate
+  onNavigate,
+  allStages
 }: {
   stage: GameStage;
   powerMovesUnlocked: boolean;
@@ -996,10 +1318,12 @@ function MissionBriefing({
   onSkip: () => void;
   onExit: () => void;
   onNavigate: (path: string) => void;
+  allStages?: GameStage[];
 }) {
   const assistActive = !stage.relatedQuizPassed;
   const config = getMissionConfig(stage, { assistActive });
-  const modeCopy = getModeCopy(config.mode);
+  const mode = getEffectiveGameMode(stage, allStages);
+  const modeCopy = getModeCopy(mode);
   const audienceRole = getStageAudienceRole(stage);
   const concept = getStageConcept(stage);
 
@@ -1070,7 +1394,7 @@ function MissionBriefing({
           </div>
         </div>
         <div className="briefing-instructions">
-          {getModeInstructions(config.mode, powerMovesUnlocked || assistActive).map((instruction) => (
+          {getModeInstructions(mode, powerMovesUnlocked || assistActive).map((instruction) => (
             <span key={instruction}>{instruction}</span>
           ))}
         </div>
@@ -1092,14 +1416,14 @@ function MissionBriefing({
   );
 }
 
-function getModeCopy(mode: GameMode) {
+function getModeCopy(mode: EffectiveGameMode) {
   if (mode === "TRIAGE") {
     return {
-      label: "Inbox Triage",
-      mapLabel: "Report or allow",
-      title: "Decide what to report and what to allow",
+      label: "Squash the Threat",
+      mapLabel: "Slash the fakes",
+      title: "Slash the threats before they slip through",
       description:
-        "Analyze senders, subjects, and clues under pressure. Report the threats and allow safe messages before the inbox floods."
+        "Threats launch up the screen. Swipe across the dangerous ones — one continuous slash can chain several at once — and leave the safe ones alone to fall."
     };
   }
 
@@ -1109,7 +1433,57 @@ function getModeCopy(mode: GameMode) {
       mapLabel: "Order the response",
       title: "Build the secure response sequence",
       description:
-        "Assemble the right security actions in the right order. One strong chain can stop a breach from spreading."
+        "Tap the right security actions in the right order. One strong chain can stop a breach from spreading."
+    };
+  }
+
+  if (mode === "COMPARE") {
+    return {
+      label: "Which One's Real",
+      mapLabel: "Spot the fake",
+      title: "Compare two messages — tap the genuine one",
+      description:
+        "Two messages, only one is real. Read both — sender, subject, tone — then tap the genuine one before time runs out."
+    };
+  }
+
+  if (mode === "MAZE") {
+    return {
+      label: "Breach Maze",
+      mapLabel: "Escape the network",
+      title: "Navigate the breach — pick the right protocol at each junction",
+      description:
+        "You're inside a compromised network. Pick the right protocol at each junction to clear a path to the exit before the clock runs out. A wrong door costs time, not the run."
+    };
+  }
+
+  if (mode === "CALL") {
+    return {
+      label: "The Call",
+      mapLabel: "Hold the line",
+      title: "Someone's applying pressure — pick your response",
+      description:
+        "A caller or message pushes for something they shouldn't get. Read the ask, pick the safe response, and hold firm through their follow-up push to clear the call."
+    };
+  }
+
+  if (mode === "COMMAND") {
+    return {
+      label: "Command Center",
+      mapLabel: "Defend the network",
+      title: "Match the right resource to each incoming threat",
+      description:
+        "Threats are inbound. Each one needs a specific resource to neutralize it — but every resource has limited charges, so use the right tool for the right threat, not the same one every time."
+    };
+  }
+
+  if (mode === "SORT") {
+    return {
+      label: "Sort & Escalate",
+      mapLabel: "Triage the queue",
+      title: "Approve, deny, or escalate each request",
+      description:
+        "Requests are queued up. Decide if each one is fine as-is, needs to be blocked outright, or isn't a simple yes-or-no and needs specialist review — each request has its own clock."
     };
   }
 
@@ -1118,27 +1492,139 @@ function getModeCopy(mode: GameMode) {
     mapLabel: "Decode the term",
     title: "Crack the cyber security term",
     description:
-      "Four clue icons reveal a hidden cyber term. Tap the letter tiles to spell it before time runs out. Harder stages drop the hint."
+      "Four clue icons reveal a hidden cyber term. Tap the word they describe from three options before time runs out."
   };
 }
 
-function getModeInstructions(_mode: GameMode, powerMovesUnlocked: boolean) {
+function getModeInstructions(mode: EffectiveGameMode, powerMovesUnlocked: boolean) {
+  if (mode === "TRIAGE") {
+    return [
+      "Threats launch up the screen — swipe across the dangerous ones to slash them, chaining several in one stroke.",
+      "Leave real, safe ones alone. Doing nothing is the right move for those — a disguised threat has a small red wire tell.",
+      powerMovesUnlocked ? "💡 Analyst Hint briefly highlights every threat on screen." : "Analyst Hint unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Tap the response steps in the order they belong.",
+      "One wrong order can let a breach spread — take your time.",
+      powerMovesUnlocked ? "💡 Reveal Next Step is available once per mission." : "Reveal Next Step unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "COMPARE") {
+    return [
+      "Read both messages — the sender address, the subject, the tone.",
+      "Tap the genuine one. The fake one usually has a tell: a lookalike domain, a rushed request, an odd link.",
+      powerMovesUnlocked ? "⏱️ +8s Reading Time is available once per mission." : "+8s Reading Time unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "MAZE") {
+    return [
+      "Each junction shows a few doors — tap the one naming the right protocol to move forward.",
+      "A wrong door doesn't end the run, but it costs real time off the clock — choose fast, but choose right.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "CALL") {
+    return [
+      "Read the caller's ask, then pick the response that doesn't give anything away.",
+      "Hold firm on their follow-up push too — caving on either part compromises the whole call.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "COMMAND") {
+    return [
+      "Read what the incoming threat needs, then tap the matching resource.",
+      "Each resource has limited charges — a wrong pick wastes one you might need later.",
+      powerMovesUnlocked ? "⏱️ +8s Thinking Time is available once per mission." : "+8s Thinking Time unlocks after 10 cleared stages."
+    ];
+  }
+
+  if (mode === "SORT") {
+    return [
+      "Read each request, then tap Approve, Deny, or Escalate before its own clock runs out.",
+      "Not every request is a clean yes or no — some need specialist review, not a snap decision.",
+      powerMovesUnlocked ? "⏱️ +5s on This Request is available once per mission." : "+5s on This Request unlocks after 10 cleared stages."
+    ];
+  }
+
   return [
     "Study the 4 icon clues — they reveal a cyber security term.",
-    "Tap letter tiles to fill the blanks left to right. 3 wrong taps = word failed.",
-    powerMovesUnlocked ? "💡 Reveal Next Letter is available once per word." : "Reveal Next Letter unlocks after 10 cleared stages."
+    "Tap the word the clues describe from three options. One wrong tap fails it.",
+    powerMovesUnlocked ? "💡 Eliminate One removes a wrong option, once per word." : "Eliminate One unlocks after 10 cleared stages."
   ];
 }
 
-function getPracticeGoals(_mode: GameMode) {
+function getPracticeGoals(mode: EffectiveGameMode) {
+  if (mode === "TRIAGE") {
+    return [
+      "Swipe across the fake ones fast to slash them",
+      "Let safe ones fall — no slash needed",
+      "Hit the squash target before the timer runs out"
+    ];
+  }
+
+  if (mode === "SEQUENCE") {
+    return [
+      "Tap each step in the right order",
+      "Getting the order right matters more than speed",
+      "One clean chain stops the breach from spreading"
+    ];
+  }
+
+  if (mode === "COMPARE") {
+    return [
+      "Read both messages before tapping either one",
+      "Look for the lookalike sender or the rushed ask",
+      "Tap the genuine message — one wrong tap costs a life"
+    ];
+  }
+
+  if (mode === "MAZE") {
+    return [
+      "Pick the door naming the right protocol at each junction",
+      "A wrong door costs time, not the run — you can retry",
+      "Reach the exit before the clock runs out"
+    ];
+  }
+
+  if (mode === "CALL") {
+    return [
+      "Read the pressure tactic before picking a response",
+      "The safe response never gives anything away, even under pushback",
+      "Hold firm through both parts of the call to clear it"
+    ];
+  }
+
+  if (mode === "COMMAND") {
+    return [
+      "Match each incoming threat to the resource that actually stops it",
+      "Charges are limited — don't burn one on the wrong threat",
+      "Neutralize enough waves before the clock runs out"
+    ];
+  }
+
+  if (mode === "SORT") {
+    return [
+      "Approve, deny, or escalate each request before its own timer runs out",
+      "Escalate anything that isn't a clean yes-or-no call",
+      "Get through enough of the queue correctly to clear the mission"
+    ];
+  }
+
   return [
     "Read the 4 icon clues to identify the cyber term",
-    "Tap tiles fast — streak bonus for consecutive correct words",
-    "3 wrong letters per word costs a life"
+    "Tap the matching word fast — streak bonus for 3 in a row",
+    "One wrong tap costs a life"
   ];
 }
 
-function getModeIcon(_mode: GameMode) {
+function getModeIcon(_mode: EffectiveGameMode) {
   return Gamepad2;
 }
 
@@ -1225,11 +1711,16 @@ function canPlayStage(stage: GameStage, profile: GameProfile | null) {
   return stage.unlocked && (profile?.chips ?? 0) >= stage.chipCostOnFail;
 }
 
-function formatObjectives(stage: GameStage) {
-  const mode = getMissionConfig(stage).mode;
+function formatObjectives(stage: GameStage, allStages?: GameStage[]) {
+  const mode = getEffectiveGameMode(stage, allStages);
 
   if (mode === "TRIAGE") return getPracticeGoals(mode);
   if (mode === "SEQUENCE") return getPracticeGoals(mode);
+  if (mode === "COMPARE") return getPracticeGoals(mode);
+  if (mode === "MAZE") return getPracticeGoals(mode);
+  if (mode === "CALL") return getPracticeGoals(mode);
+  if (mode === "COMMAND") return getPracticeGoals(mode);
+  if (mode === "SORT") return getPracticeGoals(mode);
 
   if (!Array.isArray(stage.objectives)) return ["Clear the cyber mission objectives."];
 
@@ -1265,12 +1756,17 @@ function formatObjectiveTile(value: string | undefined) {
     .toLowerCase();
 }
 
-function getBehaviorTested(stage: GameStage) {
-  const mode = getMissionConfig(stage).mode;
+function getBehaviorTested(stage: GameStage, allStages?: GameStage[]) {
+  const mode = getEffectiveGameMode(stage, allStages);
   const topic = stage.topic || "Cybersecurity Awareness";
 
   if (mode === "TRIAGE") return `${topic} recognition and reporting judgment`;
   if (mode === "SEQUENCE") return `${topic} response sequencing`;
+  if (mode === "COMPARE") return `${topic} authenticity judgment — spotting the lookalike`;
+  if (mode === "MAZE") return `${topic} incident response under time pressure`;
+  if (mode === "CALL") return `${topic} resistance to social pressure`;
+  if (mode === "COMMAND") return `${topic} resource triage under pressure`;
+  if (mode === "SORT") return `${topic} judgment — approve, deny, or escalate`;
   return `${topic} pattern recognition and secure decision-making`;
 }
 

@@ -2,6 +2,7 @@ import { GameOutcome, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
+import { RECOMMENDED_RISK_THRESHOLD } from "../training/learnVideoRanking.js";
 import {
   buildGameLearningSummary,
   gameTelemetryEventsSchema,
@@ -116,7 +117,7 @@ export async function getCyberChips(tenantId: string, userId: string) {
 }
 
 export async function getGameStages(tenantId: string, userId: string) {
-  const [rawStages, sessions, user, passedQuizEvidence] = await Promise.all([
+  const [rawStages, sessions, user, passedQuizEvidence, riskScores, assignedCampaignTopics] = await Promise.all([
     prisma.gameStage.findMany({
       where: {
         OR: [{ isPlatform: true }, { tenantId }]
@@ -143,17 +144,27 @@ export async function getGameStages(tenantId: string, userId: string) {
         }
       }
     }),
-    getPassedQuizEvidence(tenantId, userId)
+    getPassedQuizEvidence(tenantId, userId),
+    prisma.riskScore.findMany({ where: { tenantId, userId }, select: { topic: true, score: true } }),
+    getAssignedCampaignTopics(tenantId, userId)
   ]);
   const { passedQuizTopics, passedContentModuleIds } = passedQuizEvidence;
   const stages = dedupeGameStages(rawStages, tenantId);
   const audienceSegments = getGameAudienceSegmentsForUser(user);
-  const playableStages = stages.filter(
+  const playableStagesDefaultOrder = stages.filter(
     (stage) =>
       !isLegacyAdaptiveStage(stage) &&
       !isMatchSecuritySymbolsStage(stage.objectives) &&
       isStageVisibleForAudience(stage.objectives, audienceSegments)
   );
+
+  // Worlds are reordered per user, highest personal risk first, instead of
+  // everyone playing the same fixed (accidentally alphabetical) world
+  // sequence. A brand-new user with no risk evidence yet just keeps the
+  // original order as a stable fallback.
+  const worldRisk = rankWorldsByRisk(playableStagesDefaultOrder, riskScores);
+  const playableStages = orderStagesByWorldRank(playableStagesDefaultOrder, worldRisk.worldRank);
+  const recommendedWorld = worldRisk.recommendedWorld;
 
   const bestByStage = sessions.reduce<Record<string, { stars: number; score: number }>>((acc, session) => {
     if (!session.stageId) return acc;
@@ -164,19 +175,268 @@ export async function getGameStages(tenantId: string, userId: string) {
     return acc;
   }, {});
 
+  const gates = computeWorldGatedUnlocks(
+    playableStages.map((stage) => ({
+      id: stage.id,
+      world: stage.world,
+      stars: bestByStage[stage.id]?.stars ?? 0,
+      isRoleDrill: Boolean(getStageAudienceRole(stage.objectives))
+    }))
+  );
+
   return playableStages.map((stage, index) => {
-    const previousStage = playableStages[index - 1];
-    const isFirstStage = index === 0;
-    const previousCleared = previousStage ? (bestByStage[previousStage.id]?.stars ?? 0) >= 1 : true;
     const audienceRole = getStageAudienceRole(stage.objectives);
-    const isRoleDrill = Boolean(audienceRole);
+    const gate = gates[index];
+    // A world can also open early when an admin has assigned the user an
+    // active campaign covering one of that world's topics — practising the
+    // thing you're currently being trained on shouldn't wait on star-gate
+    // order.
+    const unlockedByCampaign = !gate.unlocked && assignedCampaignTopics.has(normalizeTopic(stage.topic));
 
     return {
       ...stage,
       audienceRole,
       best: bestByStage[stage.id] ?? { stars: 0, score: 0 },
-      unlocked: isRoleDrill || isFirstStage || previousCleared,
-      relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds)
+      unlocked: gate.unlocked || unlockedByCampaign,
+      unlockedByCampaign,
+      worldGatePending: gate.worldGatePending,
+      worldProgress: gate.worldProgress,
+      relatedQuizPassed: isRelatedQuizPassed(stage, passedQuizTopics, passedContentModuleIds),
+      isRecommendedZone: recommendedWorld !== null && stage.world === recommendedWorld
+    };
+  });
+}
+
+// Same threshold learnVideoRanking.ts uses for its "recommended" badge, kept
+// equal on purpose so the game's recommended zone never disagrees with what
+// the Learn library or the baseline result screen already told the learner.
+const RECOMMENDED_ZONE_RISK_THRESHOLD = RECOMMENDED_RISK_THRESHOLD;
+
+// Ranks each world by the learner's own risk evidence: the highest risk
+// score among any topic that world actually teaches. Worlds mix topics
+// today (e.g. "Department Elite" covers finance fraud, HR data breaches and
+// privilege management), so this matches on any of a world's topics rather
+// than assuming one topic per world.
+// The baseline assessment only ever produces risk scores under these five
+// exact names. Most zone topics are far more specific ("SMS Phishing",
+// "Network Lateral Movement", "Password Spray and Credential Attack") and
+// will never equal one of them — checked against the real seed data, and
+// an exact-match-only version of this function could only ever recommend
+// 3 of the 8 zones (the only ones containing a literally exact topic
+// name). This classifies a zone topic into whichever baseline categories
+// it's actually about, so a risk score on "Phishing Awareness" also lifts
+// zones about SMS phishing, pretexting, business email compromise, and so
+// on — not just the zone that happens to share the exact wording. A topic
+// can belong to more than one category (e.g. "Student Identity Fraud" is
+// both fraud/phishing-adjacent and identity/access); some advanced-zone
+// topics (AI Security and Model Integrity, Nation-State Cyber Warfare)
+// genuinely don't map to any of the five and are left unmatched — the
+// baseline was never designed to test for those, so that's accurate, not
+// a bug.
+const BASELINE_TOPIC_KEYWORDS: Array<{ canonical: string; keywords: string[] }> = [
+  {
+    canonical: "Phishing Awareness",
+    keywords: [
+      "phish", "social engineering", "pretext", "vishing", "smishing", "business email compromise",
+      "deception", "disinformation", "influence operations", "fraud", "scam", "synthesised voice",
+      "synthesized voice", "helpdesk social", "open source intelligence", "osint", "executive social"
+    ]
+  },
+  {
+    canonical: "Password Security",
+    keywords: [
+      "password", "credential", "mfa", "multi-factor", "passkey", "login", "authentication",
+      "access control", "account security", "access management", "oauth", "app permission",
+      "privilege", "zero trust", "identity fraud"
+    ]
+  },
+  {
+    canonical: "Data Handling",
+    keywords: [
+      "data protection", "data breach", "data compliance", "data handling", "data security", "privacy",
+      "popia", "gdpr", "encrypt", "cryptography", "backup", "recovery", "hr data", "healthcare data",
+      "governance", "ip theft", "research security"
+    ]
+  },
+  {
+    canonical: "Incident Reporting",
+    keywords: [
+      "incident", "response", "forensic", "report", "ransomware", "malware", "crisis", "prioriti",
+      "coordination", "containment", "advanced persistent threat", "insider", "malicious insider",
+      "vulnerability response"
+    ]
+  },
+  {
+    canonical: "Device Security",
+    keywords: [
+      "device", "iot", "smart device", "mobile", "usb", "network", "endpoint", "patch", "vpn", "cloud",
+      "remote work", "home network", "physical security", "conference and meeting", "supply chain",
+      "infrastructure", "industrial control", "software development", "third party"
+    ]
+  }
+];
+
+export function canonicalBaselineTopics(topic: string): string[] {
+  const normalized = topic.toLowerCase();
+  const matches: string[] = [];
+  for (const { canonical, keywords } of BASELINE_TOPIC_KEYWORDS) {
+    if (keywords.some((keyword) => normalized.includes(keyword))) matches.push(canonical);
+  }
+  return matches;
+}
+
+export function rankWorldsByRisk<T extends { world: string; topic: string }>(
+  stagesInDefaultOrder: T[],
+  riskScores: Array<{ topic: string; score: number }>
+): { worldRank: Map<string, number>; recommendedWorld: string | null } {
+  const riskByTopic = new Map<string, number>();
+  for (const risk of riskScores) {
+    const key = normalizeTopic(risk.topic);
+    const existing = riskByTopic.get(key);
+    if (existing === undefined || risk.score > existing) riskByTopic.set(key, risk.score);
+  }
+
+  const defaultWorldOrder: string[] = [];
+  const worldTopics = new Map<string, Set<string>>();
+  for (const stage of stagesInDefaultOrder) {
+    if (!worldTopics.has(stage.world)) {
+      defaultWorldOrder.push(stage.world);
+      worldTopics.set(stage.world, new Set());
+    }
+    worldTopics.get(stage.world)!.add(normalizeTopic(stage.topic));
+  }
+
+  const worldScore = new Map<string, number>();
+  for (const [world, topics] of worldTopics) {
+    let best = -1;
+    for (const topic of topics) {
+      // Exact match first — covers the few zone topics that already share
+      // the baseline's literal wording.
+      const exactScore = riskByTopic.get(topic);
+      if (exactScore !== undefined && exactScore > best) best = exactScore;
+
+      // Keyword classification — covers every zone topic that's really
+      // about one of the five baseline categories but never literally
+      // equals its name.
+      for (const canonical of canonicalBaselineTopics(topic)) {
+        const score = riskByTopic.get(normalizeTopic(canonical));
+        if (score !== undefined && score > best) best = score;
+      }
+    }
+    worldScore.set(world, best);
+  }
+
+  const personalizedOrder = [...defaultWorldOrder].sort((a, b) => {
+    const scoreDiff = (worldScore.get(b) ?? -1) - (worldScore.get(a) ?? -1);
+    if (scoreDiff !== 0) return scoreDiff;
+    return defaultWorldOrder.indexOf(a) - defaultWorldOrder.indexOf(b);
+  });
+
+  const topWorld = personalizedOrder[0] ?? null;
+  const topScore = topWorld ? worldScore.get(topWorld) ?? -1 : -1;
+
+  return {
+    worldRank: new Map(personalizedOrder.map((world, index) => [world, index])),
+    recommendedWorld: topWorld && topScore >= RECOMMENDED_ZONE_RISK_THRESHOLD ? topWorld : null
+  };
+}
+
+export function orderStagesByWorldRank<T extends { world: string; levelNumber: number }>(
+  stages: T[],
+  worldRank: Map<string, number>
+): T[] {
+  return [...stages].sort((a, b) => {
+    const rankDiff = (worldRank.get(a.world) ?? 0) - (worldRank.get(b.world) ?? 0);
+    if (rankDiff !== 0) return rankDiff;
+    return a.levelNumber - b.levelNumber;
+  });
+}
+
+// Topics the user currently has an active (assigned, not necessarily
+// completed) campaign for — used to let a zone open early regardless of
+// where it falls in the personalized star-gate order.
+async function getAssignedCampaignTopics(tenantId: string, userId: string): Promise<Set<string>> {
+  const assignments = await prisma.campaignAssignment.findMany({
+    where: { tenantId, userId, campaign: { status: "ACTIVE" } },
+    select: {
+      campaign: {
+        select: {
+          contentModule: { select: { topic: true } }
+        }
+      }
+    }
+  });
+
+  const topics = new Set<string>();
+  for (const assignment of assignments) {
+    const topic = assignment.campaign?.contentModule?.topic;
+    if (topic) topics.add(normalizeTopic(topic));
+  }
+  return topics;
+}
+
+export type WorldProgress = {
+  world: string;
+  earnedStars: number;
+  totalPossibleStars: number;
+  minStarsToAdvance: number;
+  goldThreshold: number;
+  isGold: boolean;
+};
+
+export type WorldGateStageInput = {
+  id: string;
+  world: string;
+  stars: number;
+  isRoleDrill: boolean;
+};
+
+export type WorldGateResult = {
+  unlocked: boolean;
+  worldGatePending: WorldProgress | null;
+  worldProgress: WorldProgress;
+};
+
+// Star-gate between worlds: a world's levels must earn at least half its possible
+// stars (3 per level) before the next world opens. Reaching 80% marks it "gold".
+// Computed live from existing star data rather than stored, so it needs no new
+// schema and always reflects current standing. Stages must already be in their
+// intended play order (world, then levelNumber).
+export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGateResult[] {
+  const worldStats = new Map<string, { totalPossible: number; earned: number }>();
+  for (const stage of stages) {
+    const entry = worldStats.get(stage.world) ?? { totalPossible: 0, earned: 0 };
+    entry.totalPossible += 3;
+    entry.earned += stage.stars;
+    worldStats.set(stage.world, entry);
+  }
+
+  function worldStatsFor(world: string): WorldProgress {
+    const stats = worldStats.get(world) ?? { totalPossible: 0, earned: 0 };
+    const minStarsToAdvance = Math.ceil(stats.totalPossible * 0.5);
+    const goldThreshold = Math.ceil(stats.totalPossible * 0.8);
+    return {
+      world,
+      earnedStars: stats.earned,
+      totalPossibleStars: stats.totalPossible,
+      minStarsToAdvance,
+      goldThreshold,
+      isGold: stats.earned >= goldThreshold
+    };
+  }
+
+  return stages.map((stage, index) => {
+    const previousStage = stages[index - 1];
+    const isFirstStage = index === 0;
+    const previousCleared = previousStage ? previousStage.stars >= 1 : true;
+    const enteringNewWorld = Boolean(previousStage) && previousStage.world !== stage.world;
+    const previousWorldGate = enteringNewWorld && previousStage ? worldStatsFor(previousStage.world) : null;
+    const worldGateMet = !previousWorldGate || previousWorldGate.earnedStars >= previousWorldGate.minStarsToAdvance;
+
+    return {
+      unlocked: stage.isRoleDrill || isFirstStage || (previousCleared && worldGateMet),
+      worldGatePending: enteringNewWorld && !worldGateMet ? previousWorldGate : null,
+      worldProgress: worldStatsFor(stage.world)
     };
   });
 }

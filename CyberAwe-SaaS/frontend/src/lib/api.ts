@@ -629,7 +629,29 @@ export type GameStage = {
     score: number;
   };
   unlocked: boolean;
+  // True when this stage's world opened early because of an active campaign
+  // assigned on this topic, rather than by clearing the star gate normally.
+  unlockedByCampaign?: boolean;
+  // True for stages in the one world currently recommended for this learner
+  // (their highest-risk topic, from the adaptive risk profile).
+  isRecommendedZone?: boolean;
   relatedQuizPassed: boolean;
+  worldProgress?: {
+    world: string;
+    earnedStars: number;
+    totalPossibleStars: number;
+    minStarsToAdvance: number;
+    goldThreshold: number;
+    isGold: boolean;
+  };
+  worldGatePending?: {
+    world: string;
+    earnedStars: number;
+    totalPossibleStars: number;
+    minStarsToAdvance: number;
+    goldThreshold: number;
+    isGold: boolean;
+  } | null;
 };
 
 export type GameProfile = {
