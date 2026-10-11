@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { buildJourney, buildTopicCoverage, GAME_DONE_PASSED_LEVELS, type JourneyInput } from "./journey.service.js";
+
+function input(overrides: Partial<JourneyInput> = {}): JourneyInput {
+  return {
+    baselineCompleted: false,
+    riskScores: [],
+    quiz: { assigned: 0, completed: 0, attempted: 0, nextAssignmentId: null, weakTopics: [] },
+    game: { completedSessions: 0, passedSessions: 0, weakTopics: [] },
+    simulation: { assigned: 0, completed: 0, weakTopics: [] },
+    ...overrides
+  };
+}
+
+const stage = (journey: ReturnType<typeof buildJourney>, id: string) => journey.stages.find((item) => item.id === id)!;
+
+describe("buildJourney", () => {
+  it("sends a brand-new user to the baseline first", () => {
+    const journey = buildJourney(input());
+    assert.equal(journey.nextStage, "baseline");
+    assert.equal(stage(journey, "baseline").status, "not_started");
+    assert.equal(journey.recommendedTopicKey, null);
+    assert.equal(journey.completed, false);
+  });
+
+  it("skips the quiz when no quiz has been assigned and moves on to the game", () => {
+    const journey = buildJourney(input({ baselineCompleted: true }));
+    assert.equal(stage(journey, "quiz").status, "unavailable");
+    assert.equal(stage(journey, "quiz").detail, "No quiz assigned yet");
+    assert.equal(journey.nextStage, "game");
+    assert.deepEqual(journey.skippedStages, ["quiz"]);
+  });
+
+  it("points at the open quiz assignment when one exists", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        quiz: { assigned: 2, completed: 1, attempted: 1, nextAssignmentId: "a-2", weakTopics: [] }
+      })
+    );
+    assert.equal(stage(journey, "quiz").status, "in_progress");
+    assert.equal(stage(journey, "quiz").path, "/app/training/a-2/quiz");
+    assert.equal(journey.nextStage, "quiz");
+  });
+
+  it("marks the game done only after enough levels are passed", () => {
+    const almost = buildJourney(
+      input({ baselineCompleted: true, game: { completedSessions: 5, passedSessions: GAME_DONE_PASSED_LEVELS - 1, weakTopics: [] } })
+    );
+    assert.equal(stage(almost, "game").status, "in_progress");
+    const done = buildJourney(
+      input({ baselineCompleted: true, game: { completedSessions: 5, passedSessions: GAME_DONE_PASSED_LEVELS, weakTopics: [] } })
+    );
+    assert.equal(stage(done, "game").status, "done");
+    assert.equal(done.nextStage, null);
+  });
+
+  it("moves to the simulation once the game is done, and finishes the journey after it", () => {
+    const base = {
+      baselineCompleted: true,
+      game: { completedSessions: 4, passedSessions: GAME_DONE_PASSED_LEVELS, weakTopics: [] }
+    };
+    const pending = buildJourney(input({ ...base, simulation: { assigned: 2, completed: 0, weakTopics: [] } }));
+    assert.equal(pending.nextStage, "simulation");
+    const finished = buildJourney(input({ ...base, simulation: { assigned: 2, completed: 2, weakTopics: [] } }));
+    assert.equal(finished.nextStage, null);
+    assert.equal(finished.completed, true);
+  });
+
+  it("ranks topics by baseline risk and recommends the weakest one above the threshold", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        riskScores: [
+          { topic: "Phishing Awareness", score: 30 },
+          { topic: "Password Security", score: 80 },
+          { topic: "Device Security", score: 55 }
+        ]
+      })
+    );
+    assert.equal(journey.recommendedTopicKey, "passwords");
+    assert.deepEqual(
+      journey.topics.slice(0, 2).map((topic) => topic.key),
+      ["passwords", "devices"]
+    );
+    assert.equal(journey.topics.find((topic) => topic.key === "phishing")?.needsWork, false);
+    assert.equal(journey.topics[0].learnPath, "/app/learn/passwords");
+    assert.deepEqual(stage(journey, "baseline").reviewTopicKeys, ["passwords", "devices"]);
+  });
+
+  it("recommends the topic just failed at a later stage even with a good baseline", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        riskScores: [{ topic: "Phishing Awareness", score: 10 }],
+        quiz: { assigned: 1, completed: 0, attempted: 1, nextAssignmentId: "a-1", weakTopics: ["SMS Phishing"] },
+        simulation: { assigned: 1, completed: 0, weakTopics: ["Password Spray and Credential Attack"] }
+      })
+    );
+    assert.deepEqual(stage(journey, "quiz").reviewTopicKeys, ["phishing"]);
+    assert.deepEqual(stage(journey, "simulation").reviewTopicKeys, ["passwords"]);
+    assert.equal(journey.recommendedTopicKey !== null, true);
+    assert.deepEqual(journey.topics.find((topic) => topic.key === "phishing")?.weakInStages, ["quiz"]);
+  });
+});
+
+describe("buildTopicCoverage", () => {
+  it("reports covered, ready and missing per core topic", () => {
+    const coverage = buildTopicCoverage({
+      modules: [{ topic: "Phishing Basics" }, { topic: "SMS Phishing" }, { topic: "Strong Passwords" }],
+      campaigns: [{ topic: "Phishing Basics", assignmentCount: 12 }]
+    });
+    const byKey = Object.fromEntries(coverage.map((topic) => [topic.key, topic]));
+
+    assert.equal(coverage.length, 5);
+    assert.equal(byKey.phishing.status, "covered");
+    assert.equal(byKey.phishing.publishedModules, 2);
+    assert.equal(byKey.phishing.assignedLearners, 12);
+    assert.equal(byKey.passwords.status, "ready");
+    assert.equal(byKey.data.status, "missing");
+    assert.equal(byKey.devices.status, "missing");
+  });
+});
