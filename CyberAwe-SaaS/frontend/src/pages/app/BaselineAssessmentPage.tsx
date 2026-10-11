@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Link, Paperclip, ShieldCheck, Volume2, XCircle } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Link, Paperclip, ShieldCheck, Sparkles, Volume2, XCircle } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
 import {
   type BaselineExistingResult,
   type BaselineQuestion,
   type BaselineQuestionResult,
+  type Journey,
   getBaseline,
+  getJourney,
   submitBaseline
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
@@ -32,6 +35,7 @@ export function BaselineAssessmentPage({
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [journey, setJourney] = useState<Journey | null>(null);
 
   const activeQuestion = questions[activeIndex] ?? null;
   const answeredCount = useMemo(
@@ -48,6 +52,15 @@ export function BaselineAssessmentPage({
       .catch((error: Error) => setNotice(error.message))
       .finally(() => setIsLoading(false));
   }, [token]);
+
+  // Once the baseline is scored, ask for the learner's path so the result
+  // screen can rank the five topics and say where to go next.
+  useEffect(() => {
+    if (!result) return;
+    getJourney(token)
+      .then(setJourney)
+      .catch(() => setJourney(null));
+  }, [result, token]);
 
   function playPrompt() {
     if (!activeQuestion || !("speechSynthesis" in window)) return;
@@ -109,6 +122,7 @@ export function BaselineAssessmentPage({
             your dashboard and training path now adapt based on your ongoing quiz, game, and simulation activity
             instead.
           </p>
+          <JourneyBar current="baseline" onNavigate={onNavigate} token={token} variant="compact" />
           <button className="secondary-action full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
             Back to dashboard
           </button>
@@ -230,13 +244,59 @@ export function BaselineAssessmentPage({
               ))}
           </div>
 
-          {result.recommendedTopics.length ? (
-            <button className="gradient-button full-button" onClick={() => onNavigate("/app/learn")} type="button">
-              Watch videos on these topics
-            </button>
+          {journey ? (
+            <>
+              <span className="kicker">Your five core topics</span>
+              <ul className="journey-topic-list">
+                {journey.topics.map((topic) => (
+                  <li
+                    className={
+                      topic.key === journey.recommendedTopicKey
+                        ? "journey-topic-item is-recommended"
+                        : "journey-topic-item"
+                    }
+                    key={topic.key}
+                  >
+                    <div>
+                      <strong>
+                        {topic.label}
+                        {topic.key === journey.recommendedTopicKey ? (
+                          <>
+                            {" "}
+                            <span className="learn-recommended-badge">
+                              <Sparkles size={11} /> Start here
+                            </span>
+                          </>
+                        ) : null}
+                      </strong>
+                      <small>
+                        {topic.riskScore === null
+                          ? topic.description
+                          : topic.needsWork
+                            ? `Needs work - risk ${topic.riskScore}/100`
+                            : `Looking good - risk ${topic.riskScore}/100`}
+                      </small>
+                    </div>
+                    <button className="review-topic-link" onClick={() => onNavigate(topic.learnPath)} type="button">
+                      <BookOpen size={14} />
+                      <span>Review lessons</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : null}
+
+          {(() => {
+            const next = journey?.stages.find((stage) => stage.id === journey.nextStage) ?? null;
+            return next ? (
+              <button className="gradient-button full-button" onClick={() => onNavigate(next.path)} type="button">
+                Next: {next.label} <ArrowRight size={16} />
+              </button>
+            ) : null;
+          })()}
           <button
-            className={result.recommendedTopics.length ? "secondary-action full-button" : "gradient-button full-button"}
+            className={journey?.nextStage ? "secondary-action full-button" : "gradient-button full-button"}
             onClick={() => onNavigate("/app/dashboard")}
             type="button"
           >
