@@ -471,6 +471,10 @@ model LearnResource {
 model LearnFolder {
   id          String   @id @default(uuid())
   name        String   @unique
+  // Set on the five core-topic folders (phishing, passwords, data, reporting,
+  // devices) so the journey can deep-link a learner to the right one. Null for
+  // any other folder.
+  topicKey    String?  @unique
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
