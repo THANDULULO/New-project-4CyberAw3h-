@@ -1347,9 +1347,18 @@ input[type="file"]:disabled {
   color: #dee2f5;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  /* 100vh is measured against the largest possible mobile viewport (address
+     bar collapsed) — on a fixed, full-screen overlay like this one, that
+     makes it taller than what's actually visible whenever the address bar
+     is showing, with no page scroll to reach the clipped part since the
+     element is taken out of normal flow. 100dvh tracks the real visible
+     viewport instead; the 100vh lines stay first as a fallback for browsers
+     that don't support dvh, which simply ignore the dvh line. */
   height: 100vh;
+  height: 100dvh;
   inset: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 18px;
   position: fixed;
   z-index: 5000;
@@ -1533,8 +1542,30 @@ input[type="file"]:disabled {
   font-size: 1.05rem;
 }
 
+.mystery-challenge-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
 .mystery-challenge-icon {
   font-size: 1.4rem;
+}
+
+.mystery-challenge-zone-chips {
+  display: flex;
+  gap: 4px;
+}
+
+.mystery-zone-chip {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.92rem;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
 }
 
 .mystery-challenge-tagline {
@@ -3990,11 +4021,29 @@ input[type="file"]:disabled {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
   display: grid;
   gap: 16px;
-  grid-template-columns: 150px minmax(220px, 1fr) auto;
+  grid-template-columns: auto minmax(220px, 1fr) auto;
   min-height: 82px;
   padding: 14px;
   position: relative;
   z-index: 1;
+}
+
+.game-world-topbar-start {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.game-hub-menu-button {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(161, 228, 255, 0.2);
+  border-radius: 8px;
+  color: #a1e4ff;
+  display: inline-flex;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
 }
 
 .game-exit-button,

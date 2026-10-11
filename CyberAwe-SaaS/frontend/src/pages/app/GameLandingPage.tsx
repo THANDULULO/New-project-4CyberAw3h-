@@ -27,6 +27,7 @@ import {
   type Match3Result,
   type MysteryChallengeDefinition,
   MYSTERY_CHALLENGES,
+  ZONE_ICON,
   buildMysteryCards,
   getEffectiveGameMode,
   getMissionConfig,
@@ -100,6 +101,7 @@ export function GameLandingPage({
     challenge: MysteryChallengeDefinition;
     result: MysteryResult;
   } | null>(null);
+  const [hubMenuOpen, setHubMenuOpen] = useState(false);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -313,10 +315,15 @@ export function GameLandingPage({
       <div className="game-world-gridlines" aria-hidden="true" />
 
       <header className="game-world-topbar">
-        <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
-          <ArrowLeft size={18} />
-          Dashboard
-        </button>
+        <div className="game-world-topbar-start">
+          <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+            <ArrowLeft size={18} />
+            Dashboard
+          </button>
+          <button aria-label="Open game menu" className="game-hub-menu-button" onClick={() => setHubMenuOpen(true)} type="button">
+            <Menu size={18} />
+          </button>
+        </div>
 
         <div className="game-world-title">
           <span className="kicker">CyberAw3h Game</span>
@@ -329,6 +336,22 @@ export function GameLandingPage({
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
         </div>
       </header>
+
+      {hubMenuOpen ? (
+        <HubMenu
+          leaderboard={leaderboard}
+          onBriefing={
+            selectedStage
+              ? () => {
+                  setHubMenuOpen(false);
+                  setBriefingStage(selectedStage);
+                }
+              : null
+          }
+          onClose={() => setHubMenuOpen(false)}
+          onNavigate={onNavigate}
+        />
+      ) : null}
 
       {notice ? (
         <div className="game-world-notice">
@@ -1146,6 +1169,74 @@ function GameFullscreenShell({
   );
 }
 
+// The persistent hub menu, reachable from the main zone map at any time —
+// not the same as InGameMenu below, which only exists once a level is
+// actually open. A hamburger button that only appeared mid-mission doesn't
+// read as "the game's menu" to someone scanning the main screen for one.
+function HubMenu({
+  onClose,
+  onBriefing,
+  onNavigate,
+  leaderboard
+}: {
+  onClose: () => void;
+  onBriefing: (() => void) | null;
+  onNavigate: (path: string) => void;
+  leaderboard?: GameLeaderboard | null;
+}) {
+  const [voiceMuted, setMuted] = useState(() => isVoiceMuted());
+  const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
+
+  function toggleVoice() {
+    const next = !voiceMuted;
+    setMuted(next);
+    setVoiceMuted(next);
+  }
+
+  return (
+    <div className="confirmation-backdrop" aria-label="Game menu" aria-modal="true" role="dialog">
+      <div className="confirmation-modal game-menu-modal">
+        <h2>Menu</h2>
+
+        {topEntries.length ? (
+          <div className="game-menu-section">
+            <span className="kicker">Leaderboard</span>
+            <ul className="game-menu-leaderboard">
+              {topEntries.map((entry) => (
+                <li className={entry.isCurrentUser ? "is-current" : ""} key={entry.userId}>
+                  <span>#{entry.rank} {entry.displayName}</span>
+                  <span>{entry.stars} ★</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section game-menu-audio-row">
+          <span className="kicker">Audio</span>
+          <button className="secondary-action" onClick={toggleVoice} type="button">
+            {voiceMuted ? "🔇 Voice tips off" : "🔊 Voice tips on"}
+          </button>
+        </div>
+
+        <div className="confirmation-actions">
+          {onBriefing ? (
+            <button className="secondary-action" onClick={onBriefing} type="button">
+              How to Play
+            </button>
+          ) : null}
+          <button className="secondary-action" onClick={() => onNavigate("/app/dashboard")} type="button">
+            Dashboard
+          </button>
+          <button className="secondary-action is-complete" onClick={onClose} type="button">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InGameMenu({
   onClose,
   onExit,
@@ -1284,7 +1375,16 @@ function MysteryChallengesStrip({
               onClick={() => onLaunch(challenge)}
               type="button"
             >
-              <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+              <div className="mystery-challenge-head">
+                <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+                <span aria-hidden="true" className="mystery-challenge-zone-chips">
+                  {challenge.sourceZones.map((zone) => (
+                    <span className="mystery-zone-chip" key={zone} title={zone}>
+                      {ZONE_ICON[zone] ?? "🔹"}
+                    </span>
+                  ))}
+                </span>
+              </div>
               <strong>{challenge.title}</strong>
               <span className="mystery-challenge-tagline">{challenge.tagline}</span>
               <div className="mystery-progress-bar">

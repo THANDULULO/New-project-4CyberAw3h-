@@ -1536,6 +1536,11 @@ export type MysteryCard = {
 export type MysteryChallengeDefinition = {
   id: string;
   title: string;
+  // Player-facing flavor — never the raw zone-name list. What zones a
+  // challenge actually draws from is real information (useful once you're
+  // deciding whether to chase it), but leading with "Zone A + Zone B + Zone
+  // C" reads like a spec sheet, not a game card — it's shown instead as
+  // icon chips (see ZONE_ICON) plus this line.
   tagline: string;
   sourceZones: string[];
 };
@@ -1544,22 +1549,37 @@ export const MYSTERY_CHALLENGES: MysteryChallengeDefinition[] = [
   {
     id: "phishing-mastery",
     title: "Phishing Mastery",
-    tagline: "Signal Basics + Threat Vectors",
+    tagline: "Everything you know about spotting a fake message, under one clock.",
     sourceZones: ["Signal Basics", "Threat Vectors"]
   },
   {
     id: "trust-and-judgment",
     title: "Trust & Judgment",
-    tagline: "Social Pressure + Identity Wars + Department Elite",
+    tagline: "Pressure, identity, and judgment calls — back to back.",
     sourceZones: ["Social Pressure", "Identity Wars", "Department Elite"]
   },
   {
     id: "elite-defense",
     title: "Elite Defense",
-    tagline: "Nexus Command + Ghost Protocol + Omega Sentinel",
+    tagline: "The toughest calls from the game's three most advanced zones.",
     sourceZones: ["Nexus Command", "Ghost Protocol", "Omega Sentinel"]
   }
 ];
+
+// A light visual tag per zone — used on the Mystery Challenge cards so the
+// zones behind a challenge read as a quick glance (a row of chips), not a
+// string the player has to parse. Not meant as each zone's "real" icon
+// anywhere else — just enough to differentiate at a glance here.
+export const ZONE_ICON: Record<string, string> = {
+  "Signal Basics": "📡",
+  "Threat Vectors": "🎯",
+  "Social Pressure": "📞",
+  "Identity Wars": "🪪",
+  "Nexus Command": "🛰️",
+  "Department Elite": "🏢",
+  "Ghost Protocol": "👻",
+  "Omega Sentinel": "🏆"
+};
 
 export type MysteryProgress = {
   earned: number;
