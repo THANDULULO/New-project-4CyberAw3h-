@@ -17,6 +17,7 @@ import {
   Trophy
 } from "lucide-react";
 import { JourneyBar } from "../../components/JourneyBar";
+import { ThreatPulsePanel } from "../../components/ThreatPulsePanel";
 import {
   type AdaptiveFeed,
   type GameProfile,
@@ -220,7 +221,10 @@ export function UserDashboard({
           <Gamepad2 size={18} />
           <span>Play Game</span>
         </button>
-        <button type="button" onClick={() => onNavigate("/app/threat-pulse")}>
+        <button
+          type="button"
+          onClick={() => document.getElementById("threat-pulse")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        >
           <Radar size={18} />
           <span>Threat Pulse</span>
         </button>
@@ -406,48 +410,8 @@ export function UserDashboard({
         </article>
       </section>
 
-      {/* Risk topics + threat feed */}
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Threat Pulse</span>
-              <h2>Current awareness context</h2>
-            </div>
-            <Radar size={22} />
-          </div>
-          <div className="module-list">
-            {(feed?.threatFeed ?? []).slice(0, 3).map((item) => (
-              <div className="content-module-row" key={item.id}>
-                <div>
-                  <strong>{item.title}</strong>
-                  <span>{item.topic}</span>
-                  <p>{item.trainingNudge}</p>
-                </div>
-                <div className="content-module-meta">
-                  <span className={`status-pill ${item.severity === "CRITICAL" || item.severity === "HIGH" ? "danger" : item.severity === "MEDIUM" ? "warning" : "success"}`}>
-                    {item.severity}
-                  </span>
-                </div>
-              </div>
-            ))}
-            {feed && feed.threatFeed.length === 0 ? (
-              <div className="empty-state">
-                <Radar size={24} />
-                <strong>No threat items yet</strong>
-                <span>Threat context appears once your adaptive feed receives a topic signal.</span>
-              </div>
-            ) : null}
-            {!feed && !isLoading ? (
-              <div className="empty-state">
-                <Radar size={24} />
-                <strong>Threat feed loading</strong>
-                <span>Connect to the internet and retry if this persists.</span>
-              </div>
-            ) : null}
-          </div>
-        </article>
-      </section>
+      {/* Threat Pulse */}
+      <ThreatPulsePanel feed={feed} isLoading={isLoading} />
     </>
   );
 }
