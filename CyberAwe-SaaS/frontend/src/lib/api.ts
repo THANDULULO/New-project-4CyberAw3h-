@@ -1,3 +1,4 @@
+import { type CoreTopicKey } from "./coreTopics";
 const API_BASE = "/api";
 
 export type LoginResponse = {
@@ -1909,6 +1910,7 @@ export type LearnVideo = {
   difficulty: string;
   estimatedMinutes: number | null;
   learnFolderId: string | null;
+  topicKey?: CoreTopicKey | null;
   recommended: boolean;
   riskScore: number | null;
 };
@@ -1927,15 +1929,76 @@ export type LearnFolderGroup = {
   id: string;
   name: string;
   description: string | null;
+  topicKey?: CoreTopicKey | null;
   recommended: boolean;
   videos: LearnVideo[];
   resources: LearnResource[];
 };
 
-export type LearnLibrary = { folders: LearnFolderGroup[]; ungrouped: LearnVideo[] };
+// One entry per core topic, even when its folder has no lessons yet.
+export type LearnTopicSummary = {
+  key: CoreTopicKey;
+  label: string;
+  description: string;
+  folderId: string | null;
+  lessonCount: number;
+};
+
+export type LearnLibrary = { folders: LearnFolderGroup[]; ungrouped: LearnVideo[]; topics?: LearnTopicSummary[] };
 
 export function getLearnLibrary(token: string) {
   return request<LearnLibrary>("/training/learn", token);
+}
+
+// ---- Guided learner journey: baseline > quiz > game > simulation ----
+
+export type JourneyStageId = "baseline" | "quiz" | "game" | "simulation";
+export type JourneyStageStatus = "done" | "in_progress" | "not_started" | "unavailable";
+
+export type JourneyStage = {
+  id: JourneyStageId;
+  label: string;
+  status: JourneyStageStatus;
+  path: string;
+  detail: string;
+  reviewTopicKeys: CoreTopicKey[];
+};
+
+export type JourneyTopic = {
+  key: CoreTopicKey;
+  label: string;
+  description: string;
+  riskScore: number | null;
+  needsWork: boolean;
+  weakInStages: JourneyStageId[];
+  learnPath: string;
+};
+
+export type Journey = {
+  stages: JourneyStage[];
+  nextStage: JourneyStageId | null;
+  skippedStages: JourneyStageId[];
+  topics: JourneyTopic[];
+  recommendedTopicKey: CoreTopicKey | null;
+  completed: boolean;
+};
+
+export function getJourney(token: string) {
+  return request<Journey>("/journey", token);
+}
+
+// Admin: which core topics have published content and an active campaign.
+export type TopicCoverage = {
+  key: CoreTopicKey;
+  label: string;
+  status: "covered" | "ready" | "missing";
+  publishedModules: number;
+  activeCampaigns: number;
+  assignedLearners: number;
+};
+
+export function getTopicCoverage(token: string) {
+  return request<{ topics: TopicCoverage[] }>("/journey/coverage", token);
 }
 
 // ---- Platform owner: Learn library folders ----
