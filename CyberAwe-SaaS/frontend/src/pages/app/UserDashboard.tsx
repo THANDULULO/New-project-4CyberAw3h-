@@ -16,6 +16,7 @@ import {
   Target,
   Trophy
 } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
 import {
   type AdaptiveFeed,
   type GameProfile,
@@ -120,6 +121,9 @@ export function UserDashboard({
           </button>
         </div>
       ) : null}
+
+      {/* Guided path: baseline > quiz > game > simulation */}
+      <JourneyBar onNavigate={onNavigate} refreshKey={completedAssignments} token={token} variant="full" />
 
       {/* Pick up where you left off — primary CTA */}
       {!isLoading && nextAssignment ? (
