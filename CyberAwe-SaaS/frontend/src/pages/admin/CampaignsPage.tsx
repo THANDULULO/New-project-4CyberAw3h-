@@ -33,6 +33,7 @@ import {
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
+import { TopicCoveragePanel } from "../../components/TopicCoveragePanel";
 import { PageHeader } from "../shared/PageHeader";
 
 const roleOptions = ["", "LEARNER", "DEPARTMENT_MANAGER", "CONTENT_AUTHOR", "AUDITOR", "TENANT_ADMIN"];
@@ -235,6 +236,8 @@ export function CampaignsPage({
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
+
+      <TopicCoveragePanel refreshKey={campaigns.length} token={token} />
 
       <section className="content-grid">
         <article className="glass-panel">
