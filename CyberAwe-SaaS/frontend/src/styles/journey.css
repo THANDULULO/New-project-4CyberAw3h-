@@ -461,3 +461,7 @@ body[data-theme="light"] .sim-red-flag strong {
     grid-template-columns: 1fr;
   }
 }
+
+.overview-plan-list {
+  margin-top: 16px;
+}
