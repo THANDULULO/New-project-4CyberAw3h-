@@ -10,6 +10,7 @@ import {
   Sparkles,
   Target
 } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
   type AdaptiveFeed,
@@ -110,6 +111,8 @@ export function TrainingPage({
         title="Training matched to your role and risk"
         description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by your workspace team.`}
       />
+
+      <JourneyBar current="quiz" onNavigate={onNavigate} token={token} variant="compact" />
 
       <section className="metric-grid">
         <MetricCard label="Assigned" value={assignments.length.toString()} icon={GraduationCap} tone="cyan" />

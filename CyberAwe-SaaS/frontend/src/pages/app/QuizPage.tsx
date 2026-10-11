@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
+import { ReviewTopicLinks } from "../../components/ReviewTopicLink";
 import {
   type PlatformContentModule,
   type QuizAttempt,
@@ -110,6 +112,8 @@ export function QuizPage({
         title={content?.title ?? assignment?.campaign.name ?? "Training Quiz"}
         description="Quiz scores and weak topics are recorded as risk signals for adaptive recommendations, reports, and campaign evidence."
       />
+
+      <JourneyBar current="quiz" onNavigate={onNavigate} refreshKey={result?.passed} token={token} variant="compact" />
 
       {contentViewed ? (
         <section className="metric-grid">
@@ -257,7 +261,9 @@ export function QuizPage({
       </section>
       ) : null}
 
-      {result ? <QuizResultPanel result={result} /> : null}
+      {result ? (
+        <QuizResultPanel moduleTopic={content?.topic ?? null} onNavigate={onNavigate} result={result} />
+      ) : null}
     </>
   );
 }
@@ -307,7 +313,15 @@ function RetryGate({
   );
 }
 
-function QuizResultPanel({ result }: { result: QuizResult }) {
+function QuizResultPanel({
+  result,
+  moduleTopic,
+  onNavigate
+}: {
+  result: QuizResult;
+  moduleTopic: string | null;
+  onNavigate: (path: string) => void;
+}) {
   const missedQuestions = result.questions.filter((question) => !question.isCorrect);
   const microLessons = missedQuestions.reduce<Array<NonNullable<QuizResult["questions"][number]["microLesson"]> & { key: string; riskTag: string }>>(
     (lessons, question) => {
@@ -334,6 +348,14 @@ function QuizResultPanel({ result }: { result: QuizResult }) {
       ) : (
         <p className="panel-copy">No weak topic signals were captured in this attempt.</p>
       )}
+
+      {!result.passed ? (
+        <ReviewTopicLinks
+          heading="Review the lessons first"
+          onNavigate={onNavigate}
+          topics={[moduleTopic, ...result.weakTopics]}
+        />
+      ) : null}
 
       <div className="quiz-feedback-list">
         {result.questions.map((question) => (
