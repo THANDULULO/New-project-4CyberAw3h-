@@ -26,13 +26,16 @@ import {
   type EffectiveGameMode,
   type Match3Result,
   type MysteryChallengeDefinition,
+  type ZoneMysteryLevelDefinition,
   MYSTERY_CHALLENGES,
   ZONE_ICON,
+  ZONE_MYSTERY_LEVELS,
   buildMysteryCards,
   getEffectiveGameMode,
   getMissionConfig,
   getMysteryProgress,
   getStageConcept,
+  getZoneMysteryProgress,
   isVoiceMuted,
   setVoiceMuted
 } from "../../game/gameTypes";
@@ -279,14 +282,23 @@ export function GameLandingPage({
   // getMysteryProgress in gameTypes.ts). So this whole flow runs outside
   // startGameSession/completeGameSession: no session to abandon, and the
   // result is a local bonus badge rather than XP or a leaderboard entry.
-  const mysteryCards = useMemo(
-    () => (activeMysteryChallenge && mysterySeed ? buildMysteryCards(activeMysteryChallenge, stages, mysterySeed) : []),
-    [activeMysteryChallenge, mysterySeed, stages]
-  );
+  const mysteryCards = useMemo(() => {
+    if (!activeMysteryChallenge || !mysterySeed) return [];
+    // A single-zone "challenge" is really a per-zone Mystery Level (see
+    // launchZoneMystery) — it draws more cards from its one zone for a
+    // meatier "final exam" feel, instead of the 2-per-zone a real
+    // multi-zone capstone draws.
+    const perZoneCount = activeMysteryChallenge.sourceZones.length === 1 ? 5 : 2;
+    return buildMysteryCards(activeMysteryChallenge, stages, mysterySeed, perZoneCount);
+  }, [activeMysteryChallenge, mysterySeed, stages]);
 
   function launchMystery(challenge: MysteryChallengeDefinition) {
     setActiveMysteryChallenge(challenge);
     setMysterySeed(`mystery:${challenge.id}:${Date.now()}`);
+  }
+
+  function launchZoneMystery(zoneLevel: ZoneMysteryLevelDefinition) {
+    launchMystery({ id: zoneLevel.id, title: `${zoneLevel.zone}: Mystery Level`, tagline: "", sourceZones: [zoneLevel.zone] });
   }
 
   function exitMystery() {
@@ -385,6 +397,7 @@ export function GameLandingPage({
       />
 
       <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
+      <ZoneMysteryStrip onLaunch={launchZoneMystery} stages={stages} />
 
       {mysteryResultSummary ? (
         <div className="confirmation-backdrop" aria-label="Mystery challenge result" aria-modal="true" role="dialog">
@@ -1453,6 +1466,55 @@ function MysteryChallengesStrip({
                 {progress.unlocked
                   ? "Unlocked — tap to play"
                   : `${progress.earned}/${progress.required} stars needed across these zones`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ZoneMysteryStrip({
+  stages,
+  onLaunch
+}: {
+  stages: GameStage[];
+  onLaunch: (zoneLevel: ZoneMysteryLevelDefinition) => void;
+}) {
+  if (!stages.length) return null;
+
+  return (
+    <section aria-label="Zone mystery levels" className="mystery-strip">
+      <div className="mystery-strip-heading">
+        <span className="kicker">Zone Mystery Levels</span>
+        <h3>One bonus level per zone</h3>
+        <p>Earn Gold in a zone (80% of its stars) to unlock its own mystery level — a tougher final round built from that zone alone.</p>
+      </div>
+      <div className="mystery-card-grid">
+        {ZONE_MYSTERY_LEVELS.map((zoneLevel) => {
+          const progress = getZoneMysteryProgress(zoneLevel.zone, stages);
+          if (progress.total === 0) return null;
+          const percent = progress.total ? Math.min(100, Math.round((progress.earned / progress.total) * 100)) : 0;
+          return (
+            <button
+              className={progress.unlocked ? "mystery-challenge-card is-unlocked" : "mystery-challenge-card is-locked"}
+              disabled={!progress.unlocked}
+              key={zoneLevel.id}
+              onClick={() => onLaunch(zoneLevel)}
+              type="button"
+            >
+              <div className="mystery-challenge-head">
+                <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+                <span aria-hidden="true">{ZONE_ICON[zoneLevel.zone] ?? "🔹"}</span>
+              </div>
+              <strong>{zoneLevel.zone}</strong>
+              <span className="mystery-challenge-tagline">Mystery Level — that zone's own final exam</span>
+              <div className="mystery-progress-bar">
+                <i style={{ "--progress": percent } as CSSProperties} />
+              </div>
+              <span className="mystery-progress-label">
+                {progress.unlocked ? "Unlocked — tap to play" : `${progress.earned}/${progress.required} stars needed for Gold`}
               </span>
             </button>
           );
