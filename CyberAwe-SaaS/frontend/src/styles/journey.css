@@ -170,6 +170,9 @@
   border: 0;
   padding: 0;
   text-decoration: underline;
+  flex: none;
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .review-topic-link:hover,
