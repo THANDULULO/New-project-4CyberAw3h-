@@ -1483,11 +1483,10 @@ input[type="file"]:disabled {
   color: #ffffff;
 }
 
-.game-menu-audio-row {
-  align-items: center;
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
+.game-menu-nav-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
 .mystery-strip {
@@ -1803,24 +1802,32 @@ input[type="file"]:disabled {
 }
 
 .squash-tutorial-banner {
+  align-items: center;
   background: rgba(245, 208, 97, 0.14);
   border: 1px solid rgba(245, 208, 97, 0.4);
   border-radius: 999px;
   color: #ffe8a3;
+  display: flex;
   font-size: 0.76rem;
   font-weight: 800;
+  gap: 8px;
   left: 50%;
   max-width: 92%;
-  overflow: hidden;
-  padding: 6px 16px;
+  padding: 6px 8px 6px 16px;
+  /* Falling threats behind this banner still need to be tappable, so the
+     banner itself stays click-through — only the Skip button (pointer-
+     events: auto on itself, below) re-enables tapping, just for itself. */
   pointer-events: none;
   position: absolute;
-  text-align: center;
-  text-overflow: ellipsis;
   top: 52px;
   transform: translateX(-50%);
-  white-space: nowrap;
   z-index: 6;
+}
+
+.squash-tutorial-banner span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .squash-tutorial-banner.is-feature {
@@ -2872,15 +2879,35 @@ input[type="file"]:disabled {
 /* ──────── SEQUENCE HUD ──────── */
 
 .seq-tutorial-banner {
+  align-items: center;
   background: rgba(245, 208, 97, 0.14);
   border: 1px solid rgba(245, 208, 97, 0.4);
   border-radius: 999px;
   color: #ffe8a3;
+  display: flex;
   font-size: 0.8rem;
   font-weight: 800;
+  gap: 10px;
+  justify-content: center;
   justify-self: center;
-  padding: 8px 18px;
+  padding: 8px 10px 8px 18px;
   text-align: center;
+}
+
+.tutorial-skip-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  color: inherit;
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  pointer-events: auto;
+}
+
+.tutorial-skip-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .sequence-ops-hud {

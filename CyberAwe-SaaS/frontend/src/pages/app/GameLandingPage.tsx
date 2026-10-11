@@ -597,8 +597,13 @@ function GameHeroHub({
   const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
   const audienceRole = selectedStage ? getStageAudienceRole(selectedStage) : null;
   const gate = selectedStage?.worldGatePending;
+  // gate.world is one zone name for most users, but can be several joined
+  // with " & " — a zone unlocked via the fan-out tiers (see
+  // computeWorldGatedUnlocks) needs combined stars from more than one
+  // previous zone, not just one.
+  const gateIsMultiZone = Boolean(gate?.world.includes(" & "));
   const missionStory = gate
-    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) in ${gate.world} to unlock this world — replay earlier levels for a better score.`
+    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) across ${gate.world} to unlock ${gateIsMultiZone ? "these zones" : "this zone"} — replay earlier levels for a better score.`
     : selectedStage
       ? getRoleMissionStory(audienceRole, selectedStage)
       : "CyberAw3h is preparing your levels from your role, department, and current progress.";
@@ -608,7 +613,7 @@ function GameHeroHub({
   const complete = Boolean(totalStages && clearedStageCount >= totalStages);
 
   return (
-    <section className="game-hero-hub" aria-label="Game launch overview">
+    <section className="game-hero-hub" aria-label="Game launch overview" id="game-zone-map">
       <div className="game-hero-primary">
         <div className="game-hero-copy">
           <span className="kicker">Your Next Level</span>
@@ -1184,13 +1189,15 @@ function HubMenu({
   onNavigate: (path: string) => void;
   leaderboard?: GameLeaderboard | null;
 }) {
-  const [voiceMuted, setMuted] = useState(() => isVoiceMuted());
   const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
 
-  function toggleVoice() {
-    const next = !voiceMuted;
-    setMuted(next);
-    setVoiceMuted(next);
+  function jumpTo(elementId: string) {
+    onClose();
+    // Let the menu actually close before scrolling, or the backdrop's own
+    // layout change fights the scroll position on the next frame.
+    window.setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
   }
 
   return (
@@ -1212,11 +1219,16 @@ function HubMenu({
           </div>
         ) : null}
 
-        <div className="game-menu-section game-menu-audio-row">
-          <span className="kicker">Audio</span>
-          <button className="secondary-action" onClick={toggleVoice} type="button">
-            {voiceMuted ? "🔇 Voice tips off" : "🔊 Voice tips on"}
-          </button>
+        <div className="game-menu-section">
+          <span className="kicker">Go to</span>
+          <div className="game-menu-nav-grid">
+            <button className="secondary-action" onClick={() => jumpTo("game-zone-map")} type="button">
+              Zones
+            </button>
+            <button className="secondary-action" onClick={() => jumpTo("mystery-challenges")} type="button">
+              Mystery Challenges
+            </button>
+          </div>
         </div>
 
         <div className="confirmation-actions">
@@ -1357,7 +1369,7 @@ function MysteryChallengesStrip({
   if (!stages.length) return null;
 
   return (
-    <section aria-label="Mystery challenges" className="mystery-strip">
+    <section aria-label="Mystery challenges" className="mystery-strip" id="mystery-challenges">
       <div className="mystery-strip-heading">
         <span className="kicker">Mystery Challenges</span>
         <h3>Cross-zone capstones</h3>
