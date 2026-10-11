@@ -112,6 +112,7 @@ export function UserRoute({
           token={session.accessToken}
           learnerName={session.user.displayName}
           learnerEmail={session.user.email}
+          onNavigate={onNavigate}
         />
       </Suspense>
     );

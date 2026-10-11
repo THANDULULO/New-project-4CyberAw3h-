@@ -1,4 +1,6 @@
 import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { JourneyBar } from "../../components/JourneyBar";
+import { ReviewTopicLinks } from "../../components/ReviewTopicLink";
 import {
   Activity,
   ArrowLeft,
@@ -344,6 +346,14 @@ export function GameLandingPage({
         </div>
       ) : null}
 
+      <JourneyBar
+        current="game"
+        onNavigate={onNavigate}
+        refreshKey={clearedStageCount}
+        token={token}
+        variant="compact"
+      />
+
       <GameHeroHub
         clearedStageCount={clearedStageCount}
         continueStage={continueStage}
@@ -394,6 +404,7 @@ export function GameLandingPage({
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
+          onNavigate={onNavigate}
           onClose={() => setMissionResult(null)}
           onReplay={() => {
             setSelectedStageId(missionResult.stage.id);
@@ -817,11 +828,13 @@ function shouldPreferStage(candidate: GameStage, current: GameStage) {
 
 function MissionResultPanel({
   result,
+  onNavigate,
   onClose,
   onReplay,
   onNext
 }: {
   result: MissionResultState;
+  onNavigate: (path: string) => void;
   onClose: () => void;
   onReplay: () => void;
   onNext: () => void;
@@ -893,6 +906,14 @@ function MissionResultPanel({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {!passed ? (
+        <ReviewTopicLinks
+          heading="Brush up on this topic"
+          onNavigate={onNavigate}
+          topics={[result.stage.topic]}
+        />
       ) : null}
 
       {result.coachingFeedback?.mistakeInsights.length ? (
