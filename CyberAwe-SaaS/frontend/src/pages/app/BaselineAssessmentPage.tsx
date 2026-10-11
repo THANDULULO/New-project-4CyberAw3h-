@@ -210,39 +210,14 @@ export function BaselineAssessmentPage({
         <section className="glass-panel result-panel">
           <div className="panel-heading">
             <div>
-              <span className="kicker">Path personalized</span>
-              <h2>Where to focus first</h2>
+              <span className="kicker">Baseline done</span>
+              <h2>
+                {result.correctCount} of {result.totalQuestions} correct
+              </h2>
             </div>
             <ShieldCheck size={24} />
           </div>
-          <p className="panel-copy">
-            You answered {result.correctCount} of {result.totalQuestions} correctly — starting risk score{" "}
-            {result.overallRisk}/100.
-          </p>
-          {result.recommendedTopics.length ? (
-            <p className="panel-copy">
-              Based on your answers, CyberAw3h will prioritize: {result.recommendedTopics.join(", ")}.
-            </p>
-          ) : (
-            <p className="panel-copy">
-              Strong start across every topic. CyberAw3h will keep watching your quiz, game, and simulation
-              activity to fine-tune recommendations from here.
-            </p>
-          )}
-
-          <div className="sim-red-flags-list">
-            {result.questionResults
-              .filter((question) => !question.isCorrect)
-              .map((question) => (
-                <div className="sim-red-flag" key={question.id}>
-                  <XCircle size={14} />
-                  <div>
-                    <strong>{question.topic}</strong>
-                    <span>{question.explanation}</span>
-                  </div>
-                </div>
-              ))}
-          </div>
+          <p className="panel-copy">Starting risk score: {result.overallRisk}/100.</p>
 
           {journey ? (
             <>
@@ -285,6 +260,27 @@ export function BaselineAssessmentPage({
                 ))}
               </ul>
             </>
+          ) : null}
+
+          {result.questionResults.some((question) => !question.isCorrect) ? (
+            <details className="result-more">
+              <summary>
+                See what you missed ({result.questionResults.filter((question) => !question.isCorrect).length})
+              </summary>
+              <div className="sim-red-flags-list">
+                {result.questionResults
+                  .filter((question) => !question.isCorrect)
+                  .map((question) => (
+                    <div className="sim-red-flag" key={question.id}>
+                      <XCircle size={14} />
+                      <div>
+                        <strong>{question.topic}</strong>
+                        <span>{question.explanation}</span>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </details>
           ) : null}
 
           {(() => {

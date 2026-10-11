@@ -343,12 +343,6 @@ function QuizResultPanel({
         {result.passed ? <CheckCircle2 size={24} /> : <AlertTriangle size={24} />}
       </div>
 
-      {result.weakTopics.length ? (
-        <p className="panel-copy">Adaptive signals captured: {result.weakTopics.join(", ")}.</p>
-      ) : (
-        <p className="panel-copy">No weak topic signals were captured in this attempt.</p>
-      )}
-
       {!result.passed ? (
         <ReviewTopicLinks
           heading="Review the lessons first"
@@ -357,6 +351,12 @@ function QuizResultPanel({
         />
       ) : null}
 
+      <details className="result-more">
+        <summary>
+          {missedQuestions.length
+            ? `See your answers (${missedQuestions.length} missed)`
+            : "See your answers"}
+        </summary>
       <div className="quiz-feedback-list">
         {result.questions.map((question) => (
           <article className="quiz-feedback" key={question.id}>
@@ -391,6 +391,7 @@ function QuizResultPanel({
           ))}
         </div>
       ) : null}
+      </details>
     </section>
   );
 }

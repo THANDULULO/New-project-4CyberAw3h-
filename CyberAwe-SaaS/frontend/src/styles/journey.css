@@ -317,3 +317,33 @@ body[data-theme="light"] .topic-coverage-item.is-covered svg {
 body[data-theme="light"] .topic-coverage-item.is-ready svg {
   color: #b45309;
 }
+
+/* Result screens: essentials up front, the rest behind a toggle */
+.result-more {
+  margin: 14px 0;
+}
+
+.result-more > summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  list-style: none;
+  opacity: 0.85;
+}
+
+.result-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.result-more > summary::before {
+  content: "+ ";
+}
+
+.result-more[open] > summary::before {
+  content: "- ";
+}
+
+.result-more[open] > summary {
+  margin-bottom: 12px;
+}
+

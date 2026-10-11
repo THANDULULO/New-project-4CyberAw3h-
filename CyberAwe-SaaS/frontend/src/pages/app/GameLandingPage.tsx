@@ -854,6 +854,23 @@ function MissionResultPanel({
         </div>
       </div>
 
+      <div className="mission-result-metrics">
+        <ResultMetric label="Score" value={result.session.score.toString()} />
+        <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
+        <ResultMetric label="XP" value={`+${result.session.xpEarned}`} />
+        <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
+      </div>
+
+      {!passed ? (
+        <ReviewTopicLinks
+          heading="Brush up on this topic"
+          onNavigate={onNavigate}
+          topics={[result.stage.topic]}
+        />
+      ) : null}
+
+      <details className="result-more">
+        <summary>More detail</summary>
       {!passed && result.coachingFeedback ? (
         <div className="mission-recommendation-top">
           <Target size={18} />
@@ -872,13 +889,6 @@ function MissionResultPanel({
             ? "This result strengthens your department score and unlocks harder practice."
             : "The next replay should focus on the specific decision mistakes listed below."}
         </span>
-      </div>
-
-      <div className="mission-result-metrics">
-        <ResultMetric label="Score" value={result.session.score.toString()} />
-        <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
-        <ResultMetric label="XP" value={`+${result.session.xpEarned}`} />
-        <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
       </div>
 
       <div className="mission-result-reward">
@@ -908,13 +918,6 @@ function MissionResultPanel({
         </div>
       ) : null}
 
-      {!passed ? (
-        <ReviewTopicLinks
-          heading="Brush up on this topic"
-          onNavigate={onNavigate}
-          topics={[result.stage.topic]}
-        />
-      ) : null}
 
       {result.coachingFeedback?.mistakeInsights.length ? (
         <div className="mission-mistake-panel">
@@ -971,6 +974,8 @@ function MissionResultPanel({
           </div>
         </div>
       ) : null}
+
+      </details>
 
       <div className="mission-result-actions">
         <button className="game-primary-action" disabled={!result.nextStageId} onClick={onNext} type="button">
