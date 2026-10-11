@@ -579,7 +579,7 @@ function isStageVisibleForAudience(objectives: Prisma.JsonValue, audienceSegment
   return audienceSegments.has(normalizeAudienceSegment(audienceRole));
 }
 
-function getGameAudienceSegmentsForUser(user: {
+export function getGameAudienceSegmentsForUser(user: {
   institutionCategory: string;
   department: { name: string } | null;
   roleAssignments: Array<{ role: string }>;
@@ -618,6 +618,9 @@ function getGameAudienceSegmentsForUser(user: {
     case "EXECUTIVE":
     case "MANAGEMENT":
       segments.add("EXECUTIVES");
+      break;
+    case "LECTURER":
+      segments.add("FACULTY");
       break;
     default:
       break;

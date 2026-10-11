@@ -4,10 +4,33 @@ import {
   canonicalBaselineTopics,
   completeGameSessionSchema,
   computeWorldGatedUnlocks,
+  getGameAudienceSegmentsForUser,
   orderStagesByWorldRank,
   rankWorldsByRisk,
   validateGameCompletionIntegrity
 } from "./game.service.js";
+
+describe("getGameAudienceSegmentsForUser", () => {
+  function userWith(institutionCategory: string) {
+    return { institutionCategory, department: null, roleAssignments: [] };
+  }
+
+  it("maps every real institution category to a real segment, not just the default ALL", () => {
+    // LECTURER previously fell through to the default case and got no
+    // segment beyond ALL — this is what that gap looked like in practice.
+    assert.ok(getGameAudienceSegmentsForUser(userWith("LECTURER")).has("FACULTY"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("STUDENT")).has("STUDENTS"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("IT_STAFF")).has("IT"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("EXECUTIVE")).has("EXECUTIVES"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("MANAGEMENT")).has("EXECUTIVES"));
+  });
+
+  it("every segment set always includes ALL", () => {
+    for (const category of ["STUDENT", "LECTURER", "ADMIN_STAFF", "IT_STAFF", "MANAGEMENT", "EXECUTIVE", "EXTERNAL_AUDITOR"]) {
+      assert.ok(getGameAudienceSegmentsForUser(userWith(category)).has("ALL"));
+    }
+  });
+});
 
 describe("game service validation", () => {
   it("rejects impossible passed sessions", () => {
