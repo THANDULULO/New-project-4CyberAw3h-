@@ -17,7 +17,6 @@ import {
   Trophy
 } from "lucide-react";
 import { JourneyBar } from "../../components/JourneyBar";
-import { ThreatPulsePanel } from "../../components/ThreatPulsePanel";
 import {
   type AdaptiveFeed,
   type GameProfile,
@@ -221,10 +220,7 @@ export function UserDashboard({
           <Gamepad2 size={18} />
           <span>Play Game</span>
         </button>
-        <button
-          type="button"
-          onClick={() => document.getElementById("threat-pulse")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        >
+        <button type="button" onClick={() => onNavigate("/app/threat-pulse")}>
           <Radar size={18} />
           <span>Threat Pulse</span>
         </button>
@@ -409,9 +405,6 @@ export function UserDashboard({
             : <p className="panel-copy">Risk topics appear after an assessment, quiz, game, or simulation event.</p>}
         </article>
       </section>
-
-      {/* Threat Pulse */}
-      <ThreatPulsePanel feed={feed} isLoading={isLoading} />
     </>
   );
 }

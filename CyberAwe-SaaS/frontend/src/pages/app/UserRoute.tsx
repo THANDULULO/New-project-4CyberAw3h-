@@ -13,6 +13,7 @@ const BaselineAssessmentPage = lazy(() =>
 const FaqFeedbackPage = lazy(() => import("./FaqFeedbackPage").then((module) => ({ default: module.FaqFeedbackPage })));
 const GameLandingPage = lazy(() => import("./GameLandingPage").then((module) => ({ default: module.GameLandingPage })));
 const LearnPage = lazy(() => import("./LearnPage").then((module) => ({ default: module.LearnPage })));
+const ThreatPulsePage = lazy(() => import("./ThreatPulsePage").then((module) => ({ default: module.ThreatPulsePage })));
 const ProfilePage = lazy(() => import("./ProfilePage").then((module) => ({ default: module.ProfilePage })));
 const QuizPage = lazy(() => import("./QuizPage").then((module) => ({ default: module.QuizPage })));
 const SimulationsPage = lazy(() => import("./SimulationsPage").then((module) => ({ default: module.SimulationsPage })));
@@ -116,6 +117,13 @@ export function UserRoute({
       </Suspense>
     );
   }
+  if (path === "/app/threat-pulse") {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading threat pulse..." />}>
+        <ThreatPulsePage session={session} />
+      </Suspense>
+    );
+  }
   if (path === "/app/profile") {
     return (
       <Suspense fallback={<RouteFallback label="Loading profile..." />}>
@@ -123,8 +131,7 @@ export function UserRoute({
       </Suspense>
     );
   }
-  // Threat Pulse now lives on the overview, so old /app/threat-pulse links land there.
-  if (path !== "/app/dashboard" && path !== "/app/threat-pulse") {
+  if (path !== "/app/dashboard") {
     return (
       <ErrorPage
         type="404"
