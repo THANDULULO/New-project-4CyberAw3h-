@@ -154,6 +154,16 @@ learnFoldersRouter.patch(
   async (request, response, next) => {
     try {
       const input = folderSchema.partial().parse(request.body);
+      // The five core-topic folders are what the learner journey links to, so
+      // their names are fixed; their description and content stay editable.
+      const existing = await prisma.learnFolder.findUnique({
+        where: { id: request.params.folderId },
+        select: { name: true, topicKey: true }
+      });
+      if (existing?.topicKey && input.name !== undefined && input.name !== existing.name) {
+        response.status(409).json({ message: "This is a core topic folder and can't be renamed." });
+        return;
+      }
       const folder = await prisma.learnFolder.update({
         where: { id: request.params.folderId },
         data: {
@@ -192,6 +202,14 @@ learnFoldersRouter.delete(
   requirePermission("platform.content.write"),
   async (request, response, next) => {
     try {
+      const core = await prisma.learnFolder.findUnique({
+        where: { id: request.params.folderId },
+        select: { topicKey: true }
+      });
+      if (core?.topicKey) {
+        response.status(409).json({ message: "This is a core topic folder and can't be deleted." });
+        return;
+      }
       const storedFiles = await prisma.learnResource.findMany({
         where: { folderId: request.params.folderId, kind: { not: LearnResourceKind.LINK } },
         select: { url: true }

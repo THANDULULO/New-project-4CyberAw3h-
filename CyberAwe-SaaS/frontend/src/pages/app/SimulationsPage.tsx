@@ -31,6 +31,8 @@ import {
   XCircle,
   Zap
 } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
+import { ReviewTopicLinks } from "../../components/ReviewTopicLink";
 import {
   type PhishingSimulation,
   getPhishingSimulations,
@@ -73,11 +75,13 @@ function groupIntoRuns(simulations: PhishingSimulation[]): RunGroup[] {
 export function SimulationsPage({
   token,
   learnerName,
-  learnerEmail
+  learnerEmail,
+  onNavigate
 }: {
   token: string;
   learnerName?: string;
   learnerEmail?: string;
+  onNavigate: (path: string) => void;
 }) {
   const wasCaught = new URLSearchParams(window.location.search).get("caught") === "1";
   const wasReported = new URLSearchParams(window.location.search).get("reported") === "1";
@@ -212,21 +216,8 @@ export function SimulationsPage({
         });
       });
 
-      window.setTimeout(() => {
-        const nextStage = updatedSimulations.find(
-          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked &&
-            s.runId === activeSimulation?.runId
-        );
-        const nextAny = updatedSimulations.find(
-          (s) => s.id !== simulationId && !s.completedAt && !s.isLocked
-        );
-        const next = nextStage ?? nextAny;
-        if (next) {
-          setActiveSimulationId(next.id);
-          setPhase("inbox");
-          setLastResult(null);
-        }
-      }, 8000);
+      // No auto-advance: the result stays up until the learner clicks
+      // "Next scenario" / "Back to inbox" on the reveal screen.
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to record this simulation action.");
     } finally {
@@ -242,6 +233,14 @@ export function SimulationsPage({
         description={hasRemediation
           ? "You have mandatory training due. Complete your assigned scenarios to clear your remediation flag."
           : "Each scenario mirrors a real threat your department faces. Make the call — report, ignore, or investigate."}
+      />
+
+      <JourneyBar
+        current="simulation"
+        onNavigate={onNavigate}
+        refreshKey={completedCount}
+        token={token}
+        variant="compact"
       />
 
       <section className="metric-grid">
@@ -439,6 +438,7 @@ export function SimulationsPage({
                       simulation={activeSimulation}
                       result={lastResult}
                       activeRun={activeRun}
+                      onNavigate={onNavigate}
                       onNext={() => {
                         const next = simulations.find(
                           (s) => s.id !== activeSimulation.id && !s.completedAt && !s.isLocked
@@ -783,11 +783,13 @@ function SimReveal({
   simulation,
   result,
   activeRun,
+  onNavigate,
   onNext
 }: {
   simulation: PhishingSimulation;
   result: { action: string; topic: string; score: number; recommendation: string; wasCorrect: boolean } | null;
   activeRun: RunGroup | null;
+  onNavigate: (path: string) => void;
   onNext: () => void;
 }) {
   const redFlags = inferRedFlags(simulation);
@@ -820,6 +822,14 @@ function SimReveal({
           <strong>Report to security team</strong>
         </div>
       </div>
+
+      {result && !result.wasCorrect ? (
+        <ReviewTopicLinks
+          heading="Want to spot this next time?"
+          onNavigate={onNavigate}
+          topics={[result.topic, simulation.topic]}
+        />
+      ) : null}
 
       {activeRun && (
         <div className="sim-run-reveal-progress">

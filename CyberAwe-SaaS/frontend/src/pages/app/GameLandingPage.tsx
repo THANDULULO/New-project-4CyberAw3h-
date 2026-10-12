@@ -1,4 +1,6 @@
 import { type CSSProperties, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { JourneyBar } from "../../components/JourneyBar";
+import { ReviewTopicLinks } from "../../components/ReviewTopicLink";
 import {
   Activity,
   ArrowLeft,
@@ -381,6 +383,14 @@ export function GameLandingPage({
         </div>
       ) : null}
 
+      <JourneyBar
+        current="game"
+        onNavigate={onNavigate}
+        refreshKey={clearedStageCount}
+        token={token}
+        variant="compact"
+      />
+
       <RecommendedPathCallout stages={stages} />
 
       <GameHeroHub
@@ -434,6 +444,7 @@ export function GameLandingPage({
       {missionResult ? (
         <MissionResultPanel
           result={missionResult}
+          onNavigate={onNavigate}
           onClose={() => setMissionResult(null)}
           onReplay={() => {
             setSelectedStageId(missionResult.stage.id);
@@ -907,11 +918,13 @@ function shouldPreferStage(candidate: GameStage, current: GameStage) {
 
 function MissionResultPanel({
   result,
+  onNavigate,
   onClose,
   onReplay,
   onNext
 }: {
   result: MissionResultState;
+  onNavigate: (path: string) => void;
   onClose: () => void;
   onReplay: () => void;
   onNext: () => void;
@@ -931,6 +944,23 @@ function MissionResultPanel({
         </div>
       </div>
 
+      <div className="mission-result-metrics">
+        <ResultMetric label="Score" value={result.session.score.toString()} />
+        <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
+        <ResultMetric label="XP" value={`+${result.session.xpEarned}`} />
+        <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
+      </div>
+
+      {!passed ? (
+        <ReviewTopicLinks
+          heading="Brush up on this topic"
+          onNavigate={onNavigate}
+          topics={[result.stage.topic]}
+        />
+      ) : null}
+
+      <details className="result-more">
+        <summary>More detail</summary>
       {!passed && result.coachingFeedback ? (
         <div className="mission-recommendation-top">
           <Target size={18} />
@@ -949,13 +979,6 @@ function MissionResultPanel({
             ? "This result strengthens your department score and unlocks harder practice."
             : "The next replay should focus on the specific decision mistakes listed below."}
         </span>
-      </div>
-
-      <div className="mission-result-metrics">
-        <ResultMetric label="Score" value={result.session.score.toString()} />
-        <ResultMetric label="Stars" value={`${result.session.stars}/3`} />
-        <ResultMetric label="XP" value={`+${result.session.xpEarned}`} />
-        <ResultMetric label="Mistakes" value={result.mistakes.toString()} />
       </div>
 
       <div className="mission-result-reward">
@@ -984,6 +1007,7 @@ function MissionResultPanel({
           </ul>
         </div>
       ) : null}
+
 
       {result.coachingFeedback?.mistakeInsights.length ? (
         <div className="mission-mistake-panel">
@@ -1040,6 +1064,8 @@ function MissionResultPanel({
           </div>
         </div>
       ) : null}
+
+      </details>
 
       <div className="mission-result-actions">
         <button className="game-primary-action" disabled={!result.nextStageId} onClick={onNext} type="button">

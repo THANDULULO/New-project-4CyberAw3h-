@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
-  Brain,
-  CalendarClock,
   CheckCircle2,
   GraduationCap,
   ListChecks,
   RefreshCw,
-  Sparkles,
   Target
 } from "lucide-react";
+import { JourneyBar } from "../../components/JourneyBar";
 import { ModuleArtwork } from "../../components/ModuleArtwork";
 import {
   type AdaptiveFeed,
@@ -72,7 +70,6 @@ export function TrainingPage({
     if (filter === "priority") return priorityAssignment ? [priorityAssignment] : [];
     return assignments;
   }, [assignments, dueSoonAssignments, filter, priorityAssignment]);
-  const personalizedInsights = feed?.personalizedInsights ?? [];
   const priorityMicroLesson = priorityAssignment
     ? buildModuleMicroLesson({
         title: priorityAssignment.campaign.contentModule?.title ?? priorityAssignment.campaign.name,
@@ -111,11 +108,11 @@ export function TrainingPage({
         description={`Content can be adapted for ${formatCategory(session.user.institutionCategory).toLowerCase()} users, then assigned by your workspace team.`}
       />
 
-      <section className="metric-grid">
+      <JourneyBar current="quiz" onNavigate={onNavigate} token={token} variant="compact" />
+
+      <section className="metric-grid metric-grid-fill">
         <MetricCard label="Assigned" value={assignments.length.toString()} icon={GraduationCap} tone="cyan" />
         <MetricCard label="Completed" value={completedCount.toString()} icon={CheckCircle2} tone="green" />
-        <MetricCard label="Due Soon" value={dueSoonAssignments.length.toString()} icon={CalendarClock} tone="violet" />
-        <MetricCard label="Progress" value={`${assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0}%`} icon={BookOpen} tone="blue" />
       </section>
 
       {notice ? <div className="notice">{notice}</div> : null}
@@ -130,15 +127,6 @@ export function TrainingPage({
         <div>
           <span className="kicker">Your Department Queue</span>
           <h2>{getDepartmentPathLabel(feed?.profile.department ?? session.user.department, session.user.institutionCategory)}</h2>
-          <p>
-            {getDepartmentPathCopy(
-              getDepartmentPathLabel(feed?.profile.department ?? session.user.department, session.user.institutionCategory)
-            )}
-          </p>
-        </div>
-        <div>
-          <span>Assignments shown</span>
-          <strong>{assignments.length}</strong>
         </div>
       </section>
 
@@ -250,7 +238,7 @@ export function TrainingPage({
           </div>
         </article>
 
-        <article className="glass-panel">
+        <article className="glass-panel wide-panel full-panel">
           <div className="panel-heading">
             <div>
               <span className="kicker">Next Best Action</span>
@@ -285,124 +273,8 @@ export function TrainingPage({
           )}
         </article>
 
-        <article className="glass-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Evidence</span>
-              <h2>Completion snapshot</h2>
-            </div>
-            <CheckCircle2 size={22} />
-          </div>
-          <div className="risk-list">
-            <div className="risk-item">
-              <span>Completed</span>
-              <strong>{completedCount}</strong>
-            </div>
-            <div className="risk-item">
-              <span>Pending</span>
-              <strong>{pendingAssignments.length}</strong>
-            </div>
-            <div className="risk-item">
-              <span>Due soon</span>
-              <strong>{dueSoonAssignments.length}</strong>
-            </div>
-          </div>
-        </article>
       </section>
 
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel full-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Adaptive Recommendations</span>
-              <h2>{feed?.learningPlan?.focusTopic ?? "Personalized learning path"}</h2>
-            </div>
-            <Brain size={22} />
-          </div>
-          <div className="timeline-list horizontal">
-            {(feed?.recommendedModules ?? []).slice(0, 3).map((module) => (
-              <div className="timeline-item" key={module.id}>
-                <strong>{module.title}</strong>
-                <span>{module.topic} / {module.difficulty}</span>
-              </div>
-            ))}
-            {(feed?.learningPlan?.steps ?? []).map((step) => (
-              <div className="timeline-item" key={step.id}>
-                <strong>{step.title}</strong>
-                <span>{step.mode} / {step.estimatedMinutes} min / {step.priority}</span>
-              </div>
-            ))}
-            {!feed?.learningPlan && !feed?.recommendedModules.length ? (
-              <div className="timeline-item">
-                <strong>Adaptive path loading</strong>
-                <span>CyberAw3h ranks your next modules from risk, quiz, game, and simulation signals.</span>
-              </div>
-            ) : null}
-          </div>
-        </article>
-
-      </section>
-
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel full-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Personalized Insight Cards</span>
-              <h2>Evidence-led coaching</h2>
-            </div>
-            <Sparkles size={22} />
-          </div>
-          <div className="insight-card-grid">
-            {(personalizedInsights.length
-              ? personalizedInsights
-              : [
-                  {
-                    id: "training-evidence",
-                    title: "Complete a learning activity",
-                    detail: "Quiz attempts, briefings, simulations, and game missions will create personalized coaching signals here.",
-                    signal: "awaiting_learning_events",
-                    priority: "medium" as const,
-                    topic: "Training Evidence",
-                    actionLabel: "Start training"
-                  }
-                ]
-            ).slice(0, 3).map((insight) => (
-              <div className={`insight-card priority-${insight.priority}`} key={insight.id}>
-                <span>{insight.topic}</span>
-                <strong>{insight.title}</strong>
-                <p>{insight.detail}</p>
-                <small>{insight.actionLabel}</small>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="content-grid stack-section">
-        <article className="glass-panel wide-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker">Learning Roadmap</span>
-              <h2>How your queue is organized</h2>
-            </div>
-            <BookOpen size={22} />
-          </div>
-          <div className="timeline-list horizontal">
-            <div className="timeline-item">
-              <strong>1. Priority</strong>
-              <span>Open item with the nearest due date.</span>
-            </div>
-            <div className="timeline-item">
-              <strong>2. Quiz evidence</strong>
-              <span>Attempts feed the adaptive risk engine.</span>
-            </div>
-            <div className="timeline-item">
-              <strong>3. Completion</strong>
-              <span>Finished assignments support compliance reports.</span>
-            </div>
-          </div>
-        </article>
-      </section>
     </>
   );
 }
@@ -573,11 +445,3 @@ function getDepartmentPathLabel(department: string | null | undefined, category:
   return `${department ?? formatCategory(category)} Awareness Path`;
 }
 
-function getDepartmentPathCopy(pathLabel: string) {
-  if (pathLabel.includes("ICT")) return "Expect Multi-Factor Authentication (MFA) resets, device health checks, helpdesk identity proofing, and access control practice.";
-  if (pathLabel.includes("Finance")) return "Expect invoice fraud, payment-change verification, payroll lure, and supplier pressure practice.";
-  if (pathLabel.includes("HR")) return "Expect CV malware, onboarding document, staff request, and personal data handling practice.";
-  if (pathLabel.includes("Executive")) return "Expect authority pressure, supplier exception, confidential request, and high-value fraud practice.";
-  if (pathLabel.includes("Student")) return "Expect fake portal, bursary scam, QR code phishing, and classroom account safety practice.";
-  return "CyberAw3h ranks assignments by your department, role, category, and behavior evidence.";
-}
