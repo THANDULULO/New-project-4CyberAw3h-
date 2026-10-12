@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, CircleDashed, MinusCircle, Sparkles } from "lucide-react";
 import { type Journey, type JourneyStage, type JourneyStageId, getJourney } from "../lib/api";
 import { getCoreTopic } from "../lib/coreTopics";
+import { rememberResumePoint } from "../lib/resumePoint";
 
 // The learner's guided path - baseline > quiz > game > simulation - shown as a
 // stepper. Pure guidance: every step stays clickable, nothing is locked. The
@@ -105,7 +106,10 @@ export function JourneyBar({
       {recommended ? (
         <button
           className="journey-recommend"
-          onClick={() => onNavigate(`/app/learn/${recommended.key}`)}
+          onClick={() => {
+            rememberResumePoint();
+            onNavigate(`/app/learn/${recommended.key}`);
+          }}
           type="button"
         >
           <Sparkles size={15} />

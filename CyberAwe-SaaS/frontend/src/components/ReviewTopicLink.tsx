@@ -1,5 +1,6 @@
 import { BookOpen } from "lucide-react";
 import { getCoreTopic, resolveCoreTopicKey } from "../lib/coreTopics";
+import { rememberResumePoint } from "../lib/resumePoint";
 
 // "Review this topic" - the same link on every stage (baseline, quiz, game,
 // simulation). Takes any topic text or core key and sends the learner to the
@@ -23,7 +24,10 @@ export function ReviewTopicLink({
   return (
     <button
       className={variant === "inline" ? "review-topic-link is-inline" : "review-topic-link"}
-      onClick={() => onNavigate(`/app/learn/${key}`)}
+      onClick={() => {
+        rememberResumePoint();
+        onNavigate(`/app/learn/${key}`);
+      }}
       type="button"
     >
       <BookOpen size={14} />
