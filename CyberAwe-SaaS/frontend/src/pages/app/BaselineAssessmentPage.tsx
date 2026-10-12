@@ -12,6 +12,13 @@ import {
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
+const WELCOME_STEPS = [
+  { id: "baseline", title: "Baseline", text: "A few minutes. Finds where you're weakest." },
+  { id: "quiz", title: "Quiz", text: "Checks what you've learned." },
+  { id: "game", title: "Cyber Game", text: "Practise what you've learned." },
+  { id: "simulation", title: "Simulation", text: "A realistic phishing test." }
+] as const;
+
 type BaselineSubmitResult = {
   overallRisk: number;
   recommendedTopics: string[];
@@ -22,10 +29,13 @@ type BaselineSubmitResult = {
 
 export function BaselineAssessmentPage({
   token,
-  onNavigate
+  onNavigate,
+  onCompleted
 }: {
   token: string;
   onNavigate: (path: string) => void;
+  // Called once the baseline is saved, so the app stops treating the learner as new.
+  onCompleted?: () => void;
 }) {
   const [questions, setQuestions] = useState<BaselineQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -36,6 +46,7 @@ export function BaselineAssessmentPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [journey, setJourney] = useState<Journey | null>(null);
+  const [started, setStarted] = useState(false);
 
   const activeQuestion = questions[activeIndex] ?? null;
   const answeredCount = useMemo(
@@ -53,10 +64,9 @@ export function BaselineAssessmentPage({
       .finally(() => setIsLoading(false));
   }, [token]);
 
-  // Once the baseline is scored, ask for the learner's path so the result
-  // screen can rank the five topics and say where to go next.
+  // Load the learner's path on arrival (the intro says which steps aren't set up
+  // yet) and again once the baseline is scored (the result ranks the five topics).
   useEffect(() => {
-    if (!result) return;
     getJourney(token)
       .then(setJourney)
       .catch(() => setJourney(null));
@@ -89,6 +99,7 @@ export function BaselineAssessmentPage({
     try {
       const response = await submitBaseline(token, nextAnswers);
       setResult(response);
+      onCompleted?.();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to submit the baseline assessment.");
     } finally {
@@ -129,7 +140,37 @@ export function BaselineAssessmentPage({
         </section>
       ) : null}
 
-      {!isLoading && !existingResult && !result && activeQuestion ? (
+      {!isLoading && !existingResult && !result && activeQuestion && !started ? (
+        <section className="glass-panel welcome-intro">
+          <div className="panel-heading">
+            <div>
+              <span className="kicker">Welcome</span>
+              <h2>Here's your path</h2>
+            </div>
+            <ShieldCheck size={24} />
+          </div>
+          <ol className="welcome-steps">
+            {WELCOME_STEPS.map((step, index) => {
+              const comingSoon = journey?.stages.find((stage) => stage.id === step.id)?.status === "unavailable";
+              return (
+                <li className={comingSoon ? "welcome-step is-soon" : "welcome-step"} key={step.id}>
+                  <span className="welcome-step-number">{index + 1}</span>
+                  <div>
+                    <strong>{step.title}</strong>
+                    <small>{comingSoon ? "Coming soon - your organisation hasn't set this up yet." : step.text}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="panel-copy">Stuck on a topic? Every step has a Review link to its lesson.</p>
+          <button className="gradient-button full-button" onClick={() => setStarted(true)} type="button">
+            Start baseline <ArrowRight size={16} />
+          </button>
+        </section>
+      ) : null}
+
+      {!isLoading && !existingResult && !result && activeQuestion && started ? (
         <div className="baseline-scenario-pane">
           <div className="sim-email-full">
             <div className="sim-email-toolbar">
@@ -217,7 +258,7 @@ export function BaselineAssessmentPage({
             </div>
             <ShieldCheck size={24} />
           </div>
-          <p className="panel-copy">Starting risk score: {result.overallRisk}/100.</p>
+          <p className="panel-copy">Overall: {describeRisk(result.overallRisk)}.</p>
 
           {journey ? (
             <>
@@ -248,8 +289,8 @@ export function BaselineAssessmentPage({
                         {topic.riskScore === null
                           ? topic.description
                           : topic.needsWork
-                            ? `Needs work - risk ${topic.riskScore}/100`
-                            : `Looking good - risk ${topic.riskScore}/100`}
+                            ? `Needs work - ${describeRisk(topic.riskScore)}`
+                            : `Looking good - ${describeRisk(topic.riskScore)}`}
                       </small>
                     </div>
                     <button className="review-topic-link" onClick={() => onNavigate(topic.learnPath)} type="button">
@@ -302,6 +343,13 @@ export function BaselineAssessmentPage({
       ) : null}
     </>
   );
+}
+
+// Plain words instead of a score. Same cutoffs as the Overview's risk card.
+function describeRisk(score: number) {
+  if (score < 30) return "low risk";
+  if (score < 60) return "medium risk";
+  return "high risk";
 }
 
 function questionText(question: BaselineQuestion) {

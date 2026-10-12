@@ -468,3 +468,55 @@ body[data-theme="light"] .sim-red-flag strong {
 .overview-plan-list {
   margin-top: 16px;
 }
+
+/* First-time welcome card on the baseline page */
+.welcome-steps {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+}
+
+.welcome-step {
+  align-items: center;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  display: flex;
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+.welcome-step strong,
+.welcome-step small {
+  display: block;
+}
+
+.welcome-step small {
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.welcome-step-number {
+  align-items: center;
+  background: rgba(34, 211, 238, 0.15);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 50%;
+  display: inline-flex;
+  flex: none;
+  font-weight: 700;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.welcome-step.is-soon {
+  border-style: dashed;
+  opacity: 0.65;
+}
+
+body[data-theme="light"] .welcome-step-number {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}

@@ -25,12 +25,14 @@ export function UserRoute({
   path,
   session,
   onNavigate,
+  onBaselineComplete,
   theme,
   onToggleTheme
 }: {
   path: string;
   session: LoginResponse;
   onNavigate: (path: string) => void;
+  onBaselineComplete?: () => void;
   theme: Theme;
   onToggleTheme: () => void;
 }) {
@@ -41,7 +43,7 @@ export function UserRoute({
   ) {
     return (
       <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
-        <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />
+        <BaselineAssessmentPage onCompleted={onBaselineComplete} onNavigate={onNavigate} token={session.accessToken} />
       </Suspense>
     );
   }
@@ -56,7 +58,7 @@ export function UserRoute({
   if (path === "/app/baseline") {
     return (
       <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
-        <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />
+        <BaselineAssessmentPage onCompleted={onBaselineComplete} onNavigate={onNavigate} token={session.accessToken} />
       </Suspense>
     );
   }
