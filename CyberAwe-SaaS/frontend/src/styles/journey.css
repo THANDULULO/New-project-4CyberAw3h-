@@ -542,3 +542,23 @@ body[data-theme="light"] .welcome-step-number {
 .learn-topic-banner > div:first-child strong {
   font-size: 1.05rem;
 }
+
+/* Rows with a cover image: stack the title, its topic line and the summary
+   instead of letting them run together on one line. */
+.content-module-row.has-artwork > .module-cover + div {
+  display: grid;
+  gap: 6px;
+}
+
+/* The row action button was pale blue on white in the light theme. */
+body[data-theme="light"] .content-module-meta button {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+body[data-theme="light"] .content-module-meta button:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
