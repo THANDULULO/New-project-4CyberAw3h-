@@ -43,6 +43,7 @@ import {
   type DashboardMetrics,
   type Department,
   type RiskScore,
+  type TenantSector,
   type TenantUser,
   type UserImportError,
   type UserImportRecord,
@@ -52,6 +53,7 @@ import {
   deactivateTenantUser,
   eraseTenantUser,
   generateUserRiskNarrative,
+  getInstitutionSettings,
   getUserImports,
   importUsers as importInstitutionUsers,
   resetTenantUserPassword,
@@ -1370,12 +1372,38 @@ function UsersView({
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [bulkDepartmentId, setBulkDepartmentId] = useState("");
   const [isBulkActing, setIsBulkActing] = useState(false);
+  const [tenantSector, setTenantSector] = useState<TenantSector | null>(null);
   const parsedImportRows = useMemo(() => parseUserImportCsv(importText), [importText]);
   const importPreview = useMemo(() => buildImportPreview(importText, parsedImportRows), [importText, parsedImportRows]);
   const selectedUser = useMemo(
     () => users.find((user) => user.id === selectedUserId) ?? null,
     [selectedUserId, users]
   );
+
+  useEffect(() => {
+    getInstitutionSettings(token)
+      .then((response) => setTenantSector(response.institution.sector))
+      .catch(() => {});
+  }, [token]);
+
+  // STUDENT/LECTURER only make sense for a higher-education workspace — a
+  // bank or hospital admin creating a user shouldn't see them as options.
+  // The other five categories are generic enough to fit any organization.
+  const institutionCategoryOptions = useMemo(() => {
+    const all = [
+      { value: "STUDENT", label: "Student" },
+      { value: "LECTURER", label: "Lecturer" },
+      { value: "ADMIN_STAFF", label: "Administrative Staff" },
+      { value: "IT_STAFF", label: "IT Staff" },
+      { value: "MANAGEMENT", label: "Management" },
+      { value: "EXECUTIVE", label: "Executive" },
+      { value: "EXTERNAL_AUDITOR", label: "External Auditor" }
+    ];
+    if (tenantSector && tenantSector !== "HIGHER_EDUCATION") {
+      return all.filter((option) => option.value !== "STUDENT" && option.value !== "LECTURER");
+    }
+    return all;
+  }, [tenantSector]);
   // Folded into one useMemo (was 4 separate unmemoized Array.filter passes over
   // `users` re-run on every render - including every keystroke in the People
   // search box below, which doesn't affect these tenant-wide summary counts).
@@ -1723,13 +1751,11 @@ function UsersView({
             value={userForm.institutionCategory}
             onChange={(event) => setUserForm({ ...userForm, institutionCategory: event.target.value })}
           >
-            <option value="STUDENT">Student</option>
-            <option value="LECTURER">Lecturer</option>
-            <option value="ADMIN_STAFF">Administrative Staff</option>
-            <option value="IT_STAFF">IT Staff</option>
-            <option value="MANAGEMENT">Management</option>
-            <option value="EXECUTIVE">Executive</option>
-            <option value="EXTERNAL_AUDITOR">External Auditor</option>
+            {institutionCategoryOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
           <select
             value={userForm.role}
@@ -1911,13 +1937,11 @@ function UsersView({
                 value={editUserForm.institutionCategory}
                 onChange={(event) => setEditUserForm({ ...editUserForm, institutionCategory: event.target.value })}
               >
-                <option value="STUDENT">Student</option>
-                <option value="LECTURER">Lecturer</option>
-                <option value="ADMIN_STAFF">Administrative Staff</option>
-                <option value="IT_STAFF">IT Staff</option>
-                <option value="MANAGEMENT">Management</option>
-                <option value="EXECUTIVE">Executive</option>
-                <option value="EXTERNAL_AUDITOR">External Auditor</option>
+                {institutionCategoryOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
               <select value={editUserForm.role} onChange={(event) => setEditUserForm({ ...editUserForm, role: event.target.value })}>
                 <option value="LEARNER">Member</option>

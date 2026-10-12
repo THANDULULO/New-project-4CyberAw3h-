@@ -26,6 +26,21 @@ enum Role {
   AUDITOR
 }
 
+// What kind of organization a tenant is — drives which InstitutionCategory
+// options actually make sense to offer when creating/editing a user in that
+// tenant (STUDENT/LECTURER mean nothing to a bank's admin, for example).
+// Doesn't replace InstitutionCategory itself: the enum values already in use
+// for risk scoring, baseline wording, and campaign targeting stay as they
+// are — this only changes which of them get offered per tenant.
+enum TenantSector {
+  HIGHER_EDUCATION
+  FINANCIAL_SERVICES
+  HEALTHCARE
+  GOVERNMENT
+  CORPORATE
+  OTHER
+}
+
 enum InstitutionCategory {
   STUDENT
   LECTURER
@@ -153,6 +168,7 @@ model Tenant {
   name                  String
   slug                  String             @unique
   domain                String?
+  sector                TenantSector       @default(HIGHER_EDUCATION)
   isPilot               Boolean            @default(false)
   maxCyberChips         Int                @default(5)
   cyberChipRegenMinutes Int                @default(30)

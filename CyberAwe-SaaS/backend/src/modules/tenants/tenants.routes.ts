@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { InstitutionCategory, Role, UserStatus } from "@prisma/client";
+import { InstitutionCategory, Role, TenantSector, UserStatus } from "@prisma/client";
 import { Router } from "express";
 import multer from "multer";
 import { z, ZodError } from "zod";
@@ -27,6 +27,7 @@ const operationsWorkspaceSlug = "cyberaw3h";
 
 const tenantSettingsSchema = z.object({
   name: z.string().min(2).max(140).optional(),
+  sector: z.nativeEnum(TenantSector).optional(),
   productName: z.string().min(2).max(80).optional(),
   logoUrl: z.string().url().max(500).optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
@@ -43,6 +44,7 @@ const createInstitutionSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9-]+$/i)
     .transform((value) => value.trim().toLowerCase()),
+  sector: z.nativeEnum(TenantSector).default("HIGHER_EDUCATION"),
   productName: z.string().min(2).max(80).default("CyberAw3h"),
   logoUrl: z.string().url().max(500).optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).default("#2563eb"),
@@ -141,6 +143,7 @@ tenantsRouter.get(
           id: tenant.id,
           name: tenant.name,
           institutionId: tenant.slug,
+          sector: tenant.sector,
           isPilot: tenant.isPilot,
           maxCyberChips: tenant.maxCyberChips,
           cyberChipRegenMinutes: tenant.cyberChipRegenMinutes,
@@ -171,6 +174,7 @@ tenantsRouter.post(
         data: {
           name: input.name,
           slug: input.institutionId,
+          sector: input.sector,
           maxCyberChips: input.maxCyberChips,
           cyberChipRegenMinutes: input.cyberChipRegenMinutes,
           branding: {
@@ -214,6 +218,7 @@ tenantsRouter.post(
           id: institution.id,
           name: institution.name,
           institutionId: institution.slug,
+          sector: institution.sector,
           isPilot: institution.isPilot,
           maxCyberChips: institution.maxCyberChips,
           cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
@@ -263,6 +268,7 @@ tenantsRouter.patch(
         data: {
           ...(input.name ? { name: input.name } : {}),
           ...(input.institutionId ? { slug: input.institutionId } : {}),
+          ...(input.sector ? { sector: input.sector } : {}),
           ...(input.maxCyberChips ? { maxCyberChips: input.maxCyberChips } : {}),
           ...(input.cyberChipRegenMinutes ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes } : {}),
           ...(input.productName || input.logoUrl !== undefined || input.primaryColor || input.accentColor
@@ -316,6 +322,7 @@ tenantsRouter.patch(
           id: institution.id,
           name: institution.name,
           institutionId: institution.slug,
+          sector: institution.sector,
           isPilot: institution.isPilot,
           maxCyberChips: institution.maxCyberChips,
           cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
@@ -717,6 +724,7 @@ tenantsRouter.patch(
         where: { id: tenantId },
         data: {
           ...(input.name ? { name: input.name } : {}),
+          ...(input.sector ? { sector: input.sector } : {}),
           ...(input.maxCyberChips ? { maxCyberChips: input.maxCyberChips } : {}),
           ...(input.cyberChipRegenMinutes
             ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes }

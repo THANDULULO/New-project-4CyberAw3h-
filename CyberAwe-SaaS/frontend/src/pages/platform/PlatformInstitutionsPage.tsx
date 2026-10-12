@@ -2,6 +2,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { AlertTriangle, Building2, KeyRound, Plus, ShieldCheck, Trash2, UploadCloud, UsersRound } from "lucide-react";
 import {
   type PlatformInstitution,
+  type TenantSector,
   createInstitutionAdmin,
   createPlatformInstitution,
   eraseInstitution,
@@ -27,6 +28,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
   const [form, setForm] = useState({
     name: "",
     institutionId: "",
+    sector: "HIGHER_EDUCATION" as TenantSector,
     productName: "CyberAw3h",
     logoUrl: "",
     primaryColor: "#2563eb",
@@ -45,6 +47,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
     tenantId: "",
     name: "",
     institutionId: "",
+    sector: "HIGHER_EDUCATION" as TenantSector,
     productName: "CyberAw3h",
     logoUrl: "",
     primaryColor: "#2563eb",
@@ -78,7 +81,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
         logoUrl: form.logoUrl.trim() || undefined
       });
       setInstitutions((current) => [response.institution, ...current]);
-      setForm({ ...form, name: "", institutionId: "", logoUrl: "" });
+      setForm({ ...form, name: "", institutionId: "", sector: "HIGHER_EDUCATION", logoUrl: "" });
       setAdminForm((current) => ({ ...current, tenantId: response.institution.id }));
       setNotice("Organization created. Provision its first workspace manager next.");
     } catch (error) {
@@ -139,6 +142,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       const response = await updatePlatformInstitution(token, editForm.tenantId, {
         name: editForm.name,
         institutionId: editForm.institutionId,
+        sector: editForm.sector,
         productName: editForm.productName,
         logoUrl: editForm.logoUrl,
         primaryColor: editForm.primaryColor,
@@ -212,6 +216,7 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
       tenantId: institution.id,
       name: institution.name,
       institutionId: institution.institutionId,
+      sector: institution.sector,
       productName: institution.branding?.productName ?? "CyberAw3h",
       logoUrl: institution.branding?.logoUrl ?? "",
       primaryColor: institution.branding?.primaryColor ?? "#2563eb",
@@ -304,6 +309,20 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                 setForm({ ...form, institutionId: event.target.value.toLowerCase().replace(/\s/g, "") })
               }
             />
+            <label className="field-label-stack">
+              <span>Organization type</span>
+              <select
+                value={form.sector}
+                onChange={(event) => setForm({ ...form, sector: event.target.value as TenantSector })}
+              >
+                <option value="HIGHER_EDUCATION">Higher Education</option>
+                <option value="FINANCIAL_SERVICES">Financial Services</option>
+                <option value="HEALTHCARE">Healthcare</option>
+                <option value="GOVERNMENT">Government</option>
+                <option value="CORPORATE">Corporate</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
             <input
               placeholder="Workspace product name, e.g. Acme CyberAw3h"
               value={form.productName}
@@ -393,6 +412,20 @@ export function PlatformInstitutionsPage({ token }: { token: string }) {
                 setEditForm({ ...editForm, institutionId: event.target.value.toLowerCase() });
               }}
             />
+            <label className="field-label-stack">
+              <span>Organization type</span>
+              <select
+                value={editForm.sector}
+                onChange={(event) => setEditForm({ ...editForm, sector: event.target.value as TenantSector })}
+              >
+                <option value="HIGHER_EDUCATION">Higher Education</option>
+                <option value="FINANCIAL_SERVICES">Financial Services</option>
+                <option value="HEALTHCARE">Healthcare</option>
+                <option value="GOVERNMENT">Government</option>
+                <option value="CORPORATE">Corporate</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
             <input
               placeholder="Workspace product name"
               value={editForm.productName}

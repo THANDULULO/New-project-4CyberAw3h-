@@ -1536,6 +1536,11 @@ export type MysteryCard = {
 export type MysteryChallengeDefinition = {
   id: string;
   title: string;
+  // Player-facing flavor — never the raw zone-name list. What zones a
+  // challenge actually draws from is real information (useful once you're
+  // deciding whether to chase it), but leading with "Zone A + Zone B + Zone
+  // C" reads like a spec sheet, not a game card — it's shown instead as
+  // icon chips (see ZONE_ICON) plus this line.
   tagline: string;
   sourceZones: string[];
 };
@@ -1544,22 +1549,37 @@ export const MYSTERY_CHALLENGES: MysteryChallengeDefinition[] = [
   {
     id: "phishing-mastery",
     title: "Phishing Mastery",
-    tagline: "Signal Basics + Threat Vectors",
+    tagline: "Everything you know about spotting a fake message, under one clock.",
     sourceZones: ["Signal Basics", "Threat Vectors"]
   },
   {
     id: "trust-and-judgment",
     title: "Trust & Judgment",
-    tagline: "Social Pressure + Identity Wars + Department Elite",
+    tagline: "Pressure, identity, and judgment calls — back to back.",
     sourceZones: ["Social Pressure", "Identity Wars", "Department Elite"]
   },
   {
     id: "elite-defense",
     title: "Elite Defense",
-    tagline: "Nexus Command + Ghost Protocol + Omega Sentinel",
+    tagline: "The toughest calls from the game's three most advanced zones.",
     sourceZones: ["Nexus Command", "Ghost Protocol", "Omega Sentinel"]
   }
 ];
+
+// A light visual tag per zone — used on the Mystery Challenge cards so the
+// zones behind a challenge read as a quick glance (a row of chips), not a
+// string the player has to parse. Not meant as each zone's "real" icon
+// anywhere else — just enough to differentiate at a glance here.
+export const ZONE_ICON: Record<string, string> = {
+  "Signal Basics": "📡",
+  "Threat Vectors": "🎯",
+  "Social Pressure": "📞",
+  "Identity Wars": "🪪",
+  "Nexus Command": "🛰️",
+  "Department Elite": "🏢",
+  "Ghost Protocol": "👻",
+  "Omega Sentinel": "🏆"
+};
 
 export type MysteryProgress = {
   earned: number;
@@ -1802,4 +1822,54 @@ export function buildMysteryCards(
   }
 
   return seededShuffle(cards, `${seed}:${challenge.id}:order`);
+}
+
+/* ── Per-zone Mystery Levels — one bonus level per zone ──────────────
+   Distinct from the cross-zone Mystery Challenges above: this is a single
+   extra level that belongs to just ONE zone, unlocked once that zone hits
+   "gold" (80% of its stars — reusing the exact threshold
+   computeWorldGatedUnlocks already computes per zone, not a new number).
+   Reuses the same buildMysteryCards machinery with a one-zone source list,
+   drawing more cards than a cross-zone challenge does for a meatier
+   "final exam for this zone" feel. Same client-only disclosure as the
+   cross-zone challenges — see buildMysteryCards' own note. */
+
+const MYSTERY_ZONE_NAMES = [
+  "Signal Basics",
+  "Threat Vectors",
+  "Social Pressure",
+  "Identity Wars",
+  "Nexus Command",
+  "Department Elite",
+  "Ghost Protocol",
+  "Omega Sentinel"
+];
+
+export type ZoneMysteryLevelDefinition = {
+  id: string;
+  zone: string;
+};
+
+export const ZONE_MYSTERY_LEVELS: ZoneMysteryLevelDefinition[] = MYSTERY_ZONE_NAMES.map((zone) => ({
+  id: `zone-mystery-${zone.toLowerCase().replace(/\s+/g, "-")}`,
+  zone
+}));
+
+export type ZoneMysteryProgress = {
+  earned: number;
+  total: number;
+  required: number;
+  unlocked: boolean;
+};
+
+export function getZoneMysteryProgress(zone: string, stages: GameStage[]): ZoneMysteryProgress {
+  const representative = stages.find((stage) => stage.world === zone && stage.worldProgress);
+  if (!representative?.worldProgress) return { earned: 0, total: 0, required: 0, unlocked: false };
+
+  const { earnedStars, totalPossibleStars, goldThreshold, isGold } = representative.worldProgress;
+  return { earned: earnedStars, total: totalPossibleStars, required: goldThreshold, unlocked: isGold };
+}
+
+export function buildZoneMysteryCards(zone: string, allStages: GameStage[], seed: string, count = 5): MysteryCard[] {
+  return buildMysteryCards({ id: `zone-mystery-${zone}`, title: `${zone}: Mystery Level`, tagline: "", sourceZones: [zone] }, allStages, seed, count);
 }

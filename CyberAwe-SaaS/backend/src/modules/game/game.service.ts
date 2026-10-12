@@ -348,12 +348,41 @@ export type WorldGateResult = {
   worldProgress: WorldProgress;
 };
 
-// Star-gate between worlds: a world's levels must earn at least half its possible
-// stars (3 per level) before the next world opens. Reaching 80% marks it "gold".
-// Computed live from existing star data rather than stored, so it needs no new
-// schema and always reflects current standing. Stages must already be in their
-// intended play order (world, then levelNumber).
+// Star-gate between worlds — not a strict one-world-unlocks-the-next chain.
+// Worlds are grouped into tiers by their personalized rank (the single
+// recommended world is tier 0, alone; the next 2 most-relevant worlds are
+// tier 1; the next 3 are tier 2; remaining worlds fill the last tier,
+// however many are left). A tier opens once the COMBINED stars earned
+// across every world in the tier before it reach half that tier's total
+// possible stars (same 50% convention as before, just applied per-tier
+// instead of per-world) — so clearing the recommended world opens the
+// next two at once, clearing those two (combined) opens the next three,
+// and so on until every world is reachable. Reaching 80% of a world's own
+// stars still marks that one world "gold", independent of tiering.
+// Computed live from existing star data rather than stored, so it needs
+// no new schema and always reflects current standing. Stages must already
+// be in their intended play order (world, then levelNumber) — see
+// orderStagesByWorldRank, which this assumes already ran.
 export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGateResult[] {
+  const worldOrder: string[] = [];
+  for (const stage of stages) {
+    if (!worldOrder.includes(stage.world)) worldOrder.push(stage.world);
+  }
+
+  const tierOfWorld = new Map<string, number>();
+  {
+    let index = 0;
+    let tier = 0;
+    let tierSize = 1;
+    while (index < worldOrder.length) {
+      const take = Math.min(tierSize, worldOrder.length - index);
+      for (let i = 0; i < take; i++) tierOfWorld.set(worldOrder[index + i], tier);
+      index += take;
+      tier += 1;
+      tierSize += 1;
+    }
+  }
+
   const worldStats = new Map<string, { totalPossible: number; earned: number }>();
   for (const stage of stages) {
     const entry = worldStats.get(stage.world) ?? { totalPossible: 0, earned: 0 };
@@ -376,17 +405,49 @@ export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGa
     };
   }
 
+  const tierStats = new Map<number, { worlds: string[]; totalPossible: number; earned: number }>();
+  for (const world of worldOrder) {
+    const tier = tierOfWorld.get(world)!;
+    const stats = worldStats.get(world)!;
+    const entry = tierStats.get(tier) ?? { worlds: [], totalPossible: 0, earned: 0 };
+    entry.worlds.push(world);
+    entry.totalPossible += stats.totalPossible;
+    entry.earned += stats.earned;
+    tierStats.set(tier, entry);
+  }
+
+  function tierGateFor(tier: number): WorldProgress | null {
+    const previous = tierStats.get(tier - 1);
+    if (!previous) return null;
+    const minStarsToAdvance = Math.ceil(previous.totalPossible * 0.5);
+    const goldThreshold = Math.ceil(previous.totalPossible * 0.8);
+    return {
+      world: previous.worlds.join(" & "),
+      earnedStars: previous.earned,
+      totalPossibleStars: previous.totalPossible,
+      minStarsToAdvance,
+      goldThreshold,
+      isGold: previous.earned >= goldThreshold
+    };
+  }
+
+  const firstStageIdOfWorld = new Map<string, string>();
+  for (const stage of stages) {
+    if (!firstStageIdOfWorld.has(stage.world)) firstStageIdOfWorld.set(stage.world, stage.id);
+  }
+
   return stages.map((stage, index) => {
+    const tierGate = tierGateFor(tierOfWorld.get(stage.world)!);
+    const tierOpen = !tierGate || tierGate.earnedStars >= tierGate.minStarsToAdvance;
+    const isFirstStageOfWorld = firstStageIdOfWorld.get(stage.world) === stage.id;
+
     const previousStage = stages[index - 1];
-    const isFirstStage = index === 0;
-    const previousCleared = previousStage ? previousStage.stars >= 1 : true;
-    const enteringNewWorld = Boolean(previousStage) && previousStage.world !== stage.world;
-    const previousWorldGate = enteringNewWorld && previousStage ? worldStatsFor(previousStage.world) : null;
-    const worldGateMet = !previousWorldGate || previousWorldGate.earnedStars >= previousWorldGate.minStarsToAdvance;
+    const previousInSameWorld = previousStage && previousStage.world === stage.world ? previousStage : null;
+    const previousCleared = previousInSameWorld ? previousInSameWorld.stars >= 1 : true;
 
     return {
-      unlocked: stage.isRoleDrill || isFirstStage || (previousCleared && worldGateMet),
-      worldGatePending: enteringNewWorld && !worldGateMet ? previousWorldGate : null,
+      unlocked: stage.isRoleDrill || (tierOpen && (isFirstStageOfWorld || previousCleared)),
+      worldGatePending: isFirstStageOfWorld && !tierOpen ? tierGate : null,
       worldProgress: worldStatsFor(stage.world)
     };
   });
@@ -530,7 +591,7 @@ function isStageVisibleForAudience(objectives: Prisma.JsonValue, audienceSegment
   return audienceSegments.has(normalizeAudienceSegment(audienceRole));
 }
 
-function getGameAudienceSegmentsForUser(user: {
+export function getGameAudienceSegmentsForUser(user: {
   institutionCategory: string;
   department: { name: string } | null;
   roleAssignments: Array<{ role: string }>;
@@ -569,6 +630,9 @@ function getGameAudienceSegmentsForUser(user: {
     case "EXECUTIVE":
     case "MANAGEMENT":
       segments.add("EXECUTIVES");
+      break;
+    case "LECTURER":
+      segments.add("FACULTY");
       break;
     default:
       break;

@@ -819,10 +819,13 @@ export type CampaignAudienceUser = {
   roles: string[];
 };
 
+export type TenantSector = "HIGHER_EDUCATION" | "FINANCIAL_SERVICES" | "HEALTHCARE" | "GOVERNMENT" | "CORPORATE" | "OTHER";
+
 export type InstitutionSettings = {
   id: string;
   name: string;
   slug: string;
+  sector: TenantSector;
   isPilot: boolean;
   maxCyberChips: number;
   cyberChipRegenMinutes: number;
@@ -838,6 +841,7 @@ export type PlatformInstitution = {
   id: string;
   name: string;
   institutionId: string;
+  sector: TenantSector;
   isPilot: boolean;
   maxCyberChips: number;
   cyberChipRegenMinutes: number;
@@ -1336,6 +1340,7 @@ export function createPlatformInstitution(
   payload: {
     name: string;
     institutionId: string;
+    sector: TenantSector;
     productName: string;
     logoUrl?: string;
     primaryColor: string;
@@ -1356,6 +1361,7 @@ export function updatePlatformInstitution(
   payload: Partial<{
     name: string;
     institutionId: string;
+    sector: TenantSector;
     productName: string;
     logoUrl: string;
     primaryColor: string;
@@ -1473,6 +1479,7 @@ export function updateInstitutionSettings(
   token: string,
   payload: {
     name?: string;
+    sector?: TenantSector;
     productName?: string;
     logoUrl?: string;
     primaryColor?: string;
