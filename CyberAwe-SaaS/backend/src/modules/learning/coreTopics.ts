@@ -12,27 +12,27 @@ export const CORE_TOPICS = [
   {
     key: "phishing",
     label: "Phishing Awareness",
-    description: "Spot fake emails, texts and calls, and know what to do when one arrives."
+    description: "Learn to spot fake emails, text messages and phone calls, and what to do the moment one reaches you."
   },
   {
     key: "passwords",
     label: "Password Security",
-    description: "Strong passwords, multi-factor sign-in and keeping your accounts yours."
+    description: "Build strong passwords you can remember, switch on multi-factor sign-in, and stop your accounts being taken over."
   },
   {
     key: "data",
     label: "Data Handling",
-    description: "Treat personal and sensitive information the way the law and your organisation expect."
+    description: "How to store, share and delete personal and sensitive information safely, following your organisation's rules and the law."
   },
   {
     key: "reporting",
     label: "Incident Reporting",
-    description: "Know what counts as an incident, who to tell and how fast."
+    description: "How to recognise a security incident, who to tell, and why reporting it quickly limits the damage."
   },
   {
     key: "devices",
     label: "Device Security",
-    description: "Keep laptops, phones and connected devices patched, locked and safe."
+    description: "Keep your laptop, phone and connected devices updated, locked and safe, at work and at home."
   }
 ] as const;
 
