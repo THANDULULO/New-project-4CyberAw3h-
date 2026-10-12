@@ -26,12 +26,16 @@ import {
   type EffectiveGameMode,
   type Match3Result,
   type MysteryChallengeDefinition,
+  type ZoneMysteryLevelDefinition,
   MYSTERY_CHALLENGES,
+  ZONE_ICON,
+  ZONE_MYSTERY_LEVELS,
   buildMysteryCards,
   getEffectiveGameMode,
   getMissionConfig,
   getMysteryProgress,
   getStageConcept,
+  getZoneMysteryProgress,
   isVoiceMuted,
   setVoiceMuted
 } from "../../game/gameTypes";
@@ -52,6 +56,7 @@ import {
   startGameSession
 } from "../../lib/api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
+import { FirstTimeTour } from "./FirstTimeTour";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
@@ -100,6 +105,7 @@ export function GameLandingPage({
     challenge: MysteryChallengeDefinition;
     result: MysteryResult;
   } | null>(null);
+  const [hubMenuOpen, setHubMenuOpen] = useState(false);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -277,14 +283,23 @@ export function GameLandingPage({
   // getMysteryProgress in gameTypes.ts). So this whole flow runs outside
   // startGameSession/completeGameSession: no session to abandon, and the
   // result is a local bonus badge rather than XP or a leaderboard entry.
-  const mysteryCards = useMemo(
-    () => (activeMysteryChallenge && mysterySeed ? buildMysteryCards(activeMysteryChallenge, stages, mysterySeed) : []),
-    [activeMysteryChallenge, mysterySeed, stages]
-  );
+  const mysteryCards = useMemo(() => {
+    if (!activeMysteryChallenge || !mysterySeed) return [];
+    // A single-zone "challenge" is really a per-zone Mystery Level (see
+    // launchZoneMystery) — it draws more cards from its one zone for a
+    // meatier "final exam" feel, instead of the 2-per-zone a real
+    // multi-zone capstone draws.
+    const perZoneCount = activeMysteryChallenge.sourceZones.length === 1 ? 5 : 2;
+    return buildMysteryCards(activeMysteryChallenge, stages, mysterySeed, perZoneCount);
+  }, [activeMysteryChallenge, mysterySeed, stages]);
 
   function launchMystery(challenge: MysteryChallengeDefinition) {
     setActiveMysteryChallenge(challenge);
     setMysterySeed(`mystery:${challenge.id}:${Date.now()}`);
+  }
+
+  function launchZoneMystery(zoneLevel: ZoneMysteryLevelDefinition) {
+    launchMystery({ id: zoneLevel.id, title: `${zoneLevel.zone}: Mystery Level`, tagline: "", sourceZones: [zoneLevel.zone] });
   }
 
   function exitMystery() {
@@ -310,25 +325,47 @@ export function GameLandingPage({
 
   return (
     <section className="game-world-page">
+      <FirstTimeTour ready={stages.length > 0} />
       <div className="game-world-gridlines" aria-hidden="true" />
 
       <header className="game-world-topbar">
-        <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
-          <ArrowLeft size={18} />
-          Dashboard
-        </button>
+        <div className="game-world-topbar-start">
+          <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+            <ArrowLeft size={18} />
+            Dashboard
+          </button>
+          <button aria-label="Open game menu" className="game-hub-menu-button" id="game-hub-menu-button" onClick={() => setHubMenuOpen(true)} type="button">
+            <Menu size={18} />
+          </button>
+        </div>
 
         <div className="game-world-title">
           <span className="kicker">CyberAw3h Game</span>
           <h1>Cyber Training Game</h1>
         </div>
 
-        <div className="game-world-status" aria-label="Game profile status">
+        <div className="game-world-status" aria-label="Game profile status" id="game-stats-pills">
           <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
           <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
           <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
         </div>
       </header>
+
+      {hubMenuOpen ? (
+        <HubMenu
+          leaderboard={leaderboard}
+          onBriefing={
+            selectedStage
+              ? () => {
+                  setHubMenuOpen(false);
+                  setBriefingStage(selectedStage);
+                }
+              : null
+          }
+          onClose={() => setHubMenuOpen(false)}
+          onNavigate={onNavigate}
+        />
+      ) : null}
 
       {notice ? (
         <div className="game-world-notice">
@@ -343,6 +380,8 @@ export function GameLandingPage({
           Loading your levels — matched to your role and department.
         </div>
       ) : null}
+
+      <RecommendedPathCallout stages={stages} />
 
       <GameHeroHub
         clearedStageCount={clearedStageCount}
@@ -360,6 +399,7 @@ export function GameLandingPage({
       />
 
       <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
+      <ZoneMysteryStrip onLaunch={launchZoneMystery} stages={stages} />
 
       {mysteryResultSummary ? (
         <div className="confirmation-backdrop" aria-label="Mystery challenge result" aria-modal="true" role="dialog">
@@ -541,6 +581,51 @@ function IntelTabs({ activeTab, onChange }: { activeTab: GameIntelTab; onChange:
   );
 }
 
+// Shows the player's ACTUAL personalized zone order — stages already arrive
+// from the backend sorted by this user's own risk ranking (see
+// rankWorldsByRisk/orderStagesByWorldRank in game.service.ts), so this just
+// reads that real order off the data instead of describing a separate,
+// possibly-wrong "suggested" sequence.
+function RecommendedPathCallout({ stages }: { stages: GameStage[] }) {
+  const zoneOrder = useMemo(() => {
+    const seen = new Set<string>();
+    const order: string[] = [];
+    for (const stage of stages) {
+      if (!seen.has(stage.world)) {
+        seen.add(stage.world);
+        order.push(stage.world);
+      }
+    }
+    return order;
+  }, [stages]);
+
+  const recommendedWorld = useMemo(() => stages.find((stage) => stage.isRecommendedZone)?.world ?? null, [stages]);
+
+  if (zoneOrder.length < 2) return null;
+
+  return (
+    <section aria-label="Your recommended play order" className="recommended-path-callout" id="recommended-path">
+      <span className="kicker">{recommendedWorld ? "Your recommended path" : "Zone order"}</span>
+      <div className="recommended-path-track">
+        {zoneOrder.map((zone, index) => (
+          <span className="recommended-path-step" key={zone}>
+            {index > 0 ? <span aria-hidden="true" className="recommended-path-arrow">→</span> : null}
+            <span className={zone === recommendedWorld ? "recommended-path-zone is-start" : "recommended-path-zone"}>
+              <span aria-hidden="true">{ZONE_ICON[zone] ?? "🔹"}</span> {zone}
+            </span>
+          </span>
+        ))}
+      </div>
+      {recommendedWorld ? (
+        <p>
+          <strong>{recommendedWorld}</strong> is first because your baseline flagged it as your biggest gap — clear
+          enough of it and the next zones open, most-relevant first.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 function GameHeroHub({
   selectedStage,
   continueStage,
@@ -574,8 +659,13 @@ function GameHeroHub({
   const status = selectedStage ? getStageStatus(selectedStage, continueStage) : "locked";
   const audienceRole = selectedStage ? getStageAudienceRole(selectedStage) : null;
   const gate = selectedStage?.worldGatePending;
+  // gate.world is one zone name for most users, but can be several joined
+  // with " & " — a zone unlocked via the fan-out tiers (see
+  // computeWorldGatedUnlocks) needs combined stars from more than one
+  // previous zone, not just one.
+  const gateIsMultiZone = Boolean(gate?.world.includes(" & "));
   const missionStory = gate
-    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) in ${gate.world} to unlock this world — replay earlier levels for a better score.`
+    ? `Earn ${Math.max(0, gate.minStarsToAdvance - gate.earnedStars)} more star(s) across ${gate.world} to unlock ${gateIsMultiZone ? "these zones" : "this zone"} — replay earlier levels for a better score.`
     : selectedStage
       ? getRoleMissionStory(audienceRole, selectedStage)
       : "CyberAw3h is preparing your levels from your role, department, and current progress.";
@@ -585,7 +675,7 @@ function GameHeroHub({
   const complete = Boolean(totalStages && clearedStageCount >= totalStages);
 
   return (
-    <section className="game-hero-hub" aria-label="Game launch overview">
+    <section className="game-hero-hub" aria-label="Game launch overview" id="game-zone-map">
       <div className="game-hero-primary">
         <div className="game-hero-copy">
           <span className="kicker">Your Next Level</span>
@@ -1146,6 +1236,81 @@ function GameFullscreenShell({
   );
 }
 
+// The persistent hub menu, reachable from the main zone map at any time —
+// not the same as InGameMenu below, which only exists once a level is
+// actually open. A hamburger button that only appeared mid-mission doesn't
+// read as "the game's menu" to someone scanning the main screen for one.
+function HubMenu({
+  onClose,
+  onBriefing,
+  onNavigate,
+  leaderboard
+}: {
+  onClose: () => void;
+  onBriefing: (() => void) | null;
+  onNavigate: (path: string) => void;
+  leaderboard?: GameLeaderboard | null;
+}) {
+  const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
+
+  function jumpTo(elementId: string) {
+    onClose();
+    // Let the menu actually close before scrolling, or the backdrop's own
+    // layout change fights the scroll position on the next frame.
+    window.setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  }
+
+  return (
+    <div className="confirmation-backdrop" aria-label="Game menu" aria-modal="true" role="dialog">
+      <div className="confirmation-modal game-menu-modal">
+        <h2>Menu</h2>
+
+        {topEntries.length ? (
+          <div className="game-menu-section">
+            <span className="kicker">Leaderboard</span>
+            <ul className="game-menu-leaderboard">
+              {topEntries.map((entry) => (
+                <li className={entry.isCurrentUser ? "is-current" : ""} key={entry.userId}>
+                  <span>#{entry.rank} {entry.displayName}</span>
+                  <span>{entry.stars} ★</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="game-menu-section">
+          <span className="kicker">Go to</span>
+          <div className="game-menu-nav-grid">
+            <button className="secondary-action" onClick={() => jumpTo("game-zone-map")} type="button">
+              Zones
+            </button>
+            <button className="secondary-action" onClick={() => jumpTo("mystery-challenges")} type="button">
+              Mystery Challenges
+            </button>
+          </div>
+        </div>
+
+        <div className="confirmation-actions">
+          {onBriefing ? (
+            <button className="secondary-action" onClick={onBriefing} type="button">
+              How to Play
+            </button>
+          ) : null}
+          <button className="secondary-action" onClick={() => onNavigate("/app/dashboard")} type="button">
+            Dashboard
+          </button>
+          <button className="secondary-action is-complete" onClick={onClose} type="button">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InGameMenu({
   onClose,
   onExit,
@@ -1266,7 +1431,7 @@ function MysteryChallengesStrip({
   if (!stages.length) return null;
 
   return (
-    <section aria-label="Mystery challenges" className="mystery-strip">
+    <section aria-label="Mystery challenges" className="mystery-strip" id="mystery-challenges">
       <div className="mystery-strip-heading">
         <span className="kicker">Mystery Challenges</span>
         <h3>Cross-zone capstones</h3>
@@ -1284,7 +1449,16 @@ function MysteryChallengesStrip({
               onClick={() => onLaunch(challenge)}
               type="button"
             >
-              <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+              <div className="mystery-challenge-head">
+                <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+                <span aria-hidden="true" className="mystery-challenge-zone-chips">
+                  {challenge.sourceZones.map((zone) => (
+                    <span className="mystery-zone-chip" key={zone} title={zone}>
+                      {ZONE_ICON[zone] ?? "🔹"}
+                    </span>
+                  ))}
+                </span>
+              </div>
               <strong>{challenge.title}</strong>
               <span className="mystery-challenge-tagline">{challenge.tagline}</span>
               <div className="mystery-progress-bar">
@@ -1294,6 +1468,55 @@ function MysteryChallengesStrip({
                 {progress.unlocked
                   ? "Unlocked — tap to play"
                   : `${progress.earned}/${progress.required} stars needed across these zones`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ZoneMysteryStrip({
+  stages,
+  onLaunch
+}: {
+  stages: GameStage[];
+  onLaunch: (zoneLevel: ZoneMysteryLevelDefinition) => void;
+}) {
+  if (!stages.length) return null;
+
+  return (
+    <section aria-label="Zone mystery levels" className="mystery-strip" id="zone-mystery-levels">
+      <div className="mystery-strip-heading">
+        <span className="kicker">Zone Mystery Levels</span>
+        <h3>One bonus level per zone</h3>
+        <p>Earn Gold in a zone (80% of its stars) to unlock its own mystery level — a tougher final round built from that zone alone.</p>
+      </div>
+      <div className="mystery-card-grid">
+        {ZONE_MYSTERY_LEVELS.map((zoneLevel) => {
+          const progress = getZoneMysteryProgress(zoneLevel.zone, stages);
+          if (progress.total === 0) return null;
+          const percent = progress.total ? Math.min(100, Math.round((progress.earned / progress.total) * 100)) : 0;
+          return (
+            <button
+              className={progress.unlocked ? "mystery-challenge-card is-unlocked" : "mystery-challenge-card is-locked"}
+              disabled={!progress.unlocked}
+              key={zoneLevel.id}
+              onClick={() => onLaunch(zoneLevel)}
+              type="button"
+            >
+              <div className="mystery-challenge-head">
+                <span aria-hidden="true" className="mystery-challenge-icon">{progress.unlocked ? "🔓" : "🔒"}</span>
+                <span aria-hidden="true">{ZONE_ICON[zoneLevel.zone] ?? "🔹"}</span>
+              </div>
+              <strong>{zoneLevel.zone}</strong>
+              <span className="mystery-challenge-tagline">Mystery Level — that zone's own final exam</span>
+              <div className="mystery-progress-bar">
+                <i style={{ "--progress": percent } as CSSProperties} />
+              </div>
+              <span className="mystery-progress-label">
+                {progress.unlocked ? "Unlocked — tap to play" : `${progress.earned}/${progress.required} stars needed for Gold`}
               </span>
             </button>
           );

@@ -4,10 +4,33 @@ import {
   canonicalBaselineTopics,
   completeGameSessionSchema,
   computeWorldGatedUnlocks,
+  getGameAudienceSegmentsForUser,
   orderStagesByWorldRank,
   rankWorldsByRisk,
   validateGameCompletionIntegrity
 } from "./game.service.js";
+
+describe("getGameAudienceSegmentsForUser", () => {
+  function userWith(institutionCategory: string) {
+    return { institutionCategory, department: null, roleAssignments: [] };
+  }
+
+  it("maps every real institution category to a real segment, not just the default ALL", () => {
+    // LECTURER previously fell through to the default case and got no
+    // segment beyond ALL — this is what that gap looked like in practice.
+    assert.ok(getGameAudienceSegmentsForUser(userWith("LECTURER")).has("FACULTY"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("STUDENT")).has("STUDENTS"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("IT_STAFF")).has("IT"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("EXECUTIVE")).has("EXECUTIVES"));
+    assert.ok(getGameAudienceSegmentsForUser(userWith("MANAGEMENT")).has("EXECUTIVES"));
+  });
+
+  it("every segment set always includes ALL", () => {
+    for (const category of ["STUDENT", "LECTURER", "ADMIN_STAFF", "IT_STAFF", "MANAGEMENT", "EXECUTIVE", "EXTERNAL_AUDITOR"]) {
+      assert.ok(getGameAudienceSegmentsForUser(userWith(category)).has("ALL"));
+    }
+  });
+});
 
 describe("game service validation", () => {
   it("rejects impossible passed sessions", () => {
@@ -128,6 +151,60 @@ describe("computeWorldGatedUnlocks", () => {
       { id: "b1", world: "World B", stars: 0, isRoleDrill: true }
     ]);
     assert.equal(stages[1].unlocked, true);
+  });
+
+  describe("with more than two worlds — the fan-out tiers", () => {
+    it("clearing the first (recommended) world unlocks the next TWO worlds at once, not one at a time", () => {
+      // World A alone is tier 0 (1 world); worlds B and C are tier 1 (2 worlds).
+      const stages = computeWorldGatedUnlocks([
+        { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+        { id: "a2", world: "World A", stars: 2, isRoleDrill: false }, // 5/6 possible = meets the 3-star min to advance
+        { id: "b1", world: "World B", stars: 0, isRoleDrill: false },
+        { id: "c1", world: "World C", stars: 0, isRoleDrill: false }
+      ]);
+      assert.equal(stages[2].unlocked, true, "World B should open");
+      assert.equal(stages[3].unlocked, true, "World C should open at the same time as World B");
+    });
+
+    it("keeps both tier-1 worlds locked together until the recommended world's threshold is met", () => {
+      const stages = computeWorldGatedUnlocks([
+        { id: "a1", world: "World A", stars: 0, isRoleDrill: false },
+        { id: "a2", world: "World A", stars: 0, isRoleDrill: false },
+        { id: "b1", world: "World B", stars: 0, isRoleDrill: false },
+        { id: "c1", world: "World C", stars: 0, isRoleDrill: false }
+      ]);
+      assert.equal(stages[2].unlocked, false);
+      assert.equal(stages[3].unlocked, false);
+      // Both locked worlds report the SAME combined pending gate, naming both tier-0 worlds (just World A here).
+      assert.equal(stages[2].worldGatePending?.world, "World A");
+      assert.deepEqual(stages[2].worldGatePending, stages[3].worldGatePending);
+    });
+
+    it("gates tier 2 on the COMBINED stars of both tier-1 worlds, not either one alone", () => {
+      // Tiers across 4 worlds: [A] -> [B, C] -> [D]
+      const stages = computeWorldGatedUnlocks([
+        { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+        { id: "b1", world: "World B", stars: 3, isRoleDrill: false }, // B alone: 3/3 = 100%, well past half
+        { id: "c1", world: "World C", stars: 0, isRoleDrill: false }, // C alone: 0/3 = 0%
+        { id: "d1", world: "World D", stars: 0, isRoleDrill: false }
+      ]);
+      // Combined tier-1 (B+C): earned 3 / possible 6 = exactly half -> meets the >= 50% bar.
+      assert.equal(stages[3].unlocked, true, "D should open once B+C combined clear the bar, even though C alone hasn't");
+    });
+
+    it("leaves the last (possibly uneven) tier to absorb however many worlds remain", () => {
+      // 8 worlds: tier sizes 1, 2, 3, then only 2 left for the final tier (not 4).
+      const worlds = ["A", "B", "C", "D", "E", "F", "G", "H"];
+      const stages = computeWorldGatedUnlocks(
+        worlds.map((world) => ({ id: `${world}-1`, world: `World ${world}`, stars: 0, isRoleDrill: false }))
+      );
+      // Tier 0: A (always open). Tier 1: B, C. Tier 2: D, E, F. Tier 3: G, H.
+      assert.equal(stages[0].unlocked, true, "A is always open");
+      assert.equal(stages[1].unlocked, false, "B is locked until A clears");
+      assert.equal(stages[2].unlocked, false, "C is locked until A clears");
+      assert.equal(stages[6].worldGatePending?.world, "World D & World E & World F");
+      assert.equal(stages[7].worldGatePending?.world, "World D & World E & World F");
+    });
   });
 });
 

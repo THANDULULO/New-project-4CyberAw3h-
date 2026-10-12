@@ -361,6 +361,7 @@ function TriageMission({
   const [tapFeedback, setTapFeedback] = useState<{ correct: boolean; text: string } | null>(null);
   const [newFeatureBanner, setNewFeatureBanner] = useState<string | null>(null);
   const [manualHelp, setManualHelp] = useState(false);
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(() => isVoiceMuted());
   const [, forceTick] = useState(0);
 
@@ -597,7 +598,7 @@ function TriageMission({
   const timerCircumference = 2 * Math.PI * 40;
   const timerDanger = timeLeft <= 10;
   const timerColor = timerDanger ? "#ff6b6b" : timeLeft <= 20 ? "#f5d061" : "#5fd0c5";
-  const showTutorialBanner = isTutorialLevel && resolvedCount < 2 && !finished;
+  const showTutorialBanner = isTutorialLevel && resolvedCount < 2 && !finished && !tutorialDismissed;
 
   function triggerFlash(type: "hit" | "miss") {
     setScreenFlash(type);
@@ -868,7 +869,10 @@ function TriageMission({
 
         {showTutorialBanner ? (
           <div className="squash-tutorial-banner" aria-live="polite">
-            {resolvedCount === 0 ? "Slash the dangerous ones" : "Genuine one — just let it fall"}
+            <span>{resolvedCount === 0 ? "Slash the dangerous ones" : "Genuine one — just let it fall"}</span>
+            <button aria-label="Skip this tutorial tip" className="tutorial-skip-btn" onClick={() => setTutorialDismissed(true)} type="button">
+              Skip ✕
+            </button>
           </div>
         ) : manualHelp ? (
           <div className="squash-tutorial-banner" aria-live="polite">
@@ -1057,7 +1061,8 @@ function SequenceMission({
   // Level numbers are zone-local — a Sequence zone's own level 1 carries
   // this mode's own spoken-and-written tutorial, same idea as Squash's.
   const isTutorialLevel = stage.levelNumber === 1;
-  const showSeqTutorial = isTutorialLevel && selected.length === 0 && mistakes.length === 0;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showSeqTutorial = isTutorialLevel && selected.length === 0 && mistakes.length === 0 && !tutorialDismissed;
 
   useEffect(() => {
     if (!isTutorialLevel) return;
@@ -1245,9 +1250,10 @@ function SequenceMission({
       </div>
 
       {showSeqTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Tap the response steps in the correct order · a wrong tap costs a life
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Tap the response steps in the correct order · a wrong tap costs a life"
+        />
       ) : null}
 
       {streakBonus ? (
@@ -1333,6 +1339,20 @@ function SequenceMission({
 }
 
 /* ─── MISSION FINALE ─────────────────────────────────────────── */
+
+// Shared across every mechanic's level-1 tutorial banner — adds an explicit,
+// visible way to dismiss it (previously it only disappeared once the player
+// had already acted once or twice, with no direct "I've got it" control).
+function TutorialBanner({ text, onSkip }: { text: string; onSkip: () => void }) {
+  return (
+    <div className="seq-tutorial-banner" aria-live="polite">
+      <span>{text}</span>
+      <button aria-label="Skip this tutorial tip" className="tutorial-skip-btn" onClick={onSkip} type="button">
+        Skip ✕
+      </button>
+    </div>
+  );
+}
 
 function MissionFinale({
   outcome,
@@ -1462,7 +1482,8 @@ function MazeMission({
   const junction = junctions[junctionIndex];
 
   const isTutorialLevel = stage.levelNumber === 1;
-  const showTutorial = isTutorialLevel && junctionIndex === 0 && mistakes.length === 0;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showTutorial = isTutorialLevel && junctionIndex === 0 && mistakes.length === 0 && !tutorialDismissed;
 
   useEffect(() => {
     speakLine(
@@ -1625,9 +1646,10 @@ function MazeMission({
       </div>
 
       {showTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Pick the right protocol at each junction · a wrong door costs time, not the run
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Pick the right protocol at each junction · a wrong door costs time, not the run"
+        />
       ) : null}
 
       <div className="maze-corridor" aria-hidden="true">
@@ -1731,7 +1753,9 @@ function SortMission({
   const request = requests[requestIndex];
 
   const isTutorialLevel = stage.levelNumber === 1;
-  const showTutorial = isTutorialLevel && requestIndex === 0 && !pickedAction && correct === 0 && mistakes.length === 0;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showTutorial =
+    isTutorialLevel && requestIndex === 0 && !pickedAction && correct === 0 && mistakes.length === 0 && !tutorialDismissed;
 
   useEffect(() => {
     speakLine(
@@ -1924,9 +1948,10 @@ function SortMission({
       </div>
 
       {showTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Approve, deny, or escalate each request · each one has its own clock
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Approve, deny, or escalate each request · each one has its own clock"
+        />
       ) : null}
 
       <div className="call-transcript">
@@ -2045,7 +2070,8 @@ function CommandCenterMission({
   const wave = waves[waveIndex];
 
   const isTutorialLevel = stage.levelNumber === 1;
-  const showTutorial = isTutorialLevel && waveIndex === 0 && mistakes.length === 0 && correct === 0;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showTutorial = isTutorialLevel && waveIndex === 0 && mistakes.length === 0 && correct === 0 && !tutorialDismissed;
 
   useEffect(() => {
     speakLine(
@@ -2205,9 +2231,10 @@ function CommandCenterMission({
       </div>
 
       {showTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Match the resource to the threat · charges are limited · spend them wisely
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Match the resource to the threat · charges are limited · spend them wisely"
+        />
       ) : null}
 
       <div className="call-transcript">
@@ -2314,7 +2341,9 @@ function CallMission({
   const currentTurn = round ? (turnPhase === "opening" ? round.opening : round.escalation) : null;
 
   const isTutorialLevel = stage.levelNumber === 1;
-  const showTutorial = isTutorialLevel && roundIndex === 0 && turnPhase === "opening" && !pickedId;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showTutorial =
+    isTutorialLevel && roundIndex === 0 && turnPhase === "opening" && !pickedId && !tutorialDismissed;
 
   useEffect(() => {
     speakLine(
@@ -2493,9 +2522,10 @@ function CallMission({
       </div>
 
       {showTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Read the pressure tactic · pick the safe response · hold firm through both parts
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Read the pressure tactic · pick the safe response · hold firm through both parts"
+        />
       ) : null}
 
       <div className="call-transcript">
@@ -2635,7 +2665,8 @@ function CompareMission({
 
   // This is this mode's first scheduled appearance for a phishing-topic
   // level, so it carries its own written-and-spoken walkthrough.
-  const isTutorialLevel = roundIndex === 0 && !pickedSide;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const isTutorialLevel = roundIndex === 0 && !pickedSide && !tutorialDismissed;
 
   useEffect(() => {
     speakLine(
@@ -2822,9 +2853,10 @@ function CompareMission({
       </div>
 
       {isTutorialLevel ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Read both messages · tap the genuine one · the fake one has a tell
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Read both messages · tap the genuine one · the fake one has a tell"
+        />
       ) : null}
 
       <div className="compare-grid">
@@ -2930,7 +2962,9 @@ function CyberWordGame({
   // Level numbers are zone-local — a Word-puzzle zone's own level 1 carries
   // this mode's walkthrough, same pattern as the other modes.
   const isTutorialLevel = stage.levelNumber === 1;
-  const showWordTutorial = isTutorialLevel && wordIndex === 0 && phase === "playing" && !selectedWrong;
+  const [tutorialDismissed, setTutorialDismissed] = useState(false);
+  const showWordTutorial =
+    isTutorialLevel && wordIndex === 0 && phase === "playing" && !selectedWrong && !tutorialDismissed;
 
   useEffect(() => {
     if (!isTutorialLevel) return;
@@ -3167,9 +3201,10 @@ function CyberWordGame({
       </div>
 
       {showWordTutorial ? (
-        <div className="seq-tutorial-banner" aria-live="polite">
-          Read the clues · tap the word they describe · a wrong guess costs a life
-        </div>
+        <TutorialBanner
+          onSkip={() => setTutorialDismissed(true)}
+          text="Read the clues · tap the word they describe · a wrong guess costs a life"
+        />
       ) : null}
 
       {/* Clue panel — 4 icons */}
