@@ -33,7 +33,9 @@ export type JourneyInput = {
     weakTopics: string[];
   };
   game: { completedSessions: number; passedSessions: number; weakTopics: string[] };
-  simulation: { assigned: number; completed: number; weakTopics: string[] };
+  // The Simulation Lab has one scenario per core topic; the step is how many of the
+  // topics that have a scenario the learner has practised.
+  simulation: { topicsAvailable: number; topicsPracticed: number; weakTopics: string[] };
 };
 
 export type JourneyStage = {
@@ -111,11 +113,11 @@ export function buildJourney(input: JourneyInput): Journey {
         ? "in_progress"
         : "not_started";
   const simulationStatus: JourneyStageStatus =
-    input.simulation.assigned === 0
+    input.simulation.topicsAvailable === 0
       ? "unavailable"
-      : input.simulation.completed >= input.simulation.assigned
+      : input.simulation.topicsPracticed >= input.simulation.topicsAvailable
         ? "done"
-        : input.simulation.completed > 0
+        : input.simulation.topicsPracticed > 0
           ? "in_progress"
           : "not_started";
 
@@ -158,8 +160,8 @@ export function buildJourney(input: JourneyInput): Journey {
       path: "/app/simulations",
       detail:
         simulationStatus === "unavailable"
-          ? "No simulation assigned yet"
-          : `${input.simulation.completed} of ${input.simulation.assigned} completed`,
+          ? "No simulations available yet"
+          : `${input.simulation.topicsPracticed} of ${input.simulation.topicsAvailable} topics practised`,
       reviewTopicKeys: simulationWeak
     }
   ];
@@ -206,7 +208,8 @@ export function buildJourney(input: JourneyInput): Journey {
 }
 
 export async function getJourney(tenantId: string, userId: string): Promise<Journey> {
-  const [baseline, riskScores, assignments, gameSessions, simulationAttempts, simulationEvents] = await Promise.all([
+  const [baseline, riskScores, assignments, gameSessions, simulationAttempts, simulationTemplates, simulationEvents] =
+    await Promise.all([
     prisma.assessmentResult.findFirst({ where: { tenantId, userId }, select: { id: true } }),
     prisma.riskScore.findMany({ where: { tenantId, userId }, select: { topic: true, score: true } }),
     prisma.campaignAssignment.findMany({
@@ -229,9 +232,15 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
       take: 60,
       select: { topic: true, outcome: true }
     }),
+    // Every scenario the learner has finished, with the topic it practises.
     prisma.simulationAttempt.findMany({
-      where: { tenantId, userId, assignedAt: { lte: new Date() } },
-      select: { templateId: true, completedAt: true }
+      where: { tenantId, userId, completedAt: { not: null } },
+      select: { template: { select: { topic: true, topicKey: true } } }
+    }),
+    // Every scenario they could do: published platform scenarios plus their workspace's own.
+    prisma.simulationTemplate.findMany({
+      where: { status: ContentStatus.PUBLISHED, OR: [{ tenantId }, { isPlatform: true }] },
+      select: { topic: true, topicKey: true }
     }),
     prisma.simulationEvent.findMany({
       where: {
@@ -274,15 +283,13 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
     })
     .map((session) => session.topic);
 
-  // Simulations: one attempt per template (a retry replaces the earlier one).
-  const latestByTemplate = new Map<string, { completedAt: Date | null }>();
-  for (const attempt of simulationAttempts) {
-    const existing = latestByTemplate.get(attempt.templateId);
-    if (!existing || (!existing.completedAt && attempt.completedAt)) {
-      latestByTemplate.set(attempt.templateId, { completedAt: attempt.completedAt });
-    }
-  }
-  const simulationList = [...latestByTemplate.values()];
+  // Simulations: which core topics have a scenario, and which of those they have finished.
+  const topicOf = (template: { topic: string; topicKey: string | null }) =>
+    template.topicKey ?? resolveCoreTopicKey(template.topic);
+  const topicsAvailable = new Set(simulationTemplates.map(topicOf).filter(Boolean));
+  const topicsPracticed = new Set(
+    simulationAttempts.map((attempt) => topicOf(attempt.template)).filter((key) => key && topicsAvailable.has(key))
+  );
 
   return buildJourney({
     baselineCompleted: Boolean(baseline),
@@ -300,8 +307,8 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
       weakTopics: gameWeakTopics
     },
     simulation: {
-      assigned: simulationList.length,
-      completed: simulationList.filter((attempt) => attempt.completedAt).length,
+      topicsAvailable: topicsAvailable.size,
+      topicsPracticed: topicsPracticed.size,
       weakTopics: simulationEvents.map((event) => event.topic)
     }
   });

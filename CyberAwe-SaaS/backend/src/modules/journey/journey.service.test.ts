@@ -8,7 +8,7 @@ function input(overrides: Partial<JourneyInput> = {}): JourneyInput {
     riskScores: [],
     quiz: { assigned: 0, completed: 0, attempted: 0, nextAssignmentId: null, weakTopics: [] },
     game: { completedSessions: 0, passedSessions: 0, weakTopics: [] },
-    simulation: { assigned: 0, completed: 0, weakTopics: [] },
+    simulation: { topicsAvailable: 5, topicsPracticed: 0, weakTopics: [] },
     ...overrides
   };
 }
@@ -53,7 +53,7 @@ describe("buildJourney", () => {
       input({ baselineCompleted: true, game: { completedSessions: 5, passedSessions: GAME_DONE_PASSED_LEVELS, weakTopics: [] } })
     );
     assert.equal(stage(done, "game").status, "done");
-    assert.equal(done.nextStage, null);
+    assert.equal(done.nextStage, "simulation");
   });
 
   it("moves to the simulation once the game is done, and finishes the journey after it", () => {
@@ -61,9 +61,9 @@ describe("buildJourney", () => {
       baselineCompleted: true,
       game: { completedSessions: 4, passedSessions: GAME_DONE_PASSED_LEVELS, weakTopics: [] }
     };
-    const pending = buildJourney(input({ ...base, simulation: { assigned: 2, completed: 0, weakTopics: [] } }));
+    const pending = buildJourney(input({ ...base, simulation: { topicsAvailable: 5, topicsPracticed: 2, weakTopics: [] } }));
     assert.equal(pending.nextStage, "simulation");
-    const finished = buildJourney(input({ ...base, simulation: { assigned: 2, completed: 2, weakTopics: [] } }));
+    const finished = buildJourney(input({ ...base, simulation: { topicsAvailable: 5, topicsPracticed: 5, weakTopics: [] } }));
     assert.equal(finished.nextStage, null);
     assert.equal(finished.completed, true);
   });
@@ -95,7 +95,7 @@ describe("buildJourney", () => {
         baselineCompleted: true,
         riskScores: [{ topic: "Phishing Awareness", score: 10 }],
         quiz: { assigned: 1, completed: 0, attempted: 1, nextAssignmentId: "a-1", weakTopics: ["SMS Phishing"] },
-        simulation: { assigned: 1, completed: 0, weakTopics: ["Password Spray and Credential Attack"] }
+        simulation: { topicsAvailable: 5, topicsPracticed: 0, weakTopics: ["Password Spray and Credential Attack"] }
       })
     );
     assert.deepEqual(stage(journey, "quiz").reviewTopicKeys, ["phishing"]);
@@ -120,5 +120,37 @@ describe("buildTopicCoverage", () => {
     assert.equal(byKey.passwords.status, "ready");
     assert.equal(byKey.data.status, "missing");
     assert.equal(byKey.devices.status, "missing");
+  });
+});
+
+describe("buildJourney simulation step", () => {
+  const afterGame = {
+    baselineCompleted: true,
+    game: { completedSessions: 4, passedSessions: GAME_DONE_PASSED_LEVELS, weakTopics: [] }
+  };
+
+  it("counts topics practised out of the topics that have a scenario", () => {
+    const journey = buildJourney(
+      input({ ...afterGame, simulation: { topicsAvailable: 5, topicsPracticed: 2, weakTopics: [] } })
+    );
+    assert.equal(stage(journey, "simulation").status, "in_progress");
+    assert.equal(stage(journey, "simulation").detail, "2 of 5 topics practised");
+    assert.equal(journey.nextStage, "simulation");
+  });
+
+  it("is done only once every available topic has been practised", () => {
+    const journey = buildJourney(
+      input({ ...afterGame, simulation: { topicsAvailable: 5, topicsPracticed: 5, weakTopics: [] } })
+    );
+    assert.equal(stage(journey, "simulation").status, "done");
+    assert.equal(journey.completed, true);
+  });
+
+  it("is skipped when no scenario exists yet", () => {
+    const journey = buildJourney(
+      input({ ...afterGame, simulation: { topicsAvailable: 0, topicsPracticed: 0, weakTopics: [] } })
+    );
+    assert.equal(stage(journey, "simulation").status, "unavailable");
+    assert.equal(stage(journey, "simulation").detail, "No simulations available yet");
   });
 });
