@@ -588,3 +588,277 @@ body[data-theme="light"] .sim-action-label {
 body[data-theme="light"] .sim-fake-attachment small {
   color: #6b7280;
 }
+
+/* ---- Simulation Lab: topic strip and the non-email scenarios ---- */
+.topic-practice {
+  margin-bottom: 16px;
+}
+
+.topic-practice-head {
+  margin-bottom: 12px;
+}
+
+.topic-practice-head strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.topic-practice-cards {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.topic-practice-card {
+  align-items: center;
+  background: none;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  padding: 12px;
+  text-align: left;
+}
+
+.topic-practice-card:disabled {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.55;
+}
+
+.topic-practice-card.is-done svg {
+  color: #22c55e;
+}
+
+.topic-practice-card.is-active {
+  border-color: rgba(34, 211, 238, 0.75);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.3);
+}
+
+.topic-practice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.topic-practice-text strong {
+  font-size: 0.86rem;
+}
+
+.topic-practice-text small {
+  font-size: 0.74rem;
+  opacity: 0.7;
+}
+
+.sim-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 28px;
+}
+
+.sim-choice-toolbar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.sim-choice-kind {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.8rem;
+  font-weight: 600;
+  gap: 6px;
+  opacity: 0.8;
+}
+
+.sim-choice-screen {
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.sim-choice-prompt .sim-choice-screen {
+  background: rgba(34, 211, 238, 0.08);
+  border-color: rgba(34, 211, 238, 0.35);
+}
+
+.sim-choice-file-share .sim-choice-screen {
+  background: rgba(245, 158, 11, 0.09);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.sim-choice-report .sim-choice-screen {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.sim-choice-device .sim-choice-screen {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.sim-choice-screen-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sim-choice-screen-head strong {
+  font-size: 1.15rem;
+}
+
+.sim-choice-icon {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  display: inline-flex;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+
+.sim-choice-lines {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sim-choice-lines li {
+  background: rgba(128, 128, 128, 0.1);
+  border-radius: 8px;
+  font-size: 0.92rem;
+  padding: 8px 12px;
+}
+
+.sim-choice-note {
+  font-size: 0.84rem;
+  margin: 0;
+  opacity: 0.75;
+}
+
+.sim-choice-options {
+  display: grid;
+  gap: 10px;
+}
+
+.sim-choice-option {
+  background: rgba(128, 128, 128, 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.32);
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.sim-choice-option:hover:not(:disabled) {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.6);
+}
+
+.sim-choice-option:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+/* Result: every option with its verdict */
+.sim-choice-review {
+  padding: 0 28px 24px;
+}
+
+.sim-choice-review h3 {
+  align-items: center;
+  display: flex;
+  font-size: 0.95rem;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.sim-choice-review ul {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sim-choice-review li {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-left-width: 4px;
+  border-radius: 10px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.sim-choice-review li.is-safe {
+  background: rgba(34, 197, 94, 0.1);
+  border-left-color: #22c55e;
+}
+
+.sim-choice-review li.is-risky {
+  background: rgba(239, 68, 68, 0.09);
+  border-left-color: #ef4444;
+}
+
+.sim-choice-verdict {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 700;
+  gap: 5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sim-choice-takeaway {
+  font-weight: 600;
+  margin: 14px 0 0;
+}
+
+body[data-theme="light"] .sim-choice-screen-head strong,
+body[data-theme="light"] .sim-choice-option {
+  color: #111827;
+}
+
+body[data-theme="light"] .sim-choice-icon {
+  background: #ffffff;
+}
+
+body[data-theme="light"] .sim-choice-lines li {
+  background: #ffffff;
+  color: #374151;
+}
+
+body[data-theme="light"] .sim-choice-option {
+  background: #ffffff;
+}
+
+body[data-theme="light"] .sim-choice-review li.is-safe {
+  background: #f0fdf4;
+}
+
+body[data-theme="light"] .sim-choice-review li.is-risky {
+  background: #fef2f2;
+}
+
+body[data-theme="light"] .topic-practice-card.is-done svg {
+  color: #15803d;
+}
+
+@media (max-width: 1100px) {
+  .topic-practice-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

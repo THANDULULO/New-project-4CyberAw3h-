@@ -32,6 +32,8 @@ import {
   Zap
 } from "lucide-react";
 import { JourneyBar } from "../../components/JourneyBar";
+import { SimChoiceScenario } from "../../components/SimChoiceScenario";
+import { TopicPracticeStrip } from "../../components/TopicPracticeStrip";
 import { ReviewTopicLinks } from "../../components/ReviewTopicLink";
 import {
   type PhishingSimulation,
@@ -95,6 +97,13 @@ export function SimulationsPage({
     score: number;
     recommendation: string;
     wasCorrect: boolean;
+    // Set for the non-email scenarios: what you picked, the verdict on every option, the takeaway.
+    choice?: {
+      chosenId: string;
+      safe: boolean;
+      takeaway: string;
+      options: Array<{ id: string; label: string; safe: boolean; explain: string }>;
+    } | null;
   } | null>(null);
   const [notice, setNotice] = useState("");
   const [recordingAction, setRecordingAction] = useState<string | null>(null);
@@ -175,23 +184,34 @@ export function SimulationsPage({
 
   async function record(
     simulationId: string,
-    action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS"
+    answer:
+      | { action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS" }
+      | { choiceId: string }
   ) {
     setNotice("");
-    setRecordingAction(action);
+    setRecordingAction("action" in answer ? answer.action : answer.choiceId);
     try {
       const result = await submitPhishingSimulationEvent(token, {
         simulationId: activeSimulation?.templateId ?? simulationId,
         attemptId: simulationId,
-        action
+        ...answer
       });
-      const wasCorrect = action === "REPORTED";
+      const action = "action" in answer ? answer.action : result.choice?.safe ? "SAFE_CHOICE" : "RISKY_CHOICE";
+      const wasCorrect = result.choice ? result.choice.safe : action === "REPORTED";
       setLastResult({
         action,
         topic: result.risk.topic,
         score: result.risk.score,
         recommendation: result.recommendation,
-        wasCorrect
+        wasCorrect,
+        choice: result.choice
+          ? {
+              chosenId: result.choice.id,
+              safe: result.choice.safe,
+              takeaway: result.choice.takeaway,
+              options: result.choice.options
+            }
+          : null
       });
       setPhase("reveal");
 
@@ -329,6 +349,17 @@ export function SimulationsPage({
         </div>
       )}
 
+      <TopicPracticeStrip
+        activeTopicKey={activeSimulation?.topicKey ?? null}
+        onSelect={(simulation) => {
+          setActiveSimulationId(simulation.id);
+          setPhase("inbox");
+          setLastResult(null);
+        }}
+        simulations={simulations}
+        token={token}
+      />
+
       <div className="sim-inbox-layout">
         <aside className="sim-inbox-sidebar">
           <div className="sim-inbox-header">
@@ -375,7 +406,7 @@ export function SimulationsPage({
                           ? <ShieldAlert size={14} className="sim-inbox-mandatory-dot" />
                           : <span className="sim-inbox-dot" />}
                       <div>
-                        <strong>{buildSimulationEmail(sim).subject}</strong>
+                        <strong>{sim.format && sim.format !== "EMAIL" ? sim.title : buildSimulationEmail(sim).subject}</strong>
                         <small>
                           {run.runType === "REMEDIATION"
                             ? `MANDATORY · Stage ${(sim.stageIndex ?? 0) + 1} of ${sim.totalInRun}`
@@ -417,6 +448,13 @@ export function SimulationsPage({
                     </div>
                   )}
                 </div>
+              : activeSimulation.format && activeSimulation.format !== "EMAIL" && activeSimulation.screen && phase !== "reveal"
+              ? <SimChoiceScenario
+                  isCompleted={isActiveCompleted}
+                  onChoose={(choiceId) => void record(activeSimulation.id, { choiceId })}
+                  pendingChoiceId={recordingAction}
+                  simulation={activeSimulation}
+                />
               : phase === "inbox"
                 ? <SimEmailPreview
                     simulation={activeSimulation}
@@ -431,7 +469,7 @@ export function SimulationsPage({
                       recordingAction={recordingAction}
                       learnerName={learnerName}
                       learnerEmail={learnerEmail}
-                      onRecord={(action) => void record(activeSimulation.id, action)}
+                      onRecord={(action) => void record(activeSimulation.id, { action })}
                       onPlayAudio={playScenarioBriefing}
                     />
                   : <SimReveal
@@ -787,7 +825,19 @@ function SimReveal({
   onNext
 }: {
   simulation: PhishingSimulation;
-  result: { action: string; topic: string; score: number; recommendation: string; wasCorrect: boolean } | null;
+  result: {
+    action: string;
+    topic: string;
+    score: number;
+    recommendation: string;
+    wasCorrect: boolean;
+    choice?: {
+      chosenId: string;
+      safe: boolean;
+      takeaway: string;
+      options: Array<{ id: string; label: string; safe: boolean; explain: string }>;
+    } | null;
+  } | null;
   activeRun: RunGroup | null;
   onNavigate: (path: string) => void;
   onNext: () => void;
@@ -801,8 +851,8 @@ function SimReveal({
     <div className="sim-reveal">
       <div className={`sim-reveal-verdict ${result?.wasCorrect ? "correct" : "incorrect"}`}>
         {result?.wasCorrect
-          ? <><ShieldCheck size={32} /><h2>Well done — you reported it!</h2></>
-          : <><XCircle size={32} /><h2>This was a simulation</h2></>}
+          ? <><ShieldCheck size={32} /><h2>{result.choice ? "Safe choice, well done!" : "Well done — you reported it!"}</h2></>
+          : <><XCircle size={32} /><h2>{result?.choice ? "That choice was risky" : "This was a simulation"}</h2></>}
         <p>{result?.recommendation ?? "Your response has been recorded as a behavioral risk signal."}</p>
       </div>
 
@@ -819,7 +869,11 @@ function SimReveal({
         </div>
         <div>
           <span>Best response</span>
-          <strong>Report to security team</strong>
+          <strong>
+            {result?.choice
+              ? result.choice.options.find((option) => option.safe)?.label ?? "Report to security team"
+              : "Report to security team"}
+          </strong>
         </div>
       </div>
 
@@ -860,7 +914,26 @@ function SimReveal({
         </div>
       )}
 
-      {redFlags.length > 0 ? (
+      {result?.choice ? (
+        <div className="sim-choice-review">
+          <h3><ShieldCheck size={16} /> Every option, explained</h3>
+          <ul>
+            {result.choice.options.map((option) => (
+              <li className={option.safe ? "is-safe" : "is-risky"} key={option.id}>
+                <span className="sim-choice-verdict">
+                  {option.safe ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {option.id === result.choice?.chosenId ? "Your pick" : option.safe ? "Safe" : "Risky"}
+                </span>
+                <strong>{option.label}</strong>
+                <span>{option.explain}</span>
+              </li>
+            ))}
+          </ul>
+          {result.choice.takeaway ? <p className="sim-choice-takeaway">{result.choice.takeaway}</p> : null}
+        </div>
+      ) : null}
+
+      {!result?.choice && redFlags.length > 0 ? (
         <div className="sim-red-flags-reveal">
           <h3><ShieldAlert size={16} /> Here's what gave it away</h3>
           <div className="sim-red-flags-list">
