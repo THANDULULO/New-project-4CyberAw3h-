@@ -862,3 +862,29 @@ body[data-theme="light"] .topic-practice-card.is-done svg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Light theme: the Learn page and the Training module card used the dark theme's pale
+   text colours, which disappear on a light background. */
+body[data-theme="light"] .learn-folder-count,
+body[data-theme="light"] .learn-folder-description,
+body[data-theme="light"] .learn-resource-text span,
+body[data-theme="light"] .learn-resource-meta,
+body[data-theme="light"] .learn-video-duration {
+  color: #4b5563;
+}
+
+body[data-theme="light"] .learn-recommended-badge {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+body[data-theme="light"] .quiz-brief-tag {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+body[data-theme="light"] .quiz-module-brief p,
+body[data-theme="light"] .quiz-brief-body p {
+  color: #4b5563;
+}
