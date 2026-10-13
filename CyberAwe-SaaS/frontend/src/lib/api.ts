@@ -993,6 +993,8 @@ export type PhishingSimulation = {
   riskTags?: string[];
   // Which of the five core topics this scenario practises.
   topicKey?: CoreTopicKey | null;
+  // True for the one scenario per topic that the Lab's topic cards open.
+  isCore?: boolean;
   // EMAIL is the phishing inbox; the other formats are answered by picking a choice.
   format?: "EMAIL" | "PROMPT" | "FILE_SHARE" | "REPORT" | "DEVICE";
   screen?: { headline: string; context: string[]; choices: Array<{ id: string; label: string }> } | null;

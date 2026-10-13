@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { resolveCoreTopicKey } from "../learning/coreTopics.js";
+import { CORE_SCENARIOS } from "./coreScenarios.js";
 import { evaluateChoice, parseScenarioContent, toLearnerView } from "./simulationChoices.js";
+
+const CORE_SCENARIO_IDS = new Set(CORE_SCENARIOS.map((scenario) => scenario.id));
 import { ContentStatus, LearningEventType, NotificationType, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
 import { z, ZodError } from "zod";
 import { randomUUID } from "crypto";
@@ -156,10 +159,18 @@ const simulationEventSchema = z
 
 // What the Lab needs to show a scenario: its core topic, its format, and (for the
 // non-email formats) the screen and the choices, without which choice is safe.
-function scenarioFields(template: { topic: string; topicKey: string | null; format: string; content: unknown }) {
+function scenarioFields(template: {
+  id: string;
+  topic: string;
+  topicKey: string | null;
+  format: string;
+  content: unknown;
+}) {
   const content = template.format === "EMAIL" ? null : parseScenarioContent(template.content);
   return {
     topicKey: template.topicKey ?? resolveCoreTopicKey(template.topic),
+    // The one scenario per topic the Lab's topic cards open.
+    isCore: CORE_SCENARIO_IDS.has(template.id),
     format: template.format,
     screen: content ? toLearnerView(content) : null
   };

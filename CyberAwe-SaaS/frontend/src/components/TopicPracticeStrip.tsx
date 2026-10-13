@@ -32,8 +32,9 @@ export function TopicPracticeStrip({
     return keys.map((key) => {
       const core = CORE_TOPICS.find((topic) => topic.key === key)!;
       const forTopic = simulations.filter((simulation) => simulation.topicKey === key);
-      const next = forTopic.find((simulation) => !simulation.completedAt && !simulation.isLocked);
-      const target = next ?? forTopic.find((simulation) => !simulation.isLocked) ?? null;
+      // The topic's core scenario first; any other scenario on the topic only as a fallback.
+      const ordered = [...forTopic].sort((a, b) => Number(Boolean(b.isCore)) - Number(Boolean(a.isCore)));
+      const target = ordered.find((simulation) => !simulation.isLocked) ?? null;
       return {
         key,
         label: core.label,
