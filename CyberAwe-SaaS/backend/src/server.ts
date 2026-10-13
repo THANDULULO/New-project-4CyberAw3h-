@@ -6,6 +6,7 @@ initAppInsights(env.appInsightsConnectionString);
 import { createApp } from "./app.js";
 import { logger } from "./config/logger.js";
 import { ensureCoreLearnFolders } from "./modules/learning/coreFolders.service.js";
+import { ensureCoreSimulationScenarios } from "./modules/phishing/coreScenarios.js";
 
 const app = createApp();
 
@@ -19,4 +20,9 @@ app.listen(env.apiPort, () => {
       if (changes > 0) logger.info({ changes }, "Core Learn folders brought up to date");
     })
     .catch((error) => logger.warn({ err: error }, "Could not verify the core Learn folders"));
+
+  // Same for the five core simulation scenarios (one per topic).
+  ensureCoreSimulationScenarios().catch((error) =>
+    logger.warn({ err: error }, "Could not verify the core simulation scenarios")
+  );
 });

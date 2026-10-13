@@ -128,6 +128,19 @@ enum SimulationAction {
   REPORTED
   IGNORED
   SUBMITTED_CREDENTIALS
+  // Answers in the non-email scenarios (MFA prompt, data request, report it, device).
+  SAFE_CHOICE
+  RISKY_CHOICE
+}
+
+// How a simulation is presented. EMAIL is the phishing inbox; the others are
+// decisions in their own setting, answered from the choices in `content`.
+enum SimulationFormat {
+  EMAIL
+  PROMPT
+  FILE_SHARE
+  REPORT
+  DEVICE
 }
 
 enum SimulationAttemptStatus {
@@ -825,19 +838,25 @@ model LearningEvent {
 }
 
 model SimulationTemplate {
-  id          String        @id @default(uuid())
+  id          String           @id @default(uuid())
   tenantId    String?
   title       String
   topic       String
-  difficulty  String        @default("FOUNDATIONAL")
+  difficulty  String           @default("FOUNDATIONAL")
   scenario    String
   reason      String
-  riskTags    String[]      @default([])
-  status      ContentStatus @default(PUBLISHED)
-  isPlatform  Boolean       @default(false)
+  riskTags    String[]         @default([])
+  status      ContentStatus    @default(PUBLISHED)
+  isPlatform  Boolean          @default(false)
+  // Which of the five core topics this scenario practises (phishing, passwords, data,
+  // reporting, devices). Null for older or custom scenarios an admin hasn't tagged.
+  topicKey    String?
+  format      SimulationFormat @default(EMAIL)
+  // For non-email formats: the mock screen and the choices (see simulationChoices.ts).
+  content     Json?
   createdById String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   tenant   Tenant?             @relation(fields: [tenantId], references: [id])
   attempts SimulationAttempt[]
@@ -845,6 +864,7 @@ model SimulationTemplate {
 
   @@index([tenantId, status])
   @@index([topic, status, isPlatform])
+  @@index([topicKey, status])
 }
 
 model SimulationAttempt {
