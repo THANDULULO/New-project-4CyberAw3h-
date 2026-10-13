@@ -44,19 +44,27 @@ export function createApp() {
   app.disable("x-powered-by");
   app.set("trust proxy", env.trustProxyHops);
 
+  // General traffic throttling, not security-critical the way login/signup
+  // are — kept per-instance in-memory (store: "memory") so it never touches
+  // Redis. It used to run through the same Redis-backed store as login,
+  // which meant every single API request (page loads, polling, everything)
+  // spent Redis command budget meant for auth brute-force protection, and a
+  // Redis outage took down all API traffic, not just auth.
   const publicHealthRateLimiter = createRateLimiter({
     name: "public-health",
     windowMs: 60 * 1000,
     maxRequests: 120,
     audit: false,
-    message: "Too many health-check requests. Please wait before trying again."
+    message: "Too many health-check requests. Please wait before trying again.",
+    store: "memory"
   });
   const publicApiRateLimiter = createRateLimiter({
     name: "public-api",
     windowMs: 60 * 1000,
     maxRequests: 600,
     audit: false,
-    message: "Too many API requests. Please wait before trying again."
+    message: "Too many API requests. Please wait before trying again.",
+    store: "memory"
   });
 
   app.use(

@@ -19,9 +19,10 @@ let redisUnavailable = false;
 export async function incrementThrottleBucket(
   key: string,
   windowMs: number,
-  now = Date.now()
+  now = Date.now(),
+  options: { forceMemory?: boolean } = {}
 ): Promise<RateLimitIncrement> {
-  if (shouldUseRedis()) {
+  if (!options.forceMemory && shouldUseRedis()) {
     try {
       const client = await getRedisClient();
       const count = await client.incr(key);
