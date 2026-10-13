@@ -888,3 +888,95 @@ body[data-theme="light"] .quiz-module-brief p,
 body[data-theme="light"] .quiz-brief-body p {
   color: #4b5563;
 }
+
+/* Training page: Scenario Practice. A scenario, then red flags / safe action / what to
+   report side by side, then the takeaway. */
+.micro-lesson-panel {
+  background: rgba(161, 228, 255, 0.05);
+  border: 1px solid rgba(161, 228, 255, 0.2);
+  border-radius: 14px;
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 20px;
+}
+
+.micro-lesson-scenario {
+  display: grid;
+  gap: 8px;
+}
+
+.micro-lesson-scenario strong {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.micro-lesson-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.micro-lesson-grid > div {
+  align-items: flex-start;
+  background: rgba(128, 128, 128, 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.micro-lesson-grid > div > span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.micro-lesson-grid small {
+  background: rgba(128, 128, 128, 0.18);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  padding: 4px 10px;
+}
+
+.micro-lesson-grid strong {
+  border-left: 3px solid #22d3ee;
+  font-weight: 600;
+  line-height: 1.5;
+  padding-left: 10px;
+}
+
+.micro-lesson-panel > p {
+  font-weight: 600;
+  line-height: 1.55;
+  margin: 0;
+}
+
+body[data-theme="light"] .micro-lesson-panel {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+body[data-theme="light"] .micro-lesson-grid > div {
+  background: #ffffff;
+  border-color: #e5e7eb;
+}
+
+body[data-theme="light"] .micro-lesson-grid small {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+body[data-theme="light"] .micro-lesson-grid strong {
+  border-left-color: #0369a1;
+  color: #111827;
+}
+
+body[data-theme="light"] .micro-lesson-grid > div > span {
+  color: #1e3a8a;
+  opacity: 1;
+}
