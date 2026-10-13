@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { resolveCoreTopicKey } from "../learning/coreTopics.js";
+import { evaluateChoice, parseScenarioContent, toLearnerView } from "./simulationChoices.js";
 import { ContentStatus, LearningEventType, NotificationType, SimulationAction, SimulationAttemptStatus } from "@prisma/client";
 import { z, ZodError } from "zod";
 import { randomUUID } from "crypto";
@@ -140,11 +142,28 @@ phishingRouter.get("/click/:clickToken", async (request, response, next) => {
   }
 });
 
-const simulationEventSchema = z.object({
-  simulationId: z.string().min(2),
-  attemptId: z.string().optional(),
-  action: z.nativeEnum(SimulationAction)
-});
+const simulationEventSchema = z
+  .object({
+    simulationId: z.string().min(2),
+    attemptId: z.string().optional(),
+    // Email scenarios are answered with an action, the other formats with a choice.
+    action: z.nativeEnum(SimulationAction).optional(),
+    choiceId: z.string().min(1).optional()
+  })
+  .refine((value) => value.action !== undefined || value.choiceId !== undefined, {
+    message: "Provide an action or a choiceId."
+  });
+
+// What the Lab needs to show a scenario: its core topic, its format, and (for the
+// non-email formats) the screen and the choices, without which choice is safe.
+function scenarioFields(template: { topic: string; topicKey: string | null; format: string; content: unknown }) {
+  const content = template.format === "EMAIL" ? null : parseScenarioContent(template.content);
+  return {
+    topicKey: template.topicKey ?? resolveCoreTopicKey(template.topic),
+    format: template.format,
+    screen: content ? toLearnerView(content) : null
+  };
+}
 
 // Public endpoint — no auth — logs in-email report click and redirects to app
 phishingRouter.get("/report/:clickToken", async (request, response, next) => {
@@ -372,6 +391,7 @@ phishingRouter.get("/simulations", async (request, response, next) => {
         reason: attempt.template.reason,
         scenario: attempt.template.scenario,
         riskTags: attempt.template.riskTags,
+        ...scenarioFields(attempt.template),
         lastAction: attempt.outcome ?? null,
         completedAt: attempt.completedAt?.toISOString() ?? null,
         runId: attempt.runId ?? null,
@@ -392,7 +412,7 @@ phishingRouter.get("/simulations", async (request, response, next) => {
         id: { notIn: Array.from(assignedTemplateIds) }
       },
       orderBy: [{ difficulty: "asc" }, { title: "asc" }],
-      take: 6
+      take: 12
     });
 
     const discovery = platformTemplates.map((template, index) => ({
@@ -405,6 +425,7 @@ phishingRouter.get("/simulations", async (request, response, next) => {
       reason: template.reason,
       scenario: template.scenario,
       riskTags: template.riskTags,
+      ...scenarioFields(template),
       lastAction: null,
       completedAt: null,
       runId: null,
@@ -518,8 +539,27 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
       return;
     }
 
-    const riskDelta = getRiskDelta(input.action);
-    const recommendation = getRecommendation(input.action);
+    // Non-email scenarios are answered by picking one of their choices.
+    const scenarioContent = simulation.format === "EMAIL" ? null : parseScenarioContent(simulation.content);
+    const chosen = scenarioContent && input.choiceId ? evaluateChoice(scenarioContent, input.choiceId) : null;
+
+    if (scenarioContent && !chosen) {
+      response.status(400).json({ message: "Choose one of the options for this scenario." });
+      return;
+    }
+
+    if (!scenarioContent && input.action === undefined) {
+      response.status(400).json({ message: "This scenario needs an action." });
+      return;
+    }
+
+    const action = chosen
+      ? chosen.choice.safe
+        ? SimulationAction.SAFE_CHOICE
+        : SimulationAction.RISKY_CHOICE
+      : (input.action as SimulationAction);
+    const riskDelta = chosen ? chosen.choice.riskDelta : getRiskDelta(action);
+    const recommendation = chosen ? chosen.choice.explain : getRecommendation(action);
 
     const result = await prisma.$transaction(async (tx) => {
       const now = new Date();
@@ -572,18 +612,18 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
           userId: auth.userId,
           topic: simulation.topic,
           score: nextRiskScore,
-          reason: `Simulation action: ${input.action}`
+          reason: `Simulation action: ${action}`
         },
         update: {
           score: nextRiskScore,
-          reason: `Simulation action: ${input.action}`
+          reason: `Simulation action: ${action}`
         }
       });
       const completedAttempt = await tx.simulationAttempt.update({
         where: { id: attempt.id },
         data: {
           status: SimulationAttemptStatus.COMPLETED,
-          outcome: input.action,
+          outcome: action,
           riskDelta,
           feedback: recommendation,
           completedAt: now
@@ -595,7 +635,7 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
           userId: auth.userId,
           attemptId: completedAttempt.id,
           templateId: simulation.id,
-          action: input.action,
+          action: action,
           topic: simulation.topic,
           riskDelta,
           riskScore: risk.score,
@@ -603,7 +643,8 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
           metadata: {
             templateTitle: simulation.title,
             difficulty: simulation.difficulty,
-            previousRiskScore: existingRisk?.score ?? null
+            previousRiskScore: existingRisk?.score ?? null,
+            choiceId: chosen?.choice.id ?? null
           }
         }
       });
@@ -620,9 +661,9 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
       action: "PHISHING_SIMULATION_EVENT_RECORDED",
       targetType: "SimulationTemplate",
       targetId: input.simulationId,
-      outcome: input.action === "REPORTED" ? "SUCCESS" : "FAILURE",
+      outcome: action === "REPORTED" || action === "SAFE_CHOICE" ? "SUCCESS" : "FAILURE",
       metadata: {
-        action: input.action,
+        action: action,
         topic: simulation.topic,
         attemptId: result.attempt.id,
         eventId: result.event.id,
@@ -638,11 +679,11 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
       targetType: "SimulationEvent",
       targetId: result.event.id,
       topic: simulation.topic,
-      riskSignal: getSimulationActionRiskSignal(input.action),
+      riskSignal: getSimulationActionRiskSignal(action),
       metadata: {
         simulationId: simulation.id,
         attemptId: result.attempt.id,
-        action: input.action,
+        action: action,
         title: simulation.title,
         difficulty: simulation.difficulty,
         riskDelta,
@@ -655,7 +696,16 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
       recommendation,
       attempt: result.attempt,
       event: result.event,
-      risk: result.risk
+      risk: result.risk,
+      // For the non-email scenarios: whether the answer was safe, and why each option is or isn't.
+      choice: chosen
+        ? {
+            id: chosen.choice.id,
+            safe: chosen.choice.safe,
+            takeaway: chosen.takeaway,
+            options: chosen.reveal
+          }
+        : null
     });
   } catch (error) {
     if (error instanceof ZodError) {
@@ -668,7 +718,8 @@ phishingRouter.post("/simulations/events", async (request, response, next) => {
 });
 
 function getRiskDelta(action: SimulationAction) {
-  if (action === SimulationAction.REPORTED) return -10;
+  if (action === SimulationAction.REPORTED || action === SimulationAction.SAFE_CHOICE) return -10;
+  if (action === SimulationAction.RISKY_CHOICE) return 12;
   if (action === SimulationAction.CLICKED_LINK) return 12;
   if (action === SimulationAction.SUBMITTED_CREDENTIALS) return 24;
   return 4;

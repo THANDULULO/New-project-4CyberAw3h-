@@ -81,7 +81,8 @@ export function getQuizSubmissionRiskSignal({
 }
 
 export function getSimulationActionRiskSignal(action: string) {
-  if (action === "REPORTED") return "secure_reporting_behavior";
+  if (action === "REPORTED" || action === "SAFE_CHOICE") return "secure_reporting_behavior";
+  if (action === "RISKY_CHOICE") return "risky_simulation_choice";
   if (action === "SUBMITTED_CREDENTIALS") return "credential_submission";
   if (action === "CLICKED_LINK") return "clicked_simulated_link";
   return "ignored_suspicious_message";

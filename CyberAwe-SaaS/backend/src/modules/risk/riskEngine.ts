@@ -412,7 +412,8 @@ function stringValue(value: unknown) {
 function scoreSimulationAction(action: string) {
   const normalized = action.toUpperCase();
 
-  if (normalized === "REPORTED") return 12;
+  if (normalized === "REPORTED" || normalized === "SAFE_CHOICE") return 12;
+  if (normalized === "RISKY_CHOICE") return 68;
   if (normalized === "CLICKED_LINK") return 68;
   if (normalized === "SUBMITTED_CREDENTIALS") return 90;
   if (normalized === "IGNORED") return 54;
