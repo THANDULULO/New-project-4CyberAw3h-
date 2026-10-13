@@ -991,6 +991,11 @@ export type PhishingSimulation = {
   reason: string;
   scenario?: string;
   riskTags?: string[];
+  // Which of the five core topics this scenario practises.
+  topicKey?: CoreTopicKey | null;
+  // EMAIL is the phishing inbox; the other formats are answered by picking a choice.
+  format?: "EMAIL" | "PROMPT" | "FILE_SHARE" | "REPORT" | "DEVICE";
+  screen?: { headline: string; context: string[]; choices: Array<{ id: string; label: string }> } | null;
   lastAction?: string | null;
   completedAt?: string | null;
   runId?: string | null;
@@ -1848,7 +1853,9 @@ export function submitPhishingSimulationEvent(
   payload: {
     simulationId: string;
     attemptId?: string;
-    action: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
+    // An email scenario is answered with an action, the other formats with a choice.
+    action?: "CLICKED_LINK" | "REPORTED" | "IGNORED" | "SUBMITTED_CREDENTIALS";
+    choiceId?: string;
   }
 ) {
   return request<{
@@ -1856,6 +1863,12 @@ export function submitPhishingSimulationEvent(
     attempt: SimulationAttemptRecord;
     event: SimulationEventRecord;
     risk: RiskScore;
+    choice: {
+      id: string;
+      safe: boolean;
+      takeaway: string;
+      options: Array<{ id: string; label: string; safe: boolean; explain: string }>;
+    } | null;
   }>("/phishing/simulations/events", token, {
     method: "POST",
     body: JSON.stringify(payload)
