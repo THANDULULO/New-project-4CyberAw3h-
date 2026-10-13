@@ -562,3 +562,29 @@ body[data-theme="light"] .content-module-meta button:hover {
   border-color: #93c5fd;
   color: #1e3a8a;
 }
+
+/* Baseline / simulation scenario cards: stronger contrast in the light theme */
+body[data-theme="light"] .sim-fake-link {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+body[data-theme="light"] .sim-topic-tag {
+  background: #ecfeff;
+  border-color: #67e8f9;
+  color: #0e7490;
+}
+
+body[data-theme="light"] .sim-email-footer-copy {
+  color: #4b5563 !important;
+}
+
+body[data-theme="light"] .sim-action-label {
+  color: #374151;
+}
+
+body[data-theme="light"] .sim-fake-attachment small {
+  color: #6b7280;
+}
