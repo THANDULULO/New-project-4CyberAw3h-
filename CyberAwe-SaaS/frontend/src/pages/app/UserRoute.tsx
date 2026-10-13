@@ -13,10 +13,10 @@ const BaselineAssessmentPage = lazy(() =>
 const FaqFeedbackPage = lazy(() => import("./FaqFeedbackPage").then((module) => ({ default: module.FaqFeedbackPage })));
 const GameLandingPage = lazy(() => import("./GameLandingPage").then((module) => ({ default: module.GameLandingPage })));
 const LearnPage = lazy(() => import("./LearnPage").then((module) => ({ default: module.LearnPage })));
+const ThreatPulsePage = lazy(() => import("./ThreatPulsePage").then((module) => ({ default: module.ThreatPulsePage })));
 const ProfilePage = lazy(() => import("./ProfilePage").then((module) => ({ default: module.ProfilePage })));
 const QuizPage = lazy(() => import("./QuizPage").then((module) => ({ default: module.QuizPage })));
 const SimulationsPage = lazy(() => import("./SimulationsPage").then((module) => ({ default: module.SimulationsPage })));
-const ThreatPulsePage = lazy(() => import("./ThreatPulsePage").then((module) => ({ default: module.ThreatPulsePage })));
 const TrainingPage = lazy(() => import("./TrainingPage").then((module) => ({ default: module.TrainingPage })));
 const UserDashboard = lazy(() => import("./UserDashboard").then((module) => ({ default: module.UserDashboard })));
 const UserSettingsPage = lazy(() => import("./UserSettingsPage").then((module) => ({ default: module.UserSettingsPage })));
@@ -25,12 +25,14 @@ export function UserRoute({
   path,
   session,
   onNavigate,
+  onBaselineComplete,
   theme,
   onToggleTheme
 }: {
   path: string;
   session: LoginResponse;
   onNavigate: (path: string) => void;
+  onBaselineComplete?: () => void;
   theme: Theme;
   onToggleTheme: () => void;
 }) {
@@ -41,7 +43,7 @@ export function UserRoute({
   ) {
     return (
       <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
-        <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />
+        <BaselineAssessmentPage onCompleted={onBaselineComplete} onNavigate={onNavigate} token={session.accessToken} />
       </Suspense>
     );
   }
@@ -56,7 +58,7 @@ export function UserRoute({
   if (path === "/app/baseline") {
     return (
       <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
-        <BaselineAssessmentPage onNavigate={onNavigate} token={session.accessToken} />
+        <BaselineAssessmentPage onCompleted={onBaselineComplete} onNavigate={onNavigate} token={session.accessToken} />
       </Suspense>
     );
   }
@@ -89,10 +91,12 @@ export function UserRoute({
       </Suspense>
     );
   }
-  if (path === "/app/learn") {
+  if (path === "/app/learn" || path.startsWith("/app/learn/")) {
+    // /app/learn/phishing opens the Learn library focused on that core topic.
+    const topicKey = path === "/app/learn" ? undefined : path.split("/")[3];
     return (
       <Suspense fallback={<RouteFallback label="Loading videos..." />}>
-        <LearnPage token={session.accessToken} />
+        <LearnPage onNavigate={onNavigate} token={session.accessToken} topicKey={topicKey} />
       </Suspense>
     );
   }
@@ -110,6 +114,7 @@ export function UserRoute({
           token={session.accessToken}
           learnerName={session.user.displayName}
           learnerEmail={session.user.email}
+          onNavigate={onNavigate}
         />
       </Suspense>
     );

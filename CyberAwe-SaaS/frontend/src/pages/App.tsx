@@ -314,6 +314,18 @@ export function App() {
     };
   }, [path, session?.session.id, session?.user.defaultRoute]);
 
+  // Re-read the session now (it carries the learner's default route, which changes
+  // once the baseline is done) instead of waiting for the next focus or 10 minute refresh.
+  async function refreshSessionNow() {
+    try {
+      const nextSession = await refreshBootSessionWithRetry();
+      setSession(nextSession);
+      localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
+    } catch {
+      // The background refresh will try again; the learner can keep going meanwhile.
+    }
+  }
+
   function handleSession(nextSession: LoginResponse) {
     const preferredTheme = themeFromPreference(nextSession.user.preferences?.theme);
 
@@ -474,6 +486,7 @@ export function App() {
                 path={activePath}
                 session={session}
                 onNavigate={navigate}
+                onBaselineComplete={refreshSessionNow}
                 theme={theme}
                 onToggleTheme={toggleAndSaveTheme}
               />
@@ -499,6 +512,7 @@ export function App() {
                 path={activePath}
                 session={session}
                 onNavigate={navigate}
+                onBaselineComplete={refreshSessionNow}
                 theme={theme}
                 onToggleTheme={toggleAndSaveTheme}
               />

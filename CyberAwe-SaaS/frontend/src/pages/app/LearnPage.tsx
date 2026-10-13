@@ -1,12 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Clock, ExternalLink, FileText, FolderOpen, Presentation, Sparkles, Video } from "lucide-react";
-import { type LearnLibrary, type LearnResource, type LearnVideo, getLearnLibrary } from "../../lib/api";
+import { type Journey, type LearnLibrary, type LearnResource, type LearnVideo, getJourney, getLearnLibrary } from "../../lib/api";
+import { getCoreTopic } from "../../lib/coreTopics";
+import { clearResumePoint, getResumePoint } from "../../lib/resumePoint";
 import { PageHeader } from "../shared/PageHeader";
 
-export function LearnPage({ token }: { token: string }) {
+// `topicKey` comes from a "review this topic" link (/app/learn/phishing). The page
+// then shows only that topic: its folder, plus lessons on the same topic that live
+// in other folders, so the learner lands straight on the content to work through.
+// "See all lessons" returns to the full library.
+export function LearnPage({
+  token,
+  topicKey,
+  onNavigate
+}: {
+  token: string;
+  topicKey?: string;
+  onNavigate?: (path: string) => void;
+}) {
   const [library, setLibrary] = useState<LearnLibrary>({ folders: [], ungrouped: [] });
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [journey, setJourney] = useState<Journey | null>(null);
+
+  // Only the topic view needs the journey: it is how the learner gets back.
+  useEffect(() => {
+    if (!topicKey) return;
+    getJourney(token)
+      .then(setJourney)
+      .catch(() => setJourney(null));
+  }, [token, topicKey]);
 
   useEffect(() => {
     getLearnLibrary(token)
@@ -15,21 +38,90 @@ export function LearnPage({ token }: { token: string }) {
       .finally(() => setIsLoading(false));
   }, [token]);
 
-  const isEmpty = library.folders.length === 0 && library.ungrouped.length === 0;
+  const isEmpty =
+    library.ungrouped.length === 0 &&
+    library.folders.every((folder) => folder.videos.length === 0 && folder.resources.length === 0);
+  const focusTopic = getCoreTopic(topicKey);
+  const focusSummary = library.topics?.find((topic) => topic.key === focusTopic?.key) ?? null;
+
+  // Where "Resume" goes: the page the learner followed the review link from, or
+  // else the next open step of their journey.
+  const resumeStage = journey?.stages.find((stage) => stage.id === journey.nextStage) ?? null;
+  const resumePath = focusTopic ? getResumePoint() ?? resumeStage?.path ?? null : null;
+  const resumeLabel = getResumePoint() ? "Resume where you left off" : resumeStage ? `Continue: ${resumeStage.label}` : "Back to your path";
+  function resume() {
+    if (!onNavigate) return;
+    const target = resumePath ?? "/app/dashboard";
+    clearResumePoint();
+    onNavigate(target);
+  }
+
+  const folders = useMemo(() => {
+    if (!focusTopic) return library.folders;
+    return [...library.folders].sort((left, right) => {
+      const leftFocus = left.topicKey === focusTopic.key ? 0 : 1;
+      const rightFocus = right.topicKey === focusTopic.key ? 0 : 1;
+      return leftFocus - rightFocus;
+    });
+  }, [focusTopic, library.folders]);
+
+  const visibleFolders = useMemo(
+    () => (focusTopic ? folders.filter((folder) => folder.topicKey === focusTopic.key) : folders),
+    [focusTopic, folders]
+  );
+
+  const relatedVideos = useMemo(() => {
+    if (!focusTopic) return [];
+    return [
+      ...library.folders.filter((folder) => folder.topicKey !== focusTopic.key).flatMap((folder) => folder.videos),
+      ...library.ungrouped
+    ].filter((video) => video.topicKey === focusTopic.key);
+  }, [focusTopic, library.folders, library.ungrouped]);
 
   return (
     <>
       <PageHeader
-        eyebrow="Learn"
-        title="Short lessons on staying safe online"
-        description="Quick videos, guides and links on the threats you're most likely to meet, and exactly what to do about them. Topics you're weakest on are listed first."
+        eyebrow={focusTopic ? "Review" : "Learn"}
+        title={focusTopic ? focusTopic.label : "Short lessons on staying safe online"}
+        description={
+          focusTopic
+            ? focusSummary?.description ?? "Work through these lessons, then head back to where you were."
+            : "Quick videos, guides and links on the threats you're most likely to meet, and exactly what to do about them. Topics you're weakest on are listed first."
+        }
       />
+
+      {focusTopic ? (
+        <div className="learn-topic-banner">
+          <div>
+            <span className="kicker">Showing only</span>
+            <strong>{focusTopic.label}</strong>
+          </div>
+          {onNavigate ? (
+            <div className="learn-topic-actions">
+              <button className="gradient-button compact" onClick={resume} type="button">
+                {resumeLabel}
+              </button>
+              <button className="secondary-action compact" onClick={() => onNavigate("/app/learn")} type="button">
+                See all lessons
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {focusTopic && !isLoading && !notice && focusSummary && focusSummary.lessonCount === 0 ? (
+        <div className="empty-state compact learn-topic-empty">
+          <Video size={24} />
+          <strong>No {focusTopic.label} lessons yet</strong>
+          <span>They haven't been added yet. Check back soon, or browse the rest of the library meanwhile.</span>
+        </div>
+      ) : null}
 
       {notice ? <div className="notice">{notice}</div> : null}
 
       {isLoading ? <p className="panel-copy">Loading lessons...</p> : null}
 
-      {!isLoading && !notice && isEmpty ? (
+      {!isLoading && !notice && isEmpty && !focusTopic ? (
         <div className="empty-state compact">
           <Video size={24} />
           <strong>Nothing here yet</strong>
@@ -37,14 +129,20 @@ export function LearnPage({ token }: { token: string }) {
         </div>
       ) : null}
 
-      {library.folders.map((folder, index) => (
+      {visibleFolders.map((folder, index) => (
         // Recommended folders (and the first one, so the page never opens fully
         // collapsed) start expanded; the rest stay collapsed to keep it scannable.
-        <details className="learn-folder" key={folder.id} open={folder.recommended || index === 0}>
+        <details
+          className="learn-folder"
+          key={folder.id}
+          open={focusTopic ? folder.topicKey === focusTopic.key : folder.recommended || index === 0}
+        >
           <summary className="learn-folder-summary">
             <FolderOpen size={18} />
             <span className="learn-folder-name">{folder.name}</span>
-            <span className="learn-folder-count">{describeFolderContents(folder.videos.length, folder.resources.length)}</span>
+            <span className="learn-folder-count">
+              {describeFolderContents(folder.videos.length, folder.resources.length) || "Coming soon"}
+            </span>
             {folder.recommended ? (
               <span className="learn-recommended-badge">
                 <Sparkles size={11} /> Recommended for you
@@ -52,6 +150,9 @@ export function LearnPage({ token }: { token: string }) {
             ) : null}
           </summary>
           {folder.description ? <p className="panel-copy learn-folder-description">{folder.description}</p> : null}
+          {folder.videos.length === 0 && folder.resources.length === 0 ? (
+            <p className="panel-copy learn-folder-empty">No lessons here yet. New ones are added regularly.</p>
+          ) : null}
           {folder.videos.length > 0 ? (
             <div className="learn-video-grid">
               {folder.videos.map((video) => (
@@ -63,7 +164,22 @@ export function LearnPage({ token }: { token: string }) {
         </details>
       ))}
 
-      {library.ungrouped.length > 0 ? (
+      {relatedVideos.length > 0 && focusTopic ? (
+        <details className="learn-folder" open>
+          <summary className="learn-folder-summary">
+            <Video size={18} />
+            <span className="learn-folder-name">More on {focusTopic.label}</span>
+            <span className="learn-folder-count">{describeFolderContents(relatedVideos.length, 0)}</span>
+          </summary>
+          <div className="learn-video-grid">
+            {relatedVideos.map((video) => (
+              <LearnVideoCard key={video.id} video={video} />
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      {library.ungrouped.length > 0 && !focusTopic ? (
         <details className="learn-folder" open={library.folders.length === 0}>
           <summary className="learn-folder-summary">
             <Video size={18} />
@@ -76,6 +192,12 @@ export function LearnPage({ token }: { token: string }) {
             ))}
           </div>
         </details>
+      ) : null}
+
+      {focusTopic && onNavigate && !isLoading ? (
+        <button className="gradient-button full-button learn-resume-bottom" onClick={resume} type="button">
+          {resumeLabel}
+        </button>
       ) : null}
     </>
   );

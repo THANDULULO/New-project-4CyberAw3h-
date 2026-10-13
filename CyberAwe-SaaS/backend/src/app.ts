@@ -23,6 +23,7 @@ import {
   LEARN_RESOURCES_URL_PREFIX
 } from "./modules/content/learnResourceUpload.service.js";
 import { gameRouter } from "./modules/game/game.routes.js";
+import { journeyRouter } from "./modules/journey/journey.routes.js";
 import { getReadinessHealth } from "./modules/health/health.service.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { phishingRouter } from "./modules/phishing/phishing.routes.js";
@@ -151,6 +152,7 @@ export function createApp() {
   app.use("/api/campaigns", campaignsRouter);
   app.use("/api/training", trainingRouter);
   app.use("/api/game", gameRouter);
+  app.use("/api/journey", journeyRouter);
   app.use("/api/phishing", phishingRouter);
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/settings", settingsRouter);

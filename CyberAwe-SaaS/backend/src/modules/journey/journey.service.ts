@@ -1,0 +1,366 @@
+import { CampaignStatus, ContentStatus, GameOutcome, SimulationAction } from "@prisma/client";
+import { prisma } from "../../config/prisma.js";
+import {
+  CORE_TOPICS,
+  type CoreTopicKey,
+  resolveCoreTopicKey,
+  resolveCoreTopicKeys
+} from "../learning/coreTopics.js";
+import { RECOMMENDED_RISK_THRESHOLD } from "../training/learnVideoRanking.js";
+
+// The guided path a learner follows: baseline > quiz > cyber game > simulation.
+// It is guidance, never a lock: every stage stays reachable, the journey just
+// says where to go next and which core topic to revisit when something went
+// wrong. A stage the admin has not set up yet (no quiz assigned, no simulation
+// pushed) is reported as "unavailable" and skipped when picking the next step.
+
+export const JOURNEY_STAGES = ["baseline", "quiz", "game", "simulation"] as const;
+export type JourneyStageId = (typeof JOURNEY_STAGES)[number];
+export type JourneyStageStatus = "done" | "in_progress" | "not_started" | "unavailable";
+
+// Levels cleared in the game before the stage counts as done. One level is a
+// taste, not a habit.
+export const GAME_DONE_PASSED_LEVELS = 3;
+
+export type JourneyInput = {
+  baselineCompleted: boolean;
+  riskScores: Array<{ topic: string; score: number }>;
+  quiz: {
+    assigned: number;
+    completed: number;
+    attempted: number;
+    nextAssignmentId: string | null;
+    weakTopics: string[];
+  };
+  game: { completedSessions: number; passedSessions: number; weakTopics: string[] };
+  simulation: { assigned: number; completed: number; weakTopics: string[] };
+};
+
+export type JourneyStage = {
+  id: JourneyStageId;
+  label: string;
+  status: JourneyStageStatus;
+  path: string;
+  detail: string;
+  // Core topics this stage showed a weakness in; drives its "review" links.
+  reviewTopicKeys: CoreTopicKey[];
+};
+
+export type JourneyTopic = {
+  key: CoreTopicKey;
+  label: string;
+  description: string;
+  riskScore: number | null;
+  needsWork: boolean;
+  weakInStages: JourneyStageId[];
+  learnPath: string;
+};
+
+export type Journey = {
+  stages: JourneyStage[];
+  nextStage: JourneyStageId | null;
+  skippedStages: JourneyStageId[];
+  topics: JourneyTopic[];
+  recommendedTopicKey: CoreTopicKey | null;
+  completed: boolean;
+};
+
+const STAGE_LABELS: Record<JourneyStageId, string> = {
+  baseline: "Baseline check",
+  quiz: "Quiz",
+  game: "Cyber game",
+  simulation: "Simulation"
+};
+
+function toTopicKeys(topics: string[]): CoreTopicKey[] {
+  const keys = new Set<CoreTopicKey>();
+  for (const topic of topics) {
+    for (const key of resolveCoreTopicKeys(topic)) keys.add(key);
+  }
+  return CORE_TOPICS.map((topic) => topic.key).filter((key) => keys.has(key));
+}
+
+export function buildJourney(input: JourneyInput): Journey {
+  const riskByKey = new Map<CoreTopicKey, number>();
+  for (const risk of input.riskScores) {
+    for (const key of resolveCoreTopicKeys(risk.topic)) {
+      const existing = riskByKey.get(key);
+      if (existing === undefined || risk.score > existing) riskByKey.set(key, risk.score);
+    }
+  }
+  const needsWorkKeys = CORE_TOPICS.map((topic) => topic.key).filter(
+    (key) => (riskByKey.get(key) ?? -1) >= RECOMMENDED_RISK_THRESHOLD
+  );
+
+  const quizWeak = toTopicKeys(input.quiz.weakTopics);
+  const gameWeak = toTopicKeys(input.game.weakTopics);
+  const simulationWeak = toTopicKeys(input.simulation.weakTopics);
+
+  const quizStatus: JourneyStageStatus =
+    input.quiz.assigned === 0
+      ? "unavailable"
+      : input.quiz.completed >= input.quiz.assigned
+        ? "done"
+        : input.quiz.attempted > 0 || input.quiz.completed > 0
+          ? "in_progress"
+          : "not_started";
+  const gameStatus: JourneyStageStatus =
+    input.game.passedSessions >= GAME_DONE_PASSED_LEVELS
+      ? "done"
+      : input.game.completedSessions > 0
+        ? "in_progress"
+        : "not_started";
+  const simulationStatus: JourneyStageStatus =
+    input.simulation.assigned === 0
+      ? "unavailable"
+      : input.simulation.completed >= input.simulation.assigned
+        ? "done"
+        : input.simulation.completed > 0
+          ? "in_progress"
+          : "not_started";
+
+  const stages: JourneyStage[] = [
+    {
+      id: "baseline",
+      label: STAGE_LABELS.baseline,
+      status: input.baselineCompleted ? "done" : "not_started",
+      path: "/app/baseline",
+      detail: input.baselineCompleted
+        ? needsWorkKeys.length
+          ? `${needsWorkKeys.length} topic${needsWorkKeys.length === 1 ? "" : "s"} to work on`
+          : "Strong start across every topic"
+        : "A quick check so we can focus your training",
+      reviewTopicKeys: needsWorkKeys
+    },
+    {
+      id: "quiz",
+      label: STAGE_LABELS.quiz,
+      status: quizStatus,
+      path: input.quiz.nextAssignmentId ? `/app/training/${input.quiz.nextAssignmentId}/quiz` : "/app/training",
+      detail:
+        quizStatus === "unavailable"
+          ? "No quiz assigned yet"
+          : `${input.quiz.completed} of ${input.quiz.assigned} passed`,
+      reviewTopicKeys: quizWeak
+    },
+    {
+      id: "game",
+      label: STAGE_LABELS.game,
+      status: gameStatus,
+      path: "/app/game",
+      detail: `${Math.min(input.game.passedSessions, GAME_DONE_PASSED_LEVELS)} of ${GAME_DONE_PASSED_LEVELS} levels cleared`,
+      reviewTopicKeys: gameWeak
+    },
+    {
+      id: "simulation",
+      label: STAGE_LABELS.simulation,
+      status: simulationStatus,
+      path: "/app/simulations",
+      detail:
+        simulationStatus === "unavailable"
+          ? "No simulation assigned yet"
+          : `${input.simulation.completed} of ${input.simulation.assigned} completed`,
+      reviewTopicKeys: simulationWeak
+    }
+  ];
+
+  // Next step: the first stage, in order, that is not finished and is actually
+  // available. A stage that is not available yet is skipped, not waited on.
+  const nextStage = stages.find((stage) => stage.status !== "done" && stage.status !== "unavailable")?.id ?? null;
+  const skippedStages = stages
+    .filter((stage) => stage.status === "unavailable")
+    .map((stage) => stage.id)
+    .filter((id) => nextStage === null || JOURNEY_STAGES.indexOf(id) < JOURNEY_STAGES.indexOf(nextStage));
+
+  const weakInStages = (key: CoreTopicKey) =>
+    stages.filter((stage) => stage.reviewTopicKeys.includes(key)).map((stage) => stage.id);
+
+  const topics: JourneyTopic[] = CORE_TOPICS.map((topic) => ({
+    key: topic.key,
+    label: topic.label,
+    description: topic.description,
+    riskScore: riskByKey.get(topic.key) ?? null,
+    needsWork: needsWorkKeys.includes(topic.key),
+    weakInStages: weakInStages(topic.key),
+    learnPath: `/app/learn/${topic.key}`
+  })).sort((left, right) => {
+    const leftHot = left.needsWork || left.weakInStages.length > 0;
+    const rightHot = right.needsWork || right.weakInStages.length > 0;
+    if (leftHot !== rightHot) return leftHot ? -1 : 1;
+    return (right.riskScore ?? -1) - (left.riskScore ?? -1) || right.weakInStages.length - left.weakInStages.length;
+  });
+
+  const first = topics[0];
+  const recommendedTopicKey = first && (first.needsWork || first.weakInStages.length > 0) ? first.key : null;
+
+  return {
+    stages,
+    nextStage,
+    skippedStages,
+    topics,
+    recommendedTopicKey,
+    completed:
+      stages.every((stage) => stage.status === "done" || stage.status === "unavailable") &&
+      stages.some((stage) => stage.status === "done")
+  };
+}
+
+export async function getJourney(tenantId: string, userId: string): Promise<Journey> {
+  const [baseline, riskScores, assignments, gameSessions, simulationAttempts, simulationEvents] = await Promise.all([
+    prisma.assessmentResult.findFirst({ where: { tenantId, userId }, select: { id: true } }),
+    prisma.riskScore.findMany({ where: { tenantId, userId }, select: { topic: true, score: true } }),
+    prisma.campaignAssignment.findMany({
+      where: {
+        tenantId,
+        userId,
+        campaign: { contentModuleId: { not: null }, contentModule: { status: ContentStatus.PUBLISHED } }
+      },
+      orderBy: { assignedAt: "asc" },
+      select: {
+        id: true,
+        completedAt: true,
+        campaign: { select: { contentModule: { select: { topic: true } } } },
+        quizAttempts: { orderBy: { createdAt: "desc" }, select: { passed: true, weakTopics: true } }
+      }
+    }),
+    prisma.gameSession.findMany({
+      where: { tenantId, userId, completedAt: { not: null } },
+      orderBy: { completedAt: "desc" },
+      take: 60,
+      select: { topic: true, outcome: true }
+    }),
+    prisma.simulationAttempt.findMany({
+      where: { tenantId, userId, assignedAt: { lte: new Date() } },
+      select: { templateId: true, completedAt: true }
+    }),
+    prisma.simulationEvent.findMany({
+      where: {
+        tenantId,
+        userId,
+        action: { in: [SimulationAction.CLICKED_LINK, SimulationAction.SUBMITTED_CREDENTIALS] }
+      },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: { topic: true }
+    })
+  ]);
+
+  // Quiz: the latest failed attempt on a still-open assignment names the
+  // topics to revisit (passing it completes the assignment and clears them).
+  const quizWeakTopics: string[] = [];
+  let nextAssignmentId: string | null = null;
+  for (const assignment of assignments) {
+    if (!assignment.completedAt && !nextAssignmentId) nextAssignmentId = assignment.id;
+    const latest = assignment.quizAttempts[0];
+    if (latest && !latest.passed && !assignment.completedAt) {
+      quizWeakTopics.push(...latest.weakTopics);
+      const moduleTopic = assignment.campaign.contentModule?.topic;
+      if (moduleTopic) quizWeakTopics.push(moduleTopic);
+    }
+  }
+
+  // Game: a failed level only counts as a weak spot while that core topic has
+  // not since been passed.
+  const passedGameTopics = new Set(
+    gameSessions
+      .filter((session) => session.outcome === GameOutcome.PASSED)
+      .map((session) => resolveCoreTopicKey(session.topic))
+  );
+  const gameWeakTopics = gameSessions
+    .filter((session) => session.outcome === GameOutcome.FAILED)
+    .filter((session) => {
+      const key = resolveCoreTopicKey(session.topic);
+      return !key || !passedGameTopics.has(key);
+    })
+    .map((session) => session.topic);
+
+  // Simulations: one attempt per template (a retry replaces the earlier one).
+  const latestByTemplate = new Map<string, { completedAt: Date | null }>();
+  for (const attempt of simulationAttempts) {
+    const existing = latestByTemplate.get(attempt.templateId);
+    if (!existing || (!existing.completedAt && attempt.completedAt)) {
+      latestByTemplate.set(attempt.templateId, { completedAt: attempt.completedAt });
+    }
+  }
+  const simulationList = [...latestByTemplate.values()];
+
+  return buildJourney({
+    baselineCompleted: Boolean(baseline),
+    riskScores,
+    quiz: {
+      assigned: assignments.length,
+      completed: assignments.filter((assignment) => assignment.completedAt).length,
+      attempted: assignments.filter((assignment) => assignment.quizAttempts.length > 0).length,
+      nextAssignmentId,
+      weakTopics: quizWeakTopics
+    },
+    game: {
+      completedSessions: gameSessions.filter((session) => session.outcome !== GameOutcome.ABANDONED).length,
+      passedSessions: gameSessions.filter((session) => session.outcome === GameOutcome.PASSED).length,
+      weakTopics: gameWeakTopics
+    },
+    simulation: {
+      assigned: simulationList.length,
+      completed: simulationList.filter((attempt) => attempt.completedAt).length,
+      weakTopics: simulationEvents.map((event) => event.topic)
+    }
+  });
+}
+
+// ---- Admin view: which of the five core topics have quiz material ----------
+// The quiz stage only works when an admin has published content and assigned it
+// in a campaign. This tells them, topic by topic, where that hasn't happened
+// yet, so a learner is not sent to a quiz step that doesn't exist.
+
+export type TopicCoverageStatus = "covered" | "ready" | "missing";
+
+export type TopicCoverage = {
+  key: CoreTopicKey;
+  label: string;
+  status: TopicCoverageStatus;
+  publishedModules: number;
+  activeCampaigns: number;
+  assignedLearners: number;
+};
+
+export function buildTopicCoverage(input: {
+  modules: Array<{ topic: string }>;
+  campaigns: Array<{ topic: string | null; assignmentCount: number }>;
+}): TopicCoverage[] {
+  return CORE_TOPICS.map((topic) => {
+    const publishedModules = input.modules.filter((module) => resolveCoreTopicKey(module.topic) === topic.key).length;
+    const campaigns = input.campaigns.filter((campaign) => resolveCoreTopicKey(campaign.topic) === topic.key);
+    const activeCampaigns = campaigns.length;
+    const assignedLearners = campaigns.reduce((total, campaign) => total + campaign.assignmentCount, 0);
+
+    return {
+      key: topic.key,
+      label: topic.label,
+      status: activeCampaigns > 0 ? "covered" : publishedModules > 0 ? "ready" : "missing",
+      publishedModules,
+      activeCampaigns,
+      assignedLearners
+    };
+  });
+}
+
+export async function getTopicCoverage(tenantId: string): Promise<TopicCoverage[]> {
+  const [modules, campaigns] = await Promise.all([
+    prisma.contentModule.findMany({
+      where: { status: ContentStatus.PUBLISHED, OR: [{ tenantId }, { isPlatform: true }] },
+      select: { topic: true }
+    }),
+    prisma.campaign.findMany({
+      where: { tenantId, status: CampaignStatus.ACTIVE, contentModuleId: { not: null } },
+      select: { contentModule: { select: { topic: true } }, _count: { select: { assignments: true } } }
+    })
+  ]);
+
+  return buildTopicCoverage({
+    modules,
+    campaigns: campaigns.map((campaign) => ({
+      topic: campaign.contentModule?.topic ?? null,
+      assignmentCount: campaign._count.assignments
+    }))
+  });
+}

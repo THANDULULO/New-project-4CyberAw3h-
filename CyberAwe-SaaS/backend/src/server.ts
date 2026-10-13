@@ -5,9 +5,18 @@ initAppInsights(env.appInsightsConnectionString);
 
 import { createApp } from "./app.js";
 import { logger } from "./config/logger.js";
+import { ensureCoreLearnFolders } from "./modules/learning/coreFolders.service.js";
 
 const app = createApp();
 
 app.listen(env.apiPort, () => {
   logger.info({ port: env.apiPort, env: env.nodeEnv }, "CyberAw3h API started");
+
+  // The five core-topic Learn folders are part of the app. A failure here must
+  // not stop the API, the folders are re-checked on the next start.
+  ensureCoreLearnFolders()
+    .then((changes) => {
+      if (changes > 0) logger.info({ changes }, "Core Learn folders brought up to date");
+    })
+    .catch((error) => logger.warn({ err: error }, "Could not verify the core Learn folders"));
 });
