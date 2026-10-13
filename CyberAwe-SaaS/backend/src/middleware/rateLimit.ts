@@ -12,13 +12,24 @@ type RateLimitOptions = {
   auditAction?: string;
   message?: string;
   reason?: string;
+  // "shared" (default): uses the AUTH_THROTTLE_STORE-configured store (Redis
+  // in production), shared across server instances — for anything actually
+  // security-sensitive (login, password reset, signup), where that shared
+  // guarantee matters. "memory": always a per-instance in-memory counter,
+  // never touches Redis — for general API traffic throttling, which doesn't
+  // need cross-instance enforcement and shouldn't spend the same Redis
+  // command budget (or be taken down by a Redis outage) that login
+  // brute-force protection depends on.
+  store?: "shared" | "memory";
 };
 
 export function createRateLimiter(options: RateLimitOptions) {
   return async (request: Request, response: Response, next: NextFunction) => {
     const now = Date.now();
     const key = `${options.name}:${options.keyGenerator?.(request) ?? getClientIp(request)}`;
-    const activeBucket = await incrementThrottleBucket(key, options.windowMs, now);
+    const activeBucket = await incrementThrottleBucket(key, options.windowMs, now, {
+      forceMemory: options.store === "memory"
+    });
 
     if (activeBucket.count > options.maxRequests) {
       const retryAfterSeconds = Math.max(1, Math.ceil((activeBucket.resetAt - now) / 1000));
