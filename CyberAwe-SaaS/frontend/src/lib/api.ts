@@ -1125,8 +1125,29 @@ export async function apiFetch<T>(path: string, token?: string, options: Request
   return request<T>(path, token, options);
 }
 
+// Reads (GET) are safe to repeat, so a brief outage (the API restarting, a dropped
+// connection, a 502/503/504 from the proxy) is retried a couple of times before the
+// learner ever sees an error. Writes are never retried, so nothing is submitted twice.
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const READ_RETRY_DELAYS_MS = [500, 1500, 3000];
+
+async function fetchWithReadRetry(url: string, init: RequestInit): Promise<Response> {
+  const isRead = !init.method || init.method.toUpperCase() === "GET";
+  if (!isRead) return fetch(url, init);
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, init);
+      if (!RETRYABLE_STATUS.has(response.status) || attempt >= READ_RETRY_DELAYS_MS.length) return response;
+    } catch (error) {
+      if (attempt >= READ_RETRY_DELAYS_MS.length) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, READ_RETRY_DELAYS_MS[attempt]));
+  }
+}
+
 async function request<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetchWithReadRetry(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
     headers: {
