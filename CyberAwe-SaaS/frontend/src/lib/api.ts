@@ -1167,6 +1167,7 @@ async function request<T>(path: string, token?: string, options: RequestInit = {
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     notifyAuthExpired(response.status, token);
+    notifyWorkspaceFrozen(response.status, body);
     throw new Error(body.message ?? "CyberAw3h request failed.");
   }
 
@@ -1186,6 +1187,7 @@ async function requestMultipart<T>(path: string, token: string, formData: FormDa
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     notifyAuthExpired(response.status, token);
+    notifyWorkspaceFrozen(response.status, body);
     throw new Error(body.message ?? "CyberAw3h request failed.");
   }
 
@@ -1223,6 +1225,7 @@ function uploadWithProgress<T>(
       }
 
       notifyAuthExpired(xhr.status, token);
+      notifyWorkspaceFrozen(xhr.status, body);
       const tooLarge = xhr.status === 413 ? "That file is too large to upload." : undefined;
       reject(new Error(body.message ?? tooLarge ?? "CyberAw3h request failed."));
     };
@@ -1244,6 +1247,7 @@ async function requestFile(path: string, token?: string, options: RequestInit = 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     notifyAuthExpired(response.status, token);
+    notifyWorkspaceFrozen(response.status, body);
     throw new Error(body.message ?? "CyberAw3h request failed.");
   }
 
@@ -1260,6 +1264,15 @@ async function requestFile(path: string, token?: string, options: RequestInit = 
 function notifyAuthExpired(status: number, token?: string) {
   if (status !== 401 || !token || typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent("cyberaw3h-auth-expired"));
+}
+
+// The backend only ever returns 402 + frozen:true for a workspace past its
+// billing grace period (see isTenantFrozen in the backend auth middleware)
+// — TENANT_ADMIN never gets this response at all, so there's no role check
+// needed here, just react to the signal.
+function notifyWorkspaceFrozen(status: number, body: { frozen?: boolean; message?: string }) {
+  if (status !== 402 || !body.frozen || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("cyberaw3h-workspace-frozen", { detail: { message: body.message } }));
 }
 
 export function login(payload: { institutionId: string; email: string; password: string }) {

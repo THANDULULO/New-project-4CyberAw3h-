@@ -22,6 +22,7 @@ import { ChangePasswordRequiredPage } from "./public/ChangePasswordRequiredPage"
 import { LoginPage } from "./public/LoginPage";
 import { ResetPasswordPage } from "./public/ResetPasswordPage";
 import { SignupPage } from "./public/SignupPage";
+import { WorkspaceFrozenScreen } from "./public/WorkspaceFrozenScreen";
 import {
   canAccessArea,
   formatRole,
@@ -181,6 +182,7 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
   const [analyticsUnavailable, setAnalyticsUnavailable] = useState(false);
+  const [workspaceFrozenMessage, setWorkspaceFrozenMessage] = useState<string | null>(null);
 
   const token = session?.accessToken;
 
@@ -201,6 +203,16 @@ export function App() {
   useEffect(() => {
     window.addEventListener("cyberaw3h-auth-expired", recoverOrExpireSession);
     return () => window.removeEventListener("cyberaw3h-auth-expired", recoverOrExpireSession);
+  }, []);
+
+  useEffect(() => {
+    function handleWorkspaceFrozen(event: Event) {
+      const message = (event as CustomEvent<{ message?: string }>).detail?.message;
+      setWorkspaceFrozenMessage(message ?? "This workspace's subscription needs attention.");
+    }
+
+    window.addEventListener("cyberaw3h-workspace-frozen", handleWorkspaceFrozen);
+    return () => window.removeEventListener("cyberaw3h-workspace-frozen", handleWorkspaceFrozen);
   }, []);
 
   async function refreshWorkspace(activeToken = token, activeRoles = session?.user.roles ?? []) {
@@ -333,6 +345,7 @@ export function App() {
     localStorage.setItem("cyberaw3h-session", JSON.stringify(nextSession));
     setTheme(preferredTheme);
     setNotice("");
+    setWorkspaceFrozenMessage(null);
     navigate(nextSession.user.defaultRoute);
     refreshWorkspace(nextSession.accessToken, nextSession.user.roles).catch((error: Error) => setNotice(error.message));
   }
@@ -372,6 +385,7 @@ export function App() {
     setSession(null);
     setView("dashboard");
     setNotice("");
+    setWorkspaceFrozenMessage(null);
     navigate("/login");
   }
 
@@ -425,6 +439,10 @@ export function App() {
     return (
       <ChangePasswordRequiredPage token={session.accessToken} onPasswordChanged={onRequiredPasswordChanged} />
     );
+  }
+
+  if (session && workspaceFrozenMessage) {
+    return <WorkspaceFrozenScreen message={workspaceFrozenMessage} onLogout={logout} />;
   }
 
   if (!session && routeArea === "public") {

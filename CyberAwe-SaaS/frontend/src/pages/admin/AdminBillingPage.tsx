@@ -5,11 +5,12 @@ import { MetricCard } from "../shared/MetricCard";
 
 type BillingOverview = {
   plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE" | "TRIAL";
-  status: "ACTIVE" | "TRIAL" | "EXPIRED" | "CANCELLED";
+  status: "ACTIVE" | "TRIAL" | "PAST_DUE" | "EXPIRED" | "CANCELLED";
   seatsUsed: number;
   seatsTotal: number;
   renewalDate: string | null;
   trialEndsAt: string | null;
+  gracePeriodEndsAt: string | null;
   campaignsThisMonth: number;
   modulesPublished: number;
   simulationsRun: number;
@@ -59,6 +60,7 @@ export function AdminBillingPage({ token }: { token: string }) {
           seatsTotal: 25,
           renewalDate: null,
           trialEndsAt: null,
+          gracePeriodEndsAt: null,
           campaignsThisMonth: 0,
           modulesPublished: 0,
           simulationsRun: 0,
@@ -102,9 +104,26 @@ export function AdminBillingPage({ token }: { token: string }) {
   const renewalLabel = billing?.renewalDate
     ? new Date(billing.renewalDate).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
     : "—";
+  const gracePeriodDaysLeft = billing?.gracePeriodEndsAt
+    ? Math.max(0, Math.ceil((new Date(billing.gracePeriodEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+    : null;
 
   return (
     <>
+      {billing?.status === "PAST_DUE" ? (
+        <div className="notice error">
+          <strong>Payment failed.</strong>{" "}
+          {gracePeriodDaysLeft !== null
+            ? `You have ${gracePeriodDaysLeft} day${gracePeriodDaysLeft === 1 ? "" : "s"} left to update your payment method before this workspace is paused for everyone except admins.`
+            : "Update your payment method to avoid your workspace being paused."}
+        </div>
+      ) : null}
+      {billing?.status === "EXPIRED" || billing?.status === "CANCELLED" ? (
+        <div className="notice error">
+          <strong>This workspace is currently paused.</strong> Only admins can sign in until billing is resolved.
+        </div>
+      ) : null}
+
       <section className="metric-grid">
         <MetricCard
           label="Plan"

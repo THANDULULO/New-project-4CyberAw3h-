@@ -7,10 +7,11 @@ type TenantBillingSummary = {
   tenantId: string;
   name: string;
   plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE" | "TRIAL";
-  status: "ACTIVE" | "TRIAL" | "EXPIRED" | "CANCELLED";
+  status: "ACTIVE" | "TRIAL" | "PAST_DUE" | "EXPIRED" | "CANCELLED";
   seatsUsed: number;
   seatsTotal: number;
   renewalDate: string | null;
+  gracePeriodEndsAt: string | null;
   mrr: number;
   createdAt: string;
 };
@@ -19,6 +20,7 @@ type PlatformBillingOverview = {
   totalTenants: number;
   activeTenants: number;
   trialTenants: number;
+  pastDueTenants: number;
   expiredTenants: number;
   mrr: number;
   tenants: TenantBillingSummary[];
@@ -231,13 +233,16 @@ export function PlatformBillingPage({ token }: { token: string }) {
 function statusLabel(status: string) {
   if (status === "ACTIVE") return "Active subscription";
   if (status === "TRIAL") return "Free trial";
+  if (status === "PAST_DUE") return "Payment failed — in grace period";
   if (status === "EXPIRED") return "Subscription expired";
+  if (status === "CANCELLED") return "Cancelled";
   return status;
 }
 
 function statusTone(status: string) {
   if (status === "ACTIVE") return "success";
   if (status === "TRIAL") return "warning";
+  if (status === "PAST_DUE") return "danger";
   if (status === "EXPIRED") return "danger";
   return "";
 }

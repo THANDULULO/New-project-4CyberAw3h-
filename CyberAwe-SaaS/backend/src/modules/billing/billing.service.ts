@@ -41,6 +41,7 @@ export async function getAdminBillingOverview(tenantId: string) {
     seatsTotal: tenant.seatsTotal,
     renewalDate: tenant.subscriptionRenewsAt?.toISOString() ?? null,
     trialEndsAt: tenant.trialEndsAt?.toISOString() ?? null,
+    gracePeriodEndsAt: tenant.gracePeriodEndsAt?.toISOString() ?? null,
     campaignsThisMonth: tenant._count.campaigns,
     modulesPublished: tenant._count.modules,
     simulationsRun: tenant._count.simulationRuns,
@@ -64,6 +65,7 @@ export async function getPlatformBillingOverview() {
     seatsUsed: t._count.users,
     seatsTotal: t.seatsTotal,
     renewalDate: t.subscriptionRenewsAt?.toISOString() ?? null,
+    gracePeriodEndsAt: t.gracePeriodEndsAt?.toISOString() ?? null,
     mrr: PLAN_PRICES_ZAR[t.planTier] ?? 0,
     createdAt: t.createdAt.toISOString()
   }));
@@ -71,12 +73,14 @@ export async function getPlatformBillingOverview() {
   const mrr = mapped.reduce((sum, t) => sum + t.mrr, 0);
   const activeTenants = mapped.filter((t) => t.status === "ACTIVE").length;
   const trialTenants = mapped.filter((t) => t.status === "TRIAL").length;
+  const pastDueTenants = mapped.filter((t) => t.status === "PAST_DUE").length;
   const expiredTenants = mapped.filter((t) => t.status === "EXPIRED" || t.status === "CANCELLED").length;
 
   return {
     totalTenants: mapped.length,
     activeTenants,
     trialTenants,
+    pastDueTenants,
     expiredTenants,
     mrr,
     tenants: mapped
@@ -150,7 +154,8 @@ export async function handleStripeWebhook(rawBody: Buffer, signature: string) {
           subscriptionStatus: SubscriptionStatus.ACTIVE,
           stripeSubscriptionId: typeof session.subscription === "string" ? session.subscription : null,
           seatsTotal: cfg.seatsTotal,
-          subscriptionRenewsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          subscriptionRenewsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          gracePeriodEndsAt: null
         }
       });
     }
@@ -163,11 +168,16 @@ export async function handleStripeWebhook(rawBody: Buffer, signature: string) {
       const renewsAt = sub.current_period_end
         ? new Date(sub.current_period_end * 1000)
         : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+      const nextStatus = mapStripeSubscriptionStatus(sub.status);
+      const gracePeriodEndsAt = computeGracePeriodEndsAt(tenant.subscriptionStatus, nextStatus, tenant.gracePeriodEndsAt);
+
       await prisma.tenant.update({
         where: { id: tenant.id },
         data: {
-          subscriptionStatus: sub.status === "active" ? SubscriptionStatus.ACTIVE : SubscriptionStatus.EXPIRED,
-          subscriptionRenewsAt: renewsAt
+          subscriptionStatus: nextStatus,
+          subscriptionRenewsAt: renewsAt,
+          gracePeriodEndsAt
         }
       });
     }
@@ -179,10 +189,51 @@ export async function handleStripeWebhook(rawBody: Buffer, signature: string) {
     if (tenant) {
       await prisma.tenant.update({
         where: { id: tenant.id },
-        data: { subscriptionStatus: SubscriptionStatus.CANCELLED }
+        data: { subscriptionStatus: SubscriptionStatus.CANCELLED, gracePeriodEndsAt: null }
       });
     }
   }
 
   return { received: true };
+}
+
+const GRACE_PERIOD_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Stripe sends customer.subscription.updated on every retry attempt while a
+// card keeps failing, not just once — gracePeriodEndsAt must only be set
+// the FIRST time a tenant enters PAST_DUE, or every retry would push the
+// 7-day window back out and the grace period would never actually end.
+export function computeGracePeriodEndsAt(
+  previousStatus: SubscriptionStatus,
+  nextStatus: SubscriptionStatus,
+  previousGracePeriodEndsAt: Date | null,
+  now = new Date()
+): Date | null {
+  if (nextStatus !== SubscriptionStatus.PAST_DUE) return null;
+  const enteringPastDueForFirstTime = previousStatus !== SubscriptionStatus.PAST_DUE;
+  return enteringPastDueForFirstTime ? new Date(now.getTime() + GRACE_PERIOD_MS) : previousGracePeriodEndsAt;
+}
+
+// Stripe has more statuses than our own SubscriptionStatus needs to
+// distinguish. trialing/active map through directly; past_due is the one
+// that starts the grace-period clock; unpaid means Stripe's own retry
+// schedule (longer than our 7-day grace period) already ran out, so there's
+// nothing left to wait for; canceled/incomplete_expired are terminal.
+export function mapStripeSubscriptionStatus(status: Stripe.Subscription.Status): SubscriptionStatus {
+  switch (status) {
+    case "active":
+      return SubscriptionStatus.ACTIVE;
+    case "trialing":
+      return SubscriptionStatus.TRIAL;
+    case "past_due":
+      return SubscriptionStatus.PAST_DUE;
+    case "canceled":
+      return SubscriptionStatus.CANCELLED;
+    case "unpaid":
+    case "incomplete_expired":
+    case "incomplete":
+    case "paused":
+    default:
+      return SubscriptionStatus.EXPIRED;
+  }
 }

@@ -82,6 +82,14 @@ export async function requireAuth(request: Request, response: Response, next: Ne
       .filter((assignment) => assignment.tenantId === user.tenantId || assignment.tenantId === null)
       .map((assignment) => assignment.role);
 
+    if (isTenantFrozen(user.tenant) && !roles.includes(Role.TENANT_ADMIN)) {
+      response.status(402).json({
+        message: "This workspace's subscription needs attention. Contact your workspace administrator.",
+        frozen: true
+      });
+      return;
+    }
+
     request.auth = {
       userId: user.id,
       sessionId: activeSession.id,
@@ -101,6 +109,20 @@ export async function requireAuth(request: Request, response: Response, next: Ne
   } catch {
     response.status(401).json({ message: "Invalid or expired token." });
   }
+}
+
+// EXPIRED/CANCELLED are frozen outright; PAST_DUE is only frozen once its
+// grace period has actually run out — a payment failure alone doesn't cut
+// anyone off (see gracePeriodEndsAt on Tenant, set by the Stripe webhook).
+// TENANT_ADMIN bypasses this entirely at the call site, so whoever can
+// actually fix billing is never the one locked out by it.
+export function isTenantFrozen(
+  tenant: { subscriptionStatus: string; gracePeriodEndsAt: Date | null },
+  now = new Date()
+): boolean {
+  if (tenant.subscriptionStatus === "EXPIRED" || tenant.subscriptionStatus === "CANCELLED") return true;
+  if (tenant.subscriptionStatus !== "PAST_DUE") return false;
+  return tenant.gracePeriodEndsAt !== null && tenant.gracePeriodEndsAt.getTime() < now.getTime();
 }
 
 export function requireRoles(...allowedRoles: Array<Role | string>) {

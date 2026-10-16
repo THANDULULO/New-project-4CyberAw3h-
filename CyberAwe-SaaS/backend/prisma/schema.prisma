@@ -172,6 +172,12 @@ enum PlanTier {
 enum SubscriptionStatus {
   TRIAL
   ACTIVE
+  // Payment failed but still inside the grace period (gracePeriodEndsAt on
+  // Tenant) — treated as still-usable until that timestamp passes, at which
+  // point it's enforced exactly like EXPIRED. A distinct state from EXPIRED
+  // so admins/platform staff can see "payment issue, N days left" instead
+  // of it looking identical to a subscription that's already been cut off.
+  PAST_DUE
   EXPIRED
   CANCELLED
 }
@@ -192,6 +198,13 @@ model Tenant {
   stripeSubscriptionId  String?
   trialEndsAt           DateTime?
   subscriptionRenewsAt  DateTime?
+  // Set when a payment fails (subscriptionStatus -> PAST_DUE) to now + 7
+  // days, and only on the FIRST failure — Stripe retries the card
+  // automatically and re-fires customer.subscription.updated each time,
+  // which must not keep pushing this back out or the grace period could
+  // extend indefinitely. Cleared (null) once the subscription is active
+  // again. Enforcement compares this against "now", not a scheduled job.
+  gracePeriodEndsAt     DateTime?
   erasedAt              DateTime?
   erasedReason          String?
   createdAt             DateTime           @default(now())
