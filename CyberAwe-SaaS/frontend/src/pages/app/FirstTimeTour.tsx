@@ -17,12 +17,12 @@ const TOUR_STEPS: TourStep[] = [
   {
     targetId: "game-hub-menu-button",
     title: "Your Menu",
-    text: "Leaderboard, zones, and mystery challenges are all one tap away from here — any time, not just mid-level."
+    text: "Zones, Mystery Challenges, and the Leaderboard all live here — any time, not just mid-level."
   },
   {
     targetId: "game-zone-map",
-    title: "Your Next Level",
-    text: "This always shows your next level. Tap Play to jump straight in — levels inside a zone start easy and get harder as you go."
+    title: "Zones",
+    text: "Each zone only shows its own levels — tap an unlocked one to go inside, clear levels there, then come back for the next zone."
   },
   {
     targetId: "recommended-path",
@@ -30,14 +30,14 @@ const TOUR_STEPS: TourStep[] = [
     text: "We picked where to start based on your baseline result. Clear enough of a zone and the next ones open up."
   },
   {
-    targetId: "mystery-challenges",
+    targetId: "sidebar-nav-mystery",
     title: "Mystery Challenges",
-    text: "Clear a combination of zones to unlock a bonus mashup challenge pulling scenarios from all of them at once."
+    text: "Clear a combination of zones to unlock a bonus mashup challenge — and every zone hides its own bonus level too, once you hit Gold."
   },
   {
-    targetId: "zone-mystery-levels",
-    title: "Zone Mystery Levels",
-    text: "Every zone also hides its own bonus level — hit Gold (80% of that zone's stars) to unlock it."
+    targetId: "sidebar-nav-leaderboard",
+    title: "Leaderboard",
+    text: "See how you rank, any time — it stays out of your way until you want it."
   },
   {
     targetId: "game-stats-pills",

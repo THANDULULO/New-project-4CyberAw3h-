@@ -70,7 +70,7 @@ const MysteryMission = lazy(() =>
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
 
 type MissionOutcome = Match3Result["outcome"] | "ABANDONED";
-type GameIntelTab = "mission" | "leaderboard" | "analytics";
+type GameIntelTab = "mission" | "analytics";
 
 type MissionResultState = {
   session: GameSession;
@@ -83,6 +83,11 @@ type MissionResultState = {
   coachingFeedback: GameCoachingFeedback | null;
   nextStageId: string | null;
   nextStageTitle: string | null;
+  // The actual stage "Next Level" launches — prefers the next level inside
+  // the SAME zone the player just cleared, over getContinueStage's global
+  // pick, so finishing a level and tapping Next stays inside that zone
+  // instead of possibly jumping elsewhere.
+  nextStage: GameStage | null;
 };
 
 export function GameLandingPage({
@@ -107,7 +112,13 @@ export function GameLandingPage({
     challenge: MysteryChallengeDefinition;
     result: MysteryResult;
   } | null>(null);
-  const [hubMenuOpen, setHubMenuOpen] = useState(false);
+  // The sidebar replaces the old centered popup menu — "zones"/"mystery"/
+  // "leaderboard" are full dedicated views (only one renders at a time),
+  // not sections stacked on one long scrolling page.
+  const [gameView, setGameView] = useState<"zones" | "mystery" | "leaderboard">("zones");
+  const [detailZone, setDetailZone] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unlockBanner, setUnlockBanner] = useState<string[] | null>(null);
   const [missionResult, setMissionResult] = useState<MissionResultState | null>(null);
   const [leaderboard, setLeaderboard] = useState<GameLeaderboard | null>(null);
   const [leaderboardScope, setLeaderboardScope] = useState<GameLeaderboardScope>("global");
@@ -198,6 +209,9 @@ export function GameLandingPage({
     setNotice("");
     const completedStage = activeStage;
     const completedSessionId = activeSession.id;
+    // Captured before refresh() overwrites `stages`, so the zone-unlock
+    // banner can diff "unlocked before" vs "unlocked after" this result.
+    const previouslyUnlockedZones = new Set(stages.filter((stage) => stage.unlocked).map((stage) => stage.world));
 
     // Close the game shell immediately so the user isn't stuck on the
     // finale screen with a disabled button while the API call runs.
@@ -217,7 +231,21 @@ export function GameLandingPage({
         telemetryEvents: result.telemetryEvents ?? []
       });
       const nextState = await refresh();
-      const nextStage = getContinueStage(nextState.stages);
+
+      const newlyUnlockedZones = [
+        ...new Set(nextState.stages.filter((stage) => stage.unlocked).map((stage) => stage.world))
+      ].filter((world) => !previouslyUnlockedZones.has(world));
+      if (newlyUnlockedZones.length) setUnlockBanner(newlyUnlockedZones);
+
+      // "Next Level" should stay inside the zone just played, not jump
+      // elsewhere — only falls back to the global continue-stage pick when
+      // this zone has no next level (it was the zone's last one).
+      const sameZoneStages = nextState.stages
+        .filter((stage) => stage.world === completedStage.world)
+        .sort((a, b) => a.levelNumber - b.levelNumber);
+      const completedIndex = sameZoneStages.findIndex((stage) => stage.id === completedStage.id);
+      const nextInZone = completedIndex >= 0 ? sameZoneStages[completedIndex + 1] : undefined;
+      const nextStage = nextInZone?.unlocked ? nextInZone : getContinueStage(nextState.stages);
 
       if (nextStage) setSelectedStageId(nextStage.id);
       setMissionResult({
@@ -232,7 +260,8 @@ export function GameLandingPage({
         badgeLabel: getBadgeLabel(completedStage, response.session.stars),
         coachingFeedback: response.coachingFeedback,
         nextStageId: nextStage?.id ?? null,
-        nextStageTitle: nextStage?.title ?? null
+        nextStageTitle: nextStage?.title ?? null,
+        nextStage: nextStage ?? null
       });
       setNotice("Mission evidence captured. Your game result is now part of the human-risk model.");
     } catch (error) {
@@ -240,7 +269,7 @@ export function GameLandingPage({
     } finally {
       setIsBusy(false);
     }
-  }, [activeSession, activeStage, refresh, token]);
+  }, [activeSession, activeStage, refresh, stages, token]);
 
   const abandonSession = useCallback(async () => {
     if (!activeSession) return;
@@ -326,90 +355,130 @@ export function GameLandingPage({
   }
 
   return (
-    <section className="game-world-page">
+    <section className={sidebarOpen ? "game-world-page has-sidebar-open" : "game-world-page"}>
       <FirstTimeTour ready={stages.length > 0} />
       <div className="game-world-gridlines" aria-hidden="true" />
 
-      <header className="game-world-topbar">
-        <div className="game-world-topbar-start">
-          <button className="game-exit-button" onClick={() => onNavigate("/app/dashboard")} type="button">
-            <ArrowLeft size={18} />
-            Dashboard
-          </button>
-          <button aria-label="Open game menu" className="game-hub-menu-button" id="game-hub-menu-button" onClick={() => setHubMenuOpen(true)} type="button">
-            <Menu size={18} />
-          </button>
-        </div>
-
-        <div className="game-world-title">
-          <span className="kicker">CyberAw3h Game</span>
-          <h1>Cyber Training Game</h1>
-        </div>
-
-        <div className="game-world-status" aria-label="Game profile status" id="game-stats-pills">
-          <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
-          <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
-          <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
-        </div>
-      </header>
-
-      {hubMenuOpen ? (
-        <HubMenu
-          leaderboard={leaderboard}
-          onBriefing={
-            selectedStage
-              ? () => {
-                  setHubMenuOpen(false);
-                  setBriefingStage(selectedStage);
-                }
-              : null
-          }
-          onClose={() => setHubMenuOpen(false)}
-          onNavigate={onNavigate}
-        />
-      ) : null}
-
-      {notice ? (
-        <div className="game-world-notice">
-          <span>{notice}</span>
-          <button aria-label="Dismiss notice" onClick={() => setNotice("")} type="button">
-            <X size={16} />
-          </button>
-        </div>
-      ) : null}
-      {!stages.length && !activeSession ? (
-        <div className="game-world-notice">
-          Loading your levels — matched to your role and department.
-        </div>
-      ) : null}
-
-      <JourneyBar
-        current="game"
+      <GameSidebar
+        activeView={gameView}
+        mobileOpen={sidebarOpen}
+        onBriefing={
+          selectedStage
+            ? () => {
+                setSidebarOpen(false);
+                setBriefingStage(selectedStage);
+              }
+            : null
+        }
+        onCloseMobile={() => setSidebarOpen(false)}
         onNavigate={onNavigate}
-        refreshKey={clearedStageCount}
-        token={token}
-        variant="compact"
+        onSelectView={(view) => {
+          setGameView(view);
+          setDetailZone(null);
+          setSidebarOpen(false);
+        }}
       />
 
-      <RecommendedPathCallout stages={stages} />
+      <div className="game-world-content">
+        <header className="game-world-topbar">
+          <div className="game-world-topbar-start">
+            <button aria-label="Open game menu" className="game-hub-menu-button" id="game-hub-menu-button" onClick={() => setSidebarOpen(true)} type="button">
+              <Menu size={18} />
+            </button>
+          </div>
 
-      <GameHeroHub
-        clearedStageCount={clearedStageCount}
-        continueStage={continueStage}
-        isBusy={isBusy}
-        onBriefing={() => selectedStage && setBriefingStage(selectedStage)}
-        onStart={() => selectedStage && void launch(selectedStage)}
-        onSelectStage={setSelectedStageId}
-        powerMovesUnlocked={powerMovesUnlocked}
-        profile={profile}
-        progressPercent={progressPercent}
-        selectedStage={selectedStage}
-        stages={stages}
-        totalStars={totalStars}
-      />
+          <div className="game-world-title">
+            <span className="kicker">CyberAw3h Game</span>
+            <h1>Cyber Training Game</h1>
+          </div>
 
-      <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
-      <ZoneMysteryStrip onLaunch={launchZoneMystery} stages={stages} />
+          <div className="game-world-status" aria-label="Game profile status" id="game-stats-pills">
+            <StatusPill icon={<BatteryCharging size={17} />} label="Lives" value={profile ? `${profile.chips}/${profile.maxChips}` : "--"} />
+            <StatusPill icon={<Sparkles size={17} />} label="Points" value={(profile?.xp ?? 0).toString()} />
+            <StatusPill icon={<Star size={17} />} label="Stars" value={totalStars.toString()} />
+          </div>
+        </header>
+
+        {unlockBanner ? (
+          <div className="zone-unlock-banner" role="status">
+            <Sparkles size={18} />
+            <span>
+              Unlocked: <strong>{unlockBanner.join(" & ")}</strong>!
+            </span>
+            <button aria-label="Dismiss" onClick={() => setUnlockBanner(null)} type="button">
+              <X size={14} />
+            </button>
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div className="game-world-notice">
+            <span>{notice}</span>
+            <button aria-label="Dismiss notice" onClick={() => setNotice("")} type="button">
+              <X size={16} />
+            </button>
+          </div>
+        ) : null}
+        {!stages.length && !activeSession ? (
+          <div className="game-world-notice">
+            Loading your levels — matched to your role and department.
+          </div>
+        ) : null}
+
+        <JourneyBar
+          current="game"
+          onNavigate={onNavigate}
+          refreshKey={clearedStageCount}
+          token={token}
+          variant="compact"
+        />
+
+        {gameView === "zones" ? (
+          <>
+            <RecommendedPathCallout stages={stages} />
+
+            <GameHeroHub
+              clearedStageCount={clearedStageCount}
+              continueStage={continueStage}
+              isBusy={isBusy}
+              onBriefing={() => selectedStage && setBriefingStage(selectedStage)}
+              onStart={() => selectedStage && void launch(selectedStage)}
+              powerMovesUnlocked={powerMovesUnlocked}
+              profile={profile}
+              progressPercent={progressPercent}
+              selectedStage={selectedStage}
+              stages={stages}
+              totalStars={totalStars}
+            />
+
+            {detailZone ? (
+              <ZoneDetailPath
+                continueStage={continueStage}
+                onBack={() => setDetailZone(null)}
+                onSelectStage={setSelectedStageId}
+                profile={profile}
+                selectedStage={selectedStage}
+                stages={stages}
+                zone={detailZone}
+              />
+            ) : (
+              <ZoneHubGrid onOpenZone={setDetailZone} stages={stages} />
+            )}
+          </>
+        ) : gameView === "mystery" ? (
+          <>
+            <MysteryChallengesStrip onLaunch={launchMystery} stages={stages} />
+            <ZoneMysteryStrip onLaunch={launchZoneMystery} stages={stages} />
+          </>
+        ) : (
+          <LeaderboardPanel
+            leaderboard={leaderboard}
+            onPeriodChange={setLeaderboardPeriod}
+            onScopeChange={setLeaderboardScope}
+            period={leaderboardPeriod}
+            scope={leaderboardScope}
+          />
+        )}
 
       {mysteryResultSummary ? (
         <div className="confirmation-backdrop" aria-label="Mystery challenge result" aria-modal="true" role="dialog">
@@ -452,8 +521,9 @@ export function GameLandingPage({
             setMissionResult(null);
           }}
           onNext={() => {
-            if (missionResult.nextStageId) setSelectedStageId(missionResult.nextStageId);
+            const next = missionResult.nextStage;
             setMissionResult(null);
+            if (next) void launch(next);
           }}
         />
       ) : null}
@@ -502,47 +572,41 @@ export function GameLandingPage({
         </GameFullscreenShell>
       ) : null}
 
-      <main className="game-landing-focus">
-        <section className="game-focus-panel">
-          {selectedStage ? (
-            <>
-              <IntelTabs activeTab={activeIntelTab} onChange={setActiveIntelTab} />
-              {activeIntelTab === "mission" ? (
-                <CompactMissionInfo
-                  clearedStageCount={clearedStageCount}
-                  nextChip={formatNextRegen(profile?.nextRegenerationAt)}
-                  powerMovesUnlocked={powerMovesUnlocked}
-                  selectedStage={selectedStage}
-                  stages={stages}
-                  unlockedStageCount={unlockedStageCount}
-                />
-              ) : null}
-              {activeIntelTab === "leaderboard" ? (
-                <LeaderboardPanel
-                  leaderboard={leaderboard}
-                  period={leaderboardPeriod}
-                  scope={leaderboardScope}
-                  onPeriodChange={setLeaderboardPeriod}
-                  onScopeChange={setLeaderboardScope}
-                />
-              ) : null}
-              {activeIntelTab === "analytics" ? (
-                <div className="game-analytics-panel">
-                  <span className="kicker">Player Analytics</span>
-                  <div className="analytics-grid">
-                    <AnalyticsTile icon={<BadgeCheck size={18} />} label="Average stars" value={averageStars} />
-                    <AnalyticsTile icon={<Activity size={18} />} label="Sessions" value={(profile?.completedSessions ?? 0).toString()} />
-                    <AnalyticsTile icon={<Layers3 size={18} />} label="Unlocked" value={unlockedStageCount.toString()} />
-                    <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
+      {gameView === "zones" ? (
+        <main className="game-landing-focus">
+          <section className="game-focus-panel">
+            {selectedStage ? (
+              <>
+                <IntelTabs activeTab={activeIntelTab} onChange={setActiveIntelTab} />
+                {activeIntelTab === "mission" ? (
+                  <CompactMissionInfo
+                    clearedStageCount={clearedStageCount}
+                    nextChip={formatNextRegen(profile?.nextRegenerationAt)}
+                    powerMovesUnlocked={powerMovesUnlocked}
+                    selectedStage={selectedStage}
+                    stages={stages}
+                    unlockedStageCount={unlockedStageCount}
+                  />
+                ) : null}
+                {activeIntelTab === "analytics" ? (
+                  <div className="game-analytics-panel">
+                    <span className="kicker">Player Analytics</span>
+                    <div className="analytics-grid">
+                      <AnalyticsTile icon={<BadgeCheck size={18} />} label="Average stars" value={averageStars} />
+                      <AnalyticsTile icon={<Activity size={18} />} label="Sessions" value={(profile?.completedSessions ?? 0).toString()} />
+                      <AnalyticsTile icon={<Layers3 size={18} />} label="Unlocked" value={unlockedStageCount.toString()} />
+                      <AnalyticsTile icon={<ShieldCheck size={18} />} label="Cleared" value={clearedStageCount.toString()} />
+                    </div>
                   </div>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="game-intel-empty">Loading mission data...</div>
-          )}
-        </section>
-      </main>
+                ) : null}
+              </>
+            ) : (
+              <div className="game-intel-empty">Loading mission data...</div>
+            )}
+          </section>
+        </main>
+      ) : null}
+      </div>
     </section>
   );
 }
@@ -570,7 +634,6 @@ function AnalyticsTile({ icon, label, value }: { icon: ReactNode; label: string;
 function IntelTabs({ activeTab, onChange }: { activeTab: GameIntelTab; onChange: (tab: GameIntelTab) => void }) {
   const tabs: Array<{ id: GameIntelTab; label: string }> = [
     { id: "mission", label: "Mission Info" },
-    { id: "leaderboard", label: "Leaderboard" },
     { id: "analytics", label: "Analytics" }
   ];
 
@@ -648,8 +711,7 @@ function GameHeroHub({
   powerMovesUnlocked,
   isBusy,
   onBriefing,
-  onStart,
-  onSelectStage
+  onStart
 }: {
   selectedStage: GameStage | null;
   continueStage: GameStage | null;
@@ -662,7 +724,6 @@ function GameHeroHub({
   isBusy: boolean;
   onBriefing: () => void;
   onStart: () => void;
-  onSelectStage: (stageId: string) => void;
 }) {
   const mode = selectedStage ? getEffectiveGameMode(selectedStage, stages) : "WORD";
   const modeCopy = getModeCopy(mode);
@@ -686,7 +747,7 @@ function GameHeroHub({
   const complete = Boolean(totalStages && clearedStageCount >= totalStages);
 
   return (
-    <section className="game-hero-hub" aria-label="Game launch overview" id="game-zone-map">
+    <section className="game-hero-hub" aria-label="Game launch overview">
       <div className="game-hero-primary">
         <div className="game-hero-copy">
           <span className="kicker">Your Next Level</span>
@@ -726,14 +787,6 @@ function GameHeroHub({
         </strong>
         <i style={{ "--progress": progressPercent } as CSSProperties} />
       </div>
-
-      <LinearStagePath
-        continueStage={continueStage}
-        onSelectStage={onSelectStage}
-        profile={profile}
-        selectedStage={selectedStage}
-        stages={stages}
-      />
 
       <div className="hero-perk-strip">
         <span>{powerMovesUnlocked ? "Bonus moves unlocked" : "Bonus moves unlock at 10 cleared levels"}</span>
@@ -775,19 +828,25 @@ function HeroReadout({ icon, label, value }: { icon: ReactNode; label: string; v
   );
 }
 
-function LinearStagePath({
-  stages,
-  selectedStage,
-  continueStage,
-  profile,
-  onSelectStage
-}: {
-  stages: GameStage[];
-  selectedStage: GameStage | null;
-  continueStage: GameStage | null;
-  profile: GameProfile | null;
-  onSelectStage: (stageId: string) => void;
-}) {
+// The zone entrance screen — one card per zone, not per level. Replaces the
+// old flat horizontal strip of every level from every zone at once, which
+// read as one undifferentiated line: a level unlocking because its WHOLE
+// ZONE became reachable (via the fan-out tiers) looked indistinguishable
+// from a level unlocking individually, since nothing on screen showed
+// where one zone ended and the next began.
+function ZoneHubGrid({ stages, onOpenZone }: { stages: GameStage[]; onOpenZone: (zone: string) => void }) {
+  const zones = useMemo(() => {
+    const byWorld = new Map<string, GameStage[]>();
+    for (const stage of stages) {
+      if (!byWorld.has(stage.world)) byWorld.set(stage.world, []);
+      byWorld.get(stage.world)!.push(stage);
+    }
+    // Already arrives in this user's personalized risk order (see
+    // orderStagesByWorldRank) — Map preserves first-insertion order, so no
+    // re-sort needed here.
+    return [...byWorld.values()];
+  }, [stages]);
+
   if (!stages.length) {
     return (
       <div className="linear-stage-empty">
@@ -798,25 +857,103 @@ function LinearStagePath({
   }
 
   return (
-    <div className="linear-stage-path" aria-label="Linear campaign route">
-      {stages.map((stage, index) => {
-        const status = getStageStatus(stage, continueStage);
-        const mode = getEffectiveGameMode(stage, stages);
-        const Icon = getModeIcon(mode);
-        const isSelected = selectedStage?.id === stage.id;
-        const canPlay = canPlayStage(stage, profile);
-        const className = [
-          "linear-stage-node",
-          `is-${status}`,
-          isSelected ? "is-selected" : "",
-          canPlay ? "can-play" : ""
-        ]
-          .filter(Boolean)
-          .join(" ");
+    <div className="zone-hub-grid" aria-label="Zones" id="game-zone-map">
+      {zones.map((zoneStages) => {
+        const world = zoneStages[0].world;
+        const unlocked = zoneStages.some((stage) => stage.unlocked);
+        const clearedCount = zoneStages.filter((stage) => stage.best.stars >= 1).length;
+        const progress = zoneStages[0]?.worldProgress;
+        const percent = progress?.totalPossibleStars
+          ? Math.min(100, Math.round((progress.earnedStars / progress.totalPossibleStars) * 100))
+          : 0;
+        const isRecommended = zoneStages.some((stage) => stage.isRecommendedZone);
+        const gate = zoneStages[0]?.worldGatePending;
 
         return (
-          <div className="linear-stage-step" key={stage.id}>
-            <button className={className} onClick={() => onSelectStage(stage.id)} type="button">
+          <button
+            className={unlocked ? "zone-hub-card is-unlocked" : "zone-hub-card is-locked"}
+            disabled={!unlocked}
+            key={world}
+            onClick={() => onOpenZone(world)}
+            type="button"
+          >
+            <span aria-hidden="true" className="zone-hub-icon">
+              {unlocked ? ZONE_ICON[world] ?? "🔹" : <Lock size={20} />}
+            </span>
+            <strong>{world}</strong>
+            {isRecommended ? <span className="zone-hub-recommended">Start here</span> : null}
+            <span className="zone-hub-levels">
+              {clearedCount}/{zoneStages.length} levels cleared
+            </span>
+            <div className="mystery-progress-bar">
+              <i style={{ "--progress": percent } as CSSProperties} />
+            </div>
+            {!unlocked && gate ? (
+              <span className="zone-hub-gate">
+                {gate.earnedStars}/{gate.minStarsToAdvance} stars needed
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Inside a zone: only that zone's own levels, in their own zone-local
+// order — the thing actually requested ("a zone only has levels related to
+// it inside only"). Keeps the original per-level card rendering, just
+// scoped and with a way back out to the Zone Hub.
+function ZoneDetailPath({
+  zone,
+  stages,
+  selectedStage,
+  continueStage,
+  profile,
+  onSelectStage,
+  onBack
+}: {
+  zone: string;
+  stages: GameStage[];
+  selectedStage: GameStage | null;
+  continueStage: GameStage | null;
+  profile: GameProfile | null;
+  onSelectStage: (stageId: string) => void;
+  onBack: () => void;
+}) {
+  const zoneStages = useMemo(
+    () => stages.filter((stage) => stage.world === zone).sort((a, b) => a.levelNumber - b.levelNumber),
+    [stages, zone]
+  );
+
+  return (
+    <div className="zone-detail-wrap" id="game-zone-map">
+      <button className="zone-detail-back" onClick={onBack} type="button">
+        <ArrowLeft size={16} />
+        All zones
+      </button>
+      <h3 className="zone-detail-title">
+        <span aria-hidden="true">{ZONE_ICON[zone] ?? "🔹"}</span> {zone}
+      </h3>
+
+      <div className="zone-detail-levels" aria-label={`${zone} levels`}>
+        {zoneStages.map((stage) => {
+          const status = getStageStatus(stage, continueStage);
+          const mode = getEffectiveGameMode(stage, stages);
+          const Icon = getModeIcon(mode);
+          const isSelected = selectedStage?.id === stage.id;
+          const canPlay = canPlayStage(stage, profile);
+          const className = [
+            "linear-stage-node",
+            `is-${status}`,
+            isSelected ? "is-selected" : "",
+            canPlay ? "can-play" : ""
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+          return (
+            <button className={className} key={stage.id} onClick={() => onSelectStage(stage.id)} type="button">
               <span className="linear-stage-status">{formatStageStatus(status)}</span>
               <span className="linear-stage-icon">
                 {status === "locked" ? <Lock size={20} /> : <Icon size={20} />}
@@ -827,10 +964,9 @@ function LinearStagePath({
                 {renderStars(stage.best.stars)}
               </span>
             </button>
-            {index < stages.length - 1 ? <ChevronRight className="linear-stage-connector" size={18} /> : null}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -1262,78 +1398,76 @@ function GameFullscreenShell({
   );
 }
 
-// The persistent hub menu, reachable from the main zone map at any time —
-// not the same as InGameMenu below, which only exists once a level is
-// actually open. A hamburger button that only appeared mid-mission doesn't
-// read as "the game's menu" to someone scanning the main screen for one.
-function HubMenu({
-  onClose,
+type GameSidebarView = "zones" | "mystery" | "leaderboard";
+
+// The game's own persistent navigation sidebar — styled and behaving like
+// the rest of the system's nav rail (fixed panel on desktop, slide-in
+// drawer on mobile via the hamburger button), but with its own dedicated
+// destinations rather than mirroring the system rail's own items.
+// Leaderboard is deliberately just a link here, not inline data — tap it
+// to go to a full dedicated view instead of cramming a table into the menu.
+function GameSidebar({
+  activeView,
+  mobileOpen,
+  onCloseMobile,
+  onSelectView,
   onBriefing,
-  onNavigate,
-  leaderboard
+  onNavigate
 }: {
-  onClose: () => void;
+  activeView: GameSidebarView;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  onSelectView: (view: GameSidebarView) => void;
   onBriefing: (() => void) | null;
   onNavigate: (path: string) => void;
-  leaderboard?: GameLeaderboard | null;
 }) {
-  const topEntries = leaderboard?.entries?.slice(0, 3) ?? [];
-
-  function jumpTo(elementId: string) {
-    onClose();
-    // Let the menu actually close before scrolling, or the backdrop's own
-    // layout change fights the scroll position on the next frame.
-    window.setTimeout(() => {
-      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
-  }
+  const navItems: Array<{ id: GameSidebarView; label: string; icon: ReactNode }> = [
+    { id: "zones", label: "Zones", icon: <Layers3 size={18} /> },
+    { id: "mystery", label: "Mystery Challenges", icon: <Sparkles size={18} /> },
+    { id: "leaderboard", label: "Leaderboard", icon: <Medal size={18} /> }
+  ];
 
   return (
-    <div className="confirmation-backdrop" aria-label="Game menu" aria-modal="true" role="dialog">
-      <div className="confirmation-modal game-menu-modal">
-        <h2>Menu</h2>
-
-        {topEntries.length ? (
-          <div className="game-menu-section">
-            <span className="kicker">Leaderboard</span>
-            <ul className="game-menu-leaderboard">
-              {topEntries.map((entry) => (
-                <li className={entry.isCurrentUser ? "is-current" : ""} key={entry.userId}>
-                  <span>#{entry.rank} {entry.displayName}</span>
-                  <span>{entry.stars} ★</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        <div className="game-menu-section">
-          <span className="kicker">Go to</span>
-          <div className="game-menu-nav-grid">
-            <button className="secondary-action" onClick={() => jumpTo("game-zone-map")} type="button">
-              Zones
-            </button>
-            <button className="secondary-action" onClick={() => jumpTo("mystery-challenges")} type="button">
-              Mystery Challenges
-            </button>
-          </div>
+    <>
+      {mobileOpen ? <div className="game-sidebar-overlay" onClick={onCloseMobile} role="presentation" /> : null}
+      <aside aria-label="Game navigation" className={mobileOpen ? "game-sidebar is-mobile-open" : "game-sidebar"}>
+        <div className="game-sidebar-brand">
+          <Gamepad2 size={20} />
+          <span>CyberAw3h Game</span>
+          <button aria-label="Close menu" className="game-sidebar-close" onClick={onCloseMobile} type="button">
+            <X size={18} />
+          </button>
         </div>
 
-        <div className="confirmation-actions">
+        <nav className="game-sidebar-nav">
+          {navItems.map((item) => (
+            <button
+              className={activeView === item.id ? "game-sidebar-link is-active" : "game-sidebar-link"}
+              id={`sidebar-nav-${item.id}`}
+              key={item.id}
+              onClick={() => onSelectView(item.id)}
+              type="button"
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="game-sidebar-footer">
           {onBriefing ? (
-            <button className="secondary-action" onClick={onBriefing} type="button">
-              How to Play
+            <button className="game-sidebar-link" onClick={onBriefing} type="button">
+              <Target size={18} />
+              <span>How to Play</span>
             </button>
           ) : null}
-          <button className="secondary-action" onClick={() => onNavigate("/app/dashboard")} type="button">
-            Dashboard
-          </button>
-          <button className="secondary-action is-complete" onClick={onClose} type="button">
-            Close
+          <button className="game-sidebar-link" onClick={() => onNavigate("/app/dashboard")} type="button">
+            <ArrowLeft size={18} />
+            <span>Dashboard</span>
           </button>
         </div>
-      </div>
-    </div>
+      </aside>
+    </>
   );
 }
 
