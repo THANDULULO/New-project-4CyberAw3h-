@@ -169,6 +169,11 @@ enum PlanTier {
   ENTERPRISE
 }
 
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
 enum SubscriptionStatus {
   TRIAL
   ACTIVE
@@ -193,6 +198,7 @@ model Tenant {
   cyberChipRegenMinutes Int                @default(30)
   planTier              PlanTier           @default(TRIAL)
   subscriptionStatus    SubscriptionStatus @default(TRIAL)
+  billingInterval       BillingInterval    @default(MONTHLY)
   seatsTotal            Int                @default(25)
   stripeCustomerId      String?
   stripeSubscriptionId  String?

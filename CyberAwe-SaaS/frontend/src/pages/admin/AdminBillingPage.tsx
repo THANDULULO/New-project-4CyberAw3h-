@@ -6,6 +6,7 @@ import { MetricCard } from "../shared/MetricCard";
 type BillingOverview = {
   plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE" | "TRIAL";
   status: "ACTIVE" | "TRIAL" | "PAST_DUE" | "EXPIRED" | "CANCELLED";
+  billingInterval: "MONTHLY" | "ANNUAL";
   seatsUsed: number;
   seatsTotal: number;
   renewalDate: string | null;
@@ -21,31 +22,43 @@ type BillingOverview = {
 const PLANS = {
   STARTER: {
     name: "Starter",
-    price: "R 1,200/mo",
+    monthlyPrice: 1200,
     seats: 50,
     color: "cyan",
     features: ["50 learner seats", "5 training modules", "Basic reporting", "Email support"]
   },
   PROFESSIONAL: {
     name: "Professional",
-    price: "R 4,500/mo",
+    monthlyPrice: 4500,
     seats: 250,
     color: "violet",
     features: ["250 learner seats", "Unlimited modules", "Phishing simulations", "AI risk narratives", "Priority support"]
   },
   ENTERPRISE: {
     name: "Enterprise",
-    price: "Custom",
+    monthlyPrice: null,
     seats: -1,
     color: "blue",
     features: ["Unlimited seats", "Custom integrations", "Dedicated CSM", "SOC 2 reporting", "SLA guarantee"]
   }
 };
 
+// "2 months free": paying annually is 10x the monthly price instead of 12x.
+function annualPrice(monthlyPrice: number): number {
+  return monthlyPrice * 10;
+}
+
+function planPriceLabel(monthlyPrice: number | null, interval: "MONTHLY" | "ANNUAL"): string {
+  if (monthlyPrice === null) return "Custom";
+  if (interval === "ANNUAL") return `R ${annualPrice(monthlyPrice).toLocaleString()}/yr`;
+  return `R ${monthlyPrice.toLocaleString()}/mo`;
+}
+
 export function AdminBillingPage({ token }: { token: string }) {
   const [billing, setBilling] = useState<BillingOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const [checkoutInterval, setCheckoutInterval] = useState<"MONTHLY" | "ANNUAL">("ANNUAL");
 
   useEffect(() => {
     async function load() {
@@ -56,6 +69,7 @@ export function AdminBillingPage({ token }: { token: string }) {
         setBilling({
           plan: "TRIAL",
           status: "TRIAL",
+          billingInterval: "MONTHLY",
           seatsUsed: 0,
           seatsTotal: 25,
           renewalDate: null,
@@ -87,6 +101,7 @@ export function AdminBillingPage({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           plan,
+          billingInterval: checkoutInterval,
           successUrl: `${origin}/admin/billing?success=1`,
           cancelUrl: `${origin}/admin/billing`
         })
@@ -172,7 +187,12 @@ export function AdminBillingPage({ token }: { token: string }) {
                 <span className={`status-pill ${billing.status === "ACTIVE" ? "success" : billing.status === "TRIAL" ? "warning" : "danger"}`}>
                   {billing.status}
                 </span>
-                <strong style={{ fontSize: "1.1rem" }}>{plan?.name} — {plan?.price}</strong>
+                <strong style={{ fontSize: "1.1rem" }}>
+                  {plan?.name} — {plan ? planPriceLabel(plan.monthlyPrice, billing.billingInterval) : ""}
+                </strong>
+                {billing.billingInterval === "ANNUAL" ? (
+                  <span className="status-pill success">Annual — 2 months free</span>
+                ) : null}
               </div>
 
               <div style={{ marginBottom: 20 }}>
@@ -256,6 +276,25 @@ export function AdminBillingPage({ token }: { token: string }) {
         </article>
       </section>
 
+      <section className="stack-section">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button
+            type="button"
+            className={checkoutInterval === "MONTHLY" ? "gradient-button" : "secondary-action"}
+            onClick={() => setCheckoutInterval("MONTHLY")}
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            className={checkoutInterval === "ANNUAL" ? "gradient-button" : "secondary-action"}
+            onClick={() => setCheckoutInterval("ANNUAL")}
+          >
+            Annual — 2 months free
+          </button>
+        </div>
+      </section>
+
       <section className="content-grid stack-section">
         {(["STARTER", "PROFESSIONAL", "ENTERPRISE"] as const).map((tier) => {
           const p = PLANS[tier];
@@ -267,7 +306,7 @@ export function AdminBillingPage({ token }: { token: string }) {
               ) : null}
               <div className="panel-heading">
                 <div>
-                  <span className="kicker">{p.price}</span>
+                  <span className="kicker">{planPriceLabel(p.monthlyPrice, checkoutInterval)}</span>
                   <h2>{p.name}</h2>
                 </div>
                 {isCurrent ? <Zap size={22} /> : <Lock size={22} style={{ opacity: 0.4 }} />}

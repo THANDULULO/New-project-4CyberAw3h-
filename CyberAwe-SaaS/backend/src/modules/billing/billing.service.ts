@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { PlanTier, SubscriptionStatus } from "@prisma/client";
+import { BillingInterval, PlanTier, SubscriptionStatus } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 
@@ -19,6 +19,26 @@ export const PLAN_PRICES_ZAR: Record<string, number> = {
   ENTERPRISE: 12000
 };
 
+// "2 months free": paying annually costs 10x the monthly price instead of
+// 12x — a plain 10x multiplier reads clearly as "10 months, not 12" rather
+// than a percentage that needs explaining, and keeps the monthly price as
+// the one place a plan's actual rate is ever set.
+const ANNUAL_PRICE_MONTHS = 10;
+
+export function getAnnualAmountCents(monthlyAmountCents: number): number {
+  return monthlyAmountCents * ANNUAL_PRICE_MONTHS;
+}
+
+// How long until the next renewal, from the moment a checkout completes —
+// used before Stripe's own current_period_end is available for this
+// subscription yet. Kept separate from the webhook's later renewal-date
+// updates (which read current_period_end directly off Stripe once it
+// exists) so this one estimate doesn't need to stay in sync with Stripe's
+// actual billing-cycle math beyond this first checkout.
+export function estimateRenewalMs(interval: BillingInterval): number {
+  return interval === BillingInterval.ANNUAL ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+}
+
 function stripeClient(): Stripe {
   if (!env.stripeSecretKey) {
     throw new Error("Stripe is not configured. Set STRIPE_SECRET_KEY.");
@@ -37,6 +57,7 @@ export async function getAdminBillingOverview(tenantId: string) {
   return {
     plan: tenant.planTier as string,
     status: tenant.subscriptionStatus as string,
+    billingInterval: tenant.billingInterval as string,
     seatsUsed: tenant._count.users,
     seatsTotal: tenant.seatsTotal,
     renewalDate: tenant.subscriptionRenewsAt?.toISOString() ?? null,
@@ -90,6 +111,7 @@ export async function getPlatformBillingOverview() {
 export async function createCheckoutSession(
   tenantId: string,
   plan: "STARTER" | "PROFESSIONAL" | "ENTERPRISE",
+  billingInterval: BillingInterval,
   successUrl: string,
   cancelUrl: string
 ) {
@@ -110,6 +132,8 @@ export async function createCheckoutSession(
     });
   }
 
+  const isAnnual = billingInterval === BillingInterval.ANNUAL;
+
   const session = await stripe.checkout.sessions.create({
     customer: customerId,
     mode: "subscription",
@@ -118,14 +142,17 @@ export async function createCheckoutSession(
       {
         price_data: {
           currency: "zar",
-          product_data: { name: config.label, metadata: { plan } },
-          unit_amount: config.amountCents,
-          recurring: { interval: "month" }
+          product_data: {
+            name: isAnnual ? `${config.label} (Annual)` : config.label,
+            metadata: { plan }
+          },
+          unit_amount: isAnnual ? getAnnualAmountCents(config.amountCents) : config.amountCents,
+          recurring: { interval: isAnnual ? "year" : "month" }
         },
         quantity: 1
       }
     ],
-    metadata: { tenantId, plan },
+    metadata: { tenantId, plan, billingInterval },
     success_url: successUrl,
     cancel_url: cancelUrl,
     allow_promotion_codes: true
@@ -144,17 +171,20 @@ export async function handleStripeWebhook(rawBody: Buffer, signature: string) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const { tenantId, plan } = session.metadata ?? {};
+    const { tenantId, plan, billingInterval } = session.metadata ?? {};
     if (tenantId && plan && plan in PLAN_CONFIG) {
       const cfg = PLAN_CONFIG[plan as keyof typeof PLAN_CONFIG];
+      const interval =
+        billingInterval === BillingInterval.ANNUAL ? BillingInterval.ANNUAL : BillingInterval.MONTHLY;
       await prisma.tenant.update({
         where: { id: tenantId },
         data: {
           planTier: plan as PlanTier,
           subscriptionStatus: SubscriptionStatus.ACTIVE,
+          billingInterval: interval,
           stripeSubscriptionId: typeof session.subscription === "string" ? session.subscription : null,
           seatsTotal: cfg.seatsTotal,
-          subscriptionRenewsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          subscriptionRenewsAt: new Date(Date.now() + estimateRenewalMs(interval)),
           gracePeriodEndsAt: null
         }
       });

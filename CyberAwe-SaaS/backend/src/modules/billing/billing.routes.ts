@@ -52,9 +52,10 @@ billingRouter.post(
   requirePermission("billing.manage"),
   async (request, response, next) => {
     try {
-      const { plan, successUrl, cancelUrl } = z
+      const { plan, billingInterval, successUrl, cancelUrl } = z
         .object({
           plan: z.enum(["STARTER", "PROFESSIONAL", "ENTERPRISE"]),
+          billingInterval: z.enum(["MONTHLY", "ANNUAL"]).default("MONTHLY"),
           successUrl: z.string().url(),
           cancelUrl: z.string().url()
         })
@@ -65,7 +66,13 @@ billingRouter.post(
         return;
       }
 
-      const result = await createCheckoutSession(request.auth!.tenantId, plan, successUrl, cancelUrl);
+      const result = await createCheckoutSession(
+        request.auth!.tenantId,
+        plan,
+        billingInterval,
+        successUrl,
+        cancelUrl
+      );
       response.json(result);
     } catch (error) {
       if (error instanceof ZodError) {

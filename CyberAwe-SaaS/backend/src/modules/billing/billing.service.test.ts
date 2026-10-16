@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { SubscriptionStatus } from "@prisma/client";
-import { computeGracePeriodEndsAt, mapStripeSubscriptionStatus } from "./billing.service.js";
+import { BillingInterval, SubscriptionStatus } from "@prisma/client";
+import {
+  computeGracePeriodEndsAt,
+  estimateRenewalMs,
+  getAnnualAmountCents,
+  mapStripeSubscriptionStatus
+} from "./billing.service.js";
 
 describe("mapStripeSubscriptionStatus", () => {
   it("maps the statuses our own enum actually distinguishes", () => {
@@ -50,5 +55,22 @@ describe("computeGracePeriodEndsAt", () => {
   it("stays null for a status that was never PAST_DUE", () => {
     const result = computeGracePeriodEndsAt(SubscriptionStatus.ACTIVE, SubscriptionStatus.ACTIVE, null, now);
     assert.equal(result, null);
+  });
+});
+
+describe("getAnnualAmountCents", () => {
+  it("charges 10 months' worth for a year (2 months free)", () => {
+    assert.equal(getAnnualAmountCents(120000), 1200000);
+    assert.equal(getAnnualAmountCents(450000), 4500000);
+  });
+});
+
+describe("estimateRenewalMs", () => {
+  it("estimates 30 days for a monthly subscription", () => {
+    assert.equal(estimateRenewalMs(BillingInterval.MONTHLY), 30 * 24 * 60 * 60 * 1000);
+  });
+
+  it("estimates 365 days for an annual subscription", () => {
+    assert.equal(estimateRenewalMs(BillingInterval.ANNUAL), 365 * 24 * 60 * 60 * 1000);
   });
 });
