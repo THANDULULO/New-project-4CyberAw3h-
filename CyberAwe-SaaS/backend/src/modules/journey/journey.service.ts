@@ -67,6 +67,41 @@ export type Journey = {
   completed: boolean;
 };
 
+// The single baseline topic the learner scored worst on, or null with no
+// baseline evidence yet. Used to steer "next quiz" toward something actually
+// relevant instead of just whichever assignment is oldest.
+export function pickWeakestRiskTopic(riskScores: Array<{ topic: string; score: number }>): string | null {
+  if (riskScores.length === 0) return null;
+  return riskScores.reduce((worst, risk) => (risk.score > worst.score ? risk : worst)).topic;
+}
+
+// Which still-open quiz assignment counts as "next": prefers one whose
+// module topic matches the learner's weakest baseline topic, over just the
+// oldest one assigned (`assignments` must already be in the order "next"
+// should fall back to, i.e. oldest-assigned first). New users get campaigns
+// auto-assigned by department/role match alone (autoAssignActiveCampaigns),
+// with no idea yet what they're actually weak at — without this, "next
+// quiz" is just whichever campaign happened to be running first, not the
+// one that's actually relevant to them. Falls back to the oldest open
+// assignment exactly as before when there's no baseline yet or no topic
+// match, so a learner with no risk evidence sees the same behavior as today.
+export function pickNextAssignmentId(
+  assignments: Array<{ id: string; completedAt: Date | null; moduleTopic: string | null }>,
+  weakestTopicKey: CoreTopicKey | null
+): string | null {
+  let oldestOpenAssignmentId: string | null = null;
+
+  for (const assignment of assignments) {
+    if (assignment.completedAt) continue;
+    if (!oldestOpenAssignmentId) oldestOpenAssignmentId = assignment.id;
+    if (weakestTopicKey && assignment.moduleTopic && resolveCoreTopicKey(assignment.moduleTopic) === weakestTopicKey) {
+      return assignment.id;
+    }
+  }
+
+  return oldestOpenAssignmentId;
+}
+
 const STAGE_LABELS: Record<JourneyStageId, string> = {
   baseline: "Baseline check",
   quiz: "Quiz",
@@ -256,10 +291,10 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
 
   // Quiz: the latest failed attempt on a still-open assignment names the
   // topics to revisit (passing it completes the assignment and clears them).
+  const weakestTopicKey = resolveCoreTopicKey(pickWeakestRiskTopic(riskScores) ?? "");
+
   const quizWeakTopics: string[] = [];
-  let nextAssignmentId: string | null = null;
   for (const assignment of assignments) {
-    if (!assignment.completedAt && !nextAssignmentId) nextAssignmentId = assignment.id;
     const latest = assignment.quizAttempts[0];
     if (latest && !latest.passed && !assignment.completedAt) {
       quizWeakTopics.push(...latest.weakTopics);
@@ -267,6 +302,14 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
       if (moduleTopic) quizWeakTopics.push(moduleTopic);
     }
   }
+  const nextAssignmentId = pickNextAssignmentId(
+    assignments.map((assignment) => ({
+      id: assignment.id,
+      completedAt: assignment.completedAt,
+      moduleTopic: assignment.campaign.contentModule?.topic ?? null
+    })),
+    weakestTopicKey
+  );
 
   // Game: a failed level only counts as a weak spot while that core topic has
   // not since been passed.

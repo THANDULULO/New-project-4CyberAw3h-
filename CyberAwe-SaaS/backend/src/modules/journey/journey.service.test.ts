@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildJourney, buildTopicCoverage, GAME_DONE_PASSED_LEVELS, type JourneyInput } from "./journey.service.js";
+import {
+  buildJourney,
+  buildTopicCoverage,
+  GAME_DONE_PASSED_LEVELS,
+  pickNextAssignmentId,
+  pickWeakestRiskTopic,
+  type JourneyInput
+} from "./journey.service.js";
 
 function input(overrides: Partial<JourneyInput> = {}): JourneyInput {
   return {
@@ -152,5 +159,59 @@ describe("buildJourney simulation step", () => {
     );
     assert.equal(stage(journey, "simulation").status, "unavailable");
     assert.equal(stage(journey, "simulation").detail, "No simulations available yet");
+  });
+});
+
+describe("pickWeakestRiskTopic", () => {
+  it("returns the topic with the highest risk score", () => {
+    assert.equal(
+      pickWeakestRiskTopic([
+        { topic: "Phishing Awareness", score: 40 },
+        { topic: "Password Security", score: 85 },
+        { topic: "Data Handling", score: 20 }
+      ]),
+      "Password Security"
+    );
+  });
+
+  it("returns null with no risk evidence yet", () => {
+    assert.equal(pickWeakestRiskTopic([]), null);
+  });
+});
+
+describe("pickNextAssignmentId", () => {
+  const assignments = [
+    { id: "a-1", completedAt: null, moduleTopic: "Backup and Recovery Security" },
+    { id: "a-2", completedAt: null, moduleTopic: "Password Spray and Credential Attack" },
+    { id: "a-3", completedAt: null, moduleTopic: "SMS Phishing" }
+  ];
+
+  it("prefers the open assignment matching the learner's weakest topic, even when it's not the oldest", () => {
+    // a-1 is assigned first, but the learner's real weak spot (Password
+    // Security) is a-2's topic — autoAssignActiveCampaigns handed out
+    // whatever was running by department/role match alone, with no idea yet
+    // what the learner actually needs, so the oldest one isn't necessarily
+    // the relevant one.
+    assert.equal(pickNextAssignmentId(assignments, "passwords"), "a-2");
+  });
+
+  it("falls back to the oldest open assignment when there's no baseline evidence yet", () => {
+    assert.equal(pickNextAssignmentId(assignments, null), "a-1");
+  });
+
+  it("falls back to the oldest open assignment when nothing matches the weakest topic", () => {
+    assert.equal(pickNextAssignmentId(assignments, "devices"), "a-1");
+  });
+
+  it("skips completed assignments entirely, even when one matches the weakest topic", () => {
+    const withCompleted = [
+      { id: "a-1", completedAt: new Date("2026-01-01"), moduleTopic: "SMS Phishing" },
+      { id: "a-2", completedAt: null, moduleTopic: "Backup and Recovery Security" }
+    ];
+    assert.equal(pickNextAssignmentId(withCompleted, "phishing"), "a-2");
+  });
+
+  it("returns null when there are no open assignments at all", () => {
+    assert.equal(pickNextAssignmentId([], "phishing"), null);
   });
 });

@@ -12,13 +12,6 @@ import {
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
 
-const WELCOME_STEPS = [
-  { id: "baseline", title: "Baseline", text: "A few minutes. Finds where you're weakest." },
-  { id: "quiz", title: "Quiz", text: "Checks what you've learned." },
-  { id: "game", title: "Cyber Game", text: "Practise what you've learned." },
-  { id: "simulation", title: "Simulation", text: "A realistic phishing test." }
-] as const;
-
 type BaselineSubmitResult = {
   overallRisk: number;
   recommendedTopics: string[];
@@ -98,8 +91,15 @@ export function BaselineAssessmentPage({
 
     try {
       const response = await submitBaseline(token, nextAnswers);
+      // Deliberately not calling onCompleted() here: it refreshes the whole
+      // app session, which changes session.user.defaultRoute away from
+      // "/app/baseline" — and with this page still depending on `token`
+      // (itself session.accessToken) in its effects, a session refresh that
+      // happens to rotate the access token re-triggers the baseline/journey
+      // fetches while the results are showing, racing the results right off
+      // the screen before the learner can read them. Called instead from the
+      // two exit buttons below, once the learner is actually done looking.
       setResult(response);
-      onCompleted?.();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to submit the baseline assessment.");
     } finally {
@@ -134,7 +134,18 @@ export function BaselineAssessmentPage({
             instead.
           </p>
           <JourneyBar current="baseline" onNavigate={onNavigate} token={token} variant="compact" />
-          <button className="secondary-action full-button" onClick={() => onNavigate("/app/dashboard")} type="button">
+          <button
+            className="secondary-action full-button"
+            onClick={() => {
+              // Reaching this panel at all means the session's defaultRoute
+              // is stale (still pointing here even though the baseline is
+              // actually done server-side) — refresh it now so the next
+              // navigation anywhere doesn't bounce back to this page again.
+              onCompleted?.();
+              onNavigate("/app/dashboard");
+            }}
+            type="button"
+          >
             Back to dashboard
           </button>
         </section>
@@ -149,20 +160,7 @@ export function BaselineAssessmentPage({
             </div>
             <ShieldCheck size={24} />
           </div>
-          <ol className="welcome-steps">
-            {WELCOME_STEPS.map((step, index) => {
-              const comingSoon = journey?.stages.find((stage) => stage.id === step.id)?.status === "unavailable";
-              return (
-                <li className={comingSoon ? "welcome-step is-soon" : "welcome-step"} key={step.id}>
-                  <span className="welcome-step-number">{index + 1}</span>
-                  <div>
-                    <strong>{step.title}</strong>
-                    <small>{comingSoon ? "Coming soon - your organisation hasn't set this up yet." : step.text}</small>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <JourneyBar current="baseline" onNavigate={onNavigate} token={token} variant="compact" />
           <p className="panel-copy">Stuck on a topic? Every step has a Review link to its lesson.</p>
           <button className="gradient-button full-button" onClick={() => setStarted(true)} type="button">
             Start baseline <ArrowRight size={16} />
@@ -327,14 +325,24 @@ export function BaselineAssessmentPage({
           {(() => {
             const next = journey?.stages.find((stage) => stage.id === journey.nextStage) ?? null;
             return next ? (
-              <button className="gradient-button full-button" onClick={() => onNavigate(next.path)} type="button">
+              <button
+                className="gradient-button full-button"
+                onClick={() => {
+                  onCompleted?.();
+                  onNavigate(next.path);
+                }}
+                type="button"
+              >
                 Next: {next.label} <ArrowRight size={16} />
               </button>
             ) : null;
           })()}
           <button
             className={journey?.nextStage ? "secondary-action full-button" : "gradient-button full-button"}
-            onClick={() => onNavigate("/app/dashboard")}
+            onClick={() => {
+              onCompleted?.();
+              onNavigate("/app/dashboard");
+            }}
             type="button"
           >
             Continue to dashboard
