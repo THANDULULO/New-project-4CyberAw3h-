@@ -274,15 +274,37 @@ describe("rankWorldsByRisk", () => {
       assert.equal(recommendedWorld, "Social Pressure");
     });
 
-    it("ranks Ghost Protocol's two matching topics by the better of the two scores, not the first one found", () => {
+    it("still ranks Ghost Protocol first when it's the only world with any match at all", () => {
       const { worldRank } = rankWorldsByRisk(realStages, [
         { topic: "Phishing Awareness", score: 30 },
         { topic: "Password Security", score: 85 }
       ]);
-      // Password Spray and Credential Attack -> Password Security (85) beats
-      // SMS Phishing -> Phishing Awareness (30), so Ghost Protocol should
-      // rank by 85, ahead of worlds with no match.
+      // Ghost Protocol averages its two matches ((30 + 85) / 2 = 57.5) — still
+      // the only world with any positive score here, so it ranks first
+      // regardless of whether worlds are scored by their best topic or their
+      // average.
       assert.equal(worldRank.get("Ghost Protocol"), 0);
+    });
+
+    it("averages a world's matching topics instead of taking its single best score", () => {
+      const worlds = [
+        { world: "Broad Zone", topic: "Phishing Awareness" },
+        { world: "Broad Zone", topic: "Device Security" },
+        { world: "Narrow Zone", topic: "Device Security" }
+      ];
+      // The user's real weak spot is Device Security (80) — Phishing
+      // Awareness is fine (15). Scoring by the single best topic used to tie
+      // Broad Zone (max(15, 80) = 80) with Narrow Zone (80) even though half
+      // of Broad Zone's content is about something the user doesn't need —
+      // the tie then broke on seed order, not on which zone actually fits
+      // better. Averaging breaks that tie correctly: Broad Zone's score gets
+      // dragged down to 47.5 by the topic the user is fine on, so Narrow
+      // Zone — built precisely around their actual weak spot — wins outright.
+      const { worldRank } = rankWorldsByRisk(worlds, [
+        { topic: "Phishing Awareness", score: 15 },
+        { topic: "Device Security", score: 80 }
+      ]);
+      assert.equal(worldRank.get("Narrow Zone"), 0);
     });
 
     it("leaves a topic with no real connection to any baseline category unmatched, rather than forcing a guess", () => {

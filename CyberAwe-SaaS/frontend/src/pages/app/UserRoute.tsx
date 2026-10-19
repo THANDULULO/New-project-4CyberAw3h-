@@ -103,7 +103,7 @@ export function UserRoute({
   if (path === "/app/game") {
     return (
       <Suspense fallback={<RouteFallback label="Loading mission..." />}>
-        <GameLandingPage onNavigate={onNavigate} token={session.accessToken} />
+        <GameLandingPage onNavigate={onNavigate} token={session.accessToken} userId={session.user.id} />
       </Suspense>
     );
   }

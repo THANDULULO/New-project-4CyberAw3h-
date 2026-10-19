@@ -92,9 +92,11 @@ type MissionResultState = {
 
 export function GameLandingPage({
   token,
+  userId,
   onNavigate
 }: {
   token: string;
+  userId: string;
   onNavigate: (path: string) => void;
 }) {
   const [profile, setProfile] = useState<GameProfile | null>(null);
@@ -354,30 +356,42 @@ export function GameLandingPage({
     setMysteryResultSummary({ challenge, result });
   }
 
+  // The persistent sidebar is for getting around the game — it has nothing
+  // to do once a fullscreen session (briefing, an active level, or a mystery
+  // challenge) takes over the screen, and each of those already has its own
+  // exit control. Keeping it mounted underneath just left it sitting there,
+  // unmoving, instead of getting out of the way while the user is actually
+  // playing.
+  const isFullscreenOverlayActive = Boolean(
+    briefingStage || (activeSession && activeStage) || (activeMysteryChallenge && mysterySeed)
+  );
+
   return (
     <section className={sidebarOpen ? "game-world-page has-sidebar-open" : "game-world-page"}>
-      <FirstTimeTour ready={stages.length > 0} />
+      <FirstTimeTour ready={stages.length > 0} userId={userId} />
       <div className="game-world-gridlines" aria-hidden="true" />
 
-      <GameSidebar
-        activeView={gameView}
-        mobileOpen={sidebarOpen}
-        onBriefing={
-          selectedStage
-            ? () => {
-                setSidebarOpen(false);
-                setBriefingStage(selectedStage);
-              }
-            : null
-        }
-        onCloseMobile={() => setSidebarOpen(false)}
-        onNavigate={onNavigate}
-        onSelectView={(view) => {
-          setGameView(view);
-          setDetailZone(null);
-          setSidebarOpen(false);
-        }}
-      />
+      {!isFullscreenOverlayActive ? (
+        <GameSidebar
+          activeView={gameView}
+          mobileOpen={sidebarOpen}
+          onBriefing={
+            selectedStage
+              ? () => {
+                  setSidebarOpen(false);
+                  setBriefingStage(selectedStage);
+                }
+              : null
+          }
+          onCloseMobile={() => setSidebarOpen(false)}
+          onNavigate={onNavigate}
+          onSelectView={(view) => {
+            setGameView(view);
+            setDetailZone(null);
+            setSidebarOpen(false);
+          }}
+        />
+      ) : null}
 
       <div className="game-world-content">
         <header className="game-world-topbar">

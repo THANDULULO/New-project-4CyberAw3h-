@@ -259,22 +259,40 @@ export function rankWorldsByRisk<T extends { world: string; topic: string }>(
 
   const worldScore = new Map<string, number>();
   for (const [world, topics] of worldTopics) {
-    let best = -1;
+    const matchedCanonical = new Set<string>();
     for (const topic of topics) {
       // Exact match first — covers the few zone topics that already share
       // the baseline's literal wording.
-      const exactScore = riskByTopic.get(topic);
-      if (exactScore !== undefined && exactScore > best) best = exactScore;
+      if (riskByTopic.has(topic)) matchedCanonical.add(topic);
 
       // Keyword classification — covers every zone topic that's really
       // about one of the five baseline categories but never literally
       // equals its name.
       for (const canonical of canonicalBaselineTopics(topic)) {
-        const score = riskByTopic.get(normalizeTopic(canonical));
-        if (score !== undefined && score > best) best = score;
+        matchedCanonical.add(normalizeTopic(canonical));
       }
     }
-    worldScore.set(world, best);
+
+    // Averaged across the DISTINCT baseline categories this zone actually
+    // covers, not the single best one. Scoring by the max let a zone
+    // spanning several categories (e.g. Signal Basics, which touches both
+    // Phishing Awareness and Incident Reporting) beat a precisely targeted
+    // single-category zone almost by default — it only takes ONE of its
+    // several categories to be the user's worst, regardless of how the
+    // rest of that zone's content matches them. Averaging means a broad
+    // zone only wins when the user is genuinely weak across everything it
+    // covers; otherwise the categories they're already fine on drag its
+    // score down, and the zone that matches their actual weak spot wins.
+    let total = 0;
+    let count = 0;
+    for (const canonical of matchedCanonical) {
+      const score = riskByTopic.get(canonical);
+      if (score !== undefined) {
+        total += score;
+        count += 1;
+      }
+    }
+    worldScore.set(world, count > 0 ? total / count : -1);
   }
 
   const personalizedOrder = [...defaultWorldOrder].sort((a, b) => {

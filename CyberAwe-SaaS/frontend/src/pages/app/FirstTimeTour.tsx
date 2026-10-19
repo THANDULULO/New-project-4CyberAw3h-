@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 
 // A classic first-run coachmark tour: point at a few real elements already
-// on the page, one at a time, with a short explanation. Shown once ever
-// (localStorage flag), skippable at any point — either the explicit Skip
+// on the page, one at a time, with a short explanation. Shown once ever per
+// ACCOUNT (localStorage flag keyed by user id, not a flat key) — a flat key
+// meant "seen on this device," so a second new account tested in the same
+// browser silently never saw the tour at all, even though it was genuinely
+// their first time. Skippable at any point — either the explicit Skip
 // button or tapping anywhere outside the tooltip card, since a tour that
 // only lets you click one tiny "Skip" label doesn't feel skippable.
-const TOUR_SEEN_KEY = "cyberaw3h-game-tour-seen";
+function tourSeenKey(userId: string) {
+  return `cyberaw3h-game-tour-seen:${userId}`;
+}
 
 type TourStep = {
   targetId: string;
@@ -48,7 +53,7 @@ const TOUR_STEPS: TourStep[] = [
 
 type Rect = { top: number; left: number; width: number; height: number };
 
-export function FirstTimeTour({ ready }: { ready: boolean }) {
+export function FirstTimeTour({ ready, userId }: { ready: boolean; userId: string }) {
   const [active, setActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -56,13 +61,13 @@ export function FirstTimeTour({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready || active) return;
     try {
-      if (window.localStorage.getItem(TOUR_SEEN_KEY) === "true") return;
+      if (window.localStorage.getItem(tourSeenKey(userId)) === "true") return;
     } catch {
       return;
     }
     setActive(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [ready, userId]);
 
   // Computed once when the tour starts, not re-filtered per step — the set
   // of real elements on the page doesn't change mid-tour, and re-filtering
@@ -99,7 +104,7 @@ export function FirstTimeTour({ ready }: { ready: boolean }) {
   function finish() {
     setActive(false);
     try {
-      window.localStorage.setItem(TOUR_SEEN_KEY, "true");
+      window.localStorage.setItem(tourSeenKey(userId), "true");
     } catch {
       // Best effort only — worst case the tour shows again next visit.
     }
