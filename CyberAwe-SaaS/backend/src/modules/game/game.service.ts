@@ -321,6 +321,84 @@ export function orderStagesByWorldRank<T extends { world: string; levelNumber: n
   });
 }
 
+// Lower rank = easier. Covers every difficulty string actually used on a
+// GameStage; "FOUNDATIONAL" is only the schema's column default (never set
+// by seeded content today) and sorts as the easiest in case it's ever used.
+// Anything unrecognized sorts last rather than throwing, so a future typo'd
+// difficulty value degrades to "goes at the end" instead of crashing the sync.
+const STAGE_DIFFICULTY_RANK: Record<string, number> = {
+  FOUNDATIONAL: 0,
+  EASY: 1,
+  MEDIUM: 2,
+  HARD: 3,
+  ADVANCED: 4,
+  CRITICAL: 5,
+  EXPERT: 6
+};
+
+export type ZoneLocalLevelInput = {
+  id: string;
+  tenantId: string | null;
+  world: string;
+  levelNumber: number;
+  difficulty: string;
+};
+
+// Levels used to be numbered globally across the whole game (e.g. 1-92)
+// instead of per zone, so clearing a zone's last level could jump straight
+// to "Level 24" with no indication you'd even left the zone - the number
+// never actually meant "Nth level of THIS zone." This computes the
+// zone-local number (1..N) each stage SHOULD have, ordered by difficulty
+// first (so levels still read easiest-to-hardest within the zone even
+// where the original authored order didn't) and by the previous level
+// number as a tiebreak, to preserve relative order within the same
+// difficulty. Grouped by tenant + world, since the same world name can
+// exist as both shared platform content and a tenant's own custom stages.
+// Pure and DB-free so it's unit-testable on its own — see
+// ensureZoneLocalGameStageLevels for the part that actually writes it.
+export function computeZoneLocalLevelNumbers(stages: ZoneLocalLevelInput[]): Map<string, number> {
+  const groups = new Map<string, ZoneLocalLevelInput[]>();
+  for (const stage of stages) {
+    const key = `${stage.tenantId ?? "platform"}::${stage.world}`;
+    const group = groups.get(key);
+    if (group) group.push(stage);
+    else groups.set(key, [stage]);
+  }
+
+  const desired = new Map<string, number>();
+  for (const group of groups.values()) {
+    const ordered = [...group].sort((a, b) => {
+      const rankDiff = (STAGE_DIFFICULTY_RANK[a.difficulty] ?? 99) - (STAGE_DIFFICULTY_RANK[b.difficulty] ?? 99);
+      if (rankDiff !== 0) return rankDiff;
+      return a.levelNumber - b.levelNumber;
+    });
+    ordered.forEach((stage, index) => desired.set(stage.id, index + 1));
+  }
+
+  return desired;
+}
+
+// Idempotent and safe to run on every boot, same as the other ensureCoreX
+// helpers in this codebase - only writes rows whose number actually needs
+// to change, so a database that's already correct does nothing.
+export async function ensureZoneLocalGameStageLevels(): Promise<number> {
+  const stages = await prisma.gameStage.findMany({
+    select: { id: true, tenantId: true, world: true, levelNumber: true, difficulty: true }
+  });
+  const desired = computeZoneLocalLevelNumbers(stages);
+
+  let changed = 0;
+  for (const stage of stages) {
+    const target = desired.get(stage.id)!;
+    if (stage.levelNumber !== target) {
+      await prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: target } });
+      changed += 1;
+    }
+  }
+
+  return changed;
+}
+
 // Topics the user currently has an active (assigned, not necessarily
 // completed) campaign for — used to let a zone open early regardless of
 // where it falls in the personalized star-gate order.
@@ -351,6 +429,8 @@ export type WorldProgress = {
   minStarsToAdvance: number;
   goldThreshold: number;
   isGold: boolean;
+  passedLevels: number;
+  minLevelsToAdvance: number;
 };
 
 export type WorldGateStageInput = {
@@ -381,6 +461,15 @@ export type WorldGateResult = {
 // no new schema and always reflects current standing. Stages must already
 // be in their intended play order (world, then levelNumber) — see
 // orderStagesByWorldRank, which this assumes already ran.
+// A tier can't open just because one or two levels happened to earn a lot
+// of stars — clearing a single level in a world used to be enough to open
+// the next one in some cases, which didn't read as "you made progress in
+// this zone," it read as a fluke. Requiring a minimum level count (capped
+// to however many levels the tier actually has, so a short zone isn't
+// impossible to clear) makes advancing feel earned regardless of how the
+// star math shakes out.
+const MIN_LEVELS_TO_ADVANCE = 4;
+
 export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGateResult[] {
   const worldOrder: string[] = [];
   for (const stage of stages) {
@@ -401,16 +490,18 @@ export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGa
     }
   }
 
-  const worldStats = new Map<string, { totalPossible: number; earned: number }>();
+  const worldStats = new Map<string, { totalPossible: number; earned: number; totalLevels: number; passedLevels: number }>();
   for (const stage of stages) {
-    const entry = worldStats.get(stage.world) ?? { totalPossible: 0, earned: 0 };
+    const entry = worldStats.get(stage.world) ?? { totalPossible: 0, earned: 0, totalLevels: 0, passedLevels: 0 };
     entry.totalPossible += 3;
     entry.earned += stage.stars;
+    entry.totalLevels += 1;
+    if (stage.stars >= 1) entry.passedLevels += 1;
     worldStats.set(stage.world, entry);
   }
 
   function worldStatsFor(world: string): WorldProgress {
-    const stats = worldStats.get(world) ?? { totalPossible: 0, earned: 0 };
+    const stats = worldStats.get(world) ?? { totalPossible: 0, earned: 0, totalLevels: 0, passedLevels: 0 };
     const minStarsToAdvance = Math.ceil(stats.totalPossible * 0.5);
     const goldThreshold = Math.ceil(stats.totalPossible * 0.8);
     return {
@@ -419,18 +510,25 @@ export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGa
       totalPossibleStars: stats.totalPossible,
       minStarsToAdvance,
       goldThreshold,
-      isGold: stats.earned >= goldThreshold
+      isGold: stats.earned >= goldThreshold,
+      passedLevels: stats.passedLevels,
+      minLevelsToAdvance: Math.min(MIN_LEVELS_TO_ADVANCE, stats.totalLevels)
     };
   }
 
-  const tierStats = new Map<number, { worlds: string[]; totalPossible: number; earned: number }>();
+  const tierStats = new Map<
+    number,
+    { worlds: string[]; totalPossible: number; earned: number; totalLevels: number; passedLevels: number }
+  >();
   for (const world of worldOrder) {
     const tier = tierOfWorld.get(world)!;
     const stats = worldStats.get(world)!;
-    const entry = tierStats.get(tier) ?? { worlds: [], totalPossible: 0, earned: 0 };
+    const entry = tierStats.get(tier) ?? { worlds: [], totalPossible: 0, earned: 0, totalLevels: 0, passedLevels: 0 };
     entry.worlds.push(world);
     entry.totalPossible += stats.totalPossible;
     entry.earned += stats.earned;
+    entry.totalLevels += stats.totalLevels;
+    entry.passedLevels += stats.passedLevels;
     tierStats.set(tier, entry);
   }
 
@@ -445,7 +543,9 @@ export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGa
       totalPossibleStars: previous.totalPossible,
       minStarsToAdvance,
       goldThreshold,
-      isGold: previous.earned >= goldThreshold
+      isGold: previous.earned >= goldThreshold,
+      passedLevels: previous.passedLevels,
+      minLevelsToAdvance: Math.min(MIN_LEVELS_TO_ADVANCE, previous.totalLevels)
     };
   }
 
@@ -456,7 +556,9 @@ export function computeWorldGatedUnlocks(stages: WorldGateStageInput[]): WorldGa
 
   return stages.map((stage, index) => {
     const tierGate = tierGateFor(tierOfWorld.get(stage.world)!);
-    const tierOpen = !tierGate || tierGate.earnedStars >= tierGate.minStarsToAdvance;
+    const tierOpen =
+      !tierGate ||
+      (tierGate.earnedStars >= tierGate.minStarsToAdvance && tierGate.passedLevels >= tierGate.minLevelsToAdvance);
     const isFirstStageOfWorld = firstStageIdOfWorld.get(stage.world) === stage.id;
 
     const previousStage = stages[index - 1];

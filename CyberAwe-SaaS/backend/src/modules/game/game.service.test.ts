@@ -4,10 +4,12 @@ import {
   canonicalBaselineTopics,
   completeGameSessionSchema,
   computeWorldGatedUnlocks,
+  computeZoneLocalLevelNumbers,
   getGameAudienceSegmentsForUser,
   orderStagesByWorldRank,
   rankWorldsByRisk,
-  validateGameCompletionIntegrity
+  validateGameCompletionIntegrity,
+  type ZoneLocalLevelInput
 } from "./game.service.js";
 
 describe("getGameAudienceSegmentsForUser", () => {
@@ -135,6 +137,39 @@ describe("computeWorldGatedUnlocks", () => {
     assert.equal(worldBEntry.worldGatePending, null);
   });
 
+  it("doesn't let a single highly-starred level alone clear a short world's star bar", () => {
+    // World A has just 2 levels (6 stars possible); clearing one at full
+    // marks already reaches the old 50%-stars bar (3/6) by itself. The
+    // minimum-levels floor (min(4, 2) = 2) now also requires the second
+    // level before the next world opens — one lucky level clear can't
+    // unlock the next zone on its own.
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "a2", world: "World A", stars: 0, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(stages[2].unlocked, false, "World B should stay locked until both of World A's levels are cleared");
+  });
+
+  it("opens once the minimum-levels floor is also met, not just the star bar", () => {
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "a2", world: "World A", stars: 1, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(stages[2].unlocked, true);
+  });
+
+  it("caps the minimum-levels floor to a world's own level count, so a short world is never impossible to clear", () => {
+    // World A has only 1 level — the floor must be min(4, 1) = 1, not a
+    // flat 4, or a single-level world could never open the next one.
+    const stages = computeWorldGatedUnlocks([
+      { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
+      { id: "b1", world: "World B", stars: 0, isRoleDrill: false }
+    ]);
+    assert.equal(stages[1].unlocked, true);
+  });
+
   it("marks a world gold once 80% of its stars are earned", () => {
     const stages = computeWorldGatedUnlocks([
       { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
@@ -180,16 +215,30 @@ describe("computeWorldGatedUnlocks", () => {
       assert.deepEqual(stages[2].worldGatePending, stages[3].worldGatePending);
     });
 
-    it("gates tier 2 on the COMBINED stars of both tier-1 worlds, not either one alone", () => {
-      // Tiers across 4 worlds: [A] -> [B, C] -> [D]
+    it("gates tier 2 on the COMBINED stars and levels of both tier-1 worlds, not either one alone", () => {
+      // Tiers across 4 worlds: [A] -> [B, C] -> [D]. B and C have 4 levels
+      // each (8 total in the tier), so the minimum-levels floor is
+      // min(4, 8) = 4.
       const stages = computeWorldGatedUnlocks([
         { id: "a1", world: "World A", stars: 3, isRoleDrill: false },
-        { id: "b1", world: "World B", stars: 3, isRoleDrill: false }, // B alone: 3/3 = 100%, well past half
-        { id: "c1", world: "World C", stars: 0, isRoleDrill: false }, // C alone: 0/3 = 0%
+        { id: "b1", world: "World B", stars: 3, isRoleDrill: false },
+        { id: "b2", world: "World B", stars: 3, isRoleDrill: false },
+        { id: "b3", world: "World B", stars: 3, isRoleDrill: false },
+        { id: "b4", world: "World B", stars: 0, isRoleDrill: false },
+        { id: "c1", world: "World C", stars: 3, isRoleDrill: false }, // C alone: 1/4 levels passed, 3/12 stars
+        { id: "c2", world: "World C", stars: 0, isRoleDrill: false },
+        { id: "c3", world: "World C", stars: 0, isRoleDrill: false },
+        { id: "c4", world: "World C", stars: 0, isRoleDrill: false },
         { id: "d1", world: "World D", stars: 0, isRoleDrill: false }
       ]);
-      // Combined tier-1 (B+C): earned 3 / possible 6 = exactly half -> meets the >= 50% bar.
-      assert.equal(stages[3].unlocked, true, "D should open once B+C combined clear the bar, even though C alone hasn't");
+      // Combined tier-1 (B+C): earned 12 / possible 24 = exactly half, and
+      // 4 of the 8 levels passed = exactly the minimum-levels floor -> both
+      // bars clear only once B and C are counted together.
+      assert.equal(
+        stages[9].unlocked,
+        true,
+        "D should open once B+C combined clear both bars, even though C alone hasn't"
+      );
     });
 
     it("leaves the last (possibly uneven) tier to absorb however many worlds remain", () => {
@@ -354,5 +403,82 @@ describe("orderStagesByWorldRank", () => {
       ordered.map((stage) => `${stage.world}-${stage.levelNumber}`),
       ["World B-1", "World B-2", "World A-1", "World A-2"]
     );
+  });
+});
+
+describe("computeZoneLocalLevelNumbers", () => {
+  function stage(overrides: Partial<ZoneLocalLevelInput> & { id: string }): ZoneLocalLevelInput {
+    return { tenantId: null, world: "World A", levelNumber: 1, difficulty: "EASY", ...overrides };
+  }
+
+  it("renumbers a zone that was numbered globally to start at 1", () => {
+    // Mirrors the real bug: Threat Vectors was seeded as levels 9-20
+    // because numbering ran across the whole game instead of per zone.
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "s9", world: "Threat Vectors", levelNumber: 9, difficulty: "EASY" }),
+      stage({ id: "s10", world: "Threat Vectors", levelNumber: 10, difficulty: "MEDIUM" }),
+      stage({ id: "s11", world: "Threat Vectors", levelNumber: 11, difficulty: "HARD" })
+    ]);
+    assert.equal(desired.get("s9"), 1);
+    assert.equal(desired.get("s10"), 2);
+    assert.equal(desired.get("s11"), 3);
+  });
+
+  it("keeps each world's own independent 1..N sequence", () => {
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "a1", world: "World A", levelNumber: 1 }),
+      stage({ id: "a2", world: "World A", levelNumber: 2 }),
+      stage({ id: "b1", world: "World B", levelNumber: 3 }),
+      stage({ id: "b2", world: "World B", levelNumber: 4 })
+    ]);
+    assert.equal(desired.get("a1"), 1);
+    assert.equal(desired.get("a2"), 2);
+    assert.equal(desired.get("b1"), 1);
+    assert.equal(desired.get("b2"), 2);
+  });
+
+  it("sorts by difficulty first, so a zone authored out of order still reads easiest-to-hardest", () => {
+    // Mirrors the real Threat Vectors data: EASY, MEDIUM, HARD, HARD, HARD,
+    // ADVANCED, CRITICAL, HARD, HARD, ADVANCED, MEDIUM, CRITICAL - not
+    // authored in a clean difficulty progression.
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "critical-1", world: "Threat Vectors", levelNumber: 7, difficulty: "CRITICAL" }),
+      stage({ id: "easy-1", world: "Threat Vectors", levelNumber: 1, difficulty: "EASY" }),
+      stage({ id: "medium-1", world: "Threat Vectors", levelNumber: 2, difficulty: "MEDIUM" }),
+      stage({ id: "hard-1", world: "Threat Vectors", levelNumber: 3, difficulty: "HARD" })
+    ]);
+    assert.equal(desired.get("easy-1"), 1);
+    assert.equal(desired.get("medium-1"), 2);
+    assert.equal(desired.get("hard-1"), 3);
+    assert.equal(desired.get("critical-1"), 4);
+  });
+
+  it("breaks a difficulty tie using the original level order, so authored sub-order survives", () => {
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "hard-later", world: "World A", levelNumber: 20, difficulty: "HARD" }),
+      stage({ id: "hard-earlier", world: "World A", levelNumber: 10, difficulty: "HARD" })
+    ]);
+    assert.equal(desired.get("hard-earlier"), 1);
+    assert.equal(desired.get("hard-later"), 2);
+  });
+
+  it("keeps a tenant's own custom stages in a world separate from platform content of the same name", () => {
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "platform-1", tenantId: null, world: "Signal Basics", levelNumber: 1 }),
+      stage({ id: "platform-2", tenantId: null, world: "Signal Basics", levelNumber: 2 }),
+      stage({ id: "tenant-1", tenantId: "tenant-x", world: "Signal Basics", levelNumber: 50 })
+    ]);
+    assert.equal(desired.get("platform-1"), 1);
+    assert.equal(desired.get("platform-2"), 2);
+    assert.equal(desired.get("tenant-1"), 1, "the tenant's own custom stage starts its own sequence at 1");
+  });
+
+  it("treats an unrecognized difficulty as hardest rather than throwing", () => {
+    const desired = computeZoneLocalLevelNumbers([
+      stage({ id: "known", world: "World A", levelNumber: 1, difficulty: "EASY" }),
+      stage({ id: "unknown", world: "World A", levelNumber: 2, difficulty: "SOMETHING_NEW" })
+    ]);
+    assert.equal(desired.get("known"), 1);
+    assert.equal(desired.get("unknown"), 2);
   });
 });

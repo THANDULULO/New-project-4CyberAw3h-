@@ -168,6 +168,16 @@ export function GameLandingPage({
     refresh().catch((error: Error) => setNotice(error.message));
   }, [refresh]);
 
+  // The unlock banner is a heads-up, not something to act on — it never
+  // navigates anywhere on its own, so it shouldn't need a manual dismiss
+  // either. Auto-clears after 5 seconds; the dismiss button stays for
+  // anyone who wants it gone sooner.
+  useEffect(() => {
+    if (!unlockBanner) return;
+    const timeout = window.setTimeout(() => setUnlockBanner(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [unlockBanner]);
+
   useEffect(() => {
     if (!stages.length) return;
 
