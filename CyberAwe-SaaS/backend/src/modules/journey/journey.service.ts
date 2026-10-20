@@ -1,4 +1,4 @@
-import { CampaignStatus, ContentStatus, GameOutcome, SimulationAction } from "@prisma/client";
+import { CampaignStatus, ContentStatus, GameOutcome, LearningEventType, SimulationAction } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import {
   CORE_TOPICS,
@@ -8,13 +8,16 @@ import {
 } from "../learning/coreTopics.js";
 import { RECOMMENDED_RISK_THRESHOLD } from "../training/learnVideoRanking.js";
 
-// The guided path a learner follows: baseline > quiz > cyber game > simulation.
-// It is guidance, never a lock: every stage stays reachable, the journey just
-// says where to go next and which core topic to revisit when something went
-// wrong. A stage the admin has not set up yet (no quiz assigned, no simulation
-// pushed) is reported as "unavailable" and skipped when picking the next step.
+// The guided path a learner follows: baseline > eLearning > cyber game > quiz
+// > simulation - learn it (eLearning, then the game as a second, hands-on way
+// to practise the same awareness), then prove it (the quiz tests knowledge,
+// the simulation tests it for real). It is guidance, never a lock: every
+// stage stays reachable, the journey just says where to go next and which
+// core topic to revisit when something went wrong. A stage the admin has not
+// set up yet (no quiz assigned, no simulation pushed) is reported as
+// "unavailable" and skipped when picking the next step.
 
-export const JOURNEY_STAGES = ["baseline", "quiz", "game", "simulation"] as const;
+export const JOURNEY_STAGES = ["baseline", "elearning", "game", "quiz", "simulation"] as const;
 export type JourneyStageId = (typeof JOURNEY_STAGES)[number];
 export type JourneyStageStatus = "done" | "in_progress" | "not_started" | "unavailable";
 
@@ -25,6 +28,11 @@ export const GAME_DONE_PASSED_LEVELS = 3;
 export type JourneyInput = {
   baselineCompleted: boolean;
   riskScores: Array<{ topic: string; score: number }>;
+  // Every core topic the learner has opened content for in the Learn
+  // library at least once - checked against the recommended topic to decide
+  // whether eLearning counts as done, the same "visited it" bar the game
+  // uses for a level (see GAME_DONE_PASSED_LEVELS), not a completion test.
+  elearning: { viewedTopicKeys: CoreTopicKey[] };
   quiz: {
     assigned: number;
     completed: number;
@@ -104,6 +112,7 @@ export function pickNextAssignmentId(
 
 const STAGE_LABELS: Record<JourneyStageId, string> = {
   baseline: "Baseline check",
+  elearning: "eLearning",
   quiz: "Quiz",
   game: "Cyber game",
   simulation: "Simulation"
@@ -156,61 +165,58 @@ export function buildJourney(input: JourneyInput): Journey {
           ? "in_progress"
           : "not_started";
 
-  const stages: JourneyStage[] = [
-    {
-      id: "baseline",
-      label: STAGE_LABELS.baseline,
-      status: input.baselineCompleted ? "done" : "not_started",
-      path: "/app/baseline",
-      detail: input.baselineCompleted
-        ? needsWorkKeys.length
-          ? `${needsWorkKeys.length} topic${needsWorkKeys.length === 1 ? "" : "s"} to work on`
-          : "Strong start across every topic"
-        : "A quick check so we can focus your training",
-      reviewTopicKeys: needsWorkKeys
-    },
-    {
-      id: "quiz",
-      label: STAGE_LABELS.quiz,
-      status: quizStatus,
-      path: input.quiz.nextAssignmentId ? `/app/training/${input.quiz.nextAssignmentId}/quiz` : "/app/training",
-      detail:
-        quizStatus === "unavailable"
-          ? "No quiz assigned yet"
-          : `${input.quiz.completed} of ${input.quiz.assigned} passed`,
-      reviewTopicKeys: quizWeak
-    },
-    {
-      id: "game",
-      label: STAGE_LABELS.game,
-      status: gameStatus,
-      path: "/app/game",
-      detail: `${Math.min(input.game.passedSessions, GAME_DONE_PASSED_LEVELS)} of ${GAME_DONE_PASSED_LEVELS} levels cleared`,
-      reviewTopicKeys: gameWeak
-    },
-    {
-      id: "simulation",
-      label: STAGE_LABELS.simulation,
-      status: simulationStatus,
-      path: "/app/simulations",
-      detail:
-        simulationStatus === "unavailable"
-          ? "No simulations available yet"
-          : `${input.simulation.topicsPracticed} of ${input.simulation.topicsAvailable} topics practised`,
-      reviewTopicKeys: simulationWeak
-    }
-  ];
+  const baselineStage: JourneyStage = {
+    id: "baseline",
+    label: STAGE_LABELS.baseline,
+    status: input.baselineCompleted ? "done" : "not_started",
+    path: "/app/baseline",
+    detail: input.baselineCompleted
+      ? needsWorkKeys.length
+        ? `${needsWorkKeys.length} topic${needsWorkKeys.length === 1 ? "" : "s"} to work on`
+        : "Strong start across every topic"
+      : "A quick check so we can focus your training",
+    reviewTopicKeys: needsWorkKeys
+  };
+  const quizStage: JourneyStage = {
+    id: "quiz",
+    label: STAGE_LABELS.quiz,
+    status: quizStatus,
+    path: input.quiz.nextAssignmentId ? `/app/training/${input.quiz.nextAssignmentId}/quiz` : "/app/training",
+    detail:
+      quizStatus === "unavailable" ? "No quiz assigned yet" : `${input.quiz.completed} of ${input.quiz.assigned} passed`,
+    reviewTopicKeys: quizWeak
+  };
+  const gameStage: JourneyStage = {
+    id: "game",
+    label: STAGE_LABELS.game,
+    status: gameStatus,
+    path: "/app/game",
+    detail: `${Math.min(input.game.passedSessions, GAME_DONE_PASSED_LEVELS)} of ${GAME_DONE_PASSED_LEVELS} levels cleared`,
+    reviewTopicKeys: gameWeak
+  };
+  const simulationStage: JourneyStage = {
+    id: "simulation",
+    label: STAGE_LABELS.simulation,
+    status: simulationStatus,
+    path: "/app/simulations",
+    detail:
+      simulationStatus === "unavailable"
+        ? "No simulations available yet"
+        : `${input.simulation.topicsPracticed} of ${input.simulation.topicsAvailable} topics practised`,
+    reviewTopicKeys: simulationWeak
+  };
 
-  // Next step: the first stage, in order, that is not finished and is actually
-  // available. A stage that is not available yet is skipped, not waited on.
-  const nextStage = stages.find((stage) => stage.status !== "done" && stage.status !== "unavailable")?.id ?? null;
-  const skippedStages = stages
-    .filter((stage) => stage.status === "unavailable")
-    .map((stage) => stage.id)
-    .filter((id) => nextStage === null || JOURNEY_STAGES.indexOf(id) < JOURNEY_STAGES.indexOf(nextStage));
-
+  // The recommended topic has to be known before the eLearning stage can be
+  // built (its status is "has the learner opened THAT topic's content yet"),
+  // but the recommendation itself comes from where every OTHER stage says
+  // the learner is weak - so it's computed from the other four stages first.
+  // eLearning deliberately contributes no weakness signal of its own (it's a
+  // recommendation to go learn the already-identified topic, not an
+  // assessment), so leaving it out of this pass doesn't change what gets
+  // recommended.
+  const coreStages = [baselineStage, quizStage, gameStage, simulationStage];
   const weakInStages = (key: CoreTopicKey) =>
-    stages.filter((stage) => stage.reviewTopicKeys.includes(key)).map((stage) => stage.id);
+    coreStages.filter((stage) => stage.reviewTopicKeys.includes(key)).map((stage) => stage.id);
 
   const topics: JourneyTopic[] = CORE_TOPICS.map((topic) => ({
     key: topic.key,
@@ -230,6 +236,37 @@ export function buildJourney(input: JourneyInput): Journey {
   const first = topics[0];
   const recommendedTopicKey = first && (first.needsWork || first.weakInStages.length > 0) ? first.key : null;
 
+  // With nothing specific recommended (a clean baseline, or no baseline
+  // evidence at all), there's nothing for this stage to check off - treated
+  // as "unavailable" and skipped, the same way quiz/simulation report
+  // "nothing to do here yet" rather than sitting not_started forever.
+  const elearningViewed = recommendedTopicKey !== null && input.elearning.viewedTopicKeys.includes(recommendedTopicKey);
+  const elearningStatus: JourneyStageStatus =
+    recommendedTopicKey === null ? "unavailable" : elearningViewed ? "done" : "not_started";
+  const elearningStage: JourneyStage = {
+    id: "elearning",
+    label: STAGE_LABELS.elearning,
+    status: elearningStatus,
+    path: recommendedTopicKey ? `/app/learn/${recommendedTopicKey}` : "/app/learn",
+    detail:
+      elearningStatus === "unavailable"
+        ? "Nothing specific recommended yet"
+        : elearningViewed
+          ? "Reviewed your recommended topic"
+          : `Worth a look: ${CORE_TOPICS.find((topic) => topic.key === recommendedTopicKey)?.label ?? "your recommended topic"}`,
+    reviewTopicKeys: []
+  };
+
+  const stages: JourneyStage[] = [baselineStage, elearningStage, gameStage, quizStage, simulationStage];
+
+  // Next step: the first stage, in order, that is not finished and is actually
+  // available. A stage that is not available yet is skipped, not waited on.
+  const nextStage = stages.find((stage) => stage.status !== "done" && stage.status !== "unavailable")?.id ?? null;
+  const skippedStages = stages
+    .filter((stage) => stage.status === "unavailable")
+    .map((stage) => stage.id)
+    .filter((id) => nextStage === null || JOURNEY_STAGES.indexOf(id) < JOURNEY_STAGES.indexOf(nextStage));
+
   return {
     stages,
     nextStage,
@@ -243,10 +280,24 @@ export function buildJourney(input: JourneyInput): Journey {
 }
 
 export async function getJourney(tenantId: string, userId: string): Promise<Journey> {
-  const [baseline, riskScores, assignments, gameSessions, simulationAttempts, simulationTemplates, simulationEvents] =
-    await Promise.all([
+  const [
+    baseline,
+    riskScores,
+    viewedLearnEvents,
+    assignments,
+    gameSessions,
+    simulationAttempts,
+    simulationTemplates,
+    simulationEvents
+  ] = await Promise.all([
     prisma.assessmentResult.findFirst({ where: { tenantId, userId }, select: { id: true } }),
     prisma.riskScore.findMany({ where: { tenantId, userId }, select: { topic: true, score: true } }),
+    // Every topic the learner has opened Learn content for at least once -
+    // logged by LearnPage on arrival, whether or not anything played.
+    prisma.learningEvent.findMany({
+      where: { tenantId, userId, eventType: LearningEventType.CONTENT_STARTED, topic: { not: null } },
+      select: { topic: true }
+    }),
     prisma.campaignAssignment.findMany({
       where: {
         tenantId,
@@ -334,9 +385,14 @@ export async function getJourney(tenantId: string, userId: string): Promise<Jour
     simulationAttempts.map((attempt) => topicOf(attempt.template)).filter((key) => key && topicsAvailable.has(key))
   );
 
+  const viewedTopicKeys = Array.from(
+    new Set(viewedLearnEvents.flatMap((event) => resolveCoreTopicKeys(event.topic)))
+  );
+
   return buildJourney({
     baselineCompleted: Boolean(baseline),
     riskScores,
+    elearning: { viewedTopicKeys },
     quiz: {
       assigned: assignments.length,
       completed: assignments.filter((assignment) => assignment.completedAt).length,

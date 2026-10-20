@@ -13,6 +13,7 @@ function input(overrides: Partial<JourneyInput> = {}): JourneyInput {
   return {
     baselineCompleted: false,
     riskScores: [],
+    elearning: { viewedTopicKeys: [] },
     quiz: { assigned: 0, completed: 0, attempted: 0, nextAssignmentId: null, weakTopics: [] },
     game: { completedSessions: 0, passedSessions: 0, weakTopics: [] },
     simulation: { topicsAvailable: 5, topicsPracticed: 0, weakTopics: [] },
@@ -32,14 +33,21 @@ describe("buildJourney", () => {
   });
 
   it("skips the quiz when no quiz has been assigned and moves on to the game", () => {
+    // With no risk scores, eLearning also has nothing specific to recommend
+    // and reports unavailable too - but it comes first in stage order, so it
+    // alone is what gets skipped on the way to "game".
     const journey = buildJourney(input({ baselineCompleted: true }));
     assert.equal(stage(journey, "quiz").status, "unavailable");
     assert.equal(stage(journey, "quiz").detail, "No quiz assigned yet");
     assert.equal(journey.nextStage, "game");
-    assert.deepEqual(journey.skippedStages, ["quiz"]);
+    assert.deepEqual(journey.skippedStages, ["elearning"]);
   });
 
   it("points at the open quiz assignment when one exists", () => {
+    // The game comes before the quiz in stage order now, so with no game
+    // data given here "game" is correctly the overall next stage - this
+    // test is specifically about the quiz stage's own status/path, not
+    // about which stage is globally next.
     const journey = buildJourney(
       input({
         baselineCompleted: true,
@@ -48,7 +56,6 @@ describe("buildJourney", () => {
     );
     assert.equal(stage(journey, "quiz").status, "in_progress");
     assert.equal(stage(journey, "quiz").path, "/app/training/a-2/quiz");
-    assert.equal(journey.nextStage, "quiz");
   });
 
   it("marks the game done only after enough levels are passed", () => {
@@ -94,6 +101,49 @@ describe("buildJourney", () => {
     assert.equal(journey.topics.find((topic) => topic.key === "phishing")?.needsWork, false);
     assert.equal(journey.topics[0].learnPath, "/app/learn/passwords");
     assert.deepEqual(stage(journey, "baseline").reviewTopicKeys, ["passwords", "devices"]);
+  });
+
+  it("reports eLearning unavailable when there's no specific topic to recommend", () => {
+    const journey = buildJourney(input({ baselineCompleted: true, riskScores: [] }));
+    assert.equal(journey.recommendedTopicKey, null);
+    assert.equal(stage(journey, "elearning").status, "unavailable");
+  });
+
+  it("sends the learner to eLearning before the quiz once a topic is recommended", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        riskScores: [{ topic: "Password Security", score: 80 }]
+      })
+    );
+    assert.equal(journey.recommendedTopicKey, "passwords");
+    assert.equal(stage(journey, "elearning").status, "not_started");
+    assert.equal(stage(journey, "elearning").path, "/app/learn/passwords");
+    assert.equal(journey.nextStage, "elearning");
+  });
+
+  it("marks eLearning done once the recommended topic's content has been opened", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        riskScores: [{ topic: "Password Security", score: 80 }],
+        elearning: { viewedTopicKeys: ["passwords"] }
+      })
+    );
+    assert.equal(stage(journey, "elearning").status, "done");
+    // Done and out of the way - the game (next in stage order) becomes next.
+    assert.equal(journey.nextStage, "game");
+  });
+
+  it("doesn't count having viewed a DIFFERENT topic as having done eLearning", () => {
+    const journey = buildJourney(
+      input({
+        baselineCompleted: true,
+        riskScores: [{ topic: "Password Security", score: 80 }],
+        elearning: { viewedTopicKeys: ["devices"] }
+      })
+    );
+    assert.equal(stage(journey, "elearning").status, "not_started");
   });
 
   it("recommends the topic just failed at a later stage even with a good baseline", () => {

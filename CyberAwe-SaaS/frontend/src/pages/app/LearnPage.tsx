@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clock, ExternalLink, FileText, FolderOpen, Presentation, Sparkles, Video } from "lucide-react";
-import { type Journey, type LearnLibrary, type LearnResource, type LearnVideo, getJourney, getLearnLibrary } from "../../lib/api";
+import {
+  type Journey,
+  type LearnLibrary,
+  type LearnResource,
+  type LearnVideo,
+  getJourney,
+  getLearnLibrary,
+  recordLearnerEvent
+} from "../../lib/api";
 import { getCoreTopic } from "../../lib/coreTopics";
 import { clearResumePoint, getResumePoint } from "../../lib/resumePoint";
 import { PageHeader } from "../shared/PageHeader";
@@ -29,6 +37,22 @@ export function LearnPage({
     getJourney(token)
       .then(setJourney)
       .catch(() => setJourney(null));
+  }, [token, topicKey]);
+
+  // Arriving focused on a topic (via "Review lessons" or the journey's
+  // eLearning step) is itself the "visited this topic's content" signal the
+  // journey's eLearning stage checks for — logged once per arrival, not per
+  // video played, since the library's videos are already playable inline
+  // without a separate "open" action.
+  useEffect(() => {
+    const topic = getCoreTopic(topicKey);
+    if (!topic) return;
+    void recordLearnerEvent(token, {
+      eventType: "CONTENT_STARTED",
+      targetType: "LearnTopic",
+      targetId: topic.key,
+      topic: topic.label
+    });
   }, [token, topicKey]);
 
   useEffect(() => {

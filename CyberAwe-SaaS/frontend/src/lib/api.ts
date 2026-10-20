@@ -2016,7 +2016,7 @@ export function getLearnLibrary(token: string) {
 
 // ---- Guided learner journey: baseline > quiz > game > simulation ----
 
-export type JourneyStageId = "baseline" | "quiz" | "game" | "simulation";
+export type JourneyStageId = "baseline" | "elearning" | "quiz" | "game" | "simulation";
 export type JourneyStageStatus = "done" | "in_progress" | "not_started" | "unavailable";
 
 export type JourneyStage = {
