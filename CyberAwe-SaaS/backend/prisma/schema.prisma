@@ -329,6 +329,8 @@ model User {
   displayName                String
   passwordHash               String?
   mustChangePassword         Boolean             @default(false)
+  privacyAcceptedAt          DateTime?
+  privacyPolicyVersion       String?
   authProvider               AuthProvider        @default(PASSWORD)
   externalId                 String?
   status                     UserStatus          @default(INVITED)

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Role } from "@prisma/client";
-import { getDefaultRoute, hashRefreshToken, loginSchema } from "./auth.service.js";
+import {
+  getDefaultRoute,
+  hashRefreshToken,
+  loginSchema,
+  needsPrivacyAcceptance,
+  PRIVACY_POLICY_VERSION
+} from "./auth.service.js";
 
 describe("loginSchema", () => {
   it("accepts seeded credentials shape", () => {
@@ -51,5 +57,20 @@ describe("hashRefreshToken", () => {
     assert.equal(hash.length, 64);
     assert.notEqual(hash, token);
     assert.equal(hashRefreshToken(token), hash);
+  });
+});
+
+describe("needsPrivacyAcceptance", () => {
+  it("asks users who have never accepted the notice", () => {
+    assert.equal(needsPrivacyAcceptance(null), true);
+    assert.equal(needsPrivacyAcceptance(undefined), true);
+  });
+
+  it("asks again when the accepted version is outdated", () => {
+    assert.equal(needsPrivacyAcceptance("2000-01-01"), true);
+  });
+
+  it("does not ask users who accepted the current version", () => {
+    assert.equal(needsPrivacyAcceptance(PRIVACY_POLICY_VERSION), false);
   });
 });

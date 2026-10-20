@@ -601,7 +601,9 @@ export function PublicLanding({
         <div className="footer-bottom-bar">
           <span>Copyright 2026 CyberAw3h</span>
           <span>Security statement</span>
-          <span>Privacy</span>
+          <button className="footer-link-button" type="button" onClick={() => onNavigate("/privacy")}>
+            Privacy
+          </button>
           <span>Service status</span>
         </div>
       </footer>

@@ -11,6 +11,14 @@ import { getEffectivePermissions } from "../security/authorization.js";
 export const refreshTokenCookieName = "cyberaw3h_refresh";
 const refreshTokenRaceGraceMs = 30_000;
 
+// Bump this whenever the privacy notice changes materially: every user whose
+// accepted version differs is shown the notice again on their next sign-in.
+export const PRIVACY_POLICY_VERSION = "2026-10-20";
+
+export function needsPrivacyAcceptance(acceptedVersion: string | null | undefined) {
+  return acceptedVersion !== PRIVACY_POLICY_VERSION;
+}
+
 const authUserInclude = {
   roleAssignments: true,
   department: true,
@@ -491,7 +499,8 @@ async function buildAuthResponse(input: {
       }),
       preferences: input.user.preferences ?? defaultUserPreferences(),
       defaultRoute,
-      mustChangePassword: input.user.mustChangePassword
+      mustChangePassword: input.user.mustChangePassword,
+      mustAcceptPrivacy: needsPrivacyAcceptance(input.user.privacyPolicyVersion)
     },
     tenant: {
       id: input.user.tenant.id,

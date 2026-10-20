@@ -20,6 +20,8 @@ import {
 import { viewSubtitle, viewTitle } from "./admin/adminViewLabels";
 import { ChangePasswordRequiredPage } from "./public/ChangePasswordRequiredPage";
 import { LoginPage } from "./public/LoginPage";
+import { PrivacyConsentPage } from "./public/PrivacyConsentPage";
+import { PrivacyPolicyPage } from "./public/PrivacyPolicyPage";
 import { ResetPasswordPage } from "./public/ResetPasswordPage";
 import { SignupPage } from "./public/SignupPage";
 import { WorkspaceFrozenScreen } from "./public/WorkspaceFrozenScreen";
@@ -374,7 +376,7 @@ export function App() {
       .catch(() => expireSession());
   }
 
-  function onRequiredPasswordChanged() {
+  function onRequiredStepCompleted() {
     refreshBootSessionWithRetry()
       .then((nextSession) => handleSession(nextSession))
       .catch(() => expireSession());
@@ -435,9 +437,32 @@ export function App() {
     return <SignupPage onNavigate={navigate} />;
   }
 
+  // Readable by anyone, signed in or not (linked from the landing page footer).
+  if (path.startsWith("/privacy")) {
+    return (
+      <PrivacyPolicyPage
+        homePath={session ? normalizePath(session.user.defaultRoute) : "/"}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  // First sign-in (or a new notice version): privacy consent comes before anything
+  // else, including the forced password change for newly created accounts.
+  if (session && session.user.mustAcceptPrivacy) {
+    return (
+      <PrivacyConsentPage
+        displayName={session.user.displayName}
+        token={session.accessToken}
+        onAccepted={onRequiredStepCompleted}
+        onDecline={logout}
+      />
+    );
+  }
+
   if (session && session.user.mustChangePassword) {
     return (
-      <ChangePasswordRequiredPage token={session.accessToken} onPasswordChanged={onRequiredPasswordChanged} />
+      <ChangePasswordRequiredPage token={session.accessToken} onPasswordChanged={onRequiredStepCompleted} />
     );
   }
 

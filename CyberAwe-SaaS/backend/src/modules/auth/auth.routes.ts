@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { getClientIp } from "../../middleware/clientIp.js";
 import { createRateLimiter } from "../../middleware/rateLimit.js";
 import { writeAuditLog } from "../audit/audit.service.js";
@@ -14,6 +14,7 @@ import {
   getRefreshTokenCookieOptions,
   login,
   loginSchema,
+  PRIVACY_POLICY_VERSION,
   refreshSession,
   refreshTokenCookieName,
   revokeSessionByRefreshToken
@@ -362,6 +363,46 @@ authRouter.post("/change-password", requireAuth, async (request, response, next)
 
     response.json({ message: "Password updated successfully." });
   } catch (error) {
+    next(error);
+  }
+});
+
+const acceptPrivacySchema = z.object({ version: z.string().trim().min(1).max(40) }).strict();
+
+authRouter.post("/accept-privacy", requireAuth, async (request, response, next) => {
+  try {
+    const { version } = acceptPrivacySchema.parse(request.body);
+    if (version !== PRIVACY_POLICY_VERSION) {
+      // The client showed an outdated notice; make it reload the current one.
+      response.status(409).json({ message: "The privacy notice has been updated. Please reload and review it again." });
+      return;
+    }
+
+    const { prisma } = await import("../../config/prisma.js");
+    const user = await prisma.user.update({
+      where: { id: request.auth!.userId },
+      data: { privacyAcceptedAt: new Date(), privacyPolicyVersion: PRIVACY_POLICY_VERSION }
+    });
+
+    await writeAuditLog({
+      request,
+      tenantId: user.tenantId,
+      actorUserId: user.id,
+      actorEmail: user.email,
+      actorRoles: request.auth?.roles ?? [],
+      action: "PRIVACY_POLICY_ACCEPTED",
+      targetType: "User",
+      targetId: user.id,
+      outcome: "SUCCESS",
+      metadata: { version: PRIVACY_POLICY_VERSION }
+    });
+
+    response.json({ message: "Privacy notice accepted.", version: PRIVACY_POLICY_VERSION });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      response.status(400).json({ message: "Invalid request.", issues: error.issues });
+      return;
+    }
     next(error);
   }
 });

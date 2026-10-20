@@ -20,6 +20,7 @@ export type LoginResponse = {
     preferences?: UserPreferences;
     defaultRoute: string;
     mustChangePassword: boolean;
+    mustAcceptPrivacy?: boolean;
   };
   tenant: {
     id: string;
@@ -1303,6 +1304,13 @@ export function changePassword(
   return request<{ message: string }>("/auth/change-password", token, {
     method: "POST",
     body: JSON.stringify(payload)
+  });
+}
+
+export function acceptPrivacyPolicy(token: string, version: string) {
+  return request<{ message: string; version: string }>("/auth/accept-privacy", token, {
+    method: "POST",
+    body: JSON.stringify({ version })
   });
 }
 
