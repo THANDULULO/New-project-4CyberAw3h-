@@ -4,6 +4,7 @@ import { initAppInsights } from "./config/appinsights.js";
 initAppInsights(env.appInsightsConnectionString);
 
 import { createApp } from "./app.js";
+import { trackException } from "./config/appinsights.js";
 import { logger } from "./config/logger.js";
 import { ensureCoreLearnFolders } from "./modules/learning/coreFolders.service.js";
 import { ensureCoreSimulationScenarios } from "./modules/phishing/coreScenarios.js";
@@ -28,10 +29,16 @@ app.listen(env.apiPort, () => {
   );
 
   // Renumbers any game level still numbered globally instead of per zone.
-  // Idempotent — does nothing once every zone is already 1..N locally.
+  // Idempotent — does nothing once every zone is already 1..N locally. A
+  // failure here must surface loudly: it used to be swallowed as a plain
+  // warning, which let a real bug sit half-applied in production across
+  // several deploys with nothing visible pointing at it.
   ensureZoneLocalGameStageLevels()
     .then((changed) => {
       if (changed > 0) logger.info({ changed }, "Renumbered game levels to be zone-local");
     })
-    .catch((error) => logger.warn({ err: error }, "Could not verify game level numbering"));
+    .catch((error) => {
+      logger.error({ err: error }, "Game level renumbering failed — levels may still be numbered globally");
+      trackException(error, { context: "ensureZoneLocalGameStageLevels" });
+    });
 });

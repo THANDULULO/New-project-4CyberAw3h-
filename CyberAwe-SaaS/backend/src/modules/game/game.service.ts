@@ -381,22 +381,40 @@ export function computeZoneLocalLevelNumbers(stages: ZoneLocalLevelInput[]): Map
 // Idempotent and safe to run on every boot, same as the other ensureCoreX
 // helpers in this codebase - only writes rows whose number actually needs
 // to change, so a database that's already correct does nothing.
+//
+// Runs as ONE transaction, in two phases, so a mid-run failure can never
+// leave zones half-renumbered. That's exactly what happened the first time
+// this shipped: updating rows one at a time, in whatever order Postgres
+// happened to return them, hit the @@unique([tenantId, world, levelNumber])
+// constraint partway through and threw - every row already written stayed
+// written, everything after it didn't, and since the collision was
+// deterministic it reproduced on every later boot too, leaving several
+// zones stuck as a mix of old and new numbers indefinitely with no visible
+// error. Phase 1 moves every row that needs to change to a
+// guaranteed-unique temporary number first (nothing real is ever anywhere
+// near 1,000,000), so phase 2 can then write the real target numbers in any
+// order without ever colliding with a row that hasn't been touched yet -
+// and the transaction means either the whole renumbering lands, or none of
+// it does.
 export async function ensureZoneLocalGameStageLevels(): Promise<number> {
   const stages = await prisma.gameStage.findMany({
     select: { id: true, tenantId: true, world: true, levelNumber: true, difficulty: true }
   });
   const desired = computeZoneLocalLevelNumbers(stages);
+  const toChange = stages.filter((stage) => stage.levelNumber !== desired.get(stage.id));
 
-  let changed = 0;
-  for (const stage of stages) {
-    const target = desired.get(stage.id)!;
-    if (stage.levelNumber !== target) {
-      await prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: target } });
-      changed += 1;
-    }
-  }
+  if (toChange.length === 0) return 0;
 
-  return changed;
+  await prisma.$transaction([
+    ...toChange.map((stage, index) =>
+      prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: 1_000_000 + index } })
+    ),
+    ...toChange.map((stage) =>
+      prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: desired.get(stage.id)! } })
+    )
+  ]);
+
+  return toChange.length;
 }
 
 // Topics the user currently has an active (assigned, not necessarily
