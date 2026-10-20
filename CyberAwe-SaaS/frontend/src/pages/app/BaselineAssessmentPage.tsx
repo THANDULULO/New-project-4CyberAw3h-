@@ -324,7 +324,15 @@ export function BaselineAssessmentPage({
 
           {(() => {
             const next = journey?.stages.find((stage) => stage.id === journey.nextStage) ?? null;
-            return next ? (
+            if (!next) return null;
+            // "Next: eLearning" names a category; naming the actual
+            // recommended topic too means the destination explains itself
+            // before they even click.
+            const recommendedTopicLabel =
+              next.id === "elearning"
+                ? journey?.topics.find((topic) => topic.key === journey.recommendedTopicKey)?.label
+                : null;
+            return (
               <button
                 className="gradient-button full-button"
                 onClick={() => {
@@ -333,19 +341,20 @@ export function BaselineAssessmentPage({
                 }}
                 type="button"
               >
-                Next: {next.label} <ArrowRight size={16} />
+                Next: {next.label}
+                {recommendedTopicLabel ? ` — ${recommendedTopicLabel}` : ""} <ArrowRight size={16} />
               </button>
-            ) : null;
+            );
           })()}
           <button
-            className={journey?.nextStage ? "secondary-action full-button" : "gradient-button full-button"}
+            className={journey?.nextStage ? "link-button centered" : "gradient-button full-button"}
             onClick={() => {
               onCompleted?.();
               onNavigate("/app/dashboard");
             }}
             type="button"
           >
-            Continue to dashboard
+            {journey?.nextStage ? "Skip to dashboard instead" : "Continue to dashboard"}
           </button>
         </section>
       ) : null}

@@ -36,18 +36,11 @@ export function UserRoute({
   theme: Theme;
   onToggleTheme: () => void;
 }) {
-  if (
-    path !== "/app/baseline" &&
-    session.user.defaultRoute === "/app/baseline" &&
-    session.user.roles.includes("LEARNER")
-  ) {
-    return (
-      <Suspense fallback={<RouteFallback label="Loading baseline check..." />}>
-        <BaselineAssessmentPage onCompleted={onBaselineComplete} onNavigate={onNavigate} token={session.accessToken} />
-      </Suspense>
-    );
-  }
-
+  // The baseline gate itself lives in App.tsx now (it has to: forcing
+  // activePath to "/app/baseline" there is what keeps the sidebar highlight
+  // in agreement with the content), so `path` arriving here is already
+  // "/app/baseline" whenever a learner's baseline isn't done - this just
+  // matches that case the same way it matches any other explicit path.
   if (path === "/app/settings") {
     return (
       <Suspense fallback={<RouteFallback label="Loading settings..." />}>

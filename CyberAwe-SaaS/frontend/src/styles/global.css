@@ -16514,6 +16514,15 @@ textarea:focus-visible {
   transition: color 0.15s;
 }
 .link-button:hover { color: rgba(255,255,255,0.9); }
+/* For a link-button standing in as the quiet "skip this" option under a
+   full-width primary button, where it needs to read as centered, not tucked
+   to the left like an inline aside. */
+.link-button.centered {
+  display: block;
+  margin: 10px auto 0;
+  text-align: center;
+  width: 100%;
+}
 
 /* Consistent danger action */
 .danger-action {

@@ -425,9 +425,25 @@ export function App() {
   }
 
   const routeArea = getRouteArea(path);
+  // Mirrors UserRoute's own baseline gate exactly: while a learner's
+  // baseline isn't done, clicking any sidebar link still updates `path`
+  // (and would highlight that item as active) even though the rendered
+  // content stays forced to the baseline flow — a mismatch where the
+  // sidebar claims you're on, say, E-Learn while the page on screen is
+  // still the baseline. Folding the same gate into activePath keeps the
+  // sidebar and the actual content in agreement, since both are driven
+  // from this one value.
+  const baselineGateActive = Boolean(
+    session &&
+      session.user.defaultRoute === "/app/baseline" &&
+      session.user.roles.includes("LEARNER") &&
+      path !== "/app/baseline"
+  );
   const activePath = session && (routeArea === "public" || routeArea === "login")
     ? normalizePath(session.user.defaultRoute)
-    : path;
+    : baselineGateActive
+      ? "/app/baseline"
+      : path;
 
   if (path.startsWith("/reset-password")) {
     return <ResetPasswordPage onNavigate={navigate} />;
