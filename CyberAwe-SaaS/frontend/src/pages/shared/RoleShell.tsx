@@ -411,6 +411,7 @@ function NavSectionBlock({
           return (
             <button
               className={isActivePath(path, item.path) ? "console-nav-link is-active" : "console-nav-link"}
+              id={`sidebar-nav-${item.path.replace(/^\//, "").replace(/\//g, "-")}`}
               key={item.path}
               onClick={() => onNavigate(item.path)}
               type="button"

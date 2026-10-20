@@ -58,7 +58,7 @@ import {
   startGameSession
 } from "../../lib/api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
-import { FirstTimeTour } from "./FirstTimeTour";
+import { CoachmarkTour, type CoachmarkStep } from "../../components/CoachmarkTour";
 
 const CyberGameEngine = lazy(() =>
   import("../../game/CyberGameEngine").then((module) => ({ default: module.CyberGameEngine }))
@@ -68,6 +68,39 @@ const MysteryMission = lazy(() =>
 );
 
 const SELECTED_STAGE_STORAGE_KEY = "cyberaw3h-game-selected-stage";
+
+const GAME_TOUR_STEPS: CoachmarkStep[] = [
+  {
+    targetId: "game-hub-menu-button",
+    title: "Your Menu",
+    text: "Zones, Mystery Challenges, and the Leaderboard all live here — any time, not just mid-level."
+  },
+  {
+    targetId: "game-zone-map",
+    title: "Zones",
+    text: "Each zone only shows its own levels — tap an unlocked one to go inside, clear levels there, then come back for the next zone."
+  },
+  {
+    targetId: "recommended-path",
+    title: "Your Recommended Path",
+    text: "We picked where to start based on your baseline result. Clear enough of a zone and the next ones open up."
+  },
+  {
+    targetId: "sidebar-nav-mystery",
+    title: "Mystery Challenges",
+    text: "Clear a combination of zones to unlock a bonus mashup challenge — and every zone hides its own bonus level too, once you hit Gold."
+  },
+  {
+    targetId: "sidebar-nav-leaderboard",
+    title: "Leaderboard",
+    text: "See how you rank, any time — it stays out of your way until you want it."
+  },
+  {
+    targetId: "game-stats-pills",
+    title: "Your Stats",
+    text: "Keep an eye on your Lives — losing a level costs one, so use them wisely."
+  }
+];
 
 type MissionOutcome = Match3Result["outcome"] | "ABANDONED";
 type GameIntelTab = "mission" | "analytics";
@@ -378,7 +411,12 @@ export function GameLandingPage({
 
   return (
     <section className={sidebarOpen ? "game-world-page has-sidebar-open" : "game-world-page"}>
-      <FirstTimeTour ready={stages.length > 0} userId={userId} />
+      <CoachmarkTour
+        ariaLabel="Game tour"
+        ready={stages.length > 0}
+        steps={GAME_TOUR_STEPS}
+        storageKey={`cyberaw3h-game-tour-seen:${userId}`}
+      />
       <div className="game-world-gridlines" aria-hidden="true" />
 
       {!isFullscreenOverlayActive ? (

@@ -13,6 +13,7 @@ import {
   Target,
   Trophy
 } from "lucide-react";
+import { CoachmarkTour, type CoachmarkStep } from "../../components/CoachmarkTour";
 import { JourneyBar } from "../../components/JourneyBar";
 import { ReviewTopicLink } from "../../components/ReviewTopicLink";
 import {
@@ -29,6 +30,72 @@ import {
 import { formatCategory } from "../routeUtils";
 import { MetricCard } from "../shared/MetricCard";
 import { PageHeader } from "../shared/PageHeader";
+
+// Written for a first-time learner who may have never used anything like
+// this before — plain words over jargon, and each step says what the
+// thing actually DOES for them, not just what it's called.
+const DASHBOARD_TOUR_STEPS: CoachmarkStep[] = [
+  {
+    targetId: "dashboard-metric-risk",
+    title: "Your Risk Score",
+    text: "How exposed you currently are to common threats like phishing — lower is better. Everything else on this page exists to help bring this number down."
+  },
+  {
+    targetId: "dashboard-metric-chips",
+    title: "Cyber Chips",
+    text: "Your \"lives\" in the training game. Each level costs one chip to play, and they slowly refill on their own over time."
+  },
+  {
+    targetId: "dashboard-metric-xp",
+    title: "XP Earned",
+    text: "Your overall progress score — it goes up every time you complete training, pass a quiz, or clear a game level."
+  },
+  {
+    targetId: "dashboard-metric-training",
+    title: "Training Progress",
+    text: "How much of your currently assigned training you've completed so far."
+  },
+  {
+    targetId: "dashboard-quick-actions",
+    title: "Quick Actions",
+    text: "Four fast ways in: jump back into training, open the Simulation Lab, play the game, or check Threat Pulse to see what cyber attacks are trending right now."
+  },
+  {
+    targetId: "dashboard-recommended-actions",
+    title: "Recommended Next Actions",
+    text: "Always your single most useful next step, picked for you based on your own results — not a generic checklist everyone sees."
+  },
+  {
+    targetId: "dashboard-risk-topics",
+    title: "Risk Topics",
+    text: "The specific topics the system is currently watching you on — the ones it thinks you're weakest in right now."
+  },
+  {
+    targetId: "sidebar-nav-app-learn",
+    title: "E-Learn",
+    text: "Short lessons and videos on each topic — the easiest way to actually learn something before being tested on it."
+  },
+  {
+    targetId: "sidebar-nav-app-training",
+    title: "Training",
+    text: "Your assigned modules and their quizzes — this is where you prove what you've learned."
+  },
+  {
+    targetId: "sidebar-nav-app-game",
+    title: "Cyber Game",
+    text: "A hands-on way to practise spotting real threats, organised into zones matched to your own risk areas."
+  },
+  {
+    targetId: "sidebar-nav-app-simulations",
+    title: "Simulations",
+    text: "Realistic phishing tests sent straight to your inbox here — a safe way to see how you'd really react to the real thing."
+  },
+  {
+    targetId: "sidebar-nav-app-faq-feedback",
+    title: "Help & Feedback",
+    text: "Stuck, or found something that isn't working? This is where to tell us."
+  }
+];
 
 export function UserDashboard({
   session,
@@ -90,6 +157,12 @@ export function UserDashboard({
 
   return (
     <>
+      <CoachmarkTour
+        ariaLabel="Dashboard tour"
+        ready={!isLoading}
+        steps={DASHBOARD_TOUR_STEPS}
+        storageKey={`cyberaw3h-dashboard-tour-seen:${session.user.id}`}
+      />
       <PageHeader
         eyebrow={`${formatCategory(session.user.institutionCategory)} Workspace`}
         title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
@@ -141,19 +214,33 @@ export function UserDashboard({
             ))
           : <>
               <MetricCard
+                id="dashboard-metric-risk"
                 label={`Risk: ${riskLabel}`}
                 value={riskLevel === null ? "Baseline" : `${riskLevel}%`}
                 icon={Gauge}
                 tone={riskTone as "cyan" | "green" | "blue"}
               />
               <MetricCard
+                id="dashboard-metric-chips"
                 label="Cyber Chips"
                 value={`${feed?.profile.cyberChips ?? gameProfile?.chips ?? 0}/${feed?.profile.maxCyberChips ?? gameProfile?.maxChips ?? 0}`}
                 icon={Gamepad2}
                 tone="green"
               />
-              <MetricCard label="XP Earned" value={`${feed?.profile.xp ?? gameProfile?.xp ?? 0}`} icon={Trophy} tone="violet" />
-              <MetricCard label="Training" value={`${completionRate}%`} icon={Clock} tone="blue" />
+              <MetricCard
+                id="dashboard-metric-xp"
+                label="XP Earned"
+                value={`${feed?.profile.xp ?? gameProfile?.xp ?? 0}`}
+                icon={Trophy}
+                tone="violet"
+              />
+              <MetricCard
+                id="dashboard-metric-training"
+                label="Training"
+                value={`${completionRate}%`}
+                icon={Clock}
+                tone="blue"
+              />
             </>}
       </section>
 
@@ -168,7 +255,7 @@ export function UserDashboard({
       {isLoading ? <div className="notice">Loading your learning evidence and adaptive feed…</div> : null}
 
       {/* Quick actions */}
-      <section className="quick-action-row dashboard-quick-actions" aria-label="Quick actions">
+      <section className="quick-action-row dashboard-quick-actions" aria-label="Quick actions" id="dashboard-quick-actions">
         <button type="button" onClick={() => onNavigate("/app/training")}>
           <BookOpen size={18} />
           <span>{nextAssignment ? "Continue Training" : "View Training"}</span>
@@ -189,7 +276,7 @@ export function UserDashboard({
 
       {/* Recommendations + learning plan */}
       <section className="content-grid">
-        <article className="glass-panel wide-panel">
+        <article className="glass-panel wide-panel" id="dashboard-recommended-actions">
           <div className="panel-heading">
             <div>
               <span className="kicker">Adaptive Focus</span>
@@ -251,7 +338,7 @@ export function UserDashboard({
           ) : null}
         </article>
 
-        <article className="glass-panel wide-panel full-panel">
+        <article className="glass-panel wide-panel full-panel" id="dashboard-risk-topics">
           <div className="panel-heading">
             <div>
               <span className="kicker">Risk Topics</span>

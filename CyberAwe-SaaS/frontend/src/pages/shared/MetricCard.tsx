@@ -6,17 +6,19 @@ export function MetricCard({
   value,
   icon: Icon,
   tone,
-  onClick
+  onClick,
+  id
 }: {
   label: string;
   value: string;
   icon: LucideIcon;
   tone: string;
   onClick?: () => void;
+  id?: string;
 }) {
   if (onClick) {
     return (
-      <button className={`metric-card ${tone} metric-card-link`} type="button" onClick={onClick}>
+      <button className={`metric-card ${tone} metric-card-link`} id={id} type="button" onClick={onClick}>
         <Icon size={24} />
         <span>{label}</span>
         <strong>
@@ -27,7 +29,7 @@ export function MetricCard({
   }
 
   return (
-    <article className={`metric-card ${tone}`}>
+    <article className={`metric-card ${tone}`} id={id}>
       <Icon size={24} />
       <span>{label}</span>
       <strong>
