@@ -382,20 +382,30 @@ export function computeZoneLocalLevelNumbers(stages: ZoneLocalLevelInput[]): Map
 // helpers in this codebase - only writes rows whose number actually needs
 // to change, so a database that's already correct does nothing.
 //
-// Runs as ONE transaction, in two phases, so a mid-run failure can never
-// leave zones half-renumbered. That's exactly what happened the first time
-// this shipped: updating rows one at a time, in whatever order Postgres
-// happened to return them, hit the @@unique([tenantId, world, levelNumber])
-// constraint partway through and threw - every row already written stayed
-// written, everything after it didn't, and since the collision was
-// deterministic it reproduced on every later boot too, leaving several
-// zones stuck as a mix of old and new numbers indefinitely with no visible
-// error. Phase 1 moves every row that needs to change to a
-// guaranteed-unique temporary number first (nothing real is ever anywhere
-// near 1,000,000), so phase 2 can then write the real target numbers in any
-// order without ever colliding with a row that hasn't been touched yet -
-// and the transaction means either the whole renumbering lands, or none of
-// it does.
+// One transaction PER ZONE, each in two phases, rather than one transaction
+// for the entire database. Two real failures in production taught this the
+// hard way:
+//
+// 1) Updating rows one at a time, in whatever order Postgres happened to
+//    return them, hit the @@unique([tenantId, world, levelNumber])
+//    constraint partway through and threw. Every row already written
+//    stayed written, everything after it didn't, and since the collision
+//    was deterministic it reproduced on every later boot, leaving several
+//    zones stuck as a mix of old and new numbers with no visible error.
+//    Fixed by moving every row that needs to change to a guaranteed-unique
+//    temporary number first (phase 1; nothing real is ever anywhere near
+//    1,000,000), so phase 2 can then write the real target numbers in any
+//    order without ever colliding with a row that hasn't been touched yet.
+// 2) Wrapping that whole two-phase move for EVERY zone in a single
+//    transaction fixed #1 but introduced a new failure: ~75 stages needing
+//    to change means ~150 sequential queries in one transaction, and
+//    Prisma's default transaction timeout is 5 seconds - comfortably
+//    exceeded by 150 round-trips to a pooled Neon connection at a few
+//    hundred ms each. The transaction silently timed out and rolled back
+//    every single boot, which a small local test (one zone, 16 queries)
+//    never would have caught. Chunking to one transaction per zone keeps
+//    each one well under ~40 queries, and a slow or failing zone no longer
+//    blocks every other zone from getting fixed.
 export async function ensureZoneLocalGameStageLevels(): Promise<number> {
   const stages = await prisma.gameStage.findMany({
     select: { id: true, tenantId: true, world: true, levelNumber: true, difficulty: true }
@@ -405,16 +415,45 @@ export async function ensureZoneLocalGameStageLevels(): Promise<number> {
 
   if (toChange.length === 0) return 0;
 
-  await prisma.$transaction([
-    ...toChange.map((stage, index) =>
-      prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: 1_000_000 + index } })
-    ),
-    ...toChange.map((stage) =>
-      prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: desired.get(stage.id)! } })
-    )
-  ]);
+  const groups = new Map<string, typeof toChange>();
+  for (const stage of toChange) {
+    const key = `${stage.tenantId ?? "platform"}::${stage.world}`;
+    const group = groups.get(key);
+    if (group) group.push(stage);
+    else groups.set(key, [stage]);
+  }
 
-  return toChange.length;
+  let changed = 0;
+  const failedZones: string[] = [];
+  let lastError: unknown;
+
+  for (const [key, group] of groups) {
+    try {
+      await prisma.$transaction(
+        [
+          ...group.map((stage, index) =>
+            prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: 1_000_000 + index } })
+          ),
+          ...group.map((stage) =>
+            prisma.gameStage.update({ where: { id: stage.id }, data: { levelNumber: desired.get(stage.id)! } })
+          )
+        ],
+        { timeout: 20_000 }
+      );
+      changed += group.length;
+    } catch (error) {
+      failedZones.push(key);
+      lastError = error;
+    }
+  }
+
+  if (failedZones.length > 0) {
+    throw new Error(`Failed to renumber ${failedZones.length} zone group(s): ${failedZones.join(", ")}`, {
+      cause: lastError
+    });
+  }
+
+  return changed;
 }
 
 // Topics the user currently has an active (assigned, not necessarily
