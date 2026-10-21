@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { ZodError } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
+import { requirePermission } from "../security/authorization.js";
 import { writeAuditLog } from "../audit/audit.service.js";
 import {
   baselineSubmissionSchema,
   getBaselineAssessment,
   getMyRiskProfile,
+  resetLearnerBaseline,
   submitBaselineAssessment
 } from "./assessments.service.js";
 
@@ -67,6 +69,39 @@ assessmentsRouter.post("/baseline/submissions", async (request, response, next) 
     next(error);
   }
 });
+
+assessmentsRouter.post(
+  "/users/:userId/reset-baseline",
+  requirePermission("users.update"),
+  async (request, response, next) => {
+    try {
+      const auth = request.auth;
+
+      if (!auth) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      const result = await resetLearnerBaseline(auth.tenantId, request.params.userId);
+
+      await writeAuditLog({
+        request,
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        actorEmail: auth.email,
+        actorRoles: auth.roles,
+        action: "LEARNER_BASELINE_RESET",
+        targetType: "User",
+        targetId: request.params.userId,
+        metadata: result
+      });
+
+      response.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 assessmentsRouter.get("/me/risk", async (request, response, next) => {
   try {

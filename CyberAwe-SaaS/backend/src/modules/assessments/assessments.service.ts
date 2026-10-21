@@ -1941,6 +1941,24 @@ export async function submitBaselineAssessment(
   };
 }
 
+// Admin-triggered: lets a learner go through the baseline again from a
+// genuinely fresh state - deletes their past assessment result(s) so
+// alreadyCompleted goes back to false, and their risk scores so the
+// dashboard/game/certificates don't keep judging them on stale evidence
+// that no longer reflects a real answer they gave. Scoped to tenantId so an
+// admin can only ever reset a learner in their own organization.
+export async function resetLearnerBaseline(tenantId: string, userId: string) {
+  const [deletedResults, deletedRisks] = await prisma.$transaction([
+    prisma.assessmentResult.deleteMany({ where: { tenantId, userId } }),
+    prisma.riskScore.deleteMany({ where: { tenantId, userId } })
+  ]);
+
+  return {
+    deletedAssessmentResults: deletedResults.count,
+    deletedRiskScores: deletedRisks.count
+  };
+}
+
 export async function getMyRiskProfile(tenantId: string, userId: string) {
   const [latestResult, risks, assessmentResults, quizAttempts, gameSessions] = await Promise.all([
     prisma.assessmentResult.findFirst({
