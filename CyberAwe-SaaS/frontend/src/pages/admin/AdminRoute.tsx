@@ -2231,8 +2231,9 @@ function UsersView({
         {importCredentials.length ? (
           <div className="draft-list">
             <div className="notice warning">
-              New sign-in credentials - shown once, right now. Copy these before leaving this page; they
-              cannot be retrieved again. Each person must change their password on first sign-in.
+              New sign-in credentials - also emailed to each person just now. Shown here once, right now, as a
+              backup; they cannot be retrieved again from this page. Each person must change their password on
+              first sign-in.
             </div>
             {importCredentials.map((credential) => (
               <div className="draft-row" key={`${credential.row}-${credential.email}`}>

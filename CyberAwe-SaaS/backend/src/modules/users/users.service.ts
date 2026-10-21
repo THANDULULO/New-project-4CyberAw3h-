@@ -768,7 +768,7 @@ export async function importUsers({
 }) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
-    select: { domain: true }
+    select: { domain: true, name: true }
   });
   const importRecord = await prisma.userImport.create({
     data: {
@@ -951,6 +951,22 @@ export async function importUsers({
 
       if (temporaryPassword) {
         credentials.push({ row: rowNumber, email, temporaryPassword });
+
+        // Best-effort, same as the single-user-creation welcome email - the
+        // account and its credentials-table entry already exist regardless
+        // of whether this particular send succeeds.
+        sendNotificationEmail({
+          to: email,
+          displayName: normalized.displayName,
+          title: `Welcome to CyberAw3h — your ${tenant?.name ?? "CyberAw3h"} account is ready`,
+          message:
+            `An administrator has bulk-provisioned a CyberAw3h account for you at ${tenant?.name ?? "CyberAw3h"}. ` +
+            `Sign in with this email and the temporary password below. You'll be asked to set your own ` +
+            `password immediately after signing in.\n\nTemporary password: ${temporaryPassword}`,
+          targetUrl: "/login"
+        }).catch((error: unknown) => {
+          logger.warn({ err: error, email }, "Failed to send welcome email to bulk-imported user");
+        });
       }
 
       importedRows += 1;
