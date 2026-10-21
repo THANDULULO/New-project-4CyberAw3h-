@@ -1015,11 +1015,15 @@ model UserImport {
 // uniqueness is what makes re-running "Issue Certificates" for the same
 // programme label safe to repeat - already-certified learners are just
 // skipped instead of getting a second certificate or a duplicate email.
-// Eligibility is a per-department ranking (lowest average risk score wins),
-// not a flat percentage threshold - a department with few learners can't
-// game a fixed cutoff, and every department gets a fair shot at recognition
-// regardless of how risky its specific topics run on average. Snapshotted at
-// issue time so a re-download later still shows what actually earned the
+// Eligibility requires BOTH: ranking in the department's top N by lowest
+// average risk score (so every department gets a fair shot regardless of how
+// risky its specific topics run on average), AND an absolute risk score
+// below riskThresholdUsed (so a uniformly risky department can't certify
+// someone who's still genuinely risky just because they're that
+// department's "best of a bad bunch" - top N alone could do that). A
+// department can end up with fewer than N recipients, or none, if too few
+// of its learners clear the threshold. All three are snapshotted at issue
+// time so a re-download later still shows what actually earned the
 // certificate, even if the learner's live risk score or department changes
 // afterward.
 model Certificate {
@@ -1030,6 +1034,7 @@ model Certificate {
   riskScoreAtIssue      Int
   departmentRankAtIssue Int      @default(1)
   topNPerDepartment     Int      @default(10)
+  riskThresholdUsed     Int      @default(20)
   issuedById            String?
   createdAt             DateTime @default(now())
 

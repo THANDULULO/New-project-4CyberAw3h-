@@ -60,7 +60,8 @@ certificatesRouter.post("/preview", requirePermission("certificates.issue"), asy
     const preview = await previewCertificateEligibility({
       tenantId: auth.tenantId,
       programmeLabel: input.programmeLabel,
-      topNPerDepartment: input.topNPerDepartment
+      topNPerDepartment: input.topNPerDepartment,
+      riskThresholdPercent: input.riskThresholdPercent
     });
 
     response.json(preview);
@@ -87,7 +88,8 @@ certificatesRouter.post("/issue", requirePermission("certificates.issue"), async
       tenantId: auth.tenantId,
       issuedById: auth.userId,
       programmeLabel: input.programmeLabel,
-      topNPerDepartment: input.topNPerDepartment
+      topNPerDepartment: input.topNPerDepartment,
+      riskThresholdPercent: input.riskThresholdPercent
     });
 
     await writeAuditLog({

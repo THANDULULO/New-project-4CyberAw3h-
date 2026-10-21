@@ -1353,6 +1353,7 @@ function UsersView({
   const [isLoadingImports, setIsLoadingImports] = useState(false);
   const [certProgrammeLabel, setCertProgrammeLabel] = useState("");
   const [certTopN, setCertTopN] = useState(10);
+  const [certRiskThreshold, setCertRiskThreshold] = useState(20);
   const [certPreview, setCertPreview] = useState<{
     eligibleCount: number;
     newRecipientCount: number;
@@ -1560,7 +1561,8 @@ function UsersView({
     try {
       const preview = await previewCertificateIssuance(token, {
         programmeLabel: certProgrammeLabel.trim(),
-        topNPerDepartment: certTopN
+        topNPerDepartment: certTopN,
+        riskThresholdPercent: certRiskThreshold
       });
       setCertPreview(preview);
     } catch (error) {
@@ -1576,7 +1578,8 @@ function UsersView({
     try {
       const result = await issueCertificates(token, {
         programmeLabel: certProgrammeLabel.trim(),
-        topNPerDepartment: certTopN
+        topNPerDepartment: certTopN,
+        riskThresholdPercent: certRiskThreshold
       });
       setCertResult(result);
       setCertPreview(null);
@@ -2300,10 +2303,11 @@ function UsersView({
           <Award size={22} />
         </div>
         <p className="panel-copy">
-          The top performers in each department — ranked by lowest average risk score — get a Certificate of
-          Achievement by email, automatically. Nothing to pick or curate, and no department is ever left out just
-          because its topics run riskier on average. Re-running the same programme label later only emails learners
-          who don't already have this certificate.
+          The top performers in each department — ranked by lowest average risk score, and only if their risk score
+          actually clears the bar below — get a Certificate of Achievement by email, automatically. Nothing to pick
+          or curate, no department is ever left out just because its topics run riskier on average, and a department
+          where everyone is genuinely risky won't have its "best of a bad bunch" certified. Re-running the same
+          programme label later only emails learners who don't already have this certificate.
         </p>
         <div className="form-stack">
           <label>
@@ -2332,6 +2336,21 @@ function UsersView({
               }}
             />
             <small>The N learners with the lowest average risk score in each department qualify.</small>
+          </label>
+          <label>
+            Risk score must also be under (%)
+            <input
+              max={100}
+              min={1}
+              type="number"
+              value={certRiskThreshold}
+              onChange={(event) => {
+                setCertRiskThreshold(Number(event.target.value));
+                setCertPreview(null);
+                setCertResult(null);
+              }}
+            />
+            <small>Being a department's top performer isn't enough on its own - their risk score must also be below this.</small>
           </label>
           <div className="import-action-strip">
             <button

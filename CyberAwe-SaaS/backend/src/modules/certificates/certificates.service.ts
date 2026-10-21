@@ -8,7 +8,8 @@ import { renderCertificatePdf } from "./certificatePdfKit.js";
 
 export const issueCertificatesSchema = z.object({
   programmeLabel: z.string().trim().min(3).max(120),
-  topNPerDepartment: z.number().int().min(1).max(50)
+  topNPerDepartment: z.number().int().min(1).max(50),
+  riskThresholdPercent: z.number().int().min(1).max(100)
 });
 
 type EligibleLearner = {
@@ -23,13 +24,17 @@ type EligibleLearner = {
 const UNASSIGNED_DEPARTMENT_LABEL = "Unassigned";
 
 // Ranks every active learner within their own department by average risk
-// score (lowest = best) and keeps only the top N per department - a flat
-// percentage threshold let a department with uniformly risky topics end up
-// with zero recipients while an easy department handed out certificates to
-// everyone, which isn't a fair way to recognize improvement. A learner who
-// hasn't completed a baseline yet (no risk score at all) can't be ranked and
-// is excluded, same as before.
-async function findEligibleLearners(tenantId: string, topN: number): Promise<EligibleLearner[]> {
+// score (lowest = best), then keeps only those who are BOTH in the
+// department's top N AND under the risk threshold. Rank alone isn't enough -
+// in a department where everyone is genuinely risky, "top 10" could still
+// mean a 60% risk score, which isn't something to certify. The threshold
+// alone isn't enough either - a department with uniformly risky topics could
+// end up with zero recipients while an easy department certifies everyone.
+// Requiring both means a department can end up with fewer than N recipients,
+// or none, and that's correct: nobody is certified on relative ranking
+// alone. A learner who hasn't completed a baseline yet (no risk score at
+// all) can't be ranked and is excluded either way.
+async function findEligibleLearners(tenantId: string, topN: number, riskThresholdPercent: number): Promise<EligibleLearner[]> {
   const learners = await prisma.user.findMany({
     where: {
       tenantId,
@@ -60,8 +65,11 @@ async function findEligibleLearners(tenantId: string, topN: number): Promise<Eli
   const eligible: EligibleLearner[] = [];
   for (const [departmentName, group] of byDepartment) {
     const ranked = [...group].sort((a, b) => a.averageRisk - b.averageRisk);
-    ranked.slice(0, topN).forEach((learner, index) => {
-      eligible.push({ ...learner, departmentName, departmentRank: index + 1 });
+    ranked.forEach((learner, index) => {
+      const rank = index + 1;
+      if (rank <= topN && learner.averageRisk < riskThresholdPercent) {
+        eligible.push({ ...learner, departmentName, departmentRank: rank });
+      }
     });
   }
 
@@ -71,13 +79,15 @@ async function findEligibleLearners(tenantId: string, topN: number): Promise<Eli
 export async function previewCertificateEligibility({
   tenantId,
   programmeLabel,
-  topNPerDepartment
+  topNPerDepartment,
+  riskThresholdPercent
 }: {
   tenantId: string;
   programmeLabel: string;
   topNPerDepartment: number;
+  riskThresholdPercent: number;
 }) {
-  const eligible = await findEligibleLearners(tenantId, topNPerDepartment);
+  const eligible = await findEligibleLearners(tenantId, topNPerDepartment, riskThresholdPercent);
   const alreadyIssued = eligible.length
     ? await prisma.certificate.findMany({
         where: { tenantId, programmeLabel, userId: { in: eligible.map((learner) => learner.id) } },
@@ -90,6 +100,7 @@ export async function previewCertificateEligibility({
   return {
     programmeLabel,
     topNPerDepartment,
+    riskThresholdPercent,
     eligibleCount: eligible.length,
     newRecipientCount: eligible.filter((learner) => !alreadyIssuedIds.has(learner.id)).length,
     alreadyIssuedCount: alreadyIssuedIds.size,
@@ -101,17 +112,19 @@ export async function issueCertificates({
   tenantId,
   issuedById,
   programmeLabel,
-  topNPerDepartment
+  topNPerDepartment,
+  riskThresholdPercent
 }: {
   tenantId: string;
   issuedById: string;
   programmeLabel: string;
   topNPerDepartment: number;
+  riskThresholdPercent: number;
 }) {
   const [tenant, issuer, eligible] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, include: { branding: true } }),
     prisma.user.findUnique({ where: { id: issuedById }, select: { displayName: true } }),
-    findEligibleLearners(tenantId, topNPerDepartment)
+    findEligibleLearners(tenantId, topNPerDepartment, riskThresholdPercent)
   ]);
 
   if (!tenant) {
@@ -145,6 +158,7 @@ export async function issueCertificates({
         riskScoreAtIssue: learner.averageRisk,
         departmentRankAtIssue: learner.departmentRank,
         topNPerDepartment,
+        riskThresholdUsed: riskThresholdPercent,
         issuedById
       }
     });
@@ -163,6 +177,7 @@ export async function issueCertificates({
         departmentName: learner.departmentName,
         departmentRank: learner.departmentRank,
         topNPerDepartment,
+        riskThresholdUsed: riskThresholdPercent,
         issuedAt: certificate.createdAt,
         certificateId: certificate.id,
         primaryColor: branding?.primaryColor ?? "#105c6e",
@@ -196,6 +211,7 @@ export async function issueCertificates({
   return {
     programmeLabel,
     topNPerDepartment,
+    riskThresholdPercent,
     eligibleCount: eligible.length,
     alreadyIssuedCount: alreadyIssuedIds.size,
     issuedCount: issued.length,
@@ -240,6 +256,7 @@ export async function getCertificatePdf(tenantId: string, certificateId: string)
     departmentName: certificate.user.department?.name ?? UNASSIGNED_DEPARTMENT_LABEL,
     departmentRank: certificate.departmentRankAtIssue,
     topNPerDepartment: certificate.topNPerDepartment,
+    riskThresholdUsed: certificate.riskThresholdUsed,
     issuedAt: certificate.createdAt,
     certificateId: certificate.id,
     primaryColor: branding?.primaryColor ?? "#105c6e",

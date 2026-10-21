@@ -1750,6 +1750,7 @@ export type Certificate = {
   riskScoreAtIssue: number;
   departmentRankAtIssue: number;
   topNPerDepartment: number;
+  riskThresholdUsed: number;
   createdAt: string;
   user?: { displayName: string; email: string };
   issuedBy?: { displayName: string } | null;
@@ -1763,10 +1764,14 @@ export function getTenantCertificates(token: string) {
   return request<{ certificates: Certificate[] }>("/certificates", token);
 }
 
-export function previewCertificateIssuance(token: string, payload: { programmeLabel: string; topNPerDepartment: number }) {
+export function previewCertificateIssuance(
+  token: string,
+  payload: { programmeLabel: string; topNPerDepartment: number; riskThresholdPercent: number }
+) {
   return request<{
     programmeLabel: string;
     topNPerDepartment: number;
+    riskThresholdPercent: number;
     eligibleCount: number;
     newRecipientCount: number;
     alreadyIssuedCount: number;
@@ -1777,10 +1782,14 @@ export function previewCertificateIssuance(token: string, payload: { programmeLa
   });
 }
 
-export function issueCertificates(token: string, payload: { programmeLabel: string; topNPerDepartment: number }) {
+export function issueCertificates(
+  token: string,
+  payload: { programmeLabel: string; topNPerDepartment: number; riskThresholdPercent: number }
+) {
   return request<{
     programmeLabel: string;
     topNPerDepartment: number;
+    riskThresholdPercent: number;
     eligibleCount: number;
     alreadyIssuedCount: number;
     issuedCount: number;

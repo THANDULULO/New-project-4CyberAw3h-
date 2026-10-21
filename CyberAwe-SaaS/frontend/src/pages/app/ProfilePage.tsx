@@ -460,7 +460,8 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
                     <strong>{certificate.programmeLabel}</strong>
                     <span>
                       Issued {new Date(certificate.createdAt).toLocaleDateString()} · Ranked #{certificate.departmentRankAtIssue} of
-                      the top {certificate.topNPerDepartment} in department ({certificate.riskScoreAtIssue}% risk score)
+                      the top {certificate.topNPerDepartment} in department ({certificate.riskScoreAtIssue}% risk score, below the{" "}
+                      {certificate.riskThresholdUsed}% threshold)
                     </span>
                   </div>
                   <button
