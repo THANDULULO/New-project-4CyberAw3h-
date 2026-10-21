@@ -43,7 +43,9 @@ export const permissions = [
   "communications.read",
   "communications.send",
   "billing.read",
-  "billing.manage"
+  "billing.manage",
+  "certificates.read",
+  "certificates.issue"
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -91,7 +93,9 @@ const tenantAdminPermissions: Permission[] = [
   "communications.read",
   "communications.send",
   "billing.read",
-  "billing.manage"
+  "billing.manage",
+  "certificates.read",
+  "certificates.issue"
 ];
 
 const departmentManagerPermissions: Permission[] = [

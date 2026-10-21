@@ -12,6 +12,7 @@ import {
 import {
   Activity,
   AlertTriangle,
+  Award,
   Brain,
   Building2,
   CheckCircle2,
@@ -57,6 +58,8 @@ import {
   getInstitutionSettings,
   getUserImports,
   importUsers as importInstitutionUsers,
+  issueCertificates,
+  previewCertificateIssuance,
   resetTenantUserPassword,
   submitBaseline,
   updateUser
@@ -1348,6 +1351,20 @@ function UsersView({
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isLoadingImports, setIsLoadingImports] = useState(false);
+  const [certProgrammeLabel, setCertProgrammeLabel] = useState("");
+  const [certThreshold, setCertThreshold] = useState(20);
+  const [certPreview, setCertPreview] = useState<{
+    eligibleCount: number;
+    newRecipientCount: number;
+    alreadyIssuedCount: number;
+  } | null>(null);
+  const [certResult, setCertResult] = useState<{
+    issuedCount: number;
+    alreadyIssuedCount: number;
+    emailFailures: Array<{ email: string; reason: string }>;
+  } | null>(null);
+  const [isPreviewingCert, setIsPreviewingCert] = useState(false);
+  const [isIssuingCert, setIsIssuingCert] = useState(false);
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
@@ -1527,6 +1544,48 @@ function UsersView({
       setMessage(error instanceof Error ? error.message : "Unable to import users right now.");
     } finally {
       setIsImporting(false);
+    }
+  }
+
+  async function previewCertificates() {
+    setMessage("");
+    setCertResult(null);
+    if (!certProgrammeLabel.trim()) {
+      setMessage("Enter a programme label before previewing.");
+      return;
+    }
+
+    setIsPreviewingCert(true);
+    try {
+      const preview = await previewCertificateIssuance(token, {
+        programmeLabel: certProgrammeLabel.trim(),
+        thresholdPercent: certThreshold
+      });
+      setCertPreview(preview);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to preview certificate eligibility right now.");
+    } finally {
+      setIsPreviewingCert(false);
+    }
+  }
+
+  async function confirmIssueCertificates() {
+    setMessage("");
+    setIsIssuingCert(true);
+    try {
+      const result = await issueCertificates(token, {
+        programmeLabel: certProgrammeLabel.trim(),
+        thresholdPercent: certThreshold
+      });
+      setCertResult(result);
+      setCertPreview(null);
+      setMessage(
+        `Certificates issued: ${result.issuedCount} sent, ${result.alreadyIssuedCount} already had this programme's certificate.`
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to issue certificates right now.");
+    } finally {
+      setIsIssuingCert(false);
     }
   }
 
@@ -2230,6 +2289,93 @@ function UsersView({
         </div>
       </article>
       ) : null}
+
+      <article className="glass-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="kicker">Recognition</span>
+            <h2>Issue certificates</h2>
+          </div>
+          <Award size={22} />
+        </div>
+        <p className="panel-copy">
+          Every active learner with an average risk score under the threshold gets a Certificate of Achievement by
+          email, automatically — nothing to pick or curate. Re-running the same programme label later only emails
+          learners who don't already have this certificate.
+        </p>
+        <div className="form-stack">
+          <label>
+            Programme label
+            <input
+              placeholder="2026 Cybersecurity Awareness Programme"
+              value={certProgrammeLabel}
+              onChange={(event) => {
+                setCertProgrammeLabel(event.target.value);
+                setCertPreview(null);
+                setCertResult(null);
+              }}
+            />
+          </label>
+          <label>
+            Risk score threshold (%)
+            <input
+              max={100}
+              min={1}
+              type="number"
+              value={certThreshold}
+              onChange={(event) => {
+                setCertThreshold(Number(event.target.value));
+                setCertPreview(null);
+                setCertResult(null);
+              }}
+            />
+            <small>Learners with an average risk score below this percentage qualify.</small>
+          </label>
+          <div className="import-action-strip">
+            <button
+              className="secondary-action"
+              disabled={isPreviewingCert || !certProgrammeLabel.trim()}
+              type="button"
+              onClick={() => void previewCertificates()}
+            >
+              {isPreviewingCert ? "Checking…" : "Preview eligibility"}
+            </button>
+          </div>
+
+          {certPreview ? (
+            <div className="notice">
+              {certPreview.newRecipientCount} learner{certPreview.newRecipientCount === 1 ? "" : "s"} will receive a
+              new certificate ({certPreview.eligibleCount} total under threshold, {certPreview.alreadyIssuedCount}{" "}
+              already certified for this programme).
+            </div>
+          ) : null}
+
+          <button
+            aria-busy={isIssuingCert}
+            className="gradient-button"
+            disabled={isIssuingCert || !certProgrammeLabel.trim()}
+            type="button"
+            onClick={() => void confirmIssueCertificates()}
+          >
+            <Award size={16} /> {isIssuingCert ? "Issuing Certificates…" : "Issue Certificates"}
+          </button>
+        </div>
+
+        {certResult ? (
+          <div className="draft-list">
+            <div className="draft-row">
+              <strong>{certResult.issuedCount} certificate{certResult.issuedCount === 1 ? "" : "s"} issued</strong>
+              <span>{certResult.alreadyIssuedCount} learner(s) already held this programme's certificate.</span>
+            </div>
+            {certResult.emailFailures.map((failure) => (
+              <div className="draft-row import-error-row" key={failure.email}>
+                <strong>{failure.email}</strong>
+                <p>Certificate saved, but the email failed to send: {failure.reason}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </article>
       </section>
 
       {pendingDeactivateUser ? (

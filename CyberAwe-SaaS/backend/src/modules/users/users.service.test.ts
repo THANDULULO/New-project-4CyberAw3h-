@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AuthProvider, InstitutionCategory, Role, UserStatus } from "@prisma/client";
-import { buildErasedEmail, isErasedEmail, normalizeImportUserRow } from "./users.service.js";
+import { buildErasedEmail, computeAverageRisk, isErasedEmail, normalizeImportUserRow } from "./users.service.js";
 
 describe("normalizeImportUserRow", () => {
   it("defaults institution imports to Microsoft Entra provisioning without passwords", () => {
@@ -100,6 +100,19 @@ describe("normalizeImportUserRow", () => {
 
     assert.equal(result.row.authProvider, AuthProvider.PASSWORD);
     assert.equal(result.row.status, UserStatus.ACTIVE);
+  });
+});
+
+// Shared by the Reports/Users pages AND certificates.service.ts certificate
+// eligibility - one wrong rounding here would mean a learner's dashboard and
+// their certificate eligibility check could disagree.
+describe("computeAverageRisk", () => {
+  it("returns null for a user with no risk scores yet", () => {
+    assert.equal(computeAverageRisk([]), null);
+  });
+
+  it("averages and rounds to the nearest whole percent", () => {
+    assert.equal(computeAverageRisk([{ score: 10 }, { score: 15 }]), 13);
   });
 });
 

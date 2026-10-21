@@ -238,6 +238,7 @@ model Tenant {
   simulationRuns        SimulationRun[]
   cyberChipLedger       CyberChipLedger[]
   userImports           UserImport[]
+  certificates          Certificate[]
   feedbackTickets       FeedbackTicket[]
   auditLogs             AuditLog[]
   authSessions          UserSession[]
@@ -247,14 +248,25 @@ model Tenant {
 }
 
 model TenantBranding {
-  id           String   @id @default(uuid())
-  tenantId     String   @unique
-  productName  String   @default("CyberAw3h")
-  logoUrl      String?
-  primaryColor String   @default("#105c6e")
-  accentColor  String   @default("#f0b429")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(uuid())
+  tenantId      String   @unique
+  productName   String   @default("CyberAw3h")
+  logoUrl       String?
+  primaryColor  String   @default("#105c6e")
+  accentColor   String   @default("#f0b429")
+  // Certificate-of-achievement signatories. signatureUrl is an uploaded
+  // image of the tenant admin's real signature; the co-signer has no image
+  // on file (there's no second admin account to upload one) and is instead
+  // rendered in a script font on the certificate itself - see
+  // certificatePdfKit.ts. Both default to sensible platform-wide values so
+  // certificates work with zero setup.
+  signatureUrl  String?
+  signerName    String?
+  signerTitle   String?
+  cosignerName  String?
+  cosignerTitle String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
@@ -362,6 +374,8 @@ model User {
   simulationEvents    SimulationEvent[]
   cyberChipLedger     CyberChipLedger[]
   userImports         UserImport[]          @relation("UserImportCreatedBy")
+  certificatesEarned  Certificate[]         @relation("CertificateRecipient")
+  certificatesIssued  Certificate[]         @relation("CertificateIssuedBy")
   feedbackTickets     FeedbackTicket[]
   authSessions        UserSession[]
   notifications       Notification[]
@@ -994,6 +1008,31 @@ model UserImport {
   tenant    Tenant @relation(fields: [tenantId], references: [id])
   createdBy User?  @relation("UserImportCreatedBy", fields: [createdById], references: [id])
 
+  @@index([tenantId, createdAt])
+}
+
+// One row per learner per issuance run. The (tenantId, userId, programmeLabel)
+// uniqueness is what makes re-running "Issue Certificates" for the same
+// programme label safe to repeat - already-certified learners are just
+// skipped instead of getting a second certificate or a duplicate email.
+// riskScoreAtIssue/thresholdUsed are snapshotted at issue time so a
+// re-download later still shows the numbers that actually earned the
+// certificate, even if the learner's live risk score changes afterward.
+model Certificate {
+  id               String   @id @default(uuid())
+  tenantId         String
+  userId           String
+  programmeLabel   String
+  riskScoreAtIssue Int
+  thresholdUsed    Int
+  issuedById       String?
+  createdAt        DateTime @default(now())
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  user     User   @relation("CertificateRecipient", fields: [userId], references: [id])
+  issuedBy User?  @relation("CertificateIssuedBy", fields: [issuedById], references: [id])
+
+  @@unique([tenantId, userId, programmeLabel])
   @@index([tenantId, createdAt])
 }
 

@@ -841,6 +841,11 @@ export type InstitutionSettings = {
     logoUrl: string | null;
     primaryColor: string;
     accentColor: string;
+    signatureUrl: string | null;
+    signerName: string | null;
+    signerTitle: string | null;
+    cosignerName: string | null;
+    cosignerTitle: string | null;
   } | null;
 };
 
@@ -1541,12 +1546,26 @@ export function updateInstitutionSettings(
     accentColor?: string;
     maxCyberChips?: number;
     cyberChipRegenMinutes?: number;
+    signerName?: string;
+    signerTitle?: string;
+    cosignerName?: string;
+    cosignerTitle?: string;
   }
 ) {
   return request<{ institution: InstitutionSettings }>("/tenants/current/settings", token, {
     method: "PATCH",
     body: JSON.stringify(payload)
   });
+}
+
+export function uploadCertificateSignature(token: string, file: File) {
+  const formData = new FormData();
+  formData.append("signature", file);
+  return requestMultipart<{ branding: NonNullable<InstitutionSettings["branding"]> }>(
+    "/tenants/current/certificate-signature",
+    token,
+    formData
+  );
 }
 
 export function getUserPreferences(token: string) {
@@ -1723,6 +1742,55 @@ export function eraseTenantUser(token: string, userId: string) {
 // file of everything CyberAw3h holds about the current account.
 export function exportMyData(token: string) {
   return requestFile("/users/me/export", token);
+}
+
+export type Certificate = {
+  id: string;
+  programmeLabel: string;
+  riskScoreAtIssue: number;
+  thresholdUsed: number;
+  createdAt: string;
+  user?: { displayName: string; email: string };
+  issuedBy?: { displayName: string } | null;
+};
+
+export function getMyCertificates(token: string) {
+  return request<{ certificates: Certificate[] }>("/certificates/mine", token);
+}
+
+export function getTenantCertificates(token: string) {
+  return request<{ certificates: Certificate[] }>("/certificates", token);
+}
+
+export function previewCertificateIssuance(token: string, payload: { programmeLabel: string; thresholdPercent: number }) {
+  return request<{
+    programmeLabel: string;
+    thresholdPercent: number;
+    eligibleCount: number;
+    newRecipientCount: number;
+    alreadyIssuedCount: number;
+  }>("/certificates/preview", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function issueCertificates(token: string, payload: { programmeLabel: string; thresholdPercent: number }) {
+  return request<{
+    programmeLabel: string;
+    thresholdPercent: number;
+    eligibleCount: number;
+    alreadyIssuedCount: number;
+    issuedCount: number;
+    emailFailures: Array<{ userId: string; email: string; reason: string }>;
+  }>("/certificates/issue", token, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function downloadCertificate(token: string, certificateId: string) {
+  return requestFile(`/certificates/${encodeURIComponent(certificateId)}/download`, token);
 }
 
 export function importUsers(token: string, fileName: string, rows: UserImportRow[]) {

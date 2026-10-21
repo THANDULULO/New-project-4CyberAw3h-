@@ -1,11 +1,17 @@
 import { env } from "../../config/env.js";
 
+type EmailAttachment = {
+  name: string;
+  content: Buffer;
+};
+
 type EmailNotificationInput = {
   to: string;
   displayName: string;
   title: string;
   message: string;
   targetUrl?: string | null;
+  attachments?: EmailAttachment[];
 };
 
 const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
@@ -20,6 +26,7 @@ async function sendViaBrevo(payload: {
   htmlContent: string;
   textContent?: string;
   sender?: { email: string; name?: string };
+  attachment?: { name: string; content: string }[];
 }) {
   if (!env.brevoApiKey || !env.emailFrom) {
     throw new Error("Brevo email delivery is enabled but Brevo settings are incomplete.");
@@ -82,7 +89,10 @@ export async function sendNotificationEmail(input: EmailNotificationInput) {
       `<p>${escapeHtml(input.message).replaceAll("\n", "<br>")}</p>`,
       `<p><a href="${escapeHtml(actionUrl)}">Open CyberAw3h</a></p>`,
       "<p>You are receiving this because email notifications are enabled in your CyberAw3h settings.</p>"
-    ].join("")
+    ].join(""),
+    ...(input.attachments?.length
+      ? { attachment: input.attachments.map((file) => ({ name: file.name, content: file.content.toString("base64") })) }
+      : {})
   });
 
   return {

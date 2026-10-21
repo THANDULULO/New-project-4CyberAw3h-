@@ -13,6 +13,7 @@ declare module "pdfkit" {
 
   type PDFPageMargins = { top: number; bottom: number; left: number; right: number };
   type PDFPage = { width: number; height: number; margins: PDFPageMargins };
+  type PdfImageOptions = { width?: number; height?: number; fit?: [number, number]; align?: "left" | "center" | "right" };
 
   interface PDFGradient {
     stop(offset: number, color: string): PDFGradient;
@@ -25,8 +26,12 @@ declare module "pdfkit" {
     y: number;
     fontSize(size: number): this;
     font(name: string): this;
+    registerFont(name: string, src: string | Buffer): this;
+    image(src: string | Buffer, x?: number, y?: number, options?: PdfImageOptions): this;
+    image(src: string | Buffer, options?: PdfImageOptions): this;
     text(text: string, options?: PdfTextOptions): this;
     text(text: string, x?: number, y?: number, options?: PdfTextOptions): this;
+    widthOfString(text: string): number;
     moveDown(lines?: number): this;
     addPage(): this;
     end(): this;

@@ -17,13 +17,16 @@ import {
 } from "lucide-react";
 import {
   type AdaptiveFeed,
+  type Certificate,
   type GameProfile,
   type LoginResponse,
   type TrainingAssignment,
   changePassword,
+  downloadCertificate,
   exportMyData,
   getAdaptiveFeed,
   getGameProfile,
+  getMyCertificates,
   getMyTrainingAssignments
 } from "../../lib/api";
 import { formatCategory, formatRole } from "../routeUtils";
@@ -53,6 +56,9 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
   const [passwordNotice, setPasswordNotice] = useState("");
   const [isExportingData, setIsExportingData] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [certificateNotice, setCertificateNotice] = useState("");
+  const [downloadingCertificateId, setDownloadingCertificateId] = useState<string | null>(null);
 
   useEffect(() => {
     setIsLoading(true);
@@ -68,6 +74,14 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
       })
       .catch((error: Error) => setNotice(error.message))
       .finally(() => setIsLoading(false));
+
+    getMyCertificates(session.accessToken)
+      .then((response) => setCertificates(response.certificates))
+      .catch(() => {
+        // Non-critical for this page - the rest of the profile still works
+        // without the certificates panel, so this fails silently rather than
+        // surfacing a top-level page error.
+      });
   }, [session.accessToken]);
 
   const completedAssignments = useMemo(
@@ -130,6 +144,24 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
       setExportNotice(error instanceof Error ? error.message : "Unable to export your data right now.");
     } finally {
       setIsExportingData(false);
+    }
+  }
+
+  async function handleDownloadCertificate(certificate: Certificate) {
+    setCertificateNotice("");
+    setDownloadingCertificateId(certificate.id);
+    try {
+      const file = await downloadCertificate(session.accessToken, certificate.id);
+      const url = URL.createObjectURL(file.content);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setCertificateNotice(error instanceof Error ? error.message : "Unable to download this certificate right now.");
+    } finally {
+      setDownloadingCertificateId(null);
     }
   }
 
@@ -406,6 +438,45 @@ export function ProfilePage({ session }: { session: LoginResponse }) {
               </form>}
         </article>
       </section>
+
+      {/* Certificates — only ever shown if this learner has actually earned one; re-downloadable in case the original email was lost */}
+      {certificates.length ? (
+        <section className="content-grid stack-section">
+          <article className="glass-panel wide-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="kicker">Recognition</span>
+                <h2>Your certificates</h2>
+              </div>
+              <Award size={22} />
+            </div>
+
+            {certificateNotice ? <div className="notice error">{certificateNotice}</div> : null}
+
+            <div className="draft-list">
+              {certificates.map((certificate) => (
+                <div className="draft-row" key={certificate.id}>
+                  <div>
+                    <strong>{certificate.programmeLabel}</strong>
+                    <span>
+                      Issued {new Date(certificate.createdAt).toLocaleDateString()} · {certificate.riskScoreAtIssue}% risk score
+                      (below the {certificate.thresholdUsed}% threshold)
+                    </span>
+                  </div>
+                  <button
+                    className="secondary-action"
+                    disabled={downloadingCertificateId === certificate.id}
+                    type="button"
+                    onClick={() => void handleDownloadCertificate(certificate)}
+                  >
+                    <Download size={16} /> {downloadingCertificateId === certificate.id ? "Preparing…" : "Download"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </article>
+        </section>
+      ) : null}
 
       {/* Your data — GDPR/POPIA right of access and data portability */}
       <section className="content-grid stack-section">

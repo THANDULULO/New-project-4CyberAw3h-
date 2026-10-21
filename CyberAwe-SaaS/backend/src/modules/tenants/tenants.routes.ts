@@ -33,7 +33,11 @@ const tenantSettingsSchema = z.object({
   primaryColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   accentColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   maxCyberChips: z.coerce.number().int().min(1).max(20).optional(),
-  cyberChipRegenMinutes: z.coerce.number().int().min(5).max(240).optional()
+  cyberChipRegenMinutes: z.coerce.number().int().min(5).max(240).optional(),
+  signerName: z.string().trim().min(2).max(120).optional().or(z.literal("")),
+  signerTitle: z.string().trim().min(2).max(120).optional().or(z.literal("")),
+  cosignerName: z.string().trim().min(2).max(120).optional().or(z.literal("")),
+  cosignerTitle: z.string().trim().min(2).max(120).optional().or(z.literal(""))
 });
 
 const createInstitutionSchema = z.object({
@@ -729,7 +733,14 @@ tenantsRouter.patch(
           ...(input.cyberChipRegenMinutes
             ? { cyberChipRegenMinutes: input.cyberChipRegenMinutes }
             : {}),
-          ...(input.productName || input.logoUrl !== undefined || input.primaryColor || input.accentColor
+          ...(input.productName ||
+          input.logoUrl !== undefined ||
+          input.primaryColor ||
+          input.accentColor ||
+          input.signerName !== undefined ||
+          input.signerTitle !== undefined ||
+          input.cosignerName !== undefined ||
+          input.cosignerTitle !== undefined
             ? {
                 branding: {
                   upsert: {
@@ -737,13 +748,21 @@ tenantsRouter.patch(
                       productName: input.productName ?? "CyberAw3h",
                       logoUrl: input.logoUrl || null,
                       primaryColor: input.primaryColor ?? "#2563eb",
-                      accentColor: input.accentColor ?? "#7c3aed"
+                      accentColor: input.accentColor ?? "#7c3aed",
+                      signerName: input.signerName || null,
+                      signerTitle: input.signerTitle || null,
+                      cosignerName: input.cosignerName || null,
+                      cosignerTitle: input.cosignerTitle || null
                     },
                     update: {
                       ...(input.productName ? { productName: input.productName } : {}),
                       ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl || null } : {}),
                       ...(input.primaryColor ? { primaryColor: input.primaryColor } : {}),
-                      ...(input.accentColor ? { accentColor: input.accentColor } : {})
+                      ...(input.accentColor ? { accentColor: input.accentColor } : {}),
+                      ...(input.signerName !== undefined ? { signerName: input.signerName || null } : {}),
+                      ...(input.signerTitle !== undefined ? { signerTitle: input.signerTitle || null } : {}),
+                      ...(input.cosignerName !== undefined ? { cosignerName: input.cosignerName || null } : {}),
+                      ...(input.cosignerTitle !== undefined ? { cosignerTitle: input.cosignerTitle || null } : {})
                     }
                   }
                 }
@@ -810,6 +829,60 @@ tenantsRouter.post(
         actorEmail: request.auth?.email,
         actorRoles: request.auth?.roles,
         action: "INSTITUTION_LOGO_UPLOADED",
+        targetType: "Tenant",
+        targetId: tenantId,
+        metadata: { fileSize: request.file.size, mimeType: request.file.mimetype }
+      });
+
+      response.status(201).json({ branding });
+    } catch (error) {
+      if (error instanceof UnsupportedLogoTypeError) {
+        response.status(400).json({ message: error.message });
+        return;
+      }
+
+      next(error);
+    }
+  }
+);
+
+tenantsRouter.post(
+  "/current/certificate-signature",
+  requireAuth,
+  requirePermission("tenant.settings.update"),
+  logoUpload.single("signature"),
+  async (request, response, next) => {
+    try {
+      const tenantId = request.auth?.tenantId;
+
+      if (!tenantId) {
+        response.status(401).json({ message: "Authentication required." });
+        return;
+      }
+
+      if (!request.file) {
+        response.status(400).json({ message: "No signature file provided." });
+        return;
+      }
+
+      // Reuses the same tenant-logo storage - it's just an image file under
+      // this tenant's uploads, the same way a logo is; it's only the
+      // branding.signatureUrl field that marks it as the certificate
+      // signature rather than the org logo.
+      const { url } = await saveTenantLogo(request.file.buffer, request.file.mimetype, tenantId);
+      const branding = await prisma.tenantBranding.upsert({
+        where: { tenantId },
+        create: { tenantId, signatureUrl: url },
+        update: { signatureUrl: url }
+      });
+
+      await writeAuditLog({
+        request,
+        tenantId,
+        actorUserId: request.auth?.userId,
+        actorEmail: request.auth?.email,
+        actorRoles: request.auth?.roles,
+        action: "CERTIFICATE_SIGNATURE_UPLOADED",
         targetType: "Tenant",
         targetId: tenantId,
         metadata: { fileSize: request.file.size, mimeType: request.file.mimetype }

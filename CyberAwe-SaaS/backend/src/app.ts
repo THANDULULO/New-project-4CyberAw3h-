@@ -37,6 +37,7 @@ import { billingRouter } from "./modules/billing/billing.routes.js";
 import { threatsRouter } from "./modules/threats/threats.routes.js";
 import { trainingRouter } from "./modules/training/training.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
+import { certificatesRouter } from "./modules/certificates/certificates.routes.js";
 
 export function createApp() {
   const app = express();
@@ -143,6 +144,7 @@ export function createApp() {
   app.use(LOGO_UPLOADS_URL_PREFIX, express.static(LOGO_UPLOADS_DISK_PATH));
   app.use("/api/tenants", tenantsRouter);
   app.use("/api/users", usersRouter);
+  app.use("/api/certificates", certificatesRouter);
   // Served under /api so the Vite dev proxy and production nginx /api/ proxy_pass
   // reach it with no extra config. express.static supports HTTP Range requests,
   // so video seeking works. Local-disk only - see videoUpload.service.ts.

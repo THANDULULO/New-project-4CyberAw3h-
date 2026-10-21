@@ -1163,6 +1163,15 @@ function normalizeToken(value: string) {
   return value.trim().toUpperCase().replace(/[\s-]+/g, "_");
 }
 
+// Shared with certificates.service.ts - the "average risk" number shown to
+// admins and the one certificate eligibility is checked against must always
+// be the same calculation, or a learner could see "18%" on their dashboard
+// while a certificate run judges them against a differently-rounded number.
+export function computeAverageRisk(riskScores: Array<{ score: number }>): number | null {
+  if (riskScores.length === 0) return null;
+  return Math.round(riskScores.reduce((total, risk) => total + risk.score, 0) / riskScores.length);
+}
+
 function serializeTenantUser(user: {
   id: string;
   email: string;
@@ -1188,10 +1197,7 @@ function serializeTenantUser(user: {
     lastLoginAt: user.lastLoginAt,
     department: user.department,
     roles: user.roleAssignments.map((assignment) => assignment.role),
-    averageRisk:
-      user.riskScores.length === 0
-        ? null
-        : Math.round(user.riskScores.reduce((total, risk) => total + risk.score, 0) / user.riskScores.length),
+    averageRisk: computeAverageRisk(user.riskScores),
     createdAt: user.createdAt
   };
 }

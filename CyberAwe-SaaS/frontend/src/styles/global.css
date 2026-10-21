@@ -139,6 +139,28 @@ strong {
   margin-top: 24px;
 }
 
+.form-divider {
+  border-top: 1px solid rgba(161, 228, 255, 0.16);
+  display: grid;
+  gap: 4px;
+  padding-top: 16px;
+}
+
+.form-divider span {
+  color: #dee2f5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.form-divider small {
+  color: #869399;
+  font-size: 0.78rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 label {
   color: #869399;
   display: grid;

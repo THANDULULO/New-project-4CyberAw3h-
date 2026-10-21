@@ -19,6 +19,7 @@ import {
   updateSsoConfig,
   updateThreatFeedControls,
   updateUserPreferences,
+  uploadCertificateSignature,
   uploadCurrentTenantLogo
 } from "../../lib/api";
 import { PageHeader } from "../shared/PageHeader";
@@ -65,7 +66,11 @@ export function AdminSettingsPage({ token }: { token: string }) {
     primaryColor: "#2563eb",
     accentColor: "#7c3aed",
     maxCyberChips: 5,
-    cyberChipRegenMinutes: 30
+    cyberChipRegenMinutes: 30,
+    signerName: "",
+    signerTitle: "",
+    cosignerName: "",
+    cosignerTitle: ""
   });
   const [ssoForm, setSsoForm] = useState({ enabled: true });
   const [isConnectingMicrosoft, setIsConnectingMicrosoft] = useState(false);
@@ -86,6 +91,8 @@ export function AdminSettingsPage({ token }: { token: string }) {
   const [deliveriesNotice, setDeliveriesNotice] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isUploadingSignature, setIsUploadingSignature] = useState(false);
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [isSavingSso, setIsSavingSso] = useState(false);
   const [isSavingThreat, setIsSavingThreat] = useState(false);
   const [isSendingAnnouncement, setIsSendingAnnouncement] = useState(false);
@@ -104,8 +111,13 @@ export function AdminSettingsPage({ token }: { token: string }) {
           primaryColor: institution.branding?.primaryColor ?? "#2563eb",
           accentColor: institution.branding?.accentColor ?? "#7c3aed",
           maxCyberChips: institution.maxCyberChips,
-          cyberChipRegenMinutes: institution.cyberChipRegenMinutes
+          cyberChipRegenMinutes: institution.cyberChipRegenMinutes,
+          signerName: institution.branding?.signerName ?? "",
+          signerTitle: institution.branding?.signerTitle ?? "",
+          cosignerName: institution.branding?.cosignerName ?? "",
+          cosignerTitle: institution.branding?.cosignerTitle ?? ""
         });
+        setSignatureUrl(institution.branding?.signatureUrl ?? null);
       })
       .catch((error: Error) => setNotice(error.message));
 
@@ -201,6 +213,25 @@ export function AdminSettingsPage({ token }: { token: string }) {
       setNotice(error instanceof Error ? error.message : "Unable to upload logo right now.");
     } finally {
       setIsUploadingLogo(false);
+    }
+  }
+
+  async function handleSignatureFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setNotice("");
+    setIsUploadingSignature(true);
+
+    try {
+      const { branding } = await uploadCertificateSignature(token, file);
+      setSignatureUrl(branding.signatureUrl ?? null);
+      setNotice("Signature uploaded and saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to upload signature right now.");
+    } finally {
+      setIsUploadingSignature(false);
     }
   }
 
@@ -367,6 +398,61 @@ export function AdminSettingsPage({ token }: { token: string }) {
                 <img alt={`${form.name || "Workspace"} logo preview`} src={form.logoUrl} />
               </div>
             ) : null}
+
+            <div className="form-divider">
+              <span>Certificate signatories</span>
+              <small>Shown on every Certificate of Achievement issued to your learners.</small>
+            </div>
+            <label>
+              Signer name
+              <input
+                placeholder="Defaults to whichever admin clicks Issue Certificates"
+                value={form.signerName}
+                onChange={(event) => setForm({ ...form, signerName: event.target.value })}
+              />
+            </label>
+            <label>
+              Signer title
+              <input
+                placeholder="Tenant Administrator"
+                value={form.signerTitle}
+                onChange={(event) => setForm({ ...form, signerTitle: event.target.value })}
+              />
+            </label>
+            <label>
+              <UploadCloud size={14} /> Upload your signature (PNG or JPEG, up to 2MB)
+              {isUploadingSignature ? " — uploading..." : ""}
+              <input
+                accept="image/png,image/jpeg"
+                disabled={isUploadingSignature}
+                id="certificate-signature-file"
+                onChange={handleSignatureFile}
+                type="file"
+              />
+            </label>
+            {signatureUrl ? (
+              <div className="settings-logo-preview">
+                <img alt="Uploaded signature preview" src={signatureUrl} />
+              </div>
+            ) : null}
+            <label>
+              Co-signer name
+              <input
+                placeholder="CyberAw3h Certification Team"
+                value={form.cosignerName}
+                onChange={(event) => setForm({ ...form, cosignerName: event.target.value })}
+              />
+              <small>Rendered in a script font on the certificate - no image needed for this signatory.</small>
+            </label>
+            <label>
+              Co-signer title
+              <input
+                placeholder="Issued on behalf of the CyberAw3h Platform"
+                value={form.cosignerTitle}
+                onChange={(event) => setForm({ ...form, cosignerTitle: event.target.value })}
+              />
+            </label>
+
             <button
               aria-busy={isSaving}
               className="gradient-button"
