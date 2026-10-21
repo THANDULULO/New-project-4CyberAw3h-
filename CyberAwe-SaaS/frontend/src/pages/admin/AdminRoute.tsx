@@ -1370,7 +1370,7 @@ function UsersView({
   const [peopleSearch, setPeopleSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
-  const [peopleTab, setPeopleTab] = useState<"users" | "imports">("users");
+  const [peopleTab, setPeopleTab] = useState<"users" | "imports" | "certificates">("users");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [editUserForm, setEditUserForm] = useState({
     displayName: "",
@@ -1870,7 +1870,8 @@ function UsersView({
         <div className="admin-tab-strip" aria-label="People management sections">
           {[
             { id: "users", label: "Users" },
-            { id: "imports", label: "Bulk Import" }
+            { id: "imports", label: "Bulk Import" },
+            { id: "certificates", label: "Certificates" }
           ].map((item) => (
             <button
               className={peopleTab === item.id ? "is-active" : ""}
@@ -2295,6 +2296,7 @@ function UsersView({
       </article>
       ) : null}
 
+      {peopleTab === "certificates" ? (
       <article className="glass-panel">
         <div className="panel-heading">
           <div>
@@ -2399,6 +2401,7 @@ function UsersView({
           </div>
         ) : null}
       </article>
+      ) : null}
       </section>
 
       {pendingDeactivateUser ? (
