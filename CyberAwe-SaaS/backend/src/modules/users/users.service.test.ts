@@ -83,7 +83,7 @@ describe("normalizeImportUserRow", () => {
     assert.equal(result.errors.some((error) => error.field === "email"), true);
   });
 
-  it("blocks active password-backed imports because shared passwords are disabled", () => {
+  it("allows active password-backed imports, since a temporary password is auto-generated per row", () => {
     const result = normalizeImportUserRow(
       {
         email: "local@ump.ac.za",
@@ -95,10 +95,11 @@ describe("normalizeImportUserRow", () => {
       "ump.ac.za"
     );
 
-    assert.equal(result.ok, false);
-    if (result.ok) return;
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
 
-    assert.equal(result.errors.some((error) => error.field === "authProvider"), true);
+    assert.equal(result.row.authProvider, AuthProvider.PASSWORD);
+    assert.equal(result.row.status, UserStatus.ACTIVE);
   });
 });
 

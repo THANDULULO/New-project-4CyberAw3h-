@@ -241,6 +241,12 @@ export type UserImportError = {
   reason: string;
 };
 
+export type UserImportCredential = {
+  row: number;
+  email: string;
+  temporaryPassword: string;
+};
+
 export type UserImportRecord = {
   id: string;
   fileName: string;
@@ -1728,6 +1734,7 @@ export function importUsers(token: string, fileName: string, rows: UserImportRow
       failedRows: number;
     };
     errors: UserImportError[];
+    credentials: UserImportCredential[];
   }>("/users/imports", token, {
     method: "POST",
     body: JSON.stringify({ fileName, rows })

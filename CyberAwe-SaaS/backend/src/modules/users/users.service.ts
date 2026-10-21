@@ -106,6 +106,12 @@ type ImportUserRowError = {
   reason: string;
 };
 
+export type ImportUserCredential = {
+  row: number;
+  email: string;
+  temporaryPassword: string;
+};
+
 const roleAliases: Record<string, Role> = {
   ADMIN: Role.TENANT_ADMIN,
   AUDITOR: Role.AUDITOR,
@@ -773,6 +779,7 @@ export async function importUsers({
     }
   });
   const errors: ImportUserRowError[] = [];
+  const credentials: ImportUserCredential[] = [];
   const seenEmails = new Set<string>();
   const validRows: Array<{ rowNumber: number; normalized: ImportUserRow }> = [];
 
@@ -877,6 +884,20 @@ export async function importUsers({
       const departmentName = normalized.departmentName?.trim();
       const department = departmentName ? (departmentByName.get(departmentName) ?? null) : null;
 
+      // Only a brand-new PASSWORD-backed account gets a generated temporary
+      // password - an existing account's password must never be reset by a
+      // re-import (e.g. an admin re-uploading the same file to fix other rows).
+      let temporaryPassword: string | null = null;
+      let passwordHash: string | undefined;
+      const isNewUser = !(await prisma.user.findUnique({
+        where: { tenantId_email: { tenantId, email } },
+        select: { id: true }
+      }));
+      if (isNewUser && normalized.authProvider === AuthProvider.PASSWORD) {
+        temporaryPassword = generateTemporaryPassword();
+        passwordHash = await bcrypt.hash(temporaryPassword, 12);
+      }
+
       await prisma.$transaction(async (transaction) => {
         const now = new Date();
         const user = await transaction.user.upsert({
@@ -895,7 +916,8 @@ export async function importUsers({
             authProvider: normalized.authProvider,
             externalId: normalized.externalId ?? null,
             status: normalized.status,
-            invitedAt: normalized.status === UserStatus.INVITED ? now : null
+            invitedAt: normalized.status === UserStatus.INVITED ? now : null,
+            ...(passwordHash ? { passwordHash, mustChangePassword: true } : {})
           },
           update: {
             displayName: normalized.displayName,
@@ -927,6 +949,10 @@ export async function importUsers({
         }
       });
 
+      if (temporaryPassword) {
+        credentials.push({ row: rowNumber, email, temporaryPassword });
+      }
+
       importedRows += 1;
     } catch (error) {
       errors.push({
@@ -940,6 +966,7 @@ export async function importUsers({
   // Concurrent rows can finish out of order; sort so error messages still read
   // top-to-bottom by row number the way a sequential import would have produced.
   errors.sort((left, right) => left.row - right.row);
+  credentials.sort((left, right) => left.row - right.row);
 
   const updatedImport = await prisma.userImport.update({
     where: { id: importRecord.id },
@@ -950,9 +977,13 @@ export async function importUsers({
     }
   });
 
+  // Temporary passwords are never persisted anywhere (not on UserImport, not
+  // in any log) - this returned array is the only place they ever exist after
+  // this request, exactly like the single-user-creation flow.
   return {
     import: updatedImport,
-    errors
+    errors,
+    credentials
   };
 }
 
@@ -1040,15 +1071,6 @@ export function normalizeImportUserRow(
       email: email || undefined,
       field: "status",
       reason: "Status must be ACTIVE, INVITED, or DEACTIVATED."
-    });
-  }
-
-  if (authProvider === AuthProvider.PASSWORD && status === UserStatus.ACTIVE) {
-    errors.push({
-      row: rowNumber,
-      email: email || undefined,
-      field: "authProvider",
-      reason: "Password-backed CSV imports cannot create active users because shared import passwords are disabled."
     });
   }
 

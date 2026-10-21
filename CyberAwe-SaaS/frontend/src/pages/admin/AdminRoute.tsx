@@ -45,6 +45,7 @@ import {
   type RiskScore,
   type TenantSector,
   type TenantUser,
+  type UserImportCredential,
   type UserImportError,
   type UserImportRecord,
   type UserImportRow,
@@ -1342,6 +1343,7 @@ function UsersView({
   const [importText, setImportText] = useState(userImportTemplateCsv);
   const [importFileName, setImportFileName] = useState("institution-users.csv");
   const [importErrors, setImportErrors] = useState<UserImportError[]>([]);
+  const [importCredentials, setImportCredentials] = useState<UserImportCredential[]>([]);
   const [importHistory, setImportHistory] = useState<UserImportRecord[]>([]);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -1515,6 +1517,7 @@ function UsersView({
     try {
       const result = await importInstitutionUsers(token, importFileName, rows);
       setImportErrors(result.errors);
+      setImportCredentials(result.credentials);
       setMessage(
         `Import complete: ${result.import.importedRows} accounts provisioned or updated, ${result.import.failedRows} rows failed.`
       );
@@ -2133,6 +2136,7 @@ function UsersView({
                 setImportText(userImportTemplateCsv);
                 setImportFileName("ump-sso-user-import.csv");
                 setImportErrors([]);
+                setImportCredentials([]);
               }}
             >
               <FileText size={16} /> Load UMP template
@@ -2161,6 +2165,21 @@ function UsersView({
             <UploadCloud size={16} /> {isImporting ? "Importing Users..." : "Import Users"}
           </button>
         </form>
+        {importCredentials.length ? (
+          <div className="draft-list">
+            <div className="notice warning">
+              New sign-in credentials - shown once, right now. Copy these before leaving this page; they
+              cannot be retrieved again. Each person must change their password on first sign-in.
+            </div>
+            {importCredentials.map((credential) => (
+              <div className="draft-row" key={`${credential.row}-${credential.email}`}>
+                <strong>Row {credential.row}</strong>
+                <span>{credential.email}</span>
+                <p>Temporary password: {credential.temporaryPassword}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {importErrors.length ? (
           <div className="draft-list">
             {importErrors.slice(0, 8).map((error) => (
