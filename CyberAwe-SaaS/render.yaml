@@ -53,3 +53,12 @@ services:
         value: "true"
       - key: SEED_DATABASE
         value: "false"
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      # From the Stripe webhook endpoint's own signing secret (Dashboard ->
+      # Developers -> Webhooks -> this endpoint), not the one the Stripe CLI
+      # prints for local forwarding - those are two different secrets.
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
