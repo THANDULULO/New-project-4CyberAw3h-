@@ -1015,18 +1015,23 @@ model UserImport {
 // uniqueness is what makes re-running "Issue Certificates" for the same
 // programme label safe to repeat - already-certified learners are just
 // skipped instead of getting a second certificate or a duplicate email.
-// riskScoreAtIssue/thresholdUsed are snapshotted at issue time so a
-// re-download later still shows the numbers that actually earned the
-// certificate, even if the learner's live risk score changes afterward.
+// Eligibility is a per-department ranking (lowest average risk score wins),
+// not a flat percentage threshold - a department with few learners can't
+// game a fixed cutoff, and every department gets a fair shot at recognition
+// regardless of how risky its specific topics run on average. Snapshotted at
+// issue time so a re-download later still shows what actually earned the
+// certificate, even if the learner's live risk score or department changes
+// afterward.
 model Certificate {
-  id               String   @id @default(uuid())
-  tenantId         String
-  userId           String
-  programmeLabel   String
-  riskScoreAtIssue Int
-  thresholdUsed    Int
-  issuedById       String?
-  createdAt        DateTime @default(now())
+  id                    String   @id @default(uuid())
+  tenantId              String
+  userId                String
+  programmeLabel        String
+  riskScoreAtIssue      Int
+  departmentRankAtIssue Int      @default(1)
+  topNPerDepartment     Int      @default(10)
+  issuedById            String?
+  createdAt             DateTime @default(now())
 
   tenant   Tenant @relation(fields: [tenantId], references: [id])
   user     User   @relation("CertificateRecipient", fields: [userId], references: [id])

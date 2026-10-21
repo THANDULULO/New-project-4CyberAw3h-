@@ -1352,11 +1352,12 @@ function UsersView({
   const [isImporting, setIsImporting] = useState(false);
   const [isLoadingImports, setIsLoadingImports] = useState(false);
   const [certProgrammeLabel, setCertProgrammeLabel] = useState("");
-  const [certThreshold, setCertThreshold] = useState(20);
+  const [certTopN, setCertTopN] = useState(10);
   const [certPreview, setCertPreview] = useState<{
     eligibleCount: number;
     newRecipientCount: number;
     alreadyIssuedCount: number;
+    departmentCount: number;
   } | null>(null);
   const [certResult, setCertResult] = useState<{
     issuedCount: number;
@@ -1559,7 +1560,7 @@ function UsersView({
     try {
       const preview = await previewCertificateIssuance(token, {
         programmeLabel: certProgrammeLabel.trim(),
-        thresholdPercent: certThreshold
+        topNPerDepartment: certTopN
       });
       setCertPreview(preview);
     } catch (error) {
@@ -1575,7 +1576,7 @@ function UsersView({
     try {
       const result = await issueCertificates(token, {
         programmeLabel: certProgrammeLabel.trim(),
-        thresholdPercent: certThreshold
+        topNPerDepartment: certTopN
       });
       setCertResult(result);
       setCertPreview(null);
@@ -2299,9 +2300,10 @@ function UsersView({
           <Award size={22} />
         </div>
         <p className="panel-copy">
-          Every active learner with an average risk score under the threshold gets a Certificate of Achievement by
-          email, automatically — nothing to pick or curate. Re-running the same programme label later only emails
-          learners who don't already have this certificate.
+          The top performers in each department — ranked by lowest average risk score — get a Certificate of
+          Achievement by email, automatically. Nothing to pick or curate, and no department is ever left out just
+          because its topics run riskier on average. Re-running the same programme label later only emails learners
+          who don't already have this certificate.
         </p>
         <div className="form-stack">
           <label>
@@ -2317,19 +2319,19 @@ function UsersView({
             />
           </label>
           <label>
-            Risk score threshold (%)
+            Top performers per department
             <input
-              max={100}
+              max={50}
               min={1}
               type="number"
-              value={certThreshold}
+              value={certTopN}
               onChange={(event) => {
-                setCertThreshold(Number(event.target.value));
+                setCertTopN(Number(event.target.value));
                 setCertPreview(null);
                 setCertResult(null);
               }}
             />
-            <small>Learners with an average risk score below this percentage qualify.</small>
+            <small>The N learners with the lowest average risk score in each department qualify.</small>
           </label>
           <div className="import-action-strip">
             <button
@@ -2345,8 +2347,9 @@ function UsersView({
           {certPreview ? (
             <div className="notice">
               {certPreview.newRecipientCount} learner{certPreview.newRecipientCount === 1 ? "" : "s"} will receive a
-              new certificate ({certPreview.eligibleCount} total under threshold, {certPreview.alreadyIssuedCount}{" "}
-              already certified for this programme).
+              new certificate ({certPreview.eligibleCount} total across {certPreview.departmentCount} department
+              {certPreview.departmentCount === 1 ? "" : "s"}, {certPreview.alreadyIssuedCount} already certified for
+              this programme).
             </div>
           ) : null}
 

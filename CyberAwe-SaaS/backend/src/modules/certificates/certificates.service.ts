@@ -8,7 +8,7 @@ import { renderCertificatePdf } from "./certificatePdfKit.js";
 
 export const issueCertificatesSchema = z.object({
   programmeLabel: z.string().trim().min(3).max(120),
-  thresholdPercent: z.number().int().min(1).max(100)
+  topNPerDepartment: z.number().int().min(1).max(50)
 });
 
 type EligibleLearner = {
@@ -16,9 +16,20 @@ type EligibleLearner = {
   email: string;
   displayName: string;
   averageRisk: number;
+  departmentName: string;
+  departmentRank: number;
 };
 
-async function findEligibleLearners(tenantId: string, thresholdPercent: number): Promise<EligibleLearner[]> {
+const UNASSIGNED_DEPARTMENT_LABEL = "Unassigned";
+
+// Ranks every active learner within their own department by average risk
+// score (lowest = best) and keeps only the top N per department - a flat
+// percentage threshold let a department with uniformly risky topics end up
+// with zero recipients while an easy department handed out certificates to
+// everyone, which isn't a fair way to recognize improvement. A learner who
+// hasn't completed a baseline yet (no risk score at all) can't be ranked and
+// is excluded, same as before.
+async function findEligibleLearners(tenantId: string, topN: number): Promise<EligibleLearner[]> {
   const learners = await prisma.user.findMany({
     where: {
       tenantId,
@@ -29,16 +40,29 @@ async function findEligibleLearners(tenantId: string, thresholdPercent: number):
       id: true,
       email: true,
       displayName: true,
-      riskScores: { select: { score: true } }
+      riskScores: { select: { score: true } },
+      department: { select: { name: true } }
     }
   });
 
-  const eligible: EligibleLearner[] = [];
+  const byDepartment = new Map<string, Array<{ id: string; email: string; displayName: string; averageRisk: number }>>();
   for (const learner of learners) {
     const averageRisk = computeAverageRisk(learner.riskScores);
-    if (averageRisk !== null && averageRisk < thresholdPercent) {
-      eligible.push({ id: learner.id, email: learner.email, displayName: learner.displayName, averageRisk });
-    }
+    if (averageRisk === null) continue;
+
+    const departmentName = learner.department?.name ?? UNASSIGNED_DEPARTMENT_LABEL;
+    const group = byDepartment.get(departmentName);
+    const entry = { id: learner.id, email: learner.email, displayName: learner.displayName, averageRisk };
+    if (group) group.push(entry);
+    else byDepartment.set(departmentName, [entry]);
+  }
+
+  const eligible: EligibleLearner[] = [];
+  for (const [departmentName, group] of byDepartment) {
+    const ranked = [...group].sort((a, b) => a.averageRisk - b.averageRisk);
+    ranked.slice(0, topN).forEach((learner, index) => {
+      eligible.push({ ...learner, departmentName, departmentRank: index + 1 });
+    });
   }
 
   return eligible;
@@ -47,13 +71,13 @@ async function findEligibleLearners(tenantId: string, thresholdPercent: number):
 export async function previewCertificateEligibility({
   tenantId,
   programmeLabel,
-  thresholdPercent
+  topNPerDepartment
 }: {
   tenantId: string;
   programmeLabel: string;
-  thresholdPercent: number;
+  topNPerDepartment: number;
 }) {
-  const eligible = await findEligibleLearners(tenantId, thresholdPercent);
+  const eligible = await findEligibleLearners(tenantId, topNPerDepartment);
   const alreadyIssued = eligible.length
     ? await prisma.certificate.findMany({
         where: { tenantId, programmeLabel, userId: { in: eligible.map((learner) => learner.id) } },
@@ -61,13 +85,15 @@ export async function previewCertificateEligibility({
       })
     : [];
   const alreadyIssuedIds = new Set(alreadyIssued.map((row) => row.userId));
+  const departmentCount = new Set(eligible.map((learner) => learner.departmentName)).size;
 
   return {
     programmeLabel,
-    thresholdPercent,
+    topNPerDepartment,
     eligibleCount: eligible.length,
     newRecipientCount: eligible.filter((learner) => !alreadyIssuedIds.has(learner.id)).length,
-    alreadyIssuedCount: alreadyIssuedIds.size
+    alreadyIssuedCount: alreadyIssuedIds.size,
+    departmentCount
   };
 }
 
@@ -75,17 +101,17 @@ export async function issueCertificates({
   tenantId,
   issuedById,
   programmeLabel,
-  thresholdPercent
+  topNPerDepartment
 }: {
   tenantId: string;
   issuedById: string;
   programmeLabel: string;
-  thresholdPercent: number;
+  topNPerDepartment: number;
 }) {
   const [tenant, issuer, eligible] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, include: { branding: true } }),
     prisma.user.findUnique({ where: { id: issuedById }, select: { displayName: true } }),
-    findEligibleLearners(tenantId, thresholdPercent)
+    findEligibleLearners(tenantId, topNPerDepartment)
   ]);
 
   if (!tenant) {
@@ -117,7 +143,8 @@ export async function issueCertificates({
         userId: learner.id,
         programmeLabel,
         riskScoreAtIssue: learner.averageRisk,
-        thresholdUsed: thresholdPercent,
+        departmentRankAtIssue: learner.departmentRank,
+        topNPerDepartment,
         issuedById
       }
     });
@@ -133,7 +160,9 @@ export async function issueCertificates({
         tenantName: tenant.name,
         programmeLabel,
         riskScoreAtIssue: learner.averageRisk,
-        thresholdUsed: thresholdPercent,
+        departmentName: learner.departmentName,
+        departmentRank: learner.departmentRank,
+        topNPerDepartment,
         issuedAt: certificate.createdAt,
         certificateId: certificate.id,
         primaryColor: branding?.primaryColor ?? "#105c6e",
@@ -151,9 +180,9 @@ export async function issueCertificates({
         displayName: learner.displayName,
         title: `Your ${programmeLabel} certificate has arrived`,
         message:
-          `Congratulations! You've kept your cybersecurity risk score below ${thresholdPercent}% during the ` +
-          `${programmeLabel}, and a Certificate of Achievement is attached to this email. You can also ` +
-          "re-download it anytime from your CyberAw3h profile.",
+          `Congratulations! You ranked #${learner.departmentRank} in ${learner.departmentName} for cybersecurity ` +
+          `risk awareness during the ${programmeLabel}, and a Certificate of Achievement is attached to this ` +
+          "email. You can also re-download it anytime from your CyberAw3h profile.",
         targetUrl: "/app/profile",
         attachments: [{ name: `${programmeLabel.replace(/[^a-z0-9]+/gi, "-")}-certificate.pdf`, content: pdf }]
       });
@@ -166,7 +195,7 @@ export async function issueCertificates({
 
   return {
     programmeLabel,
-    thresholdPercent,
+    topNPerDepartment,
     eligibleCount: eligible.length,
     alreadyIssuedCount: alreadyIssuedIds.size,
     issuedCount: issued.length,
@@ -195,7 +224,7 @@ export async function listCertificatesForUser(tenantId: string, userId: string) 
 export async function getCertificatePdf(tenantId: string, certificateId: string) {
   const certificate = await prisma.certificate.findFirst({
     where: { id: certificateId, tenantId },
-    include: { user: { select: { displayName: true } } }
+    include: { user: { select: { displayName: true, department: { select: { name: true } } } } }
   });
   if (!certificate) return null;
 
@@ -208,7 +237,9 @@ export async function getCertificatePdf(tenantId: string, certificateId: string)
     tenantName: tenant.name,
     programmeLabel: certificate.programmeLabel,
     riskScoreAtIssue: certificate.riskScoreAtIssue,
-    thresholdUsed: certificate.thresholdUsed,
+    departmentName: certificate.user.department?.name ?? UNASSIGNED_DEPARTMENT_LABEL,
+    departmentRank: certificate.departmentRankAtIssue,
+    topNPerDepartment: certificate.topNPerDepartment,
     issuedAt: certificate.createdAt,
     certificateId: certificate.id,
     primaryColor: branding?.primaryColor ?? "#105c6e",

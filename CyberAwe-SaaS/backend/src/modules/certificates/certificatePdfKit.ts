@@ -22,7 +22,9 @@ export type CertificatePdfInput = {
   tenantName: string;
   programmeLabel: string;
   riskScoreAtIssue: number;
-  thresholdUsed: number;
+  departmentName: string;
+  departmentRank: number;
+  topNPerDepartment: number;
   issuedAt: Date;
   certificateId: string;
   primaryColor: string;
@@ -136,8 +138,9 @@ function drawBody(doc: PDFDoc, input: CertificatePdfInput) {
     .font("Helvetica")
     .fontSize(12)
     .text(
-      `has demonstrated outstanding cybersecurity awareness during the ${input.programmeLabel}, maintaining an ` +
-        `average risk score of ${input.riskScoreAtIssue}% — at or below the ${input.thresholdUsed}% recognition threshold.`,
+      `has demonstrated outstanding cybersecurity awareness during the ${input.programmeLabel}, ranking #${input.departmentRank} ` +
+        `among the top ${input.topNPerDepartment} lowest-risk learners in ${input.departmentName} ` +
+        `(average risk score: ${input.riskScoreAtIssue}%).`,
       PAGE_MARGIN + 60,
       doc.y,
       { width: contentWidth - 120, align: "center" }
