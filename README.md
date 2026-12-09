@@ -202,15 +202,7 @@ npm run smoke:security
 
 After running migrations and seeds, use:
 
-- Workspace ID: `ump`
-- Email: `admin@ump.ac.za`
-- Password: `CyberAw3hAdmin!2026`
-
-Additional seeded accounts:
-
-- Learner: `ump` / `student@ump.ac.za` / `CyberAw3hStudent!2026`
-- Tenant admin: `ump` / `admin@ump.ac.za` / `CyberAw3hAdmin!2026`
-- Platform owner: `cyberaw3h` / `owner@cyberaw3h.com` / `CyberAw3hOwner!2026`
+dedicated seeded accounts for testing new features locally before committing to CI/CD
 
 ## First Implementation Milestones
 
